@@ -226,8 +226,14 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   };
 
   const react = async (post, reaction) => {
-    try { await platformApi.reactToCreatorClick(post.id, reaction); await load(); }
-    catch (e) { setError(e.message || 'Unable to save reaction.'); }
+    try {
+      await platformApi.reactToCreatorClick(post.id, reaction);
+      const updateReaction = items => items.map(item => Number(item.id) === Number(post.id)
+        ? { ...item, my_reaction: reaction, reaction_count: Number(item.reaction_count || 0) + (post.my_reaction ? 0 : 1) }
+        : item);
+      setPosts(updateReaction);
+      setDiscoverPosts(updateReaction);
+    } catch (e) { setError(e.message || 'Unable to save reaction.'); }
   };
 
   const openProfile = async creatorId => {
