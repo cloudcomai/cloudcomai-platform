@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
   back: { fontSize: 16, fontWeight: '700' },
   heading: { fontSize: 19, fontWeight: '800' },
   tabs: { paddingHorizontal: 12, paddingVertical: 12, gap: 8, alignItems: 'center' },
-  tab: { paddingHorizontal: 12, paddingVertical: 9, borderWidth: 1, borderRadius: 12 },
+  tab: { paddingHorizontal: 12, paddingVertical: 9, borderWidth: 1, borderRadius: 999 },
   comingSoon: { opacity: 0.65 },
   content: { padding: 14, paddingBottom: 28 },
   card: { borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 12 },
