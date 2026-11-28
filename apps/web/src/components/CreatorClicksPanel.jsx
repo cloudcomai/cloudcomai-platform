@@ -52,7 +52,6 @@ export default function CreatorClicksPanel({ user, close }) {
   const [mediaType, setMediaType] = useState('text');
   const [selectedMedia, setSelectedMedia] = useState([]);
   const [mediaPreviews, setMediaPreviews] = useState([]);
-  const [creatorAvatarUrl, setCreatorAvatarUrl] = useState('');
   const [channelAvatarUrl, setChannelAvatarUrl] = useState('');
   const [backgroundImageUrl, setBackgroundImageUrl] = useState('');
   const [pendingProfileMedia, setPendingProfileMedia] = useState({});
@@ -88,15 +87,10 @@ export default function CreatorClicksPanel({ user, close }) {
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     let active = true;
-    let creatorObjectUrl = '';
     let channelObjectUrl = '';
     let backgroundObjectUrl = '';
     const loadPictures = async () => {
-      if (!profile?.user_id) { setCreatorAvatarUrl(''); setChannelAvatarUrl(''); setBackgroundImageUrl(''); return; }
-      try {
-        const blob = await fetchApiBlob('v1/creator-clicks/profile-media', { user_id: profile.user_id, kind: 'creator' });
-        if (active && blob) { creatorObjectUrl = URL.createObjectURL(blob); setCreatorAvatarUrl(creatorObjectUrl); }
-      } catch { if (active) setCreatorAvatarUrl(''); }
+      if (!profile?.user_id) { setChannelAvatarUrl(''); setBackgroundImageUrl(''); return; }
       try {
         const blob = await fetchApiBlob('v1/creator-clicks/profile-media', { user_id: profile.user_id, kind: 'channel' });
         if (active && blob) { channelObjectUrl = URL.createObjectURL(blob); setChannelAvatarUrl(channelObjectUrl); }
@@ -108,7 +102,7 @@ export default function CreatorClicksPanel({ user, close }) {
       } catch { if (active) setBackgroundImageUrl(''); }
     };
     void loadPictures();
-    return () => { active = false; if (creatorObjectUrl) URL.revokeObjectURL(creatorObjectUrl); if (channelObjectUrl) URL.revokeObjectURL(channelObjectUrl); if (backgroundObjectUrl) URL.revokeObjectURL(backgroundObjectUrl); };
+    return () => { active = false; if (channelObjectUrl) URL.revokeObjectURL(channelObjectUrl); if (backgroundObjectUrl) URL.revokeObjectURL(backgroundObjectUrl); };
   }, [profile?.user_id, profile?.avatar_path, profile?.channel_avatar_path, profile?.background_path]);
 
   const chooseProfilePicture = (event, kind) => {
