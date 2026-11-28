@@ -263,7 +263,6 @@ if ($method === 'POST' && $action === 'view') {
     $post = $stmt->fetch();
     $creatorId = (int)($post['creator_id'] ?? 0);
     if (!$creatorId || cc_blocked($pdo, $userId, $creatorId)) fail('Broadcast is unavailable', 404);
-    if ($creatorId !== $userId && cc_blocked($pdo, $userId, $creatorId)) fail('Broadcast is unavailable', 404);
     $pdo->prepare('INSERT IGNORE INTO creator_clicks_post_views(post_id,viewer_id,viewed_at) VALUES(?,?,UTC_TIMESTAMP())')->execute([$postId, $userId]);
     out(['post_id' => $postId, 'viewed' => true]);
 }
