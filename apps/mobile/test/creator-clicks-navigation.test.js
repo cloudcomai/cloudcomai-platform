@@ -46,3 +46,11 @@ test('Creator Clicks Mobile supports direct channel navigation, seven reactions 
   assert.match(screen, /Create a channel profile before publishing broadcasts/);
   assert.match(screen, /Live Stream · Coming Soon/);
 });
+
+
+test('Creator Clicks Mobile channel history paginates and publishing is owner-only', () => {
+  assert.match(screen, /profileHasMore/);
+  assert.match(screen, /before_id: profileCursor, limit: 20/);
+  assert.match(screen, /Load more posts/);
+  assert.match(screen, /profile && Number\(profile\.user_id\) === Number\(user\?\.id\)/);
+});
