@@ -54,6 +54,7 @@ export default function CreatorClicksPanel({ user, close }) {
   const [mediaPreviews, setMediaPreviews] = useState([]);
   const [creatorAvatarUrl, setCreatorAvatarUrl] = useState('');
   const [channelAvatarUrl, setChannelAvatarUrl] = useState('');
+  const [pendingProfilePicture, setPendingProfilePicture] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -102,17 +103,25 @@ export default function CreatorClicksPanel({ user, close }) {
     return () => { active = false; if (creatorObjectUrl) URL.revokeObjectURL(creatorObjectUrl); if (channelObjectUrl) URL.revokeObjectURL(channelObjectUrl); };
   }, [profile?.user_id, profile?.avatar_path, profile?.channel_avatar_path]);
 
-  const uploadProfilePicture = async (event, kind) => {
+  const chooseProfilePicture = (event, kind) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) { setError('Creator profile pictures must be 5 MB or smaller.'); return; }
+    setPendingProfilePicture({ file, kind, preview: URL.createObjectURL(file) });
+    setError('');
+  };
+
+  const saveProfilePicture = async () => {
+    if (!pendingProfilePicture || busy) return;
     setBusy(true); setError('');
     try {
       const form = new FormData();
-      form.append('kind', kind);
-      form.append('file', file);
+      form.append('kind', pendingProfilePicture.kind);
+      form.append('file', pendingProfilePicture.file);
       await platformApi.uploadCreatorClicksProfilePicture(form);
+      URL.revokeObjectURL(pendingProfilePicture.preview);
+      setPendingProfilePicture(null);
       await openCreator(Number(user?.id));
     } catch (e) { setError(e.message || 'Unable to update the creator picture.'); }
     finally { setBusy(false); }
@@ -272,7 +281,13 @@ export default function CreatorClicksPanel({ user, close }) {
           {profile ? <><div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           {creatorAvatarUrl ? <img src={creatorAvatarUrl} alt="Creator profile" style={{ width: 64, height: 64, borderRadius: '50%', objectFit: 'cover' }} /> : <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#eaf0ff', display: 'grid', placeItems: 'center' }}>Creator</div>}
           {channelAvatarUrl ? <img src={channelAvatarUrl} alt="Channel profile" style={{ width: 64, height: 64, borderRadius: 12, objectFit: 'cover' }} /> : null}
-          {Number(profile.user_id) === Number(user?.id) ? <div><label style={{ display: 'block', fontSize: 12 }}>Creator picture <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => uploadProfilePicture(event, 'creator')} /></label><label style={{ display: 'block', fontSize: 12, marginTop: 6 }}>Channel picture <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => uploadProfilePicture(event, 'channel')} /></label></div> : null}
+          {pendingProfilePicture ? <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, padding: 10, border: '1px solid #cbd5e1', borderRadius: 10 }}>
+            <img src={pendingProfilePicture.preview} alt="Picture preview before saving" style={{ width: 64, height: 64, borderRadius: pendingProfilePicture.kind === 'creator' ? '50%' : 10, objectFit: 'cover' }} />
+            <span style={{ flex: 1 }}>Preview {pendingProfilePicture.kind} picture</span>
+            <button type="button" style={buttonStyle} disabled={busy} onClick={() => { URL.revokeObjectURL(pendingProfilePicture.preview); setPendingProfilePicture(null); }}>Cancel</button>
+            <button type="button" style={{ ...buttonStyle, background: '#3157d5', color: '#fff' }} disabled={busy} onClick={saveProfilePicture}>Save picture</button>
+          </div> : null}
+          {Number(profile.user_id) === Number(user?.id) ? <div><label style={{ display: 'block', fontSize: 12 }}>Creator picture <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => chooseProfilePicture(event, 'creator')} /></label><label style={{ display: 'block', fontSize: 12, marginTop: 6 }}>Channel picture <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => chooseProfilePicture(event, 'channel')} /></label></div> : null}
         </div><h3 style={{ marginTop: 12 }}>{profile.channel_name || profile.display_name}</h3><p>{profile.bio || 'Welcome to my Creator Clicks channel.'}</p><p style={{ color: '#64748b' }}>{profile.follower_count} followers · {profile.post_count} broadcasts {profile.badge ? '· ' + profile.badge + ' creator milestone' : ''}</p>{Number(profile.user_id) === Number(user?.id) ? <><button type="button" style={buttonStyle} onClick={() => openCreator(Number(user?.id))}>Refresh channel</button><button type="button" style={{ ...buttonStyle, marginLeft: 8, borderColor: '#b91c1c', color: '#b91c1c' }} disabled={busy} onClick={deleteChannel}>Delete Channel</button></> : null}</> : <><p>You have not created your Creator Clicks channel yet.</p><input value={channelName} onChange={event => setChannelName(event.target.value)} maxLength={100} placeholder="Choose your channel name" style={{ display: 'block', width: '100%', margin: '10px 0', padding: 12, border: '1px solid #cbd5e1', borderRadius: 10, boxSizing: 'border-box' }} /><textarea value={channelBio} onChange={event => setChannelBio(event.target.value)} maxLength={300} placeholder="Describe your channel (up to 300 characters)" rows={3} style={{ display: 'block', width: '100%', margin: '10px 0', padding: 12, border: '1px solid #cbd5e1', borderRadius: 10, boxSizing: 'border-box' }} /><button type="button" style={{ ...buttonStyle, background: '#3157d5', color: '#fff' }} disabled={busy} onClick={createProfile}>Create my channel</button></>}
         </div>
         {profile ? <form onSubmit={publish} style={cardStyle}>
