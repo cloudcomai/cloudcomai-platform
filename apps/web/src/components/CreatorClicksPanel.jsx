@@ -5,7 +5,7 @@ const reactions = ['👍','❤️','😂','🔥','👏','😍','😮','😢'];
 const buttonStyle = { border: '1px solid #d7deeb', borderRadius: 10, padding: '9px 13px', background: '#fff', color: '#172033', cursor: 'pointer', fontWeight: 650 };
 const cardStyle = { border: '1px solid #e2e8f0', borderRadius: 14, padding: 16, background: '#fff', marginBottom: 12 };
 
-function CreatorClickAvatar({ userId, kind = 'creator', size = 42 }) {
+function CreatorClickAvatar({ userId, kind = 'channel', size = 42 }) {
   const [url, setUrl] = useState('');
   useEffect(() => {
     let active = true;
@@ -54,7 +54,9 @@ export default function CreatorClicksPanel({ user, close }) {
   const [mediaPreviews, setMediaPreviews] = useState([]);
   const [creatorAvatarUrl, setCreatorAvatarUrl] = useState('');
   const [channelAvatarUrl, setChannelAvatarUrl] = useState('');
-  const [pendingProfilePicture, setPendingProfilePicture] = useState(null);
+  const [backgroundImageUrl, setBackgroundImageUrl] = useState('');
+  const [pendingProfileMedia, setPendingProfileMedia] = useState({});
+  const [profileMediaErrors, setProfileMediaErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -88,8 +90,9 @@ export default function CreatorClicksPanel({ user, close }) {
     let active = true;
     let creatorObjectUrl = '';
     let channelObjectUrl = '';
+    let backgroundObjectUrl = '';
     const loadPictures = async () => {
-      if (!profile?.user_id) { setCreatorAvatarUrl(''); setChannelAvatarUrl(''); return; }
+      if (!profile?.user_id) { setCreatorAvatarUrl(''); setChannelAvatarUrl(''); setBackgroundImageUrl(''); return; }
       try {
         const blob = await fetchApiBlob('v1/creator-clicks/profile-media', { user_id: profile.user_id, kind: 'creator' });
         if (active && blob) { creatorObjectUrl = URL.createObjectURL(blob); setCreatorAvatarUrl(creatorObjectUrl); }
@@ -98,33 +101,72 @@ export default function CreatorClicksPanel({ user, close }) {
         const blob = await fetchApiBlob('v1/creator-clicks/profile-media', { user_id: profile.user_id, kind: 'channel' });
         if (active && blob) { channelObjectUrl = URL.createObjectURL(blob); setChannelAvatarUrl(channelObjectUrl); }
       } catch { if (active) setChannelAvatarUrl(''); }
+      try {
+        const blob = await fetchApiBlob('v1/creator-clicks/profile-media', { user_id: profile.user_id, kind: 'background' });
+        if (active && blob) { backgroundObjectUrl = URL.createObjectURL(blob); setBackgroundImageUrl(backgroundObjectUrl); }
+        else if (active) setBackgroundImageUrl('');
+      } catch { if (active) setBackgroundImageUrl(''); }
     };
     void loadPictures();
-    return () => { active = false; if (creatorObjectUrl) URL.revokeObjectURL(creatorObjectUrl); if (channelObjectUrl) URL.revokeObjectURL(channelObjectUrl); };
-  }, [profile?.user_id, profile?.avatar_path, profile?.channel_avatar_path]);
+    return () => { active = false; if (creatorObjectUrl) URL.revokeObjectURL(creatorObjectUrl); if (channelObjectUrl) URL.revokeObjectURL(channelObjectUrl); if (backgroundObjectUrl) URL.revokeObjectURL(backgroundObjectUrl); };
+  }, [profile?.user_id, profile?.avatar_path, profile?.channel_avatar_path, profile?.background_path]);
 
   const chooseProfilePicture = (event, kind) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) { setError('Creator profile pictures must be 5 MB or smaller.'); return; }
-    setPendingProfilePicture({ file, kind, preview: URL.createObjectURL(file) });
-    setError('');
+    if (file.size > 5 * 1024 * 1024) {
+      setProfileMediaErrors(current => ({ ...current, [kind]: 'Images must be 5 MB or smaller.' }));
+      return;
+    }
+    setPendingProfileMedia(current => {
+      if (current[kind]?.preview) URL.revokeObjectURL(current[kind].preview);
+      return { ...current, [kind]: { file, preview: URL.createObjectURL(file) } };
+    });
+    setProfileMediaErrors(current => ({ ...current, [kind]: '' }));
   };
 
-  const saveProfilePicture = async () => {
-    if (!pendingProfilePicture || busy) return;
-    setBusy(true); setError('');
+  const cancelProfilePicture = kind => {
+    setPendingProfileMedia(current => {
+      if (current[kind]?.preview) URL.revokeObjectURL(current[kind].preview);
+      const next = { ...current };
+      delete next[kind];
+      return next;
+    });
+    setProfileMediaErrors(current => ({ ...current, [kind]: '' }));
+  };
+
+  const saveProfilePicture = async kind => {
+    const pending = pendingProfileMedia[kind];
+    if (!pending || busy) return;
+    setBusy(true);
+    setProfileMediaErrors(current => ({ ...current, [kind]: '' }));
     try {
       const form = new FormData();
-      form.append('kind', pendingProfilePicture.kind);
-      form.append('file', pendingProfilePicture.file);
+      form.append('kind', kind);
+      form.append('file', pending.file);
       await platformApi.uploadCreatorClicksProfilePicture(form);
-      URL.revokeObjectURL(pendingProfilePicture.preview);
-      setPendingProfilePicture(null);
-      await openCreator(Number(user?.id));
-    } catch (e) { setError(e.message || 'Unable to update the creator picture.'); }
-    finally { setBusy(false); }
+      cancelProfilePicture(kind);
+      const result = await platformApi.getCreatorClicksProfile(Number(user?.id));
+      setProfile(result?.data?.profile || null);
+    } catch (e) {
+      cancelProfilePicture(kind);
+      setProfileMediaErrors(current => ({ ...current, [kind]: e.message || 'Unable to save this image. Your previous image is unchanged.' }));
+    } finally { setBusy(false); }
+  };
+
+  const removeProfilePicture = async kind => {
+    if (busy || Number(profile?.user_id) !== Number(user?.id)) return;
+    if (!window.confirm(kind === 'background' ? 'Remove the channel background picture?' : 'Remove the channel profile picture?')) return;
+    setBusy(true);
+    setProfileMediaErrors(current => ({ ...current, [kind]: '' }));
+    try {
+      await platformApi.removeCreatorClicksProfilePicture(Number(user.id), kind);
+      const result = await platformApi.getCreatorClicksProfile(Number(user.id));
+      setProfile(result?.data?.profile || null);
+    } catch (e) {
+      setProfileMediaErrors(current => ({ ...current, [kind]: e.message || 'Unable to remove this image.' }));
+    } finally { setBusy(false); }
   };
 
 
@@ -278,17 +320,32 @@ export default function CreatorClicksPanel({ user, close }) {
       </div>}
       {tab === 'profile' && <>
         <div style={cardStyle}>
-          {profile ? <><div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          {creatorAvatarUrl ? <img src={creatorAvatarUrl} alt="Creator profile" style={{ width: 64, height: 64, borderRadius: '50%', objectFit: 'cover' }} /> : <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#eaf0ff', display: 'grid', placeItems: 'center' }}>Creator</div>}
-          {channelAvatarUrl ? <img src={channelAvatarUrl} alt="Channel profile" style={{ width: 64, height: 64, borderRadius: 12, objectFit: 'cover' }} /> : null}
-          {pendingProfilePicture ? <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, padding: 10, border: '1px solid #cbd5e1', borderRadius: 10 }}>
-            <img src={pendingProfilePicture.preview} alt="Picture preview before saving" style={{ width: 64, height: 64, borderRadius: pendingProfilePicture.kind === 'creator' ? '50%' : 10, objectFit: 'cover' }} />
-            <span style={{ flex: 1 }}>Preview {pendingProfilePicture.kind} picture</span>
-            <button type="button" style={buttonStyle} disabled={busy} onClick={() => { URL.revokeObjectURL(pendingProfilePicture.preview); setPendingProfilePicture(null); }}>Cancel</button>
-            <button type="button" style={{ ...buttonStyle, background: '#3157d5', color: '#fff' }} disabled={busy} onClick={saveProfilePicture}>Save picture</button>
-          </div> : null}
-          {Number(profile.user_id) === Number(user?.id) ? <div><label style={{ display: 'block', fontSize: 12 }}>Creator picture <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => chooseProfilePicture(event, 'creator')} /></label><label style={{ display: 'block', fontSize: 12, marginTop: 6 }}>Channel picture <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => chooseProfilePicture(event, 'channel')} /></label></div> : null}
-        </div><h3 style={{ marginTop: 12 }}>{profile.channel_name || profile.display_name}</h3><p>{profile.bio || 'Welcome to my Creator Clicks channel.'}</p><p style={{ color: '#64748b' }}>{profile.follower_count} followers · {profile.post_count} broadcasts {profile.badge ? '· ' + profile.badge + ' creator milestone' : ''}</p>{Number(profile.user_id) === Number(user?.id) ? <><button type="button" style={buttonStyle} onClick={() => openCreator(Number(user?.id))}>Refresh channel</button><button type="button" style={{ ...buttonStyle, marginLeft: 8, borderColor: '#b91c1c', color: '#b91c1c' }} disabled={busy} onClick={deleteChannel}>Delete Channel</button></> : null}</> : <><p>You have not created your Creator Clicks channel yet.</p><input value={channelName} onChange={event => setChannelName(event.target.value)} maxLength={100} placeholder="Choose your channel name" style={{ display: 'block', width: '100%', margin: '10px 0', padding: 12, border: '1px solid #cbd5e1', borderRadius: 10, boxSizing: 'border-box' }} /><textarea value={channelBio} onChange={event => setChannelBio(event.target.value)} maxLength={300} placeholder="Describe your channel (up to 300 characters)" rows={3} style={{ display: 'block', width: '100%', margin: '10px 0', padding: 12, border: '1px solid #cbd5e1', borderRadius: 10, boxSizing: 'border-box' }} /><button type="button" style={{ ...buttonStyle, background: '#3157d5', color: '#fff' }} disabled={busy} onClick={createProfile}>Create my channel</button></>}
+          {profile ? <><div>
+          <div aria-label="Channel background picture" style={{ width: '100%', height: 164, borderRadius: 14, overflow: 'hidden', display: 'flex', alignItems: 'flex-end', padding: 14, boxSizing: 'border-box', backgroundColor: '#e8edf5', backgroundImage: pendingProfileMedia.background?.preview || backgroundImageUrl ? 'url("' + (pendingProfileMedia.background?.preview || backgroundImageUrl) + '")' : 'linear-gradient(120deg,#e8edf5,#dbeafe)', backgroundSize: 'cover', backgroundPosition: 'center' }}>
+            {!pendingProfileMedia.background && !backgroundImageUrl ? <span style={{ color: '#475569', fontWeight: 700 }}>Channel background picture · not set</span> : null}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12, flexWrap: 'wrap' }}>
+            {pendingProfileMedia.channel?.preview || channelAvatarUrl
+              ? <img src={pendingProfileMedia.channel?.preview || channelAvatarUrl} alt="Channel profile picture" style={{ width: 76, height: 76, borderRadius: '50%', objectFit: 'cover', border: '3px solid white' }} />
+              : <div aria-label="No channel profile picture" style={{ width: 76, height: 76, borderRadius: '50%', background: '#eaf0ff', display: 'grid', placeItems: 'center', color: '#3157d5', fontWeight: 800 }}>Add photo</div>}
+            <div style={{ flex: 1, minWidth: 190 }}>
+              <strong>Profile Picture</strong>
+              <p style={{ margin: '3px 0', color: '#64748b', fontSize: 13 }}>Square or circular channel avatar</p>
+              {Number(profile.user_id) === Number(user?.id) ? <label style={{ ...buttonStyle, display: 'inline-block' }}> {channelAvatarUrl ? 'Change' : 'Upload Profile Picture'} <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={event => chooseProfilePicture(event, 'channel')} /></label> : null}
+              {pendingProfileMedia.channel ? <span style={{ display: 'inline-flex', gap: 6, marginLeft: 8 }}><button type="button" style={buttonStyle} disabled={busy} onClick={() => cancelProfilePicture('channel')}>Cancel</button><button type="button" style={{ ...buttonStyle, background: '#3157d5', color: '#fff' }} disabled={busy} onClick={() => saveProfilePicture('channel')}>Save</button></span> : null}
+              {channelAvatarUrl && !pendingProfileMedia.channel && Number(profile.user_id) === Number(user?.id) ? <button type="button" style={{ ...buttonStyle, marginLeft: 8 }} disabled={busy} onClick={() => removeProfilePicture('channel')}>Remove</button> : null}
+              {profileMediaErrors.channel ? <p role="alert" style={{ color: '#b91c1c', margin: '5px 0' }}>{profileMediaErrors.channel}</p> : null}
+            </div>
+          </div>
+          <div style={{ marginTop: 14, padding: 12, border: '1px solid #e2e8f0', borderRadius: 12 }}>
+            <strong>Background Picture</strong>
+            <p style={{ margin: '3px 0 8px', color: '#64748b', fontSize: 13 }}>Wide channel header or cover image</p>
+            {Number(profile.user_id) === Number(user?.id) ? <label style={{ ...buttonStyle, display: 'inline-block' }}>{backgroundImageUrl ? 'Change Background Picture' : 'Upload Background Picture'}<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={event => chooseProfilePicture(event, 'background')} /></label> : null}
+            {pendingProfileMedia.background ? <span style={{ display: 'inline-flex', gap: 6, marginLeft: 8 }}><button type="button" style={buttonStyle} disabled={busy} onClick={() => cancelProfilePicture('background')}>Cancel</button><button type="button" style={{ ...buttonStyle, background: '#3157d5', color: '#fff' }} disabled={busy} onClick={() => saveProfilePicture('background')}>Save</button></span> : null}
+            {backgroundImageUrl && !pendingProfileMedia.background && Number(profile.user_id) === Number(user?.id) ? <button type="button" style={{ ...buttonStyle, marginLeft: 8 }} disabled={busy} onClick={() => removeProfilePicture('background')}>Remove</button> : null}
+            {profileMediaErrors.background ? <p role="alert" style={{ color: '#b91c1c', margin: '5px 0' }}>{profileMediaErrors.background}</p> : null}
+          </div>
+        </div></div><h3 style={{ marginTop: 12 }}>{profile.channel_name || profile.display_name}</h3><p>{profile.bio || 'Welcome to my Creator Clicks channel.'}</p><p style={{ color: '#64748b' }}>{profile.follower_count} followers · {profile.post_count} broadcasts {profile.badge ? '· ' + profile.badge + ' creator milestone' : ''}</p>{Number(profile.user_id) === Number(user?.id) ? <><button type="button" style={buttonStyle} onClick={() => openCreator(Number(user?.id))}>Refresh channel</button><button type="button" style={{ ...buttonStyle, marginLeft: 8, borderColor: '#b91c1c', color: '#b91c1c' }} disabled={busy} onClick={deleteChannel}>Delete Channel</button></> : null}</> : <><p>You have not created your Creator Clicks channel yet.</p><input value={channelName} onChange={event => setChannelName(event.target.value)} maxLength={100} placeholder="Choose your channel name" style={{ display: 'block', width: '100%', margin: '10px 0', padding: 12, border: '1px solid #cbd5e1', borderRadius: 10, boxSizing: 'border-box' }} /><textarea value={channelBio} onChange={event => setChannelBio(event.target.value)} maxLength={300} placeholder="Describe your channel (up to 300 characters)" rows={3} style={{ display: 'block', width: '100%', margin: '10px 0', padding: 12, border: '1px solid #cbd5e1', borderRadius: 10, boxSizing: 'border-box' }} /><button type="button" style={{ ...buttonStyle, background: '#3157d5', color: '#fff' }} disabled={busy} onClick={createProfile}>Create my channel</button></>}
         </div>
         {profile ? <form onSubmit={publish} style={cardStyle}>
           <strong>Publish a broadcast</strong>
