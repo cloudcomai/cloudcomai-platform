@@ -35,3 +35,14 @@ test('Channel creation and broadcast publishing live only in the My channel tab'
   assert.match(channel, /Publish a broadcast/);
   assert.match(channel, />Publish</);
 });
+
+
+test('Creator Clicks Mobile supports direct channel navigation, seven reactions and channel creation CTA', () => {
+  assert.match(screen, /onPress=\{\(\) => openProfile\(post\.creator_id\)\}/);
+  assert.match(screen, /onPress=\{\(\) => openProfile\(creator\.user_id\)\}/);
+  assert.match(screen, /const reactions = \['👍','❤️','😂','🔥','👏','😮','😢'\]/);
+  assert.doesNotMatch(screen, /😍/);
+  assert.match(screen, /Start your creator channel/);
+  assert.match(screen, /Create a channel profile before publishing broadcasts/);
+  assert.match(screen, /Live Stream · Coming Soon/);
+});
