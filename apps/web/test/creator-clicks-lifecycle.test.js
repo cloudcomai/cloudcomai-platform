@@ -42,7 +42,11 @@ test('Channel deletion is an independent owner-scoped operation and leaves the a
   assert.match(client, /deleteCreatorClicksChannel/);
   assert.match(api, /\$deleteData = input\(\)/);
   assert.match(api, /\$_GET\['action'\] \?\? \$deleteData\['action'\]/);
-  assert.doesNotMatch(api.slice(api.indexOf("if ($operation === 'channel')"), api.indexOf("$postId = (int)($_GET['post_id']")), /post_id|broadcast_id/);
+  const channelDeleteStart = api.indexOf("if ($operation === 'channel')");
+  const channelDeleteEnd = api.indexOf("$postId = (int)($_GET['post_id']", channelDeleteStart);
+  const channelDelete = api.slice(channelDeleteStart, channelDeleteEnd);
+  assert.ok(channelDeleteStart >= 0 && channelDeleteEnd > channelDeleteStart);
+  assert.doesNotMatch(channelDelete, /\$postId|\$_GET\[['"]post_id['"]\]|broadcast_id/);
   assert.match(panel, /setProfile\(null\);\s*setPosts\(\[\]\)/);
 });
 
@@ -64,8 +68,9 @@ test('Creator Clicks validates and serves isolated images, videos, and profile p
   assert.match(upload, /160/);
   assert.match(upload, /ffprobe/);
   assert.match(serve, /HTTP_RANGE/);
-  assert.match(serve, /p\\.feed_expires_at/);
-  assert.match(serve, /!\\$isFollowing && !\\$feedStillVisible/);
+  assert.match(serve, /p\.feed_expires_at/);
+  assert.match(serve, /p\.expires_at>UTC_TIMESTAMP\(\)/);
+  assert.match(serve, /cc_media_blocked\(\$userId, \$creatorId\)/);
   assert.match(profileUpload, /5 \* 1024 \* 1024/);
   assert.match(profileMedia, /channel_avatar_path/);
   assert.equal(contract.routes['v1/creator-clicks/media/upload'].handler, 'creator_clicks_media_upload.php');
@@ -100,7 +105,7 @@ test('Channel profile and background pictures are independent, persistent media 
 
 test('Creator Clicks channel pages are publicly viewable with 90-day history while respecting blocks', () => {
   const media = read('../../../backend/api/creator_clicks_media.php');
-  const profileRoute = api.slice(api.indexOf("if ($action === 'profile')"), api.indexOf("$stmt = $pdo->prepare('SELECT p.id", api.indexOf("if ($action === 'profile')")));
+  const profileRoute = api.slice(api.indexOf("if ($action === 'profile')"));
   assert.doesNotMatch(profileRoute, /Follow this creator to view their broadcasts|creator_clicks_follows/);
   assert.match(profileRoute, /p\.expires_at>UTC_TIMESTAMP\(\)/);
   assert.match(media, /cc_media_blocked\(\$userId, \$creatorId\)/);
