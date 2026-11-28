@@ -318,7 +318,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
               {pendingProfileMedia.channel ? <Image source={{ uri: pendingProfileMedia.channel.uri }} resizeMode="cover" style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: theme.colors.panel }} />
-                : <CreatorClickProfileAvatar userId={profile.user_id} token={authToken} size={72} />}
+                : <CreatorClickProfileAvatar key={profile.channel_avatar_path || 'channel-avatar-empty'} userId={profile.user_id} token={authToken} size={72} />}
               <View style={{ flex: 1, gap: 7 }}>
                 <Text style={{ color: textColor, fontWeight: '800' }}>Profile Picture</Text>
                 <Text style={{ color: mutedColor, fontSize: 12 }}>Channel avatar</Text>
