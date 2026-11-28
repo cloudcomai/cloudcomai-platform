@@ -393,6 +393,7 @@ export default function CreatorClicksPanel({ user, close }) {
           {(post.media || []).map(item => <CreatorClickMedia key={item.filename} item={item} postId={post.id} />)}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{reactions.map(item => <button key={item} type="button" style={{ ...buttonStyle, padding: '5px 9px' }} onClick={() => react(post, item)}>{item}</button>)}<small style={{ alignSelf: 'center', color: '#64748b' }}>{post.reaction_count || 0} reactions · {post.view_count || 0} views</small></div>
         </article>) : null}
+        {profileHasMore ? <button type="button" style={buttonStyle} disabled={busy} onClick={loadMoreProfilePosts}>Load more posts</button> : null}
       </>}
       <footer style={{ marginTop: 16, color: '#64748b', fontSize: 12 }}>Creator Clicks is separate from Chats and Moments. Live Streaming is not available yet.</footer>
     </section>
