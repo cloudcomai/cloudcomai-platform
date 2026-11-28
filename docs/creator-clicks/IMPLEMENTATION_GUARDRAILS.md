@@ -62,4 +62,21 @@ Implement Creator Clicks as an isolated creator discovery and one-way broadcast 
 
 ## Current status
 
-This branch now contains the first foundation slice: isolated Creator Clicks tables, an authenticated directory/feed/profile/follow/text-broadcast API, shared API-client methods, independent Web and Mobile entry points, and initial regression tests. Image/video/voice/poll media publishing, secure media serving, cleanup workers, notifications, moderation UI, analytics, unseen rings, and full verification workflows remain incomplete. Live Streaming remains Coming Soon and is explicitly excluded from the current implementation.
+Implemented in the current PR branch:
+- Dedicated Creator Clicks profile/channel lifecycle columns and separate 24-hour feed expiry versus 90-day post retention.
+- Following feed, Discover directory, and Discover post feed with follow-state filtering and cursor pagination.
+- Text, multi-image (up to five, 10 MB each), and video (up to 160 seconds) publishing APIs and Web/Mobile compose controls.
+- Server-validated image/video uploads, authenticated media serving, HTTP byte-range video playback, and profile/channel picture upload and serving.
+- Separate owner-authorized post deletion and channel deletion. Post deletion removes only one post; channel deletion tombstones only the Creator Clicks channel and removes its Creator Clicks posts/follows.
+- Retryable media cleanup queue and CLI retention worker, including stale unreferenced upload cleanup.
+- Web/Mobile post cards, media previews/playback, creator pictures, follower counts, and explicit delete confirmations.
+- Dedicated regression tests for lifecycle, upload validation, and delete-operation separation.
+
+Still outstanding or requiring deployment-level validation:
+- Apply migration 034 in a staging database and integration-test the new SQL paths.
+- Configure and verify the daily CLI cleanup worker in the target hosting environment; `ffprobe` must be available for video uploads.
+- Voice-note and poll publishing, comments, sharing, notifications/preferences, blocking/moderation UI, analytics, unseen avatar rings, and screenshot protections.
+- Actual screenshots from running Web and Mobile applications and end-to-end tests against a deployed backend.
+- Chat/Moments regression suite must pass on the final branch head before merge.
+
+Live Streaming remains Coming Soon and is explicitly excluded from this milestone. No production migration, merge, or deployment is performed by this PR.
