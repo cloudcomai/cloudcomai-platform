@@ -34,5 +34,9 @@ test('Mobile Creator Clicks keeps channel avatar and background media independen
 test('Mobile channel deletion resets the channel screen and does not send a broadcast id', () => {
   assert.match(screen, /await platformApi\.deleteCreatorClicksChannel\(\);\s*setProfile\(null\);\s*setPosts\(\[\]\)/);
   assert.match(client, /deleteCreatorClicksChannel\(options = \{\}\)/);
-  assert.doesNotMatch(client.match(/deleteCreatorClicksChannel\(options = \{\}\) \{([^}]+\}[^\n]*)/)[1], /broadcastId|broadcast_id|post_id/);
+  const channelDeleteMethod = client.slice(client.indexOf('deleteCreatorClicksChannel'), client.indexOf('\n', client.indexOf('deleteCreatorClicksChannel')));
+  assert.match(channelDeleteMethod, /method: 'DELETE'/);
+  assert.match(channelDeleteMethod, /query: \{ \.\.\.options\.query, action: 'channel' \}/);
+  assert.match(channelDeleteMethod, /body: \{ \.\.\.\(options\.body \|\| \{\}\), action: 'channel' \}/);
+  assert.doesNotMatch(channelDeleteMethod, /broadcastId|broadcast_id|post_id/);
 });
