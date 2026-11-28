@@ -29,3 +29,10 @@ test('Mobile Creator Clicks keeps channel avatar and background media independen
   assert.match(screen, /CreatorClickProfileAvatar/);
   assert.match(client, /removeCreatorClicksProfilePicture\(userId, kind/);
 });
+
+
+test('Mobile channel deletion resets the channel screen and does not send a broadcast id', () => {
+  assert.match(screen, /await platformApi\.deleteCreatorClicksChannel\(\);\s*setProfile\(null\);\s*setPosts\(\[\]\)/);
+  assert.match(client, /deleteCreatorClicksChannel\(options = \{\}\)/);
+  assert.doesNotMatch(client.match(/deleteCreatorClicksChannel\(options = \{\}\) \{([^}]+\}[^\n]*)/)[1], /broadcastId|broadcast_id|post_id/);
+});
