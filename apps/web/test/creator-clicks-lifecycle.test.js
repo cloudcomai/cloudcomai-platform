@@ -116,3 +116,11 @@ test('Creator Clicks exposes only the seven requested reactions in Web and backe
   assert.match(panel, /Create a channel profile before publishing broadcasts/);
   assert.match(panel, /openCreator\(post\.creator_id\)/);
 });
+
+
+test('Creator Clicks channel history paginates through the complete retained post window', () => {
+  assert.match(panel, /profileHasMore/);
+  assert.match(panel, /before_id: profileCursor, limit: 20/);
+  assert.match(panel, /Load more posts/);
+  assert.match(panel, /profile && Number\(profile\.user_id\) === Number\(user\?\.id\)/);
+});
