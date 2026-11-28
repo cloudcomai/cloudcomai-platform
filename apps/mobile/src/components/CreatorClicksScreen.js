@@ -43,6 +43,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         platformApi.listCreatorClicksDiscoverFeed(),
         platformApi.getCreatorClicksProfile(Number(user?.id)),
       ]);
+      const visiblePosts = [...(feed?.data?.posts || []), ...(discover?.data?.posts || [])];
+      visiblePosts.forEach(post => { if (Number(post.creator_id) !== Number(user?.id)) platformApi.viewCreatorClick(post.id).catch(() => {}); });
       setPosts(feed?.data?.posts || []);
       setCreators(directory?.data?.creators || []);
       setDiscoverPosts(discover?.data?.posts || []);
