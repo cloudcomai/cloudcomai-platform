@@ -58,7 +58,7 @@ export class CloudComAiApi {
   viewCreatorClick(postId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'view', post_id: postId }, options); }
   reportCreatorClick(postId, reason, details = '', options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'report', post_id: postId, reason, details }, options); }
   deleteCreatorClick(postId, options = {}) { return this.client.delete(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, post_id: postId } }); }
-  deleteCreatorClicksChannel(options = {}) { return this.client.delete(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, action: 'channel' } }); }
+  deleteCreatorClicksChannel(options = {}) { return this.client.request(ApiRoute.CREATOR_CLICKS, { ...options, method: 'DELETE', query: { ...options.query, action: 'channel' }, body: { ...(options.body || {}), action: 'channel' } }); }
   uploadCreatorClicksMedia(formData, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS_MEDIA_UPLOAD, formData, options); }
   getCreatorClicksMedia(postId, filename, options = {}) { return this.client.get(ApiRoute.CREATOR_CLICKS_MEDIA, { ...options, query: { ...options.query, post_id: postId, file: filename } }); }
   publishCreatorClickMedia(input, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'publish', ...input }, options); }
