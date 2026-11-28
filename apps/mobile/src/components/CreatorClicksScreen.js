@@ -9,9 +9,9 @@ import { resolveChatTheme } from '../services/chatTheme';
 
 const reactions = ['👍','❤️','😂','🔥','👏','😍','😮','😢'];
 
-function CreatorClickVideo({ uri, token }) {
+function CreatorClickVideo({ uri, token, preview = false }) {
   const player = useVideoPlayer({ uri, headers: token ? { Authorization: 'Bearer ' + token } : {} }, instance => { instance.loop = false; });
-  return <VideoView player={player} style={{ width: '100%', height: 240, borderRadius: 10, marginVertical: 8 }} nativeControls contentFit="contain" />;
+  return <VideoView player={player} style={{ width: preview ? 160 : '100%', height: preview ? 100 : 240, borderRadius: 10, marginVertical: 8 }} nativeControls contentFit="contain" />;
 }
 
 function CreatorClickMedia({ item, postId, token }) {
@@ -262,6 +262,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           {mediaType !== 'text' ? <View style={{ marginBottom: 10 }}>
             <Pressable onPress={() => pickMedia(mediaType)} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>Choose {mediaType === 'image' ? 'images' : 'video'}</Text></Pressable>
             {assets.map((asset, index) => <View key={asset.uri || index} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 }}>
+              {mediaType === 'image' ? <Image source={{ uri: asset.uri }} resizeMode="cover" style={{ width: 88, height: 88, borderRadius: 8 }} /> : <CreatorClickVideo uri={asset.uri} token="" preview />}
               <Text numberOfLines={1} style={{ color: mutedColor, flex: 1 }}>{asset.fileName || asset.uri?.split('/').pop() || 'Selected media'}</Text>
               <Pressable onPress={() => setAssets(current => current.filter((_, i) => i !== index))}><Text style={{ color: '#dc2626' }}>Remove</Text></Pressable>
             </View>)}
