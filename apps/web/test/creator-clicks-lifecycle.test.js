@@ -67,3 +67,28 @@ test('Creator Clicks validates and serves isolated images, videos, and profile p
   assert.equal(contract.routes['v1/creator-clicks/media/upload'].handler, 'creator_clicks_media_upload.php');
   assert.equal(contract.routes['v1/creator-clicks/profile/upload'].handler, 'creator_clicks_profile_upload.php');
 });
+
+
+test('Channel profile and background pictures are independent, persistent media slots', () => {
+  const profileUpload = read('../../../backend/api/creator_clicks_profile_upload.php');
+  const profileMedia = read('../../../backend/api/creator_clicks_profile_media.php');
+  const profileApi = read('../../../backend/api/creator_clicks.php');
+  const migration = read('../../../backend/database/migrations/035_creator_clicks_background_image.sql');
+  const contract = JSON.parse(read('../../../backend/api-contract.json'));
+  assert.match(migration, /ADD COLUMN background_path VARCHAR\(255\) NULL/);
+  assert.match(profileUpload, /'creator','channel','background'/);
+  assert.match(profileUpload, /\$kind === 'background' \? 'background_path'/);
+  assert.match(profileMedia, /\['GET','DELETE'\]/);
+  assert.match(profileMedia, /\$kind === 'background' \? 'background_path'/);
+  assert.match(profileMedia, /SET ' \. \$column \. '=NULL/);
+  assert.match(profileApi, /p\.channel_avatar_path,p\.background_path/);
+  assert.match(profileApi, /background_path=NULL/);
+  assert.deepEqual(contract.routes['v1/creator-clicks/profile-media'].methods, ['GET','DELETE']);
+  assert.match(panel, /pendingProfileMedia\.channel/);
+  assert.match(panel, /pendingProfileMedia\.background/);
+  assert.match(panel, /Upload Profile Picture/);
+  assert.match(panel, /Upload Background Picture/);
+  assert.match(panel, /removeProfilePicture\('channel'\)/);
+  assert.match(panel, /removeProfilePicture\('background'\)/);
+  assert.match(client, /removeCreatorClicksProfilePicture\(userId, kind/);
+});
