@@ -286,6 +286,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           await platformApi.deleteCreatorClicksChannel();
           setProfile(null);
           setPosts([]);
+          setProfileCursor(0);
+          setProfileHasMore(false);
           await load();
           setTab('profile');
         } catch (e) { setError(e.message || 'Unable to delete your Creator Clicks channel.'); }
