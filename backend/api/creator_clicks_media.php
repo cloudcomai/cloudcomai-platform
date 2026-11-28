@@ -16,11 +16,7 @@ $stmt->execute([$postId]);
 $post = $stmt->fetch();
 if (!$post) fail('Creator Clicks post not found or expired', 404);
 $creatorId = (int)$post['creator_id'];
-if ($creatorId !== $userId) {
-    $follow = db()->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=? LIMIT 1');
-    $follow->execute([$userId, $creatorId]);
-    if (cc_media_blocked($userId, $creatorId)) fail('Creator Clicks media is unavailable', 404);
-}
+if ($creatorId !== $userId && cc_media_blocked($userId, $creatorId)) fail('Creator Clicks media is unavailable', 404);
 $manifest = json_decode((string)$post['media_manifest'], true);
 $files = is_array($manifest) ? ($manifest['files'] ?? []) : [];
 $allowed = false;
