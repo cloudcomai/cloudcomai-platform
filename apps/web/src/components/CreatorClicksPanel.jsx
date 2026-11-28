@@ -90,7 +90,9 @@ export default function CreatorClicksPanel({ user, close }) {
     let channelObjectUrl = '';
     let backgroundObjectUrl = '';
     const loadPictures = async () => {
-      if (!profile?.user_id) { setChannelAvatarUrl(''); setBackgroundImageUrl(''); return; }
+      setChannelAvatarUrl('');
+      setBackgroundImageUrl('');
+      if (!profile?.user_id) return;
       try {
         const blob = await fetchApiBlob('v1/creator-clicks/profile-media', { user_id: profile.user_id, kind: 'channel' });
         if (active && blob) { channelObjectUrl = URL.createObjectURL(blob); setChannelAvatarUrl(channelObjectUrl); }
@@ -139,10 +141,14 @@ export default function CreatorClicksPanel({ user, close }) {
       const form = new FormData();
       form.append('kind', kind);
       form.append('file', pending.file);
-      await platformApi.uploadCreatorClicksProfilePicture(form);
+      const uploaded = await platformApi.uploadCreatorClicksProfilePicture(form);
       cancelProfilePicture(kind);
-      const result = await platformApi.getCreatorClicksProfile(Number(user?.id));
-      setProfile(result?.data?.profile || null);
+      const field = kind === 'channel' ? 'channel_avatar_path' : 'background_path';
+      if (uploaded?.data?.filename) setProfile(current => current ? { ...current, [field]: uploaded.data.filename } : current);
+      try {
+        const result = await platformApi.getCreatorClicksProfile(Number(user?.id));
+        setProfile(result?.data?.profile || null);
+      } catch { /* Upload already succeeded; retain the saved filename and refresh on next navigation. */ }
     } catch (e) {
       cancelProfilePicture(kind);
       setProfileMediaErrors(current => ({ ...current, [kind]: e.message || 'Unable to save this image. Your previous image is unchanged.' }));
@@ -156,8 +162,12 @@ export default function CreatorClicksPanel({ user, close }) {
     setProfileMediaErrors(current => ({ ...current, [kind]: '' }));
     try {
       await platformApi.removeCreatorClicksProfilePicture(Number(user.id), kind);
-      const result = await platformApi.getCreatorClicksProfile(Number(user.id));
-      setProfile(result?.data?.profile || null);
+      const field = kind === 'channel' ? 'channel_avatar_path' : 'background_path';
+      setProfile(current => current ? { ...current, [field]: null } : current);
+      try {
+        const result = await platformApi.getCreatorClicksProfile(Number(user.id));
+        setProfile(result?.data?.profile || null);
+      } catch { /* Removal succeeded; local state already reflects the empty slot. */ }
     } catch (e) {
       setProfileMediaErrors(current => ({ ...current, [kind]: e.message || 'Unable to remove this image.' }));
     } finally { setBusy(false); }
