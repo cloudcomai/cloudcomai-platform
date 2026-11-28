@@ -33,7 +33,7 @@ test('Post deletion is a separate owner-scoped transaction and never deletes the
 
 test('Channel deletion is an independent owner-scoped operation and leaves the account intact', () => {
   assert.match(api, /\$operation === 'channel'/);
-  assert.match(api, /SELECT user_id,channel_deleted_at,avatar_path,channel_avatar_path FROM creator_clicks_profiles WHERE user_id=\? FOR UPDATE/);
+  assert.match(api, /SELECT user_id,channel_deleted_at,avatar_path,channel_avatar_path,background_path FROM creator_clicks_profiles WHERE user_id=\? FOR UPDATE/);
   assert.match(api, /DELETE FROM creator_clicks_follows WHERE creator_id=\? OR follower_id=\?/);
   assert.match(api, /'account_preserved' => true/);
   assert.match(api, /channel_deleted_at=UTC_TIMESTAMP\(\)/);
