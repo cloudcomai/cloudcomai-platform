@@ -96,3 +96,23 @@ test('Channel profile and background pictures are independent, persistent media 
   assert.match(panel, /removeProfilePicture\('background'\)/);
   assert.match(client, /removeCreatorClicksProfilePicture\(userId, kind/);
 });
+
+
+test('Creator Clicks channel pages are publicly viewable with 90-day history while respecting blocks', () => {
+  const media = read('../../../backend/api/creator_clicks_media.php');
+  const profileRoute = api.slice(api.indexOf("if ($action === 'profile')"), api.indexOf("$stmt = $pdo->prepare('SELECT p.id", api.indexOf("if ($action === 'profile')")));
+  assert.doesNotMatch(profileRoute, /Follow this creator to view their broadcasts|creator_clicks_follows/);
+  assert.match(profileRoute, /p\.expires_at>UTC_TIMESTAMP\(\)/);
+  assert.match(media, /cc_media_blocked\(\$userId, \$creatorId\)/);
+  assert.doesNotMatch(media, /Follow this creator to view this media/);
+});
+
+test('Creator Clicks exposes only the seven requested reactions in Web and backend', () => {
+  assert.match(panel, /const reactions = \['👍','❤️','😂','🔥','👏','😮','😢'\]/);
+  assert.match(api, /\$allowed = \['👍','❤️','😂','🔥','👏','😮','😢'\]/);
+  assert.doesNotMatch(panel, /😍/);
+  assert.doesNotMatch(api, /'😍'/);
+  assert.match(panel, /Start your creator channel/);
+  assert.match(panel, /Create a channel profile before publishing broadcasts/);
+  assert.match(panel, /openCreator\(post\.creator_id\)/);
+});
