@@ -37,7 +37,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const load = useCallback(async () => {
     setError('');
     try {
-      const [feed, directory, own] = await Promise.all([
+      const [feed, directory, discover, own] = await Promise.all([
         platformApi.listCreatorClicksFeed(),
         platformApi.listCreatorDirectory(),
         platformApi.listCreatorClicksDiscoverFeed(),
