@@ -294,7 +294,11 @@ if ($method === 'POST' && $action === 'report') {
 }
 
 if ($method === 'DELETE') {
-    $operation = strtolower(trim((string)($_GET['action'] ?? 'post')));
+    // Channel deletion is a standalone operation; it never requires a broadcast/post id.
+    // Accept the explicit action from query and JSON body so API gateways/clients
+    // that normalize DELETE query strings cannot accidentally fall through to post deletion.
+    $deleteData = input();
+    $operation = strtolower(trim((string)($_GET['action'] ?? $deleteData['action'] ?? 'post')));
     if ($operation === 'channel') {
         $pdo->beginTransaction();
         try {
