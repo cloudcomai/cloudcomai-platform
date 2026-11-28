@@ -82,7 +82,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       setPendingProfileMedia(current => ({ ...current, [kind]: asset }));
       setProfileMediaErrors(current => ({ ...current, [kind]: '' }));
       setError('');
-    } catch (e) { setError(e.message || 'Unable to select the creator picture.'); }
+    } catch (e) { setProfileMediaErrors(current => ({ ...current, [kind]: e.message || 'Unable to select this image.' })); }
   };
 
   const cancelProfilePicture = kind => {
