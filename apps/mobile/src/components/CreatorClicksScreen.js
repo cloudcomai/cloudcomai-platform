@@ -29,6 +29,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [profile, setProfile] = useState(null);
   const [body, setBody] = useState('');
   const [channelName, setChannelName] = useState('');
+  const [channelBio, setChannelBio] = useState('');
   const [mediaType, setMediaType] = useState('text');
   const [assets, setAssets] = useState([]);
   const [authToken, setAuthToken] = useState('');
@@ -108,7 +109,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const createProfile = async () => {
     setBusy(true); setError('');
     try {
-      const result = await platformApi.saveCreatorClicksProfile({ display_name: user?.name || 'Creator', channel_name: channelName.trim() || user?.name || 'Creator', bio: '', category: 'Creator' });
+      const result = await platformApi.saveCreatorClicksProfile({ display_name: user?.name || 'Creator', channel_name: channelName.trim() || user?.name || 'Creator', bio: channelBio.trim(), category: 'Creator' });
       setProfile(result?.data?.profile || null);
       await load();
     } catch (e) { setError(e.message || 'Unable to create your creator profile.'); }
@@ -254,7 +255,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
               <Pressable onPress={() => uploadProfilePicture('creator')} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>Update creator picture</Text></Pressable>
               <Pressable onPress={() => uploadProfilePicture('channel')} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>Update channel picture</Text></Pressable>
             </View> : null}
-          </View><Text style={[styles.cardTitle, { color: textColor }]}>{profile.channel_name || profile.display_name}</Text><Text style={{ color: textColor, marginVertical: 8 }}>{profile.bio || 'Welcome to my Creator Clicks channel.'}</Text><Text style={{ color: mutedColor }}>{profile.follower_count} followers · {profile.post_count} broadcasts {profile.badge ? '· ' + profile.badge + ' milestone' : ''}</Text>{Number(profile.user_id) === Number(user?.id) ? <Pressable disabled={busy} onPress={deleteChannel} style={[styles.smallButton, { borderColor: '#dc2626', marginTop: 12 }]}><Text style={{ color: '#dc2626', fontWeight: '700' }}>Delete Channel</Text></Pressable> : null}</> : <><Text style={{ color: textColor }}>You have not created your Creator Clicks channel yet.</Text><TextInput value={channelName} onChangeText={setChannelName} maxLength={100} placeholder="Choose your channel name" placeholderTextColor={mutedColor} style={[styles.input, { color: textColor, borderColor: theme.colors.border }]} /><Pressable disabled={busy} onPress={createProfile} style={[styles.primary, { backgroundColor: theme.colors.accent, marginTop: 12 }]}><Text style={styles.primaryText}>Create my channel</Text></Pressable></>}
+          </View><Text style={[styles.cardTitle, { color: textColor }]}>{profile.channel_name || profile.display_name}</Text><Text style={{ color: textColor, marginVertical: 8 }}>{profile.bio || 'Welcome to my Creator Clicks channel.'}</Text><Text style={{ color: mutedColor }}>{profile.follower_count} followers · {profile.post_count} broadcasts {profile.badge ? '· ' + profile.badge + ' milestone' : ''}</Text>{Number(profile.user_id) === Number(user?.id) ? <Pressable disabled={busy} onPress={deleteChannel} style={[styles.smallButton, { borderColor: '#dc2626', marginTop: 12 }]}><Text style={{ color: '#dc2626', fontWeight: '700' }}>Delete Channel</Text></Pressable> : null}</> : <><Text style={{ color: textColor }}>You have not created your Creator Clicks channel yet.</Text><TextInput value={channelName} onChangeText={setChannelName} maxLength={100} placeholder="Choose your channel name" placeholderTextColor={mutedColor} style={[styles.input, { color: textColor, borderColor: theme.colors.border }]} /><TextInput value={channelBio} onChangeText={setChannelBio} maxLength={300} multiline placeholder="Describe your channel (up to 300 characters)" placeholderTextColor={mutedColor} style={[styles.input, { color: textColor, borderColor: theme.colors.border }]} /><Pressable disabled={busy} onPress={createProfile} style={[styles.primary, { backgroundColor: theme.colors.accent, marginTop: 12 }]}><Text style={styles.primaryText}>Create my channel</Text></Pressable></>}
         </View>
         {profile ? <View style={card}>
           <Text style={[styles.cardTitle, { color: textColor }]}>Publish a broadcast</Text>
