@@ -60,6 +60,8 @@ test('Creator Clicks validates and serves isolated images, videos, and profile p
   assert.match(upload, /160/);
   assert.match(upload, /ffprobe/);
   assert.match(serve, /HTTP_RANGE/);
+  assert.match(serve, /p\\.feed_expires_at/);
+  assert.match(serve, /!\\$isFollowing && !\\$feedStillVisible/);
   assert.match(profileUpload, /5 \* 1024 \* 1024/);
   assert.match(profileMedia, /channel_avatar_path/);
   assert.equal(contract.routes['v1/creator-clicks/media/upload'].handler, 'creator_clicks_media_upload.php');
