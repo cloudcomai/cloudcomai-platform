@@ -48,6 +48,7 @@ export default function CreatorClicksPanel({ user, close }) {
   const [profile, setProfile] = useState(null);
   const [body, setBody] = useState('');
   const [channelName, setChannelName] = useState('');
+  const [channelBio, setChannelBio] = useState('');
   const [mediaType, setMediaType] = useState('text');
   const [selectedMedia, setSelectedMedia] = useState([]);
   const [mediaPreviews, setMediaPreviews] = useState([]);
@@ -139,7 +140,7 @@ export default function CreatorClicksPanel({ user, close }) {
   const createProfile = async () => {
     setBusy(true); setError('');
     try {
-      const result = await platformApi.saveCreatorClicksProfile({ display_name: user?.name || 'Creator', channel_name: channelName.trim() || user?.name || 'Creator', bio: '', category: 'Creator' });
+      const result = await platformApi.saveCreatorClicksProfile({ display_name: user?.name || 'Creator', channel_name: channelName.trim() || user?.name || 'Creator', bio: channelBio.trim(), category: 'Creator' });
       setProfile(result?.data?.profile || null);
       await load();
     } catch (e) { setError(e.message || 'Unable to create your creator profile.'); }
@@ -272,7 +273,7 @@ export default function CreatorClicksPanel({ user, close }) {
           {creatorAvatarUrl ? <img src={creatorAvatarUrl} alt="Creator profile" style={{ width: 64, height: 64, borderRadius: '50%', objectFit: 'cover' }} /> : <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#eaf0ff', display: 'grid', placeItems: 'center' }}>Creator</div>}
           {channelAvatarUrl ? <img src={channelAvatarUrl} alt="Channel profile" style={{ width: 64, height: 64, borderRadius: 12, objectFit: 'cover' }} /> : null}
           {Number(profile.user_id) === Number(user?.id) ? <div><label style={{ display: 'block', fontSize: 12 }}>Creator picture <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => uploadProfilePicture(event, 'creator')} /></label><label style={{ display: 'block', fontSize: 12, marginTop: 6 }}>Channel picture <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => uploadProfilePicture(event, 'channel')} /></label></div> : null}
-        </div><h3 style={{ marginTop: 12 }}>{profile.channel_name || profile.display_name}</h3><p>{profile.bio || 'Welcome to my Creator Clicks channel.'}</p><p style={{ color: '#64748b' }}>{profile.follower_count} followers · {profile.post_count} broadcasts {profile.badge ? '· ' + profile.badge + ' creator milestone' : ''}</p>{Number(profile.user_id) === Number(user?.id) ? <><button type="button" style={buttonStyle} onClick={() => openCreator(Number(user?.id))}>Refresh channel</button><button type="button" style={{ ...buttonStyle, marginLeft: 8, borderColor: '#b91c1c', color: '#b91c1c' }} disabled={busy} onClick={deleteChannel}>Delete Channel</button></> : null}</> : <><p>You have not created your Creator Clicks channel yet.</p><input value={channelName} onChange={event => setChannelName(event.target.value)} maxLength={100} placeholder="Choose your channel name" style={{ display: 'block', width: '100%', margin: '10px 0', padding: 12, border: '1px solid #cbd5e1', borderRadius: 10, boxSizing: 'border-box' }} /><button type="button" style={{ ...buttonStyle, background: '#3157d5', color: '#fff' }} disabled={busy} onClick={createProfile}>Create my channel</button></>}
+        </div><h3 style={{ marginTop: 12 }}>{profile.channel_name || profile.display_name}</h3><p>{profile.bio || 'Welcome to my Creator Clicks channel.'}</p><p style={{ color: '#64748b' }}>{profile.follower_count} followers · {profile.post_count} broadcasts {profile.badge ? '· ' + profile.badge + ' creator milestone' : ''}</p>{Number(profile.user_id) === Number(user?.id) ? <><button type="button" style={buttonStyle} onClick={() => openCreator(Number(user?.id))}>Refresh channel</button><button type="button" style={{ ...buttonStyle, marginLeft: 8, borderColor: '#b91c1c', color: '#b91c1c' }} disabled={busy} onClick={deleteChannel}>Delete Channel</button></> : null}</> : <><p>You have not created your Creator Clicks channel yet.</p><input value={channelName} onChange={event => setChannelName(event.target.value)} maxLength={100} placeholder="Choose your channel name" style={{ display: 'block', width: '100%', margin: '10px 0', padding: 12, border: '1px solid #cbd5e1', borderRadius: 10, boxSizing: 'border-box' }} /><textarea value={channelBio} onChange={event => setChannelBio(event.target.value)} maxLength={300} placeholder="Describe your channel (up to 300 characters)" rows={3} style={{ display: 'block', width: '100%', margin: '10px 0', padding: 12, border: '1px solid #cbd5e1', borderRadius: 10, boxSizing: 'border-box' }} /><button type="button" style={{ ...buttonStyle, background: '#3157d5', color: '#fff' }} disabled={busy} onClick={createProfile}>Create my channel</button></>}
         </div>
         {profile ? <form onSubmit={publish} style={cardStyle}>
           <strong>Publish a broadcast</strong>
