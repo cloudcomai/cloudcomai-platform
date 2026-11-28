@@ -31,6 +31,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const theme = resolveChatTheme(themeSettings);
   const [tab, setTab] = useState('feed');
   const [posts, setPosts] = useState([]);
+  const [profileCursor, setProfileCursor] = useState(0);
+  const [profileHasMore, setProfileHasMore] = useState(false);
   const [creators, setCreators] = useState([]);
   const [discoverPosts, setDiscoverPosts] = useState([]);
   const [profile, setProfile] = useState(null);
@@ -233,9 +235,25 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     try {
       const result = await platformApi.getCreatorClicksProfile(creatorId);
       setProfile(result?.data?.profile || null);
-      setPosts(result?.data?.posts || []);
+      const channelPosts = result?.data?.posts || [];
+      setPosts(channelPosts);
+      setProfileCursor(channelPosts.length ? Number(channelPosts[channelPosts.length - 1].id) : 0);
+      setProfileHasMore(channelPosts.length >= 20);
       setTab('profile');
     } catch (e) { setError(e.message || 'Unable to open creator profile.'); }
+    finally { setBusy(false); }
+  };
+
+  const loadMoreProfilePosts = async () => {
+    if (!profileHasMore || busy || !profile?.user_id) return;
+    setBusy(true); setError('');
+    try {
+      const result = await platformApi.getCreatorClicksProfile(Number(profile.user_id), { query: { before_id: profileCursor, limit: 20 } });
+      const nextPosts = result?.data?.posts || [];
+      setPosts(current => [...current, ...nextPosts]);
+      setProfileCursor(nextPosts.length ? Number(nextPosts[nextPosts.length - 1].id) : profileCursor);
+      setProfileHasMore(nextPosts.length >= 20);
+    } catch (e) { setError(e.message || 'Unable to load more channel posts.'); }
     finally { setBusy(false); }
   };
 
@@ -338,7 +356,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             </View>
             <Text style={[styles.cardTitle, { color: textColor }]}>{profile.channel_name || profile.display_name}</Text><Text style={{ color: textColor, marginVertical: 8 }}>{profile.bio || 'Welcome to my Creator Clicks channel.'}</Text><View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: theme.colors.panel, marginVertical: 8 }}><Text style={{ color: textColor, fontSize: 22, fontWeight: '800' }}>{profile.follower_count}</Text><Text style={{ color: mutedColor, fontWeight: '700' }}>followers</Text><Text style={{ color: mutedColor }}>· {profile.post_count} broadcasts</Text></View>{profile.badge ? <Text style={{ color: mutedColor, marginBottom: 8 }}>{profile.badge} creator milestone</Text> : null}{Number(profile.user_id) === Number(user?.id) ? <Pressable disabled={busy} onPress={deleteChannel} style={[styles.smallButton, { borderColor: '#dc2626', marginTop: 12 }]}><Text style={{ color: '#dc2626', fontWeight: '700' }}>Delete Channel</Text></Pressable> : null}</> : <><View style={[styles.card, { borderColor: theme.colors.border, marginBottom: 12, backgroundColor: theme.colors.panel }]}><Text style={[styles.cardTitle, { color: textColor }]}>Start your creator channel</Text><Text style={{ color: mutedColor, marginVertical: 8 }}>Create a channel profile before publishing broadcasts.</Text><Pressable onPress={() => channelNameInputRef.current?.focus()} style={[styles.primary, { backgroundColor: theme.colors.accent }]}><Text style={styles.primaryText}>Create my channel</Text></Pressable></View><Text style={{ color: textColor }}>You have not created your Creator Clicks channel yet.</Text><TextInput ref={channelNameInputRef} value={channelName} onChangeText={setChannelName} maxLength={100} placeholder="Choose your channel name" placeholderTextColor={mutedColor} style={[styles.input, { color: textColor, borderColor: theme.colors.border }]} /><TextInput value={channelBio} onChangeText={setChannelBio} maxLength={300} multiline placeholder="Describe your channel (up to 300 characters)" placeholderTextColor={mutedColor} style={[styles.input, { color: textColor, borderColor: theme.colors.border }]} /><Pressable disabled={busy} onPress={createProfile} style={[styles.primary, { backgroundColor: theme.colors.accent, marginTop: 12 }]}><Text style={styles.primaryText}>Create my channel</Text></Pressable></>}
         </View>
-        {profile ? <View style={card}>
+        {profile && Number(profile.user_id) === Number(user?.id) ? <View style={card}>
           <Text style={[styles.cardTitle, { color: textColor }]}>Publish a broadcast</Text>
           <View style={styles.reactions}>
             {['text','image','video'].map(type => <Pressable key={type} onPress={() => { setMediaType(type); setAssets([]); if (type !== 'text') pickMedia(type); }} style={[styles.reaction, { borderColor: mediaType === type ? theme.colors.accent : theme.colors.border }]}><Text style={{ color: textColor }}>{type === 'text' ? 'Text' : type === 'image' ? 'Images' : 'Video'}</Text></Pressable>)}
@@ -365,6 +383,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           {(post.media || []).map(item => <CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken} />)}
           <View style={[styles.reactions, { marginTop: 8 }]}>{reactions.map(item => <Pressable key={item} onPress={() => react(post, item)} style={[styles.reaction, { borderColor: theme.colors.border }]}><Text>{item}</Text></Pressable>)}</View><Text style={{ color: mutedColor }}>{post.reaction_count || 0} reactions · {post.view_count || 0} views</Text>
         </View>)}
+        {profileHasMore ? <Pressable disabled={busy} onPress={loadMoreProfilePosts} style={[styles.smallButton, { borderColor: theme.colors.border, alignItems: 'center' }]}><Text style={{ color: textColor, fontWeight: '700' }}>Load more posts</Text></Pressable> : null}
       </ScrollView> : null}
       <Text style={[styles.footer, { color: mutedColor }]}>Creator Clicks is separate from Chats and Moments. Live Streaming is not available yet.</Text>
     </SafeAreaView>
