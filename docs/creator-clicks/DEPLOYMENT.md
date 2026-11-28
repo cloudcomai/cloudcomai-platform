@@ -10,15 +10,16 @@ Apply database migrations in order, including:
 
 - `033_creator_clicks.sql`
 - `034_creator_clicks_lifecycle.sql`
+- `035_creator_clicks_background_image.sql`
 
-Migration 034 adds separate channel tombstone/profile-image fields, a 24-hour feed deadline, and a retryable media-cleanup queue. It preserves each post's 90-day `expires_at` deadline.
+Migration 034 adds separate channel tombstone/profile-image fields, a 24-hour feed deadline, and a retryable media-cleanup queue. Migration 035 adds the independent channel `background_path` field; the channel avatar remains stored in `channel_avatar_path`. Both image slots use the isolated Creator Clicks profile-media endpoints and cleanup queue. The migrations preserve each post's 90-day `expires_at` deadline.
 
 Do not run the API code before applying the migration. The repository's deployment migration process should be used; no production database was modified by this PR.
 
 ## Media requirements
 
 - Creator media storage: `backend/uploads/creator-clicks/{creator_id}/`
-- Profile pictures: JPG, PNG, WebP; maximum 5 MB.
+- Channel profile pictures and background/cover pictures: JPG, PNG, WebP; maximum 5 MB each. Upload, save, cancel, and remove actions are independent per slot.
 - Post images: JPG, PNG, WebP; maximum 10 MB each; maximum five per post.
 - Video: MP4, MOV, WebM; maximum 160 seconds. Server-side duration validation requires `ffprobe` to be installed and callable by PHP.
 - Media is served through authenticated Creator Clicks endpoints. Video responses support HTTP byte ranges.
@@ -50,7 +51,7 @@ Run the worker under the same deployment account and PHP configuration used by t
 ## Rollout checklist
 
 1. Back up the database and Creator Clicks upload directory.
-2. Apply migrations 033 and 034.
+2. Apply migrations 033, 034, and 035.
 3. Deploy backend API handlers and client changes.
 4. Verify `ffprobe` and storage permissions.
 5. Configure the daily cleanup worker.
