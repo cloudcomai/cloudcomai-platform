@@ -280,7 +280,7 @@ export default function CreatorClicksPanel({ user, close }) {
           {mediaType !== 'text' ? <>
             <input type="file" accept={mediaType === 'image' ? 'image/jpeg,image/png,image/webp' : 'video/mp4,video/quicktime,video/webm'} multiple={mediaType === 'image'} onChange={chooseMedia} />
             {mediaPreviews.map((url, index) => <div key={url} style={{ display: 'inline-flex', flexDirection: 'column', gap: 4, margin: '8px 8px 8px 0' }}>
-              {mediaType === 'image' ? <img src={url} alt={'Selected image ' + (index + 1)} style={{ width: 104, height: 88, objectFit: 'cover', borderRadius: 8 }} /> : <span style={{ padding: 12, background: '#eef2ff', borderRadius: 8 }}>{selectedMedia[index]?.name}</span>}
+              {mediaType === 'image' ? <img src={url} alt={'Selected image ' + (index + 1)} style={{ width: 104, height: 88, objectFit: 'cover', borderRadius: 8 }} /> : <video src={url} controls playsInline style={{ width: 220, maxHeight: 140, borderRadius: 8 }} />}
               <button type="button" style={{ ...buttonStyle, padding: '4px 8px' }} onClick={() => setSelectedMedia(current => current.filter((_, i) => i !== index))}>Remove</button>
             </div>)}
             <small style={{ display: 'block', color: '#64748b' }}>{mediaType === 'image' ? 'Up to 5 images · 10 MB each' : 'One video · maximum 160 seconds'}</small>
