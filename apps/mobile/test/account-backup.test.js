@@ -13,7 +13,9 @@ test('mobile account backup exposes cloud backup and restore API methods', () =>
   assert.match(api, /createAccountBackup/);
   assert.match(api, /restoreAccountBackup/);
   assert.match(contract, /v1\/users\/backup/);
-  assert.match(contract, /"GET", "POST", "PUT"/);
+  const backupRoute = JSON.parse(contract).routes['v1/users/backup'];
+  assert.deepEqual(backupRoute.methods, ['GET', 'POST', 'PUT']);
+  assert.equal(backupRoute.handler, 'backup.php');
 });
 
 test('account backup UI separates cloud backup from JSON export', () => {
