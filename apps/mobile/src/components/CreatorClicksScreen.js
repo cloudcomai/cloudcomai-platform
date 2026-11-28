@@ -100,7 +100,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     setBusy(true);
     setProfileMediaErrors(current => ({ ...current, [kind]: '' }));
     try {
-      await uploadMobileFile(ApiRoute.CREATOR_CLICKS_PROFILE_UPLOAD, { ...asset, size: asset.fileSize || asset.size }, {
+      const uploaded = await uploadMobileFile(ApiRoute.CREATOR_CLICKS_PROFILE_UPLOAD, { ...asset, size: asset.fileSize || asset.size }, {
         fieldName: 'file',
         fallbackName: kind === 'background' ? 'creator-channel-background.jpg' : 'creator-channel-profile.jpg',
         fallbackMime: 'image/jpeg',
@@ -109,8 +109,12 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         parameters: { kind },
       });
       cancelProfilePicture(kind);
-      const result = await platformApi.getCreatorClicksProfile(Number(user?.id));
-      setProfile(result?.data?.profile || null);
+      const field = kind === 'channel' ? 'channel_avatar_path' : 'background_path';
+      if (uploaded?.data?.filename) setProfile(current => current ? { ...current, [field]: uploaded.data.filename } : current);
+      try {
+        const result = await platformApi.getCreatorClicksProfile(Number(user?.id));
+        setProfile(result?.data?.profile || null);
+      } catch { /* Upload succeeded; keep the saved field until the next refresh. */ }
       setBackgroundImageFailed(false);
     } catch (e) {
       cancelProfilePicture(kind);
@@ -127,8 +131,12 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         setProfileMediaErrors(current => ({ ...current, [kind]: '' }));
         try {
           await platformApi.removeCreatorClicksProfilePicture(Number(user.id), kind);
-          const result = await platformApi.getCreatorClicksProfile(Number(user.id));
-          setProfile(result?.data?.profile || null);
+          const field = kind === 'channel' ? 'channel_avatar_path' : 'background_path';
+          setProfile(current => current ? { ...current, [field]: null } : current);
+          try {
+            const result = await platformApi.getCreatorClicksProfile(Number(user.id));
+            setProfile(result?.data?.profile || null);
+          } catch { /* Removal succeeded; local state already shows the empty slot. */ }
           if (kind === 'background') setBackgroundImageFailed(false);
         } catch (e) {
           setProfileMediaErrors(current => ({ ...current, [kind]: e.message || 'Unable to remove this image.' }));
