@@ -40,6 +40,10 @@ test('Channel deletion is an independent owner-scoped operation and leaves the a
   assert.match(api, /channel_deleted_at IS NULL/);
   assert.match(panel, /Delete Channel/);
   assert.match(client, /deleteCreatorClicksChannel/);
+  assert.match(api, /\$deleteData = input\(\)/);
+  assert.match(api, /\$_GET\['action'\] \?\? \$deleteData\['action'\]/);
+  assert.doesNotMatch(api.slice(api.indexOf("if ($operation === 'channel')"), api.indexOf("$postId = (int)($_GET['post_id']")), /post_id|broadcast_id/);
+  assert.match(panel, /setProfile\(null\);\s*setPosts\(\[\]\)/);
 });
 
 test('Creator Clicks cleanup is retryable, CLI-only, and scoped to its own media directory', () => {
