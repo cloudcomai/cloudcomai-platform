@@ -129,11 +129,6 @@ if ($method === 'GET') {
     if ($action === 'profile') {
         $ownerId = (int)($_GET['user_id'] ?? $userId);
         $profile = cc_profile($pdo, $ownerId, $userId);
-        if ($ownerId !== $userId) {
-            $canView = $pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=? LIMIT 1');
-            $canView->execute([$userId, $ownerId]);
-            if (!$canView->fetchColumn()) fail('Follow this creator to view their broadcasts', 403);
-        }
         $stmt = $pdo->prepare('SELECT p.id,p.creator_id,p.content_type,p.body,p.media_manifest,p.created_at,p.expires_at,
             (SELECT COUNT(*) FROM creator_clicks_reactions r WHERE r.post_id=p.id) AS reaction_count,
             (SELECT COUNT(*) FROM creator_clicks_post_views v WHERE v.post_id=p.id) AS view_count,
@@ -249,17 +244,12 @@ if ($method === 'POST' && $action === 'publish') {
 if ($method === 'POST' && $action === 'react') {
     $postId = (int)($data['post_id'] ?? 0);
     $reaction = trim((string)($data['reaction'] ?? ''));
-    $allowed = ['👍','❤️','😂','🔥','👏','😍','😮','😢'];
+    $allowed = ['👍','❤️','😂','🔥','👏','😮','😢'];
     if ($postId <= 0 || !in_array($reaction, $allowed, true)) fail('Choose a valid reaction', 422);
     $post = $pdo->prepare('SELECT creator_id FROM creator_clicks_posts WHERE id=? AND deleted_at IS NULL AND expires_at>UTC_TIMESTAMP() LIMIT 1');
     $post->execute([$postId]);
     $creatorId = (int)$post->fetchColumn();
     if (!$creatorId || cc_blocked($pdo, $userId, $creatorId)) fail('Broadcast is unavailable', 404);
-    if ($userId !== $creatorId) {
-        $allowed = $pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=? LIMIT 1');
-        $allowed->execute([$userId, $creatorId]);
-        if (!$allowed->fetchColumn()) fail('Follow this creator before reacting', 403);
-    }
     $stmt = $pdo->prepare('INSERT INTO creator_clicks_reactions(post_id,user_id,reaction) VALUES(?,?,?)
         ON DUPLICATE KEY UPDATE reaction=VALUES(reaction),updated_at=UTC_TIMESTAMP()');
     $stmt->execute([$postId, $userId, $reaction]);
@@ -273,11 +263,7 @@ if ($method === 'POST' && $action === 'view') {
     $post = $stmt->fetch();
     $creatorId = (int)($post['creator_id'] ?? 0);
     if (!$creatorId || cc_blocked($pdo, $userId, $creatorId)) fail('Broadcast is unavailable', 404);
-    if ($creatorId !== $userId) {
-        $allowed = $pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=? LIMIT 1');
-        $allowed->execute([$userId, $creatorId]);
-        if (!$allowed->fetchColumn() && strtotime((string)$post['feed_expires_at']) <= time()) fail('Follow this creator to view channel history', 403);
-    }
+    if ($creatorId !== $userId && cc_blocked($pdo, $userId, $creatorId)) fail('Broadcast is unavailable', 404);
     $pdo->prepare('INSERT IGNORE INTO creator_clicks_post_views(post_id,viewer_id,viewed_at) VALUES(?,?,UTC_TIMESTAMP())')->execute([$postId, $userId]);
     out(['post_id' => $postId, 'viewed' => true]);
 }
