@@ -105,7 +105,9 @@ test('Channel profile and background pictures are independent, persistent media 
 
 test('Creator Clicks channel pages are publicly viewable with 90-day history while respecting blocks', () => {
   const media = read('../../../backend/api/creator_clicks_media.php');
-  const profileRoute = api.slice(api.indexOf("if ($action === 'profile')"));
+  const profileStart = api.indexOf("if ($action === 'profile')");
+  const profileEnd = api.indexOf("\n    }\n    $stmt = $pdo->prepare('SELECT p.id", profileStart);
+  const profileRoute = api.slice(profileStart, profileEnd);
   assert.doesNotMatch(profileRoute, /Follow this creator to view their broadcasts|creator_clicks_follows/);
   assert.match(profileRoute, /p\.expires_at>UTC_TIMESTAMP\(\)/);
   assert.match(media, /cc_media_blocked\(\$userId, \$creatorId\)/);
