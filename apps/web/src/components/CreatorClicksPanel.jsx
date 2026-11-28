@@ -43,6 +43,8 @@ function CreatorClickMedia({ item, postId }) {
 export default function CreatorClicksPanel({ user, close }) {
   const [tab, setTab] = useState('feed');
   const [posts, setPosts] = useState([]);
+  const [profileCursor, setProfileCursor] = useState(0);
+  const [profileHasMore, setProfileHasMore] = useState(false);
   const [creators, setCreators] = useState([]);
   const [discoverPosts, setDiscoverPosts] = useState([]);
   const [profile, setProfile] = useState(null);
@@ -255,9 +257,25 @@ export default function CreatorClicksPanel({ user, close }) {
     try {
       const result = await platformApi.getCreatorClicksProfile(creatorId);
       setProfile(result?.data?.profile || null);
-      setPosts(result?.data?.posts || []);
+      const channelPosts = result?.data?.posts || [];
+      setPosts(channelPosts);
+      setProfileCursor(channelPosts.length ? Number(channelPosts[channelPosts.length - 1].id) : 0);
+      setProfileHasMore(channelPosts.length >= 20);
       setTab('profile');
     } catch (e) { setError(e.message || 'Unable to open creator profile.'); }
+    finally { setBusy(false); }
+  };
+
+  const loadMoreProfilePosts = async () => {
+    if (!profileHasMore || busy || !profile?.user_id) return;
+    setBusy(true); setError('');
+    try {
+      const result = await platformApi.getCreatorClicksProfile(Number(profile.user_id), { query: { before_id: profileCursor, limit: 20 } });
+      const nextPosts = result?.data?.posts || [];
+      setPosts(current => [...current, ...nextPosts]);
+      setProfileCursor(nextPosts.length ? Number(nextPosts[nextPosts.length - 1].id) : profileCursor);
+      setProfileHasMore(nextPosts.length >= 20);
+    } catch (e) { setError(e.message || 'Unable to load more channel posts.'); }
     finally { setBusy(false); }
   };
 
@@ -350,7 +368,7 @@ export default function CreatorClicksPanel({ user, close }) {
           </div>
         </div><h3 style={{ marginTop: 12 }}>{profile.channel_name || profile.display_name}</h3><p>{profile.bio || 'Welcome to my Creator Clicks channel.'}</p><div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, margin: '8px 0 12px', padding: '10px 14px', borderRadius: 12, background: '#eaf0ff', color: '#172033' }}><strong style={{ fontSize: 22 }}>{profile.follower_count}</strong><span style={{ fontWeight: 700 }}>followers</span><span style={{ color: '#64748b' }}>· {profile.post_count} broadcasts</span></div><p style={{ color: '#64748b' }}> {profile.badge ? '· ' + profile.badge + ' creator milestone' : ''}</p>{Number(profile.user_id) === Number(user?.id) ? <><button type="button" style={buttonStyle} onClick={() => openCreator(Number(user?.id))}>Refresh channel</button><button type="button" style={{ ...buttonStyle, marginLeft: 8, borderColor: '#b91c1c', color: '#b91c1c' }} disabled={busy} onClick={deleteChannel}>Delete Channel</button></> : null}</> : <><div style={{ padding: 16, borderRadius: 12, background: '#eef3ff', marginBottom: 12 }}><h3 style={{ margin: '0 0 6px' }}>Start your creator channel</h3><p style={{ margin: '0 0 12px', color: '#475569' }}>Create a channel profile before publishing broadcasts.</p><button type="button" style={{ ...buttonStyle, background: '#3157d5', color: '#fff' }} onClick={() => document.getElementById('creator-clicks-channel-name')?.focus()}>Create my channel</button></div><p>You have not created your Creator Clicks channel yet.</p><input id="creator-clicks-channel-name" value={channelName} onChange={event => setChannelName(event.target.value)} maxLength={100} placeholder="Choose your channel name" style={{ display: 'block', width: '100%', margin: '10px 0', padding: 12, border: '1px solid #cbd5e1', borderRadius: 10, boxSizing: 'border-box' }} /><textarea value={channelBio} onChange={event => setChannelBio(event.target.value)} maxLength={300} placeholder="Describe your channel (up to 300 characters)" rows={3} style={{ display: 'block', width: '100%', margin: '10px 0', padding: 12, border: '1px solid #cbd5e1', borderRadius: 10, boxSizing: 'border-box' }} /><button type="button" style={{ ...buttonStyle, background: '#3157d5', color: '#fff' }} disabled={busy} onClick={createProfile}>Create my channel</button></>}
         </div>
-        {profile ? <form onSubmit={publish} style={cardStyle}>
+        {profile && Number(profile.user_id) === Number(user?.id) ? <form onSubmit={publish} style={cardStyle}>
           <strong>Publish a broadcast</strong>
           <textarea value={body} onChange={e => setBody(e.target.value)} maxLength={300} placeholder="Share an update with your followers…" rows={3} style={{ display: 'block', width: '100%', margin: '10px 0', padding: 12, border: '1px solid #cbd5e1', borderRadius: 10, resize: 'vertical', boxSizing: 'border-box' }} />
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
