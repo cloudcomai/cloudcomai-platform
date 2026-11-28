@@ -19,9 +19,7 @@ $creatorId = (int)$post['creator_id'];
 if ($creatorId !== $userId) {
     $follow = db()->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=? LIMIT 1');
     $follow->execute([$userId, $creatorId]);
-    $isFollowing = (bool)$follow->fetchColumn();
-    $feedStillVisible = strtotime((string)$post['feed_expires_at']) > time();
-    if ((!$isFollowing && !$feedStillVisible) || cc_media_blocked($userId, $creatorId)) fail('Follow this creator to view this media', 403);
+    if (cc_media_blocked($userId, $creatorId)) fail('Creator Clicks media is unavailable', 404);
 }
 $manifest = json_decode((string)$post['media_manifest'], true);
 $files = is_array($manifest) ? ($manifest['files'] ?? []) : [];
