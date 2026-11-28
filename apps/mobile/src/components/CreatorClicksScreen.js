@@ -33,6 +33,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [mediaType, setMediaType] = useState('text');
   const [assets, setAssets] = useState([]);
   const [authToken, setAuthToken] = useState('');
+  const [pendingProfilePicture, setPendingProfilePicture] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -63,13 +64,22 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
 
   useEffect(() => { load(); sessionManager.getToken().then(value => setAuthToken(value || '')).catch(() => {}); }, [load]);
 
-  const uploadProfilePicture = async kind => {
+  const chooseProfilePicture = async kind => {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 0.9 });
       if (result.canceled || !result.assets?.[0]) return;
       const asset = result.assets[0];
       if (Number(asset.fileSize || asset.size || 0) > 5 * 1024 * 1024) throw new Error('Creator profile pictures must be 5 MB or smaller.');
-      setBusy(true); setError('');
+      setPendingProfilePicture({ asset, kind });
+      setError('');
+    } catch (e) { setError(e.message || 'Unable to select the creator picture.'); }
+  };
+
+  const saveProfilePicture = async () => {
+    if (!pendingProfilePicture || busy) return;
+    const { asset, kind } = pendingProfilePicture;
+    setBusy(true); setError('');
+    try {
       await uploadMobileFile(ApiRoute.CREATOR_CLICKS_PROFILE_UPLOAD, { ...asset, size: asset.fileSize || asset.size }, {
         fieldName: 'file',
         fallbackName: 'creator-profile.jpg',
@@ -78,6 +88,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         multipartPartMode: 'expo-file',
         parameters: { kind },
       });
+      setPendingProfilePicture(null);
       await openProfile(Number(user?.id));
     } catch (e) { setError(e.message || 'Unable to update the creator picture.'); }
     finally { setBusy(false); }
@@ -252,10 +263,17 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             <Image source={{ uri: API_BASE_URL + '/v1/creator-clicks/profile-media?kind=creator&user_id=' + Number(profile.user_id), headers: authToken ? { Authorization: 'Bearer ' + authToken } : {} }} style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: theme.colors.panel }} />
             <Image source={{ uri: API_BASE_URL + '/v1/creator-clicks/profile-media?kind=channel&user_id=' + Number(profile.user_id), headers: authToken ? { Authorization: 'Bearer ' + authToken } : {} }} style={{ width: 64, height: 64, borderRadius: 12, backgroundColor: theme.colors.panel }} />
             {Number(profile.user_id) === Number(user?.id) ? <View style={{ flex: 1, gap: 8 }}>
-              <Pressable onPress={() => uploadProfilePicture('creator')} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>Update creator picture</Text></Pressable>
-              <Pressable onPress={() => uploadProfilePicture('channel')} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>Update channel picture</Text></Pressable>
+              <Pressable onPress={() => chooseProfilePicture('creator')} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>Update creator picture</Text></Pressable>
+              <Pressable onPress={() => chooseProfilePicture('channel')} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>Update channel picture</Text></Pressable>
             </View> : null}
-          </View><Text style={[styles.cardTitle, { color: textColor }]}>{profile.channel_name || profile.display_name}</Text><Text style={{ color: textColor, marginVertical: 8 }}>{profile.bio || 'Welcome to my Creator Clicks channel.'}</Text><Text style={{ color: mutedColor }}>{profile.follower_count} followers · {profile.post_count} broadcasts {profile.badge ? '· ' + profile.badge + ' milestone' : ''}</Text>{Number(profile.user_id) === Number(user?.id) ? <Pressable disabled={busy} onPress={deleteChannel} style={[styles.smallButton, { borderColor: '#dc2626', marginTop: 12 }]}><Text style={{ color: '#dc2626', fontWeight: '700' }}>Delete Channel</Text></Pressable> : null}</> : <><Text style={{ color: textColor }}>You have not created your Creator Clicks channel yet.</Text><TextInput value={channelName} onChangeText={setChannelName} maxLength={100} placeholder="Choose your channel name" placeholderTextColor={mutedColor} style={[styles.input, { color: textColor, borderColor: theme.colors.border }]} /><TextInput value={channelBio} onChangeText={setChannelBio} maxLength={300} multiline placeholder="Describe your channel (up to 300 characters)" placeholderTextColor={mutedColor} style={[styles.input, { color: textColor, borderColor: theme.colors.border }]} /><Pressable disabled={busy} onPress={createProfile} style={[styles.primary, { backgroundColor: theme.colors.accent, marginTop: 12 }]}><Text style={styles.primaryText}>Create my channel</Text></Pressable></>}
+          </View>{pendingProfilePicture ? <View style={[styles.card, { borderColor: theme.colors.border, marginBottom: 12 }]}>
+            <Text style={{ color: textColor, fontWeight: '700', marginBottom: 8 }}>Preview {pendingProfilePicture.kind} picture</Text>
+            <Image source={{ uri: pendingProfilePicture.asset.uri }} resizeMode="cover" style={{ width: 88, height: 88, borderRadius: pendingProfilePicture.kind === 'creator' ? 44 : 12, marginBottom: 8 }} />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Pressable disabled={busy} onPress={() => setPendingProfilePicture(null)} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>Cancel</Text></Pressable>
+              <Pressable disabled={busy} onPress={saveProfilePicture} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>Save picture</Text></Pressable>
+            </View>
+          </View> : null}<Text style={[styles.cardTitle, { color: textColor }]}>{profile.channel_name || profile.display_name}</Text><Text style={{ color: textColor, marginVertical: 8 }}>{profile.bio || 'Welcome to my Creator Clicks channel.'}</Text><Text style={{ color: mutedColor }}>{profile.follower_count} followers · {profile.post_count} broadcasts {profile.badge ? '· ' + profile.badge + ' milestone' : ''}</Text>{Number(profile.user_id) === Number(user?.id) ? <Pressable disabled={busy} onPress={deleteChannel} style={[styles.smallButton, { borderColor: '#dc2626', marginTop: 12 }]}><Text style={{ color: '#dc2626', fontWeight: '700' }}>Delete Channel</Text></Pressable> : null}</> : <><Text style={{ color: textColor }}>You have not created your Creator Clicks channel yet.</Text><TextInput value={channelName} onChangeText={setChannelName} maxLength={100} placeholder="Choose your channel name" placeholderTextColor={mutedColor} style={[styles.input, { color: textColor, borderColor: theme.colors.border }]} /><TextInput value={channelBio} onChangeText={setChannelBio} maxLength={300} multiline placeholder="Describe your channel (up to 300 characters)" placeholderTextColor={mutedColor} style={[styles.input, { color: textColor, borderColor: theme.colors.border }]} /><Pressable disabled={busy} onPress={createProfile} style={[styles.primary, { backgroundColor: theme.colors.accent, marginTop: 12 }]}><Text style={styles.primaryText}>Create my channel</Text></Pressable></>}
         </View>
         {profile ? <View style={card}>
           <Text style={[styles.cardTitle, { color: textColor }]}>Publish a broadcast</Text>
