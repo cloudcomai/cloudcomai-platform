@@ -248,7 +248,11 @@ export default function CreatorClicksPanel({ user, close }) {
   const react = async (post, reaction) => {
     try {
       await platformApi.reactToCreatorClick(post.id, reaction);
-      await load();
+      const updateReaction = items => items.map(item => Number(item.id) === Number(post.id)
+        ? { ...item, my_reaction: reaction, reaction_count: Number(item.reaction_count || 0) + (post.my_reaction ? 0 : 1) }
+        : item);
+      setPosts(updateReaction);
+      setDiscoverPosts(updateReaction);
     } catch (e) { setError(e.message || 'Unable to save reaction.'); }
   };
 
