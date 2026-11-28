@@ -268,14 +268,15 @@ if ($method === 'POST' && $action === 'react') {
 
 if ($method === 'POST' && $action === 'view') {
     $postId = (int)($data['post_id'] ?? 0);
-    $stmt = $pdo->prepare('SELECT creator_id FROM creator_clicks_posts WHERE id=? AND deleted_at IS NULL AND expires_at>UTC_TIMESTAMP() LIMIT 1');
+    $stmt = $pdo->prepare('SELECT creator_id,feed_expires_at FROM creator_clicks_posts WHERE id=? AND deleted_at IS NULL AND expires_at>UTC_TIMESTAMP() LIMIT 1');
     $stmt->execute([$postId]);
-    $creatorId = (int)$stmt->fetchColumn();
+    $post = $stmt->fetch();
+    $creatorId = (int)($post['creator_id'] ?? 0);
     if (!$creatorId || cc_blocked($pdo, $userId, $creatorId)) fail('Broadcast is unavailable', 404);
     if ($creatorId !== $userId) {
         $allowed = $pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=? LIMIT 1');
         $allowed->execute([$userId, $creatorId]);
-        if (!$allowed->fetchColumn()) fail('Follow this creator to view the broadcast', 403);
+        if (!$allowed->fetchColumn() && strtotime((string)$post['feed_expires_at']) <= time()) fail('Follow this creator to view channel history', 403);
     }
     $pdo->prepare('INSERT IGNORE INTO creator_clicks_post_views(post_id,viewer_id,viewed_at) VALUES(?,?,UTC_TIMESTAMP())')->execute([$postId, $userId]);
     out(['post_id' => $postId, 'viewed' => true]);
