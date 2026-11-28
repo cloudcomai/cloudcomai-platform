@@ -16,7 +16,7 @@ test('Creator Clicks has a separate Web navigation entry and panel', () => {
   assert.match(sidebar, /setModal\('creator_clicks'\)/);
   assert.match(sidebar, /Creator Clicks/);
   assert.match(app, /CreatorClicksPanel/);
-  assert.match(panel, /Live Streaming · Coming Soon/);
+  assert.match(panel, /Live Stream · Coming Soon/);
 });
 
 test('Creator Clicks uses a dedicated authenticated API route and typed client methods', () => {
