@@ -11,7 +11,7 @@ $postId = (int)($_GET['post_id'] ?? 0);
 $filename = basename((string)($_GET['file'] ?? ''));
 if ($postId <= 0 || $filename === '' || !preg_match('/^[a-f0-9]{32}\.(jpg|png|webp|mp4|mov|webm)$/i', $filename)) fail('Creator Clicks media not found', 404);
 
-$stmt = db()->prepare('SELECT p.creator_id,p.media_manifest FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() LIMIT 1');
+$stmt = db()->prepare('SELECT p.creator_id,p.media_manifest,p.feed_expires_at FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() LIMIT 1');
 $stmt->execute([$postId]);
 $post = $stmt->fetch();
 if (!$post) fail('Creator Clicks post not found or expired', 404);
@@ -19,7 +19,9 @@ $creatorId = (int)$post['creator_id'];
 if ($creatorId !== $userId) {
     $follow = db()->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=? LIMIT 1');
     $follow->execute([$userId, $creatorId]);
-    if (!$follow->fetchColumn() || cc_media_blocked($userId, $creatorId)) fail('Follow this creator to view this media', 403);
+    $isFollowing = (bool)$follow->fetchColumn();
+    $feedStillVisible = strtotime((string)$post['feed_expires_at']) > time();
+    if ((!$isFollowing && !$feedStillVisible) || cc_media_blocked($userId, $creatorId)) fail('Follow this creator to view this media', 403);
 }
 $manifest = json_decode((string)$post['media_manifest'], true);
 $files = is_array($manifest) ? ($manifest['files'] ?? []) : [];
