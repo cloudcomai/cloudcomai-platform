@@ -65,6 +65,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [profileMediaErrors, setProfileMediaErrors] = useState({});
   const [backgroundImageFailed, setBackgroundImageFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [dashboardRange, setDashboardRange] = useState('30');
@@ -97,7 +98,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         setCreators(directory?.data?.creators || []);
         setDiscoverPosts(discover?.data?.posts || []);
       } catch (inner) { setError(inner?.message || e?.message || 'Unable to load Creator Clicks.'); }
-    }
+    } finally { setInitialLoading(false); }
   }, [user?.id]);
 
   useEffect(() => { load(); sessionManager.getToken().then(value => setAuthToken(value || '')).catch(() => {}); }, [load]);
@@ -309,6 +310,19 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     ]);
   };
 
+  const openPostMenu = post => {
+    const owner = Number(post.creator_id) === Number(user?.id);
+    Alert.alert('Broadcast options', owner ? 'Manage this broadcast.' : 'Report this broadcast if it violates the community rules.', [
+      { text: 'Cancel', style: 'cancel' },
+      ...(owner ? [{ text: 'Delete broadcast', style: 'destructive', onPress: () => deletePost(post) }] : [
+        { text: 'Report as spam', onPress: async () => {
+          try { await platformApi.reportCreatorClick(post.id, 'Spam'); setError('Broadcast reported.'); }
+          catch (e) { setError(e.message || 'Unable to report this broadcast.'); }
+        } },
+      ]),
+    ]);
+  };
+
   const deleteChannel = () => {
     if (Number(profile?.user_id) !== Number(user?.id)) return;
     const channelName = profile?.channel_name || profile?.display_name || 'your channel';
@@ -404,7 +418,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {busy ? <ActivityIndicator color={CREATOR_PRIMARY} style={{ marginVertical: 10 }} /> : null}
       {tab === 'feed' ? <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={CREATOR_PRIMARY} colors={[CREATOR_PRIMARY]} />} contentContainerStyle={styles.content}>
-        <View style={styles.sectionHeading}><Text style={[styles.sectionTitle,{color:textColor}]}>Following</Text><Text style={{color:mutedColor,fontSize:12}}>Creators you follow</Text></View>
+        {initialLoading && !posts.length ? <View style={{gap:12,marginBottom:16}}>{[1,2,3].map(item=><View key={item} style={[card,{padding:16}]}><View style={{flexDirection:'row',alignItems:'center',gap:10}}><View style={{width:44,height:44,borderRadius:22,backgroundColor:theme.colors.panel}}/><View style={{flex:1,gap:7}}><View style={{height:12,width:'55%',borderRadius:6,backgroundColor:theme.colors.panel}}/><View style={{height:9,width:'32%',borderRadius:5,backgroundColor:theme.colors.panel}}/></View></View><View style={{height:14,marginTop:18,width:'90%',borderRadius:6,backgroundColor:theme.colors.panel}}/><View style={{height:120,marginTop:12,borderRadius:12,backgroundColor:theme.colors.panel}}/></View>)}</View> : null}\n        <View style={styles.sectionHeading}><Text style={[styles.sectionTitle,{color:textColor}]}>Following</Text><Text style={{color:mutedColor,fontSize:12}}>Creators you follow</Text></View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.storyRail}>
           {(creators || []).filter(item => item.is_following).map(creator => <Pressable key={creator.user_id} onPress={() => openProfile(creator.user_id)} style={styles.storyItem}><View style={[styles.storyRing,{borderColor:CREATOR_PRIMARY}]}><CreatorClickProfileAvatar userId={creator.user_id} token={authToken} size={54}/></View><Text numberOfLines={1} style={{color:textColor,fontSize:11,marginTop:5,maxWidth:68,textAlign:'center'}}>{creator.channel_name || creator.display_name || 'Creator'}</Text></Pressable>)}
           {!(creators || []).some(item => item.is_following) ? <Pressable onPress={() => {setTab('discover');searchCreators('');}} style={[styles.storyItem,styles.addStory]}><View style={[styles.storyRing,{borderColor:theme.colors.border,backgroundColor:theme.colors.panel}]}><Text style={{fontSize:24,color:CREATOR_PRIMARY}}>＋</Text></View><Text style={{color:mutedColor,fontSize:11,marginTop:5}}>Find creators</Text></Pressable> : null}
@@ -417,7 +431,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
               <Text numberOfLines={1} style={[styles.cardTitle,{color:textColor}]}>{post.display_name || post.name || 'Creator'}</Text>
               <Text style={{color:mutedColor,fontSize:11,marginTop:2}}>{formatCreatorTimestamp(post.created_at)}</Text>
             </Pressable>
-            <Text style={{color:mutedColor,fontSize:18}}>•••</Text>
+            <Pressable onPress={()=>openPostMenu(post)} accessibilityRole="button" accessibilityLabel="Broadcast options" hitSlop={8}><Text style={{color:mutedColor,fontSize:20}}>•••</Text></Pressable>
           </View>
           {post.body ? <Text style={[styles.postBody,{color:textColor}]}>{post.body}</Text> : null}
           {(post.media || []).map(item => <CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken}/>)}
@@ -479,7 +493,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
               <View style={styles.statsRow}>
                 <View style={[styles.statTile,{backgroundColor:theme.colors.panel}]}><Text style={[styles.statValue,{color:textColor}]}>{profile.follower_count ?? 0}</Text><Text style={{color:mutedColor,fontSize:11}}>Followers</Text></View>
                 <View style={[styles.statTile,{backgroundColor:theme.colors.panel}]}><Text style={[styles.statValue,{color:textColor}]}>{profile.post_count ?? 0}</Text><Text style={{color:mutedColor,fontSize:11}}>Broadcasts</Text></View>
-                <View style={[styles.statTile,{backgroundColor:theme.colors.panel}]}><Text style={[styles.statValue,{color:textColor}]}>—</Text><Text style={{color:mutedColor,fontSize:11}}>Total views</Text></View>
+                <View style={[styles.statTile,{backgroundColor:theme.colors.panel}]}><Text style={[styles.statValue,{color:textColor}]}>{analyticsData ? analyticsData.total_views : '—'}</Text><Text style={{color:mutedColor,fontSize:11}}>Total views</Text></View>
               </View>
               {Number(profile.user_id)===Number(user?.id) ? <View style={{flexDirection:'row',gap:8,marginTop:14}}>
                 <Pressable onPress={()=>setTab('composer')} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,flex:1}]}><Text style={styles.primaryText}>＋ Create Broadcast</Text></Pressable>
