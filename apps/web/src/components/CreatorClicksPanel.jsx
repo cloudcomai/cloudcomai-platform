@@ -22,22 +22,27 @@ function CreatorClickAvatar({ userId, kind = 'channel', size = 42 }) {
 
 function CreatorClickMedia({ item, postId }) {
   const [url, setUrl] = useState('');
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     let objectUrl = '';
+    setUrl('');
+    setFailed(false);
     fetchApiBlob('v1/creator-clicks/media', { post_id: postId, file: item.filename })
       .then(blob => {
-        if (!active || !blob) return;
+        if (!active || !blob) throw new Error('The media response was empty.');
         objectUrl = URL.createObjectURL(blob);
         setUrl(objectUrl);
       })
-      .catch(() => {});
+      .catch(() => { if (active) setFailed(true); });
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [postId, item.filename]);
-  if (!url) return <p style={{ color: '#64748b' }}>Loading media…</p>;
+  }, [postId, item.filename, attempt]);
+  if (failed) return <div role="alert" style={{ padding: 14, margin: '8px 0', borderRadius: 10, background: '#fff7ed', color: '#9a3412' }}>This media could not be loaded. Check your connection or access permissions and try again. <button type="button" style={buttonStyle} onClick={() => setAttempt(value => value + 1)}>Retry</button></div>;
+  if (!url) return <p role="status" style={{ color: '#64748b', padding: 12 }}>Loading media…</p>;
   return item.type === 'video'
-    ? <video src={url} controls playsInline style={{ width: '100%', maxHeight: 420, borderRadius: 10 }} />
-    : <img src={url} alt="Creator post" style={{ maxWidth: '100%', maxHeight: 480, objectFit: 'contain', borderRadius: 10 }} />;
+    ? <video src={url} controls playsInline style={{ width: '100%', maxHeight: 420, objectFit: 'contain', borderRadius: 10 }} />
+    : <img src={url} alt="Creator post" onError={() => setFailed(true)} style={{ display: 'block', width: '100%', maxHeight: 480, objectFit: 'contain', borderRadius: 10 }} />;
 }
 
 export default function CreatorClicksPanel({ user, close }) {
