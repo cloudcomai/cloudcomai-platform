@@ -49,18 +49,43 @@ test('Live Streaming remains a disabled placeholder with no streaming implementa
   assert.doesNotMatch(panel, /getUserMedia|RTCPeerConnection|WebRTC|MediaStream/);
 });
 
-test('Channel creation and broadcast publishing live only in the My channel tab', () => {
-  const feedStart = panel.indexOf("{tab === 'feed'");
-  const discoverStart = panel.indexOf("{tab === 'discover'");
-  const channelStart = panel.indexOf("{tab === 'profile'");
-  const footerStart = panel.indexOf('<footer');
-  const feed = panel.slice(feedStart, discoverStart);
-  const channel = panel.slice(channelStart, footerStart);
-  assert.doesNotMatch(feed, /Create my channel|Publish a broadcast|>Publish</);
-  assert.match(channel, /Create my channel/);
-  assert.match(channel, /Publish a broadcast/);
-  assert.match(channel, />Publish</);
+test('Channel creation, editing and publishing are available inside the dedicated channel workspace', () => {
+  assert.match(panel, /tab === 'profile'/);
+  assert.match(panel, /Create my channel/);
+  assert.match(panel, /Publish a broadcast/);
+  assert.match(panel, /onSubmit=\{publish\}/);
+  assert.match(panel, /tab === 'edit'/);
+  assert.match(panel, /Upload Profile Picture/);
+  assert.match(panel, /Upload Background Picture/);
 });
+
+test('Web Discover uses creator search, categories, featured and trending creator cards', () => {
+  const discover = panel.slice(panel.indexOf("tab === 'discover'"), panel.indexOf("tab === 'profile'"));
+  assert.match(discover, /placeholder="Search creators\.\.\."/);
+  assert.match(discover, /cc-category-row/);
+  assert.match(discover, /Featured creators/);
+  assert.match(discover, /Trending broadcasts/);
+  assert.match(discover, /CreatorClickCover/);
+  assert.match(discover, /toggleFollow\(creator\)/);
+  assert.match(discover, /View Channel/);
+  assert.match(discover, /No matching creator channels found/);
+});
+
+test('Creator Clicks is a full-screen responsive web workspace with isolated navigation', () => {
+  const styles = read('../src/components/CreatorClicksWorkspace.css');
+  assert.match(app, /modal === 'creator_clicks' \? <CreatorClicksPanel/);
+  assert.match(panel, /cc-topbar/);
+  assert.match(panel, /Home Feed/);
+  assert.match(panel, /Creator Studio/);
+  assert.match(panel, /Live Streaming/);
+  assert.match(panel, /Return to Messenger/);
+  assert.match(styles, /position: fixed; inset: 0/);
+  assert.match(styles, /cc-mobile-bottom-nav/);
+  assert.match(styles, /prefers-reduced-motion/);
+  assert.match(panel, /getCreatorClicksAnalytics/);
+  assert.match(panel, /Share · Coming soon/);
+});
+
 
 
 test('Web Discover uses responsive creator cards with separate actions and truncating metadata', () => {
