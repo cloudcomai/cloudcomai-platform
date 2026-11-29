@@ -22,7 +22,7 @@ function cc_blocked(PDO $pdo, int $a, int $b): bool {
     return (bool)$stmt->fetchColumn();
 }
 function cc_profile(PDO $pdo, int $ownerId, int $viewerId): array {
-    $stmt = $pdo->prepare('SELECT p.user_id,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.platform_verified_at,p.created_at,p.updated_at,u.name,
+    $stmt = $pdo->prepare('SELECT p.user_id,p.channel_id,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.platform_verified_at,p.created_at,p.updated_at,u.name,
         (SELECT COUNT(*) FROM creator_clicks_follows f WHERE f.creator_id=p.user_id) AS follower_count,
         (SELECT COUNT(*) FROM creator_clicks_posts x WHERE x.creator_id=p.user_id AND x.deleted_at IS NULL AND x.expires_at>UTC_TIMESTAMP()) AS post_count,
         EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.user_id AND f.follower_id=?) AS is_following
@@ -90,13 +90,13 @@ if ($method === 'GET') {
             (SELECT COUNT(*) FROM creator_clicks_follows f WHERE f.creator_id=p.user_id) AS follower_count,
             EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.user_id AND f.follower_id=?) AS is_following
             FROM creator_clicks_profiles p INNER JOIN users u ON u.id=p.user_id AND u.account_status="active"
-            WHERE p.channel_deleted_at IS NULL AND (?="" OR p.display_name LIKE ? OR p.bio LIKE ? OR p.category LIKE ?)
+            WHERE p.channel_deleted_at IS NULL AND (?="" OR p.display_name LIKE ? OR p.channel_name LIKE ? OR u.user_id LIKE ? OR p.bio LIKE ? OR p.category LIKE ?)
             AND NOT EXISTS(SELECT 1 FROM creator_clicks_follows followed WHERE followed.follower_id=? AND followed.creator_id=p.user_id)
             AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?))
             AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=p.user_id) OR (b.user_id=p.user_id AND b.blocked_user_id=?))
             ORDER BY follower_count DESC,p.updated_at DESC LIMIT 100');
         $like = '%' . $search . '%';
-        $stmt->execute([$userId, $search, $like, $like, $like, $userId, $userId, $userId, $userId, $userId]);
+        $stmt->execute([$userId, $search, $like, $like, $like, $like, $like, $userId, $userId, $userId, $userId, $userId]);
         $items = $stmt->fetchAll();
         foreach ($items as &$item) {
             $item['user_id'] = (int)$item['user_id'];
@@ -128,6 +128,19 @@ if ($method === 'GET') {
     }
     if ($action === 'profile') {
         $ownerId = (int)($_GET['user_id'] ?? $userId);
+        if ($ownerId === $userId) {
+            $state = $pdo->prepare('SELECT channel_deleted_at,channel_delete_expires_at,channel_id FROM creator_clicks_profiles WHERE user_id=? LIMIT 1');
+            $state->execute([$ownerId]);
+            $lifecycle = $state->fetch();
+            if ($lifecycle && $lifecycle['channel_deleted_at'] !== null) {
+                $expiry = $lifecycle['channel_delete_expires_at'];
+                $remaining = $expiry ? max(0, (int)ceil((strtotime($expiry . ' UTC') - time()) / 86400)) : 0;
+                if ($expiry && strtotime($expiry . ' UTC') > time()) {
+                    out(['profile' => null, 'posts' => [], 'recovery' => ['status' => 'recoverable', 'deleted_at' => $lifecycle['channel_deleted_at'], 'expires_at' => $expiry, 'days_remaining' => $remaining, 'channel_id' => $lifecycle['channel_id']]]);
+                }
+                out(['profile' => null, 'posts' => [], 'recovery' => ['status' => 'expired', 'deleted_at' => $lifecycle['channel_deleted_at'], 'expires_at' => $expiry, 'days_remaining' => 0, 'channel_id' => $lifecycle['channel_id']]]);
+            }
+        }
         $profile = cc_profile($pdo, $ownerId, $userId);
         $stmt = $pdo->prepare('SELECT p.id,p.creator_id,p.content_type,p.body,p.media_manifest,p.created_at,p.expires_at,
             (SELECT COUNT(*) FROM creator_clicks_reactions r WHERE r.post_id=p.id) AS reaction_count,
@@ -171,16 +184,70 @@ if ($method === 'POST' && $action === 'profile') {
     $category = trim((string)($data['category'] ?? 'Creator'));
     if ($displayName === '' || cc_length($displayName) > 80) fail('Creator name must contain 1 to 80 characters', 422);
     if ($channelName === '' || cc_length($channelName) > 100) fail('Channel name must contain 1 to 100 characters', 422);
-    $existing = $pdo->prepare('SELECT channel_deleted_at FROM creator_clicks_profiles WHERE user_id=? LIMIT 1');
-    $existing->execute([$userId]);
-    $existingChannel = $existing->fetch();
-    if ($existingChannel && $existingChannel['channel_deleted_at'] !== null) fail('This Creator Clicks channel has been deleted and cannot be reopened', 409);
     if (cc_length($bio) > 300) fail('Creator bio must be 300 characters or fewer', 422);
     if ($category === '' || cc_length($category) > 60) fail('Choose a valid creator category', 422);
-    $stmt = $pdo->prepare('INSERT INTO creator_clicks_profiles(user_id,display_name,channel_name,bio,category) VALUES(?,?,?,?,?)
-        ON DUPLICATE KEY UPDATE display_name=VALUES(display_name),channel_name=VALUES(channel_name),bio=VALUES(bio),category=VALUES(category),updated_at=UTC_TIMESTAMP()');
-    $stmt->execute([$userId, $displayName, $channelName, $bio, $category]);
+
+    $pdo->beginTransaction();
+    try {
+        $existing = $pdo->prepare('SELECT user_id,channel_deleted_at,channel_delete_expires_at,avatar_path,channel_avatar_path,background_path FROM creator_clicks_profiles WHERE user_id=? FOR UPDATE');
+        $existing->execute([$userId]);
+        $row = $existing->fetch();
+        if ($row && $row['channel_deleted_at'] !== null) {
+            $expiry = $row['channel_delete_expires_at'];
+            if (!$expiry || strtotime($expiry . ' UTC') > time()) {
+                $pdo->rollBack();
+                fail('Your deleted Creator Clicks channel can be restored during its 30-day recovery period', 409);
+            }
+            // Expired channel data is purged transactionally before a fresh identity is issued.
+            $posts = $pdo->prepare('SELECT id,media_manifest FROM creator_clicks_posts WHERE creator_id=?');
+            $posts->execute([$userId]);
+            foreach ($posts->fetchAll() as $post) {
+                cc_queue_media_manifest($pdo, $userId, $post['media_manifest'] ?? null);
+                foreach (['creator_clicks_reactions','creator_clicks_post_views','creator_clicks_reports'] as $table) {
+                    $pdo->prepare('DELETE FROM ' . $table . ' WHERE post_id=?')->execute([(int)$post['id']]);
+                }
+            }
+            cc_queue_media_manifest($pdo, $userId, json_encode(['files' => array_values(array_filter([$row['avatar_path'] ?? null, $row['channel_avatar_path'] ?? null, $row['background_path'] ?? null]))]));
+            $pdo->prepare('DELETE FROM creator_clicks_posts WHERE creator_id=?')->execute([$userId]);
+            $pdo->prepare('DELETE FROM creator_clicks_follows WHERE creator_id=? OR follower_id=?')->execute([$userId, $userId]);
+            $stmt = $pdo->prepare('UPDATE creator_clicks_profiles SET channel_id=UUID(),display_name=?,channel_name=?,bio=?,category=?,avatar_path=NULL,channel_avatar_path=NULL,background_path=NULL,channel_deleted_at=NULL,channel_delete_expires_at=NULL,updated_at=UTC_TIMESTAMP() WHERE user_id=?');
+            $stmt->execute([$displayName, $channelName, $bio, $category, $userId]);
+        } elseif ($row) {
+            $stmt = $pdo->prepare('UPDATE creator_clicks_profiles SET display_name=?,channel_name=?,bio=?,category=?,updated_at=UTC_TIMESTAMP() WHERE user_id=? AND channel_deleted_at IS NULL');
+            $stmt->execute([$displayName, $channelName, $bio, $category, $userId]);
+        } else {
+            $stmt = $pdo->prepare('INSERT INTO creator_clicks_profiles(user_id,channel_id,display_name,channel_name,bio,category) VALUES(?,UUID(),?,?,?,?)');
+            $stmt->execute([$userId, $displayName, $channelName, $bio, $category]);
+        }
+        $pdo->commit();
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $error;
+    }
     out(['profile' => cc_profile($pdo, $userId, $userId)], 201);
+}
+
+if ($method === 'POST' && $action === 'restore_channel') {
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare('SELECT channel_deleted_at,channel_delete_expires_at FROM creator_clicks_profiles WHERE user_id=? FOR UPDATE');
+        $stmt->execute([$userId]);
+        $row = $stmt->fetch();
+        if (!$row || $row['channel_deleted_at'] === null) {
+            $pdo->rollBack();
+            fail('There is no deleted Creator Clicks channel to restore', 404);
+        }
+        if (!$row['channel_delete_expires_at'] || strtotime($row['channel_delete_expires_at'] . ' UTC') <= time()) {
+            $pdo->rollBack();
+            fail('The 30-day channel recovery period has expired', 410);
+        }
+        $pdo->prepare('UPDATE creator_clicks_profiles SET channel_deleted_at=NULL,channel_delete_expires_at=NULL,updated_at=UTC_TIMESTAMP() WHERE user_id=?')->execute([$userId]);
+        $pdo->commit();
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $error;
+    }
+    out(['restored' => true, 'profile' => cc_profile($pdo, $userId, $userId)]);
 }
 
 if ($method === 'POST' && in_array($action, ['follow','unfollow'], true)) {
@@ -287,27 +354,18 @@ if ($method === 'DELETE') {
     if ($operation === 'channel') {
         $pdo->beginTransaction();
         try {
-            $channel = $pdo->prepare('SELECT user_id,channel_deleted_at,avatar_path,channel_avatar_path,background_path FROM creator_clicks_profiles WHERE user_id=? FOR UPDATE');
+            $channel = $pdo->prepare('SELECT user_id,channel_deleted_at FROM creator_clicks_profiles WHERE user_id=? FOR UPDATE');
             $channel->execute([$userId]);
             $owned = $channel->fetch();
-            if (!$owned || $owned['channel_deleted_at'] !== null) fail('Creator Clicks channel not found', 404);
-            cc_queue_media_manifest($pdo, $userId, json_encode(['files' => array_values(array_filter([$owned['avatar_path'] ?? null, $owned['channel_avatar_path'] ?? null, $owned['background_path'] ?? null]))]));
-            $posts = $pdo->prepare('SELECT id,media_manifest FROM creator_clicks_posts WHERE creator_id=?');
-            $posts->execute([$userId]);
-            $postRows = $posts->fetchAll();
-            foreach ($postRows as $post) cc_queue_media_manifest($pdo, $userId, $post['media_manifest'] ?? null);
-            $pdo->prepare('DELETE r FROM creator_clicks_reactions r INNER JOIN creator_clicks_posts p ON p.id=r.post_id WHERE p.creator_id=?')->execute([$userId]);
-            $pdo->prepare('DELETE v FROM creator_clicks_post_views v INNER JOIN creator_clicks_posts p ON p.id=v.post_id WHERE p.creator_id=?')->execute([$userId]);
-            $pdo->prepare('DELETE r FROM creator_clicks_reports r INNER JOIN creator_clicks_posts p ON p.id=r.post_id WHERE p.creator_id=?')->execute([$userId]);
-            $pdo->prepare('DELETE FROM creator_clicks_posts WHERE creator_id=?')->execute([$userId]);
-            $pdo->prepare('DELETE FROM creator_clicks_follows WHERE creator_id=? OR follower_id=?')->execute([$userId, $userId]);
-            $pdo->prepare('UPDATE creator_clicks_profiles SET channel_deleted_at=UTC_TIMESTAMP(),channel_name="",bio="",category="Creator",avatar_path=NULL,channel_avatar_path=NULL,background_path=NULL,updated_at=UTC_TIMESTAMP() WHERE user_id=?')->execute([$userId]);
+            if (!$owned || $owned['channel_deleted_at'] !== null) fail('Active Creator Clicks channel not found', 404);
+            // Soft-delete only: posts, followers, reactions, views and media are retained for recovery.
+            $pdo->prepare('UPDATE creator_clicks_profiles SET channel_deleted_at=UTC_TIMESTAMP(),channel_delete_expires_at=UTC_TIMESTAMP()+INTERVAL 30 DAY,updated_at=UTC_TIMESTAMP() WHERE user_id=? AND channel_deleted_at IS NULL')->execute([$userId]);
             $pdo->commit();
         } catch (Throwable $error) {
             if ($pdo->inTransaction()) $pdo->rollBack();
             throw $error;
         }
-        out(['channel_deleted' => true, 'account_preserved' => true]);
+        out(['channel_deleted' => true, 'recoverable_for_days' => 30, 'account_preserved' => true]);
     }
 
     $postId = (int)($_GET['post_id'] ?? 0);
