@@ -294,7 +294,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const deleteChannel = () => {
     if (Number(profile?.user_id) !== Number(user?.id)) return;
     const channelName = profile?.channel_name || profile?.display_name || 'your channel';
-    Alert.alert('Delete Creator Clicks channel?', 'This permanently removes "' + channelName + '" and its posts and followers. Your CloudComAI account, login, chats, contacts and Moments will remain unchanged.', [
+    Alert.alert('Delete Creator Clicks channel?', 'Your channel will be hidden immediately. You can restore it within 30 days. After 30 days, its posts and followers will be permanently deleted. Your CloudComAI account, Chats, contacts and Moments will remain unchanged.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete Channel', style: 'destructive', onPress: async () => {
         setBusy(true); setError('');
