@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import * as ImagePicker from 'expo-image-picker';
@@ -36,6 +36,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [creators, setCreators] = useState([]);
   const [discoverPosts, setDiscoverPosts] = useState([]);
   const [profile, setProfile] = useState(null);
+  const [recovery, setRecovery] = useState(null);
+  const [discoverSearch, setDiscoverSearch] = useState('');
   const [body, setBody] = useState('');
   const [channelName, setChannelName] = useState('');
   const channelNameInputRef = useRef(null);
@@ -64,6 +66,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       setCreators(directory?.data?.creators || []);
       setDiscoverPosts(discover?.data?.posts || []);
       setProfile(own?.data?.profile || null);
+      setRecovery(own?.data?.recovery || null);
     } catch (e) {
       try {
         const [feed, directory, discover] = await Promise.all([platformApi.listCreatorClicksFeed(), platformApi.listCreatorDirectory(), platformApi.listCreatorClicksDiscoverFeed()]);
@@ -241,6 +244,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     try {
       const result = await platformApi.getCreatorClicksProfile(creatorId);
       setProfile(result?.data?.profile || null);
+      setRecovery(null);
       const channelPosts = result?.data?.posts || [];
       setPosts(channelPosts);
       setProfileCursor(channelPosts.length ? Number(channelPosts[channelPosts.length - 1].id) : 0);
@@ -289,7 +293,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       { text: 'Delete Channel', style: 'destructive', onPress: async () => {
         setBusy(true); setError('');
         try {
-          await platformApi.deleteCreatorClicksChannel();
+          const deleted = await platformApi.deleteCreatorClicksChannel();
+          setRecovery({ status: 'recoverable', expires_at: deleted?.data?.expires_at, days_remaining: 30 });
           setProfile(null);
           setPosts([]);
           setProfileCursor(0);
@@ -302,12 +307,34 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     ]);
   };
 
+  const restoreChannel = async () => {
+    if (busy || recovery?.status !== 'recoverable') return;
+    setBusy(true); setError('');
+    try {
+      const result = await platformApi.restoreCreatorClicksChannel();
+      setProfile(result?.data?.profile || null);
+      setRecovery(null);
+      await load();
+      setTab('profile');
+    } catch (e) { setError(e.message || 'Unable to restore your Creator Clicks channel.'); }
+    finally { setBusy(false); }
+  };
+
+  const searchCreators = async value => {
+    setDiscoverSearch(value);
+    try {
+      const result = await platformApi.listCreatorDirectory(value.trim());
+      setCreators(result?.data?.creators || []);
+    } catch (e) { setError(e.message || 'Unable to search creators.'); }
+  };
+
   const card = [styles.card, { backgroundColor: theme.colors.surface || theme.colors.panel || theme.colors.background, borderColor: theme.colors.border }];
   const textColor = theme.colors.text;
   const mutedColor = theme.colors.secondary || '#64748b';
 
   return (
     <SafeAreaView style={[styles.page, { backgroundColor: theme.colors.background }]} edges={['top','bottom','left','right']}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={0}>
       <View style={[styles.header, { borderBottomColor: theme.colors.border }]}>
         <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back to chats"><Text style={[styles.back, { color: theme.colors.accent }]}>‹ Back</Text></Pressable>
         <Text style={[styles.heading, { color: textColor }]}>Creator Clicks</Text>
@@ -319,11 +346,11 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       </ScrollView>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {busy ? <ActivityIndicator color={theme.colors.accent} style={{ marginVertical: 10 }} /> : null}
-      {tab === 'feed' ? <ScrollView contentContainerStyle={styles.content}>
+      {tab === 'feed' ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         {posts.map(post => <View key={post.id} style={card}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Pressable onPress={() => openProfile(post.creator_id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><CreatorClickProfileAvatar userId={post.creator_id} token={authToken} size={40} /><Text style={[styles.cardTitle, { color: textColor }]}>{post.display_name || post.name || 'Creator'}</Text></Pressable></View><Text style={[styles.postBody, { color: textColor }]}>{post.body}</Text>{(post.media || []).map(item => <CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken} />)}<View style={styles.reactions}>{reactions.map(item => <Pressable key={item} onPress={() => react(post, item)} style={[styles.reaction, { borderColor: post.my_reaction === item ? theme.colors.accent : theme.colors.border, backgroundColor: post.my_reaction === item ? theme.colors.panel : 'transparent' }]}><Text>{item}</Text></Pressable>)}</View><Text style={{ color: mutedColor, marginTop: 8 }}>{post.reaction_count || 0} reactions · {post.view_count || 0} views</Text></View>)}
         {!posts.length ? <Text style={{ color: mutedColor, padding: 16 }}>No broadcasts yet. Discover and follow creators.</Text> : null}
       </ScrollView> : null}
-      {tab === 'discover' ? <ScrollView contentContainerStyle={styles.content}>{creators.map(creator => <View key={creator.user_id} style={[card, styles.creatorRow]}><Pressable onPress={() => openProfile(creator.user_id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><CreatorClickProfileAvatar userId={creator.user_id} token={authToken} size={44} /><Text style={[styles.cardTitle, { color: textColor }]}>{creator.display_name}</Text></Pressable><View style={{ flex: 1 }}><Text style={{ color: mutedColor }}>{creator.bio || creator.category} · {creator.follower_count} followers</Text></View><Pressable onPress={() => follow(creator)} disabled={busy || Number(creator.user_id) === Number(user?.id)} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>{creator.is_following ? 'Following' : 'Follow'}</Text></Pressable><Pressable onPress={() => openProfile(creator.user_id)} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>View channel</Text></Pressable></View>)}{!creators.length && !discoverPosts.length ? <Text style={{ color: mutedColor, padding: 16 }}>No creator channels are available yet.</Text> : null}
+      {tab === 'discover' ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}><View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border, borderRadius: 10, paddingHorizontal: 10, marginBottom: 12 }}><Text style={{ color: mutedColor, fontSize: 18, marginRight: 8 }}>⌕</Text><TextInput value={discoverSearch} onChangeText={searchCreators} placeholder="Search creator, channel or CloudComAI ID" placeholderTextColor={mutedColor} returnKeyType="search" style={{ flex: 1, minWidth: 0, paddingVertical: 11, color: textColor }} /></View>{creators.map(creator => <View key={creator.user_id} style={[card, styles.creatorRow]}><Pressable onPress={() => openProfile(creator.user_id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><CreatorClickProfileAvatar userId={creator.user_id} token={authToken} size={44} /><Text style={[styles.cardTitle, { color: textColor }]}>{creator.display_name}</Text></Pressable><View style={{ flex: 1 }}><Text style={{ color: mutedColor }}>{creator.channel_name || creator.bio || creator.category} · ID: {creator.cloudcomai_id || creator.user_id} · {creator.follower_count} followers</Text></View><Pressable onPress={() => follow(creator)} disabled={busy || Number(creator.user_id) === Number(user?.id)} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>{creator.is_following ? 'Following' : 'Follow'}</Text></Pressable><Pressable onPress={() => openProfile(creator.user_id)} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>View channel</Text></Pressable></View>)}{!creators.length ? <Text style={{ color: mutedColor, padding: 16 }}>{discoverSearch.trim() ? 'No matching creator channels found.' : 'No discoverable creator channels are available yet.'}</Text> : null}
         {discoverPosts.map(post => <View key={post.id} style={card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Pressable onPress={() => openProfile(post.creator_id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}><CreatorClickProfileAvatar userId={post.creator_id} token={authToken} size={40} /><Text style={[styles.cardTitle, { color: textColor }]}>{post.display_name || post.name || 'Creator'}</Text></Pressable>
@@ -362,7 +389,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
               {profile.background_path && Number(profile.user_id) === Number(user?.id) && !pendingProfileMedia.background ? <Pressable disabled={busy} onPress={() => removeProfilePicture('background')} style={{ marginTop: 8 }}><Text style={{ color: '#dc2626' }}>Remove</Text></Pressable> : null}
               {profileMediaErrors.background ? <Text style={styles.error}>{profileMediaErrors.background}</Text> : null}
             </View>
-            <Text style={[styles.cardTitle, { color: textColor }]}>{profile.channel_name || profile.display_name}</Text><Text style={{ color: textColor, marginVertical: 8 }}>{profile.bio || 'Welcome to my Creator Clicks channel.'}</Text><View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: theme.colors.panel, marginVertical: 8 }}><Text style={{ color: textColor, fontSize: 22, fontWeight: '800' }}>{profile.follower_count}</Text><Text style={{ color: mutedColor, fontWeight: '700' }}>followers</Text><Text style={{ color: mutedColor }}>· {profile.post_count} broadcasts</Text></View>{profile.badge ? <Text style={{ color: mutedColor, marginBottom: 8 }}>{profile.badge} creator milestone</Text> : null}{Number(profile.user_id) === Number(user?.id) ? <Pressable disabled={busy} onPress={deleteChannel} style={[styles.smallButton, { borderColor: '#dc2626', marginTop: 12 }]}><Text style={{ color: '#dc2626', fontWeight: '700' }}>Delete Channel</Text></Pressable> : null}</> : <><View style={[styles.card, { borderColor: theme.colors.border, marginBottom: 12, backgroundColor: theme.colors.panel }]}><Text style={[styles.cardTitle, { color: textColor }]}>Start your creator channel</Text><Text style={{ color: mutedColor, marginVertical: 8 }}>Create a channel profile before publishing broadcasts.</Text><Pressable onPress={() => channelNameInputRef.current?.focus()} style={[styles.primary, { backgroundColor: theme.colors.accent }]}><Text style={styles.primaryText}>Create my channel</Text></Pressable></View><Text style={{ color: textColor }}>You have not created your Creator Clicks channel yet.</Text><TextInput ref={channelNameInputRef} value={channelName} onChangeText={setChannelName} maxLength={100} placeholder="Choose your channel name" placeholderTextColor={mutedColor} style={[styles.input, { color: textColor, borderColor: theme.colors.border }]} /><TextInput value={channelBio} onChangeText={setChannelBio} maxLength={300} multiline placeholder="Describe your channel (up to 300 characters)" placeholderTextColor={mutedColor} style={[styles.input, { color: textColor, borderColor: theme.colors.border }]} /><Pressable disabled={busy} onPress={createProfile} style={[styles.primary, { backgroundColor: theme.colors.accent, marginTop: 12 }]}><Text style={styles.primaryText}>Create my channel</Text></Pressable></>}
+            <Text style={[styles.cardTitle, { color: textColor }]}>{profile.channel_name || profile.display_name}</Text><Text style={{ color: textColor, marginVertical: 8 }}>{profile.bio || 'Welcome to my Creator Clicks channel.'}</Text><View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: theme.colors.panel, marginVertical: 8 }}><Text style={{ color: textColor, fontSize: 22, fontWeight: '800' }}>{profile.follower_count}</Text><Text style={{ color: mutedColor, fontWeight: '700' }}>followers</Text><Text style={{ color: mutedColor }}>· {profile.post_count} broadcasts</Text></View>{profile.badge ? <Text style={{ color: mutedColor, marginBottom: 8 }}>{profile.badge} creator milestone</Text> : null}{Number(profile.user_id) === Number(user?.id) ? <Pressable disabled={busy} onPress={deleteChannel} style={[styles.smallButton, { borderColor: '#dc2626', marginTop: 12 }]}><Text style={{ color: '#dc2626', fontWeight: '700' }}>Delete Channel</Text></Pressable> : null}</> : <><>{recovery?.status === 'recoverable' ? <View style={[styles.card, { borderColor: '#f59e0b', marginBottom: 12, backgroundColor: theme.colors.panel }]}><Text style={[styles.cardTitle, { color: textColor }]}>Your channel is scheduled for permanent deletion</Text><Text style={{ color: mutedColor, marginVertical: 8 }}>You have {recovery.days_remaining ?? 0} days remaining to restore your channel.</Text><Text style={{ color: mutedColor, marginBottom: 10 }}>Recovery deadline: {recovery.expires_at ? new Date(recovery.expires_at.replace(' ', 'T') + 'Z').toLocaleString() : 'Unavailable'}</Text><Pressable disabled={busy} onPress={restoreChannel} style={[styles.primary, { backgroundColor: theme.colors.accent }]}><Text style={styles.primaryText}>Restore my channel</Text></Pressable></View> : <Text style={{ color: textColor }}>You have not created your Creator Clicks channel yet.</Text>}<TextInput ref={channelNameInputRef} value={channelName} onChangeText={setChannelName} maxLength={100} placeholder="Choose your channel name" placeholderTextColor={mutedColor} style={[styles.input, { color: textColor, borderColor: theme.colors.border }]} /><TextInput value={channelBio} onChangeText={setChannelBio} maxLength={300} multiline placeholder="Describe your channel (up to 300 characters)" placeholderTextColor={mutedColor} style={[styles.input, { color: textColor, borderColor: theme.colors.border }]} /><Pressable disabled={busy} onPress={createProfile} style={[styles.primary, { backgroundColor: theme.colors.accent, marginTop: 12 }]}><Text style={styles.primaryText}>Create my channel</Text></Pressable></>}</>}
         </View>
         {profile && Number(profile.user_id) === Number(user?.id) ? <View style={card}>
           <Text style={[styles.cardTitle, { color: textColor }]}>Publish a broadcast</Text>
@@ -394,6 +421,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         {profileHasMore ? <Pressable disabled={busy} onPress={loadMoreProfilePosts} style={[styles.smallButton, { borderColor: theme.colors.border, alignItems: 'center' }]}><Text style={{ color: textColor, fontWeight: '700' }}>Load more posts</Text></Pressable> : null}
       </ScrollView> : null}
       <Text style={[styles.footer, { color: mutedColor }]}>Creator Clicks is separate from Chats and Moments. Live Streaming is not available yet.</Text>
+    </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
