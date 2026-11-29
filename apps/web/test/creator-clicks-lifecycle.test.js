@@ -140,10 +140,13 @@ test('Creator Clicks media and recovery surfaces expose retry and 30-day recover
   const recoveryMigration = read('../../../backend/database/migrations/036_creator_clicks_recovery.sql');
   assert.match(recoveryMigration, /channel_id CHAR\(36\)/);
   assert.match(recoveryMigration, /DATE_ADD\(channel_deleted_at, INTERVAL 30 DAY\)/);
+  assert.match(recoveryMigration, /channel_recovery_incomplete TINYINT\(1\)/);
+  assert.match(recoveryMigration, /SET channel_recovery_incomplete = 1/);
   assert.match(worker, /channel_purged_at IS NULL/);
   assert.match(worker, /channel_purged_at=UTC_TIMESTAMP\(\)/);
   assert.match(api, /TIMESTAMPDIFF\(SECOND,UTC_TIMESTAMP\(\),channel_delete_expires_at\)/);
   assert.match(api, /channel_deleted_at=NULL,channel_delete_expires_at=NULL/);
+  assert.match(api, /legacy_data_incomplete/);
   assert.match(panel, /No matching creator channels found/);
   assert.match(panel, /media could not be loaded/);
   assert.match(panel, /Retry/);
