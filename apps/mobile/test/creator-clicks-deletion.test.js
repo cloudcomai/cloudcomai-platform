@@ -20,8 +20,8 @@ test('Mobile exposes separate owner-only post and channel deletion confirmations
 test('Mobile Creator Clicks keeps channel avatar and background media independently editable', () => {
   assert.match(screen, /pendingProfileMedia\.channel/);
   assert.match(screen, /pendingProfileMedia\.background/);
-  assert.match(screen, /Upload Profile Picture/);
-  assert.match(screen, /Upload Background Picture/);
+  assert.match(screen, /Change profile picture/);
+  assert.match(screen, /Change Cover Image/);
   assert.match(screen, /saveProfilePicture\('channel'\)/);
   assert.match(screen, /saveProfilePicture\('background'\)/);
   assert.match(screen, /removeProfilePicture\('channel'\)/);
