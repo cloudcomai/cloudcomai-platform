@@ -45,7 +45,7 @@ test('Mobile Creator Clicks exposes a mutually exclusive 30-day recovery state a
   assert.match(screen, /restoreCreatorClicksChannel/);
   assert.match(screen, /Restore my channel/);
   assert.match(screen, /days remaining to restore your channel/);
-  assert.match(screen, /Search creator, channel or CloudComAI ID/);
+  assert.match(screen, /Search creators\.\.\./);
   assert.match(screen, /KeyboardAvoidingView/);
   assert.match(screen, /media could not be loaded|image could not be loaded/i);
 });
