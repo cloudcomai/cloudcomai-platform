@@ -61,3 +61,17 @@ test('Channel creation and broadcast publishing live only in the My channel tab'
   assert.match(channel, /Publish a broadcast/);
   assert.match(channel, />Publish</);
 });
+
+
+test('Web Discover uses responsive creator cards with separate actions and truncating metadata', () => {
+  const discover = panel.slice(panel.indexOf("{tab === 'discover'"), panel.indexOf("{tab === 'profile'"));
+  assert.match(discover, /placeholder="Search creators\.\.\."/);
+  assert.match(discover, /kind="profile" size=\{50\}/);
+  assert.match(discover, /flexDirection: 'column'/);
+  assert.match(discover, /flex: 1, minWidth: 0, minHeight: 42/);
+  assert.match(discover, /whiteSpace: 'nowrap'/);
+  assert.match(discover, /overflowY: 'auto'/);
+  assert.match(discover, /creator\.follower_count/);
+  assert.match(discover, /toggleFollow\(creator\)/);
+  assert.match(discover, /openCreator\(creator\.user_id\)/);
+});
