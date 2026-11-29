@@ -270,7 +270,7 @@ export default function CreatorClicksPanel({ user, close }) {
     try {
       const result = await platformApi.getCreatorClicksProfile(creatorId);
       setProfile(result?.data?.profile || null);
-      setRecovery(null);
+      setRecovery(Number(creatorId) === Number(user?.id) ? (result?.data?.recovery || null) : null);
       const channelPosts = result?.data?.posts || [];
       setPosts(channelPosts);
       setProfileCursor(channelPosts.length ? Number(channelPosts[channelPosts.length - 1].id) : 0);
