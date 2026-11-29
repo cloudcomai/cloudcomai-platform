@@ -70,3 +70,39 @@ test('Mobile Discover cards keep profile, metadata and equal-width actions in se
   assert.match(discover, /onPress=\{\(\) => follow\(creator\)\}/);
   assert.match(discover, /onPress=\{\(\) => openProfile\(creator\.user_id\)\}/);
 });
+
+
+test('Premium Creator Clicks mobile shell exposes Following, Discover, My Channel and Live tabs', () => {
+  assert.match(screen, /\['feed','Following'\],\['discover','Discover'\],\['profile','My Channel'\],\['live','Live'\]/);
+  assert.match(screen, /RefreshControl/);
+  assert.match(screen, /styles\.storyRail/);
+  assert.match(screen, /Latest broadcasts/);
+  assert.match(screen, /Discover Creators/);
+});
+
+test('Creator channel has dedicated Edit Profile, Dashboard and Danger Zone screens', () => {
+  assert.match(screen, /tab === 'edit'/);
+  assert.match(screen, /tab === 'dashboard'/);
+  assert.match(screen, /tab === 'settings'/);
+  assert.match(screen, /Change Cover Image/);
+  assert.match(screen, /Creator Dashboard/);
+  assert.match(screen, /Danger Zone/);
+  assert.match(screen, /Delete Channel/);
+  assert.match(screen, /profileSection==='broadcasts'/);
+  assert.match(screen, /profileSection==='media'/);
+  assert.match(screen, /profileSection==='about'/);
+});
+
+test('Creator Dashboard never fabricates unavailable analytics', () => {
+  assert.match(screen, /profile\.follower_count/);
+  assert.match(screen, /profile\.post_count/);
+  assert.match(screen, /not available from the current backend/);
+  assert.match(screen, /Total views/);
+});
+
+test('Broadcast composer only exposes implemented text, image and video publishing', () => {
+  assert.match(screen, /tab === 'composer'/);
+  assert.match(screen, /Add images/);
+  assert.match(screen, /Add video/);
+  assert.match(screen, /Draft saving and link attachments are not available yet/);
+});
