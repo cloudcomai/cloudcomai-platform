@@ -70,6 +70,9 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [dashboardRange, setDashboardRange] = useState('30');
   const [profileSection, setProfileSection] = useState('broadcasts');
   const [discoverCategory, setDiscoverCategory] = useState('All');
+  const [analyticsData, setAnalyticsData] = useState(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState('');
 
   const load = useCallback(async () => {
     setError('');
@@ -341,6 +344,19 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     finally { setBusy(false); }
   };
 
+  const loadAnalytics = async days => {
+    const range = [7, 30, 90].includes(Number(days)) ? Number(days) : 30;
+    setDashboardRange(String(range));
+    setAnalyticsLoading(true);
+    setAnalyticsError('');
+    try {
+      const result = await platformApi.getCreatorClicksAnalytics(range);
+      setAnalyticsData(result?.data || null);
+    } catch (e) {
+      setAnalyticsError(e.message || 'Creator analytics are temporarily unavailable.');
+    } finally { setAnalyticsLoading(false); }
+  };
+
   const saveChannelProfile = async () => {
     if (busy || !profile || Number(profile.user_id) !== Number(user?.id)) return;
     setBusy(true); setError('');
@@ -471,7 +487,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
               </View> : null}
             </View>
           </View>
-          {Number(profile.user_id)===Number(user?.id) ? <Pressable onPress={()=>setTab('dashboard')} style={[card,styles.dashboardCard]}>
+          {Number(profile.user_id)===Number(user?.id) ? <Pressable onPress={()=>{setTab('dashboard');loadAnalytics(30);}} style={[card,styles.dashboardCard]}>
             <View style={{flex:1}}><Text style={[styles.cardTitle,{color:textColor}]}>Creator Dashboard</Text><Text style={{color:mutedColor,fontSize:12,marginTop:4}}>Channel performance and audience insights</Text></View><Text style={{color:CREATOR_PRIMARY,fontSize:22}}>›</Text>
           </Pressable> : null}
           <View style={styles.profileTabs}>
@@ -509,12 +525,22 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           <Pressable disabled={busy} onPress={saveChannelProfile} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,marginTop:14}]}><Text style={styles.primaryText}>Save Changes</Text></Pressable>
         </View>
       </ScrollView> : null}
-      {tab === 'dashboard' && profile ? <ScrollView contentContainerStyle={styles.content}>
+      {tab === 'dashboard' && profile ? <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={()=>loadAnalytics(dashboardRange)} tintColor={CREATOR_PRIMARY}/>} contentContainerStyle={styles.content}>
         <View style={styles.subHeader}><Pressable onPress={()=>setTab('profile')}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Creator Dashboard</Text><View style={{width:34}}/></View>
-        <View style={styles.rangeRow}>{['7','30','90'].map(value=><Pressable key={value} onPress={()=>setDashboardRange(value)} style={[styles.rangeButton,{backgroundColor:dashboardRange===value?CREATOR_PRIMARY:theme.colors.panel,borderColor:theme.colors.border}]}><Text style={{color:dashboardRange===value?'#fff':textColor,fontWeight:'700'}}>{value} days</Text></Pressable>)}</View>
-        <View style={[card,{padding:16}]}><Text style={{color:mutedColor,fontSize:12}}>Total followers</Text><Text style={[styles.dashboardValue,{color:textColor}]}>{profile.follower_count ?? 0}</Text><Text style={{color:mutedColor,fontSize:12,marginTop:4}}>Current channel total · no historical growth data available</Text></View>
-        <View style={[card,{padding:16}]}><Text style={{color:mutedColor,fontSize:12}}>Published broadcasts</Text><Text style={[styles.dashboardValue,{color:textColor}]}>{profile.post_count ?? 0}</Text><Text style={{color:mutedColor,fontSize:12,marginTop:4}}>Current channel total</Text></View>
-        <View style={[card,{padding:16}]}><Text style={[styles.cardTitle,{color:textColor}]}>Audience & performance insights</Text><Text style={{color:mutedColor,lineHeight:20,marginTop:8}}>Analytics for {dashboardRange} days, total views, engagement rate, follower growth and audience demographics are not available from the current backend.</Text></View>
+        <View style={styles.rangeRow}>{['7','30','90'].map(value=><Pressable key={value} disabled={analyticsLoading} onPress={()=>loadAnalytics(value)} style={[styles.rangeButton,{backgroundColor:dashboardRange===value?CREATOR_PRIMARY:theme.colors.panel,borderColor:theme.colors.border,opacity:analyticsLoading?0.6:1}]}><Text style={{color:dashboardRange===value?'#fff':textColor,fontWeight:'700'}}>{value} days</Text></Pressable>)}</View>
+        {analyticsError ? <Text style={styles.error}>{analyticsError}</Text> : null}
+        {analyticsLoading ? <ActivityIndicator color={CREATOR_PRIMARY} style={{marginVertical:14}}/> : null}
+        <View style={styles.dashboardGrid}>
+          <View style={[card,styles.dashboardMetric]}><Text style={{color:mutedColor,fontSize:12}}>Total followers</Text><Text style={[styles.dashboardValue,{color:textColor}]}>{analyticsData?.total_followers ?? profile.follower_count ?? 0}</Text></View>
+          <View style={[card,styles.dashboardMetric]}><Text style={{color:mutedColor,fontSize:12}}>Total views</Text><Text style={[styles.dashboardValue,{color:textColor}]}>{analyticsData ? analyticsData.total_views : '—'}</Text></View>
+          <View style={[card,styles.dashboardMetric]}><Text style={{color:mutedColor,fontSize:12}}>Engagement rate</Text><Text style={[styles.dashboardValue,{color:textColor}]}>{analyticsData?.engagement_rate == null ? '—' : analyticsData.engagement_rate+'%'}</Text></View>
+          <View style={[card,styles.dashboardMetric]}><Text style={{color:mutedColor,fontSize:12}}>New followers · {dashboardRange}d</Text><Text style={[styles.dashboardValue,{color:textColor}]}>{analyticsData ? analyticsData.follower_growth : '—'}</Text></View>
+        </View>
+        {analyticsData ? <View style={[card,{padding:16}]}><Text style={[styles.cardTitle,{color:textColor}]}>Performance · last {dashboardRange} days</Text><Text style={{color:mutedColor,marginTop:8}}>{analyticsData.period_views} views · {analyticsData.period_reactions} reactions</Text></View> : null}
+        <View style={[card,{padding:16}]}><Text style={[styles.cardTitle,{color:textColor}]}>Recent broadcast performance</Text>
+          {analyticsData?.recent_broadcasts?.length ? analyticsData.recent_broadcasts.map(item=><View key={item.id} style={{paddingVertical:10,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:theme.colors.border}}><Text numberOfLines={2} style={{color:textColor,fontWeight:'700'}}>{item.body || (item.content_type==='video'?'Video broadcast':'Image broadcast')}</Text><Text style={{color:mutedColor,fontSize:12,marginTop:4}}>{item.view_count} views · {item.reaction_count} reactions</Text></View>) : <Text style={{color:mutedColor,marginTop:8}}>{analyticsData ? 'No broadcasts in this period.' : 'Performance data will appear when analytics are loaded.'}</Text>}
+        </View>
+        <View style={[card,{padding:16}]}><Text style={[styles.cardTitle,{color:textColor}]}>Audience insights</Text><Text style={{color:mutedColor,lineHeight:20,marginTop:8}}>Audience demographics and detailed audience insights are not available yet. No audience characteristics are inferred or displayed.</Text></View>
       </ScrollView> : null}
       {tab === 'settings' && profile ? <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.subHeader}><Pressable onPress={()=>setTab('profile')}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Channel Settings</Text><View style={{width:34}}/></View>
@@ -572,6 +598,8 @@ const styles = StyleSheet.create({
   profileTab: {flex:1,alignItems:'center',paddingVertical:12,borderBottomWidth:2},
   subHeader: {flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:16},
   rangeRow: {flexDirection:'row',gap:8,marginBottom:12},
+  dashboardGrid: {flexDirection:'row',flexWrap:'wrap',gap:8},
+  dashboardMetric: {width:'48%',flexGrow:1,padding:14},
   rangeButton: {flex:1,borderWidth:1,borderRadius:10,paddingVertical:10,alignItems:'center'},
   dashboardValue: {fontSize:26,fontWeight:'900',marginTop:5},
   input: { minHeight: 90, borderWidth: 1, borderRadius: 10, padding: 12, textAlignVertical: 'top', marginVertical: 10 },
