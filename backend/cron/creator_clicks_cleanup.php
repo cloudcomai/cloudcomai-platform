@@ -35,7 +35,7 @@ foreach ($expiredChannels->fetchAll(PDO::FETCH_COLUMN) as $expiredUserId) {
         $lock = $pdo->prepare('SELECT user_id,channel_deleted_at,channel_delete_expires_at,(channel_delete_expires_at<=UTC_TIMESTAMP()) AS is_expired,channel_purged_at,avatar_path,channel_avatar_path,background_path FROM creator_clicks_profiles WHERE user_id=? FOR UPDATE');
         $lock->execute([$ownerId]);
         $channel = $lock->fetch();
-        if ($channel && $channel['channel_deleted_at'] !== null && $channel['channel_delete_expires_at'] !== null && (int)$channel['is_expired'] === 1) {
+        if ($channel && $channel['channel_deleted_at'] !== null && $channel['channel_delete_expires_at'] !== null && (int)$channel['is_expired'] === 1 && $channel['channel_purged_at'] === null) {
             cc_worker_queue_manifest($pdo, $ownerId, json_encode(['files' => array_values(array_filter([$channel['avatar_path'] ?? null, $channel['channel_avatar_path'] ?? null, $channel['background_path'] ?? null]))]));
             $posts = $pdo->prepare('SELECT id,media_manifest FROM creator_clicks_posts WHERE creator_id=?');
             $posts->execute([$ownerId]);
