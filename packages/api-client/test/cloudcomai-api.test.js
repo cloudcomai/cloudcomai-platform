@@ -195,3 +195,17 @@ test('restores a Creator Clicks channel through its explicit lifecycle action', 
     args: ['v1/creator-clicks', { action: 'restore_channel' }, {}],
   });
 });
+
+
+test('maps Creator Clicks analytics date filters to the isolated creator endpoint', async () => {
+  const { client, calls } = recorder();
+  const api = new CloudComAiApi(client);
+  await api.getCreatorClicksAnalytics(7);
+  await api.getCreatorClicksAnalytics(30);
+  await api.getCreatorClicksAnalytics(90);
+  assert.deepEqual(calls, [
+    { method: 'get', args: ['v1/creator-clicks', { query: { action: 'analytics', days: 7 } }] },
+    { method: 'get', args: ['v1/creator-clicks', { query: { action: 'analytics', days: 30 } }] },
+    { method: 'get', args: ['v1/creator-clicks', { query: { action: 'analytics', days: 90 } }] },
+  ]);
+});
