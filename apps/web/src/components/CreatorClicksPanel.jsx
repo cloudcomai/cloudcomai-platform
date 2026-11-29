@@ -48,6 +48,8 @@ export default function CreatorClicksPanel({ user, close }) {
   const [creators, setCreators] = useState([]);
   const [discoverPosts, setDiscoverPosts] = useState([]);
   const [profile, setProfile] = useState(null);
+  const [recovery, setRecovery] = useState(null);
+  const [discoverSearch, setDiscoverSearch] = useState('');
   const [body, setBody] = useState('');
   const [channelName, setChannelName] = useState('');
   const [channelBio, setChannelBio] = useState('');
@@ -76,6 +78,7 @@ export default function CreatorClicksPanel({ user, close }) {
       setCreators(directory?.data?.creators || []);
       setDiscoverPosts(discover?.data?.posts || []);
       setProfile(own?.data?.profile || null);
+      setRecovery(own?.data?.recovery || null);
     } catch (e) {
       try {
         const [feed, directory, discover] = await Promise.all([platformApi.listCreatorClicksFeed(), platformApi.listCreatorDirectory(), platformApi.listCreatorClicksDiscoverFeed()]);
@@ -261,6 +264,7 @@ export default function CreatorClicksPanel({ user, close }) {
     try {
       const result = await platformApi.getCreatorClicksProfile(creatorId);
       setProfile(result?.data?.profile || null);
+      setRecovery(null);
       const channelPosts = result?.data?.posts || [];
       setPosts(channelPosts);
       setProfileCursor(channelPosts.length ? Number(channelPosts[channelPosts.length - 1].id) : 0);
@@ -281,6 +285,27 @@ export default function CreatorClicksPanel({ user, close }) {
       setProfileHasMore(nextPosts.length >= 20);
     } catch (e) { setError(e.message || 'Unable to load more channel posts.'); }
     finally { setBusy(false); }
+  };
+
+  const restoreChannel = async () => {
+    if (busy || recovery?.status !== 'recoverable') return;
+    setBusy(true); setError('');
+    try {
+      const result = await platformApi.restoreCreatorClicksChannel();
+      setProfile(result?.data?.profile || null);
+      setRecovery(null);
+      await load();
+      setTab('profile');
+    } catch (e) { setError(e.message || 'Unable to restore your Creator Clicks channel.'); }
+    finally { setBusy(false); }
+  };
+
+  const searchCreators = async value => {
+    setDiscoverSearch(value);
+    try {
+      const result = await platformApi.listCreatorDirectory(value.trim());
+      setCreators(result?.data?.creators || []);
+    } catch (e) { setError(e.message || 'Unable to search creators.'); }
   };
 
   const deletePost = async post => {
@@ -307,7 +332,8 @@ export default function CreatorClicksPanel({ user, close }) {
     if (typed !== channelName) return;
     setBusy(true); setError('');
     try {
-      await platformApi.deleteCreatorClicksChannel();
+      const deleted = await platformApi.deleteCreatorClicksChannel();
+      setRecovery({ status: 'recoverable', expires_at: deleted?.data?.expires_at, days_remaining: 30 });
       setProfile(null);
       setPosts([]);
       setProfileCursor(0);
@@ -324,8 +350,8 @@ export default function CreatorClicksPanel({ user, close }) {
         <div><p style={{ margin: '0 0 4px', color: '#64748b', fontWeight: 700, fontSize: 12, letterSpacing: 1 }}>CLOUDCOMAI</p><h2 style={{ fontSize: 22, fontWeight: 800, color: '#172033', margin: 0 }}>Creator Clicks</h2><p style={{ margin: '5px 0 0', color: '#64748b' }}>Discover creators and follow their broadcasts.</p></div>
         <button type="button" style={buttonStyle} onClick={close} aria-label="Close Creator Clicks">✕</button>
       </header>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-        {['feed','discover','profile'].map(value => <button key={value} type="button" style={{ ...buttonStyle, borderRadius: 999, padding: '9px 15px', background: tab === value ? '#3157d5' : '#fff', color: tab === value ? '#fff' : '#172033', borderColor: tab === value ? '#3157d5' : '#d7deeb' }} onClick={() => { setTab(value); if (value !== 'profile') load(); if (value === 'profile') openCreator(Number(user?.id)); }}>{value === 'feed' ? 'Following feed' : value === 'discover' ? 'Discover' : 'My channel'}</button>)}
+      <div style={{ display: 'flex', flexWrap: 'nowrap', overflowX: 'auto', gap: 8, marginBottom: 16, paddingBottom: 4 }}>
+        {['feed','discover','profile'].map(value => <button key={value} type="button" style={{ ...buttonStyle, borderRadius: 999, padding: '9px 15px', whiteSpace: 'nowrap', flex: '0 0 auto', background: tab === value ? '#3157d5' : '#fff', color: tab === value ? '#fff' : '#172033', borderColor: tab === value ? '#3157d5' : '#d7deeb' }} onClick={() => { setTab(value); if (value !== 'profile') load(); if (value === 'profile') openCreator(Number(user?.id)); }}>{value === 'feed' ? 'Following feed' : value === 'discover' ? 'Discover' : 'My channel'}</button>)}
         <span style={{ flex: 1 }} />
         <button type="button" disabled style={{ ...buttonStyle, borderRadius: 999, opacity: .7, cursor: 'not-allowed' }}>Live Stream · Coming Soon</button>
       </div>
@@ -333,7 +359,7 @@ export default function CreatorClicksPanel({ user, close }) {
       {tab === 'feed' && <>
         {posts.length ? posts.map(post => <article key={post.id} style={cardStyle}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}><button type="button" onClick={() => openCreator(post.creator_id)} style={{ display: 'flex', alignItems: 'center', gap: 9, border: 0, padding: 0, background: 'transparent', fontWeight: 750, cursor: 'pointer' }}><CreatorClickAvatar userId={post.creator_id} /><span>{post.display_name || post.name || 'Creator'}</span></button><small style={{ color: '#64748b' }}>{post.created_at}</small></div><p style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{post.body}</p>{(post.media || []).map(item => <CreatorClickMedia key={item.filename} item={item} postId={post.id} />)}<div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{reactions.map(item => <button key={item} type="button" style={{ ...buttonStyle, padding: '5px 9px', background: post.my_reaction === item ? '#eaf0ff' : '#fff', borderColor: post.my_reaction === item ? '#3157d5' : '#d7deeb' }} onClick={() => react(post, item)}>{item}</button>)}<small style={{ alignSelf: 'center', color: '#64748b' }}>{post.reaction_count || 0} reactions · {post.view_count || 0} views</small></div></article>) : <p style={{ color: '#64748b' }}>No broadcasts yet. Follow a creator or publish your first update.</p>}
       </>}
-      {tab === 'discover' && <div>{creators.length ? creators.map(creator => <article key={creator.user_id} style={{ ...cardStyle, display: 'flex', alignItems: 'center', gap: 12 }}><button type="button" onClick={() => openCreator(creator.user_id)} style={{ border: 0, padding: 0, background: 'transparent', cursor: 'pointer' }}><CreatorClickAvatar userId={creator.user_id} /></button><div style={{ flex: 1, minWidth: 0 }}><button type="button" onClick={() => openCreator(creator.user_id)} style={{ display: 'flex', alignItems: 'center', gap: 9, border: 0, padding: 0, background: 'transparent', fontWeight: 750, cursor: 'pointer', textAlign: 'left' }}><strong>{creator.display_name}</strong></button><p style={{ margin: '3px 0', color: '#64748b' }}>{creator.bio || creator.category} · {creator.follower_count} followers</p></div><button type="button" style={buttonStyle} disabled={busy || Number(creator.user_id) === Number(user?.id)} onClick={() => toggleFollow(creator)}>{creator.is_following ? 'Following' : 'Follow'}</button><button type="button" style={buttonStyle} onClick={() => openCreator(creator.user_id)}>View channel</button></article>) : <p style={{ color: '#64748b' }}>No creator channels are available yet.</p>}
+      {tab === 'discover' && <div><label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 14px' }}><span aria-hidden="true">⌕</span><input value={discoverSearch} onChange={event => searchCreators(event.target.value)} placeholder="Search creator, channel or CloudComAI ID" aria-label="Search creator channels" style={{ flex: 1, minWidth: 0, padding: 12, border: '1px solid #cbd5e1', borderRadius: 10, boxSizing: 'border-box' }} /></label>{creators.length ? creators.map(creator => <article key={creator.user_id} style={{ ...cardStyle, display: 'flex', alignItems: 'center', gap: 12 }}><button type="button" onClick={() => openCreator(creator.user_id)} style={{ border: 0, padding: 0, background: 'transparent', cursor: 'pointer' }}><CreatorClickAvatar userId={creator.user_id} /></button><div style={{ flex: 1, minWidth: 0 }}><button type="button" onClick={() => openCreator(creator.user_id)} style={{ display: 'flex', alignItems: 'center', gap: 9, border: 0, padding: 0, background: 'transparent', fontWeight: 750, cursor: 'pointer', textAlign: 'left' }}><strong>{creator.display_name}</strong></button><p style={{ margin: '3px 0', color: '#64748b' }}>{creator.channel_name || creator.display_name} · ID: {creator.cloudcomai_id || creator.user_id} · {creator.follower_count} followers</p></div><button type="button" style={buttonStyle} disabled={busy || Number(creator.user_id) === Number(user?.id)} onClick={() => toggleFollow(creator)}>{creator.is_following ? 'Following' : 'Follow'}</button><button type="button" style={buttonStyle} onClick={() => openCreator(creator.user_id)}>View channel</button></article>) : <p style={{ color: '#64748b' }}>{discoverSearch.trim() ? 'No matching creator channels found.' : 'No discoverable creator channels are available yet.'}</p>}
         {discoverPosts.map(post => <article key={post.id} style={cardStyle}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
             <button type="button" onClick={() => openCreator(post.creator_id)} style={{ display: 'flex', alignItems: 'center', gap: 9, border: 0, padding: 0, background: 'transparent', cursor: 'pointer', fontWeight: 750 }}><CreatorClickAvatar userId={post.creator_id} /><strong>{post.display_name || post.name || 'Creator'}</strong></button>
@@ -372,7 +398,7 @@ export default function CreatorClicksPanel({ user, close }) {
             {profile.background_path && !pendingProfileMedia.background && Number(profile.user_id) === Number(user?.id) ? <button type="button" style={{ ...buttonStyle, marginLeft: 8 }} disabled={busy} onClick={() => removeProfilePicture('background')}>Remove</button> : null}
             {profileMediaErrors.background ? <p role="alert" style={{ color: '#b91c1c', margin: '5px 0' }}>{profileMediaErrors.background}</p> : null}
           </div>
-        </div><h3 style={{ marginTop: 12 }}>{profile.channel_name || profile.display_name}</h3><p>{profile.bio || 'Welcome to my Creator Clicks channel.'}</p><div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, margin: '8px 0 12px', padding: '10px 14px', borderRadius: 12, background: '#eaf0ff', color: '#172033' }}><strong style={{ fontSize: 22 }}>{profile.follower_count}</strong><span style={{ fontWeight: 700 }}>followers</span><span style={{ color: '#64748b' }}>· {profile.post_count} broadcasts</span></div><p style={{ color: '#64748b' }}> {profile.badge ? '· ' + profile.badge + ' creator milestone' : ''}</p>{Number(profile.user_id) === Number(user?.id) ? <><button type="button" style={buttonStyle} onClick={() => openCreator(Number(user?.id))}>Refresh channel</button><button type="button" style={{ ...buttonStyle, marginLeft: 8, borderColor: '#b91c1c', color: '#b91c1c' }} disabled={busy} onClick={deleteChannel}>Delete Channel</button></> : null}</> : <><div style={{ padding: 16, borderRadius: 12, background: '#eef3ff', marginBottom: 12 }}><h3 style={{ margin: '0 0 6px' }}>Start your creator channel</h3><p style={{ margin: '0 0 12px', color: '#475569' }}>Create a channel profile before publishing broadcasts.</p><button type="button" style={{ ...buttonStyle, background: '#3157d5', color: '#fff' }} onClick={() => document.getElementById('creator-clicks-channel-name')?.focus()}>Create my channel</button></div><p>You have not created your Creator Clicks channel yet.</p><input id="creator-clicks-channel-name" value={channelName} onChange={event => setChannelName(event.target.value)} maxLength={100} placeholder="Choose your channel name" style={{ display: 'block', width: '100%', margin: '10px 0', padding: 12, border: '1px solid #cbd5e1', borderRadius: 10, boxSizing: 'border-box' }} /><textarea value={channelBio} onChange={event => setChannelBio(event.target.value)} maxLength={300} placeholder="Describe your channel (up to 300 characters)" rows={3} style={{ display: 'block', width: '100%', margin: '10px 0', padding: 12, border: '1px solid #cbd5e1', borderRadius: 10, boxSizing: 'border-box' }} /><button type="button" style={{ ...buttonStyle, background: '#3157d5', color: '#fff' }} disabled={busy} onClick={createProfile}>Create my channel</button></>}
+        </div><h3 style={{ marginTop: 12 }}>{profile.channel_name || profile.display_name}</h3><p>{profile.bio || 'Welcome to my Creator Clicks channel.'}</p><div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, margin: '8px 0 12px', padding: '10px 14px', borderRadius: 12, background: '#eaf0ff', color: '#172033' }}><strong style={{ fontSize: 22 }}>{profile.follower_count}</strong><span style={{ fontWeight: 700 }}>followers</span><span style={{ color: '#64748b' }}>· {profile.post_count} broadcasts</span></div><p style={{ color: '#64748b' }}> {profile.badge ? '· ' + profile.badge + ' creator milestone' : ''}</p>{Number(profile.user_id) === Number(user?.id) ? <><button type="button" style={buttonStyle} onClick={() => openCreator(Number(user?.id))}>Refresh channel</button><button type="button" style={{ ...buttonStyle, marginLeft: 8, borderColor: '#b91c1c', color: '#b91c1c' }} disabled={busy} onClick={deleteChannel}>Delete Channel</button></> : null}</> : <><>{recovery?.status === 'recoverable' ? <div role="status" style={{ padding: 16, borderRadius: 12, background: '#fff7ed', marginBottom: 12 }}><h3 style={{ marginTop: 0 }}>Your channel is scheduled for permanent deletion</h3><p>You have {recovery.days_remaining ?? 0} days remaining to restore your channel.</p><p>Recovery deadline: {recovery.expires_at ? new Date(recovery.expires_at.replace(' ', 'T') + 'Z').toLocaleString() : 'Unavailable'}</p><button type="button" style={{ ...buttonStyle, background: '#3157d5', color: '#fff' }} disabled={busy} onClick={restoreChannel}>Restore my channel</button></div> : <><p>You have not created your Creator Clicks channel yet.</p></>}<input id="creator-clicks-channel-name" value={channelName} onChange={event => setChannelName(event.target.value)} maxLength={100} placeholder="Choose your channel name" style={{ display: 'block', width: '100%', margin: '10px 0', padding: 12, border: '1px solid #cbd5e1', borderRadius: 10, boxSizing: 'border-box' }} /><textarea value={channelBio} onChange={event => setChannelBio(event.target.value)} maxLength={300} placeholder="Describe your channel (up to 300 characters)" rows={3} style={{ display: 'block', width: '100%', margin: '10px 0', padding: 12, border: '1px solid #cbd5e1', borderRadius: 10, boxSizing: 'border-box' }} /><button type="button" style={{ ...buttonStyle, background: '#3157d5', color: '#fff' }} disabled={busy} onClick={createProfile}>Create my channel</button></>}</>}
         </div>
         {profile && Number(profile.user_id) === Number(user?.id) ? <form onSubmit={publish} style={cardStyle}>
           <strong>Publish a broadcast</strong>
