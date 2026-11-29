@@ -25,14 +25,14 @@ function cc_worker_queue_manifest(PDO $pdo, int $creatorId, ?string $manifest): 
 }
 
 // Expired deleted channels are purged independently of user application activity.
-$expiredChannels = $pdo->prepare('SELECT user_id FROM creator_clicks_profiles WHERE channel_deleted_at IS NOT NULL AND channel_delete_expires_at IS NOT NULL AND channel_delete_expires_at<=UTC_TIMESTAMP() ORDER BY channel_delete_expires_at,user_id LIMIT ' . $batchSize);
+$expiredChannels = $pdo->prepare('SELECT user_id FROM creator_clicks_profiles WHERE channel_deleted_at IS NOT NULL AND channel_delete_expires_at IS NOT NULL AND channel_delete_expires_at<=UTC_TIMESTAMP() AND channel_purged_at IS NULL ORDER BY channel_delete_expires_at,user_id LIMIT ' . $batchSize);
 $expiredChannels->execute();
 $channelsPurged = 0;
 foreach ($expiredChannels->fetchAll(PDO::FETCH_COLUMN) as $expiredUserId) {
     $ownerId = (int)$expiredUserId;
     $pdo->beginTransaction();
     try {
-        $lock = $pdo->prepare('SELECT user_id,channel_deleted_at,channel_delete_expires_at,(channel_delete_expires_at<=UTC_TIMESTAMP()) AS is_expired,avatar_path,channel_avatar_path,background_path FROM creator_clicks_profiles WHERE user_id=? FOR UPDATE');
+        $lock = $pdo->prepare('SELECT user_id,channel_deleted_at,channel_delete_expires_at,(channel_delete_expires_at<=UTC_TIMESTAMP()) AS is_expired,channel_purged_at,avatar_path,channel_avatar_path,background_path FROM creator_clicks_profiles WHERE user_id=? FOR UPDATE');
         $lock->execute([$ownerId]);
         $channel = $lock->fetch();
         if ($channel && $channel['channel_deleted_at'] !== null && $channel['channel_delete_expires_at'] !== null && (int)$channel['is_expired'] === 1) {
@@ -47,7 +47,7 @@ foreach ($expiredChannels->fetchAll(PDO::FETCH_COLUMN) as $expiredUserId) {
             }
             $pdo->prepare('DELETE FROM creator_clicks_posts WHERE creator_id=?')->execute([$ownerId]);
             $pdo->prepare('DELETE FROM creator_clicks_follows WHERE creator_id=? OR follower_id=?')->execute([$ownerId, $ownerId]);
-            $pdo->prepare('UPDATE creator_clicks_profiles SET channel_name="",bio="",category="Creator",avatar_path=NULL,channel_avatar_path=NULL,background_path=NULL,updated_at=UTC_TIMESTAMP() WHERE user_id=? AND channel_deleted_at IS NOT NULL')->execute([$ownerId]);
+            $pdo->prepare('UPDATE creator_clicks_profiles SET channel_name="",bio="",category="Creator",avatar_path=NULL,channel_avatar_path=NULL,background_path=NULL,channel_purged_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE user_id=? AND channel_deleted_at IS NOT NULL')->execute([$ownerId]);
             $channelsPurged++;
         }
         $pdo->commit();
