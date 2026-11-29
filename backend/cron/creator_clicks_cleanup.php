@@ -24,6 +24,39 @@ function cc_worker_queue_manifest(PDO $pdo, int $creatorId, ?string $manifest): 
     }
 }
 
+// Expired deleted channels are purged independently of user application activity.
+$expiredChannels = $pdo->prepare('SELECT user_id FROM creator_clicks_profiles WHERE channel_deleted_at IS NOT NULL AND channel_delete_expires_at IS NOT NULL AND channel_delete_expires_at<=UTC_TIMESTAMP() ORDER BY channel_delete_expires_at,user_id LIMIT ' . $batchSize);
+$expiredChannels->execute();
+$channelsPurged = 0;
+foreach ($expiredChannels->fetchAll(PDO::FETCH_COLUMN) as $expiredUserId) {
+    $ownerId = (int)$expiredUserId;
+    $pdo->beginTransaction();
+    try {
+        $lock = $pdo->prepare('SELECT user_id,channel_deleted_at,channel_delete_expires_at,avatar_path,channel_avatar_path,background_path FROM creator_clicks_profiles WHERE user_id=? FOR UPDATE');
+        $lock->execute([$ownerId]);
+        $channel = $lock->fetch();
+        if ($channel && $channel['channel_deleted_at'] !== null && $channel['channel_delete_expires_at'] !== null && strtotime($channel['channel_delete_expires_at'] . ' UTC') <= time()) {
+            cc_worker_queue_manifest($pdo, $ownerId, json_encode(['files' => array_values(array_filter([$channel['avatar_path'] ?? null, $channel['channel_avatar_path'] ?? null, $channel['background_path'] ?? null]))]));
+            $posts = $pdo->prepare('SELECT id,media_manifest FROM creator_clicks_posts WHERE creator_id=?');
+            $posts->execute([$ownerId]);
+            foreach ($posts->fetchAll() as $post) {
+                cc_worker_queue_manifest($pdo, $ownerId, $post['media_manifest'] ?? null);
+                foreach (['creator_clicks_reactions','creator_clicks_post_views','creator_clicks_reports'] as $table) {
+                    $pdo->prepare('DELETE FROM ' . $table . ' WHERE post_id=?')->execute([(int)$post['id']]);
+                }
+            }
+            $pdo->prepare('DELETE FROM creator_clicks_posts WHERE creator_id=?')->execute([$ownerId]);
+            $pdo->prepare('DELETE FROM creator_clicks_follows WHERE creator_id=? OR follower_id=?')->execute([$ownerId, $ownerId]);
+            $pdo->prepare('UPDATE creator_clicks_profiles SET channel_name="",bio="",category="Creator",avatar_path=NULL,channel_avatar_path=NULL,background_path=NULL,updated_at=UTC_TIMESTAMP() WHERE user_id=? AND channel_deleted_at IS NOT NULL')->execute([$ownerId]);
+            $channelsPurged++;
+        }
+        $pdo->commit();
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log('Creator Clicks expired-channel cleanup failure for user ' . $ownerId . ': ' . $error->getMessage());
+    }
+}
+
 // Retention is measured from the original publication timestamp. Feed expiry
 // is independent and does not delete channel history.
 $expired = $pdo->prepare('SELECT id,creator_id,media_manifest FROM creator_clicks_posts WHERE expires_at<=UTC_TIMESTAMP() AND deleted_at IS NULL ORDER BY expires_at,id LIMIT ' . $batchSize);
@@ -105,4 +138,4 @@ if ($storageRoot !== false) {
         }
     }
 }
-echo json_encode(['expired_posts_checked' => count($expiredRows), 'media_files_deleted' => $deleted, 'abandoned_uploads_deleted' => $orphaned], JSON_UNESCAPED_SLASHES) . PHP_EOL;
+echo json_encode(['expired_channels_purged' => $channelsPurged, 'expired_posts_checked' => count($expiredRows), 'media_files_deleted' => $deleted, 'abandoned_uploads_deleted' => $orphaned], JSON_UNESCAPED_SLASHES) . PHP_EOL;
