@@ -19,7 +19,7 @@ test('Creator Clicks opens as an independent screen without changing chat routes
 });
 
 test('Live Streaming is displayed as Coming Soon only', () => {
-  assert.match(screen, /Live Stream · Coming Soon/);
+  assert.match(screen, /Live broadcasting is coming soon/);\n  assert.match(screen, /COMING SOON/);
   assert.doesNotMatch(screen, /getUserMedia|RTCPeerConnection|WebRTC|MediaStream/);
 });
 
@@ -32,8 +32,8 @@ test('Channel creation and broadcast publishing live only in the My channel tab'
   const channel = screen.slice(channelStart, footerStart);
   assert.doesNotMatch(feed, /Create my channel|Publish a broadcast|>Publish</);
   assert.match(channel, /Create my channel/);
-  assert.match(channel, /Publish a broadcast/);
-  assert.match(channel, />Publish</);
+  assert.match(channel, /Create Broadcast/);
+  assert.match(channel, />Publish Broadcast</);
 });
 
 
@@ -44,7 +44,7 @@ test('Creator Clicks Mobile supports direct channel navigation, seven reactions 
   assert.doesNotMatch(screen, /😍/);
   assert.match(screen, /Your channel is scheduled for permanent deletion/);
   assert.match(screen, /Restore my channel/);
-  assert.match(screen, /Live Stream · Coming Soon/);
+  assert.match(screen, /Live broadcasting is coming soon/);
 });
 
 
