@@ -4,7 +4,8 @@
 
 ALTER TABLE creator_clicks_profiles
     ADD COLUMN channel_id CHAR(36) NULL AFTER user_id,
-    ADD COLUMN channel_delete_expires_at DATETIME NULL AFTER channel_deleted_at;
+    ADD COLUMN channel_delete_expires_at DATETIME NULL AFTER channel_deleted_at,
+    ADD COLUMN channel_purged_at DATETIME NULL AFTER channel_delete_expires_at;
 
 UPDATE creator_clicks_profiles
 SET channel_id = UUID()
