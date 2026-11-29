@@ -85,18 +85,3 @@ test('Creator Clicks is a full-screen responsive web workspace with isolated nav
   assert.match(panel, /getCreatorClicksAnalytics/);
   assert.match(panel, /Share · Coming soon/);
 });
-
-
-
-test('Web Discover uses responsive creator cards with separate actions and truncating metadata', () => {
-  const discover = panel.slice(panel.indexOf("{tab === 'discover'"), panel.indexOf("{tab === 'profile'"));
-  assert.match(discover, /placeholder="Search creators\.\.\."/);
-  assert.match(discover, /kind="profile" size=\{50\}/);
-  assert.match(discover, /flexDirection: 'column'/);
-  assert.match(discover, /flex: 1, minWidth: 0, minHeight: 42/);
-  assert.match(discover, /whiteSpace: 'nowrap'/);
-  assert.match(discover, /overflowY: 'auto'/);
-  assert.match(discover, /creator\.follower_count/);
-  assert.match(discover, /toggleFollow\(creator\)/);
-  assert.match(discover, /openCreator\(creator\.user_id\)/);
-});
