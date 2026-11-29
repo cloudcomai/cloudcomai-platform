@@ -63,8 +63,8 @@ Implement Creator Clicks as an isolated creator discovery and one-way broadcast 
 ## Current status
 
 Implemented in the current PR branch:
-- Dedicated Creator Clicks profile/channel lifecycle columns and separate 24-hour feed expiry versus 90-day post retention.
-- Following feed, Discover directory, and Discover post feed with follow-state filtering and cursor pagination.
+- Dedicated Creator Clicks profile/channel lifecycle columns, stable channel UUIDs, 30-day soft-delete recovery and permanent expiry cleanup, separate 24-hour feed expiry versus 90-day post retention.
+- Following feed, Discover directory and Discover post feed with follow/unfollow state, searchable display/channel/CloudComAI IDs, and cursor pagination.
 - Text, multi-image (up to five, 10 MB each), and video (up to 160 seconds) publishing APIs and Web/Mobile compose controls.
 - Server-validated image/video uploads, authenticated media serving, HTTP byte-range video playback, and profile/channel picture upload and serving.
 - Separate owner-authorized post deletion and channel deletion. Post deletion removes only one post; channel deletion tombstones only the Creator Clicks channel and removes its Creator Clicks posts/follows.
@@ -73,10 +73,10 @@ Implemented in the current PR branch:
 - Dedicated regression tests for lifecycle, upload validation, and delete-operation separation.
 
 Still outstanding or requiring deployment-level validation:
-- Apply migration 034 in a staging database and integration-test the new SQL paths.
+- Apply migrations 034–036 in a staging database and integration-test upload, media authorization, recovery at 30 days, and permanent cleanup.
 - Configure and verify the daily CLI cleanup worker in the target hosting environment; `ffprobe` must be available for video uploads.
 - Voice-note and poll publishing, comments, sharing, notifications/preferences, blocking/moderation UI, analytics, unseen avatar rings, and screenshot protections.
 - Actual screenshots from running Web and Mobile applications and end-to-end tests against a deployed backend.
 - Chat/Moments regression suite must pass on the final branch head before merge.
 
-Live Streaming remains Coming Soon and is explicitly excluded from this milestone. No production migration, merge, or deployment is performed by this PR.
+Live Streaming remains Coming Soon and is explicitly excluded from this milestone. No production migration, merge, or deployment is performed by this PR. Migration 036 must follow 033–035; schedule the CLI cleanup worker daily to purge expired deleted channels.
