@@ -54,3 +54,18 @@ test('Creator Clicks Mobile channel history paginates and publishing is owner-on
   assert.match(screen, /Load more posts/);
   assert.match(screen, /profile && Number\(profile\.user_id\) === Number\(user\?\.id\)/);
 });
+
+
+test('Mobile Discover cards keep profile, metadata and equal-width actions in separate rows', () => {
+  const discoverStart = screen.indexOf("{tab === 'discover'");
+  const postsStart = screen.indexOf("{discoverPosts.map", discoverStart);
+  const discover = screen.slice(discoverStart, postsStart);
+  assert.match(discover, /placeholder="Search creators\.\.\."/);
+  assert.match(discover, /size=\{50\}/);
+  assert.match(discover, /numberOfLines=\{1\}/);
+  assert.match(discover, /flexDirection: 'column'/);
+  assert.match(discover, /flex: 1, minWidth: 0, minHeight: 42/);
+  assert.match(discover, /creator\.follower_count/);
+  assert.match(discover, /onPress=\{\(\) => follow\(creator\)\}/);
+  assert.match(discover, /onPress=\{\(\) => openProfile\(creator\.user_id\)\}/);
+});
