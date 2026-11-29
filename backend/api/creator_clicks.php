@@ -162,7 +162,7 @@ if ($method === 'GET') {
         (SELECT r.reaction FROM creator_clicks_reactions r WHERE r.post_id=p.id AND r.user_id=? LIMIT 1) AS my_reaction,
         CASE WHEN p.creator_id=? THEN 1 ELSE 0 END AS is_owner
         FROM creator_clicks_posts p
-        INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id
+        INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL
         INNER JOIN users u ON u.id=p.creator_id AND u.account_status="active"
         WHERE p.deleted_at IS NULL AND p.feed_expires_at>UTC_TIMESTAMP()
         AND EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.creator_id AND f.follower_id=?)
@@ -313,7 +313,7 @@ if ($method === 'POST' && $action === 'react') {
     $reaction = trim((string)($data['reaction'] ?? ''));
     $allowed = ['👍','❤️','😂','🔥','👏','😮','😢'];
     if ($postId <= 0 || !in_array($reaction, $allowed, true)) fail('Choose a valid reaction', 422);
-    $post = $pdo->prepare('SELECT creator_id FROM creator_clicks_posts WHERE id=? AND deleted_at IS NULL AND expires_at>UTC_TIMESTAMP() LIMIT 1');
+    $post = $pdo->prepare('SELECT p.creator_id FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() LIMIT 1');
     $post->execute([$postId]);
     $creatorId = (int)$post->fetchColumn();
     if (!$creatorId || cc_blocked($pdo, $userId, $creatorId)) fail('Broadcast is unavailable', 404);
@@ -325,7 +325,7 @@ if ($method === 'POST' && $action === 'react') {
 
 if ($method === 'POST' && $action === 'view') {
     $postId = (int)($data['post_id'] ?? 0);
-    $stmt = $pdo->prepare('SELECT creator_id,feed_expires_at FROM creator_clicks_posts WHERE id=? AND deleted_at IS NULL AND expires_at>UTC_TIMESTAMP() LIMIT 1');
+    $stmt = $pdo->prepare('SELECT p.creator_id,p.feed_expires_at FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() LIMIT 1');
     $stmt->execute([$postId]);
     $post = $stmt->fetch();
     $creatorId = (int)($post['creator_id'] ?? 0);
@@ -339,7 +339,7 @@ if ($method === 'POST' && $action === 'report') {
     $reason = trim((string)($data['reason'] ?? ''));
     $details = trim((string)($data['details'] ?? ''));
     if ($postId <= 0 || $reason === '' || cc_length($reason) > 80 || cc_length($details) > 500) fail('Provide a valid report reason', 422);
-    $stmt = $pdo->prepare('INSERT IGNORE INTO creator_clicks_reports(post_id,reporter_id,reason,details,created_at) SELECT id,?,?,?,UTC_TIMESTAMP() FROM creator_clicks_posts WHERE id=? AND deleted_at IS NULL AND expires_at>UTC_TIMESTAMP()');
+    $stmt = $pdo->prepare('INSERT IGNORE INTO creator_clicks_reports(post_id,reporter_id,reason,details,created_at) SELECT p.id,?,?,?,UTC_TIMESTAMP() FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP()');
     $stmt->execute([$userId, $reason, $details, $postId]);
     if ($stmt->rowCount() === 0) fail('Broadcast not found or already reported', 404);
     out(['post_id' => $postId, 'reported' => true], 201);
