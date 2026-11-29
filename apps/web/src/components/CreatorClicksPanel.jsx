@@ -12,7 +12,6 @@ function formatCreatorTimestamp(value) {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
 }
 const buttonStyle = { border: '1px solid var(--cc-border)', borderRadius: 10, padding: '9px 13px', background: 'var(--cc-surface)', color: 'var(--cc-text)', cursor: 'pointer', fontWeight: 650 };
-const cardStyle = { border: '1px solid var(--cc-border)', borderRadius: 16, padding: 18, background: 'var(--cc-surface)', marginBottom: 14, boxShadow: 'var(--cc-shadow)' };
 
 function CreatorClickAvatar({ userId, kind = 'channel', size = 42 }) {
   const [url, setUrl] = useState('');
