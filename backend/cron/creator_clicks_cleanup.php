@@ -132,8 +132,8 @@ if ($storageRoot !== false) {
             if ((int)filemtime($filePath) > time() - 86400) continue;
             $postReference = $pdo->prepare('SELECT 1 FROM creator_clicks_posts WHERE creator_id=? AND deleted_at IS NULL AND JSON_SEARCH(media_manifest,"one",?) IS NOT NULL LIMIT 1');
             $postReference->execute([$creatorId, $filename]);
-            $profileReference = $pdo->prepare('SELECT 1 FROM creator_clicks_profiles WHERE user_id=? AND (avatar_path=? OR channel_avatar_path=?) LIMIT 1');
-            $profileReference->execute([$creatorId, $filename, $filename]);
+            $profileReference = $pdo->prepare('SELECT 1 FROM creator_clicks_profiles WHERE user_id=? AND (avatar_path=? OR channel_avatar_path=? OR background_path=?) LIMIT 1');
+            $profileReference->execute([$creatorId, $filename, $filename, $filename]);
             if (!$postReference->fetchColumn() && !$profileReference->fetchColumn() && @unlink($filePath)) $orphaned++;
         }
     }
