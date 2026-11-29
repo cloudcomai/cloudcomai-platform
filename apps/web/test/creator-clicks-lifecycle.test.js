@@ -136,6 +136,12 @@ test('Creator Clicks channel history paginates through the complete retained pos
   assert.match(panel, /profile && Number\(profile\.user_id\) === Number\(user\?\.id\)/);
 });
 
+test('Creator Clicks view tracking is unique per viewer and excludes owner self-views', () => {
+  assert.match(api, /INSERT IGNORE INTO creator_clicks_post_views\(post_id,viewer_id,viewed_at\)/);
+  assert.match(api, /\$creatorId === \$userId/);
+  assert.match(api, /channel_deleted_at IS NULL/);
+});
+
 test('Creator Clicks media and recovery surfaces expose retry and 30-day recovery states', () => {
   const recoveryMigration = read('../../../backend/database/migrations/036_creator_clicks_recovery.sql');
   assert.match(recoveryMigration, /channel_id CHAR\(36\)/);
