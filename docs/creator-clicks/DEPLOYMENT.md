@@ -43,6 +43,10 @@ The worker:
 
 Run the worker under the same deployment account and PHP configuration used by the backend. Confirm the Creator Clicks upload directory is writable by the API and removable by the worker.
 
+## Legacy deleted-channel recovery
+
+Migration 036 derives the recovery expiry only from an existing `channel_deleted_at` value. It marks pre-existing deleted-channel rows as having potentially incomplete recoverable data because the earlier delete implementation removed posts/follows and cleared channel media/profile fields immediately. Such a channel can be restored while its recorded 30-day window remains open, but content already physically deleted by that earlier implementation cannot be reconstructed. The owner-facing recovery screen discloses this limitation. No missing deletion timestamp or deleted content is fabricated.
+
 ## Delete-operation guarantees
 
 - Individual post deletion is owner-scoped and transactionally removes only the selected post and its engagement records.
