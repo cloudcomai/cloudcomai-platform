@@ -367,7 +367,7 @@ export default function CreatorClicksPanel({ user, close }) {
         <button type="button" style={buttonStyle} onClick={close} aria-label="Close Creator Clicks">✕</button>
       </header>
       <div style={{ display: 'flex', flexWrap: 'nowrap', overflowX: 'auto', gap: 8, marginBottom: 16, paddingBottom: 4 }}>
-        {['feed','discover','profile'].map(value => <button key={value} type="button" style={{ ...buttonStyle, borderRadius: 999, padding: '9px 15px', whiteSpace: 'nowrap', flex: '0 0 auto', background: tab === value ? '#3157d5' : '#fff', color: tab === value ? '#fff' : '#172033', borderColor: tab === value ? '#3157d5' : '#d7deeb' }} onClick={() => { setTab(value); if (value !== 'profile') load(); if (value === 'profile') openCreator(Number(user?.id)); }}>{value === 'feed' ? 'Following feed' : value === 'discover' ? 'Discover' : 'My channel'}</button>)}
+        {['feed','discover','profile'].map(value => <button key={value} type="button" style={{ ...buttonStyle, borderRadius: 999, padding: '9px 15px', whiteSpace: 'nowrap', flex: '0 0 auto', background: tab === value ? '#3157d5' : '#fff', color: tab === value ? '#fff' : '#172033', borderColor: tab === value ? '#3157d5' : '#d7deeb' }} onClick={() => { setTab(value); if (value === 'feed') load(); if (value === 'discover') searchCreators(discoverSearch); if (value === 'profile') openCreator(Number(user?.id)); }}>{value === 'feed' ? 'Following feed' : value === 'discover' ? 'Discover' : 'My channel'}</button>)}
         <span style={{ flex: 1 }} />
         <button type="button" disabled style={{ ...buttonStyle, borderRadius: 999, opacity: .7, cursor: 'not-allowed' }}>Live Stream · Coming Soon</button>
       </div>
