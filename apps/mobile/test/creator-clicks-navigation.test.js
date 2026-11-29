@@ -116,3 +116,12 @@ test('Creator Dashboard uses the authenticated analytics API and real date range
   assert.match(screen, /analyticsData\.follower_growth/);
   assert.match(screen, /Audience demographics and detailed audience insights are not available yet/);
 });
+
+
+test('Following feed includes loading skeletons, pull-to-refresh and a working overflow action', () => {
+  assert.match(screen, /initialLoading && !posts\.length/);
+  assert.match(screen, /RefreshControl/);
+  assert.match(screen, /openPostMenu\(post\)/);
+  assert.match(screen, /platformApi\.reportCreatorClick\(post\.id, 'Spam'\)/);
+  assert.match(screen, /Delete broadcast/);
+});
