@@ -42,8 +42,8 @@ test('Creator Clicks Mobile supports direct channel navigation, seven reactions 
   assert.match(screen, /onPress=\{\(\) => openProfile\(creator\.user_id\)\}/);
   assert.match(screen, /const reactions = \['👍','❤️','😂','🔥','👏','😮','😢'\]/);
   assert.doesNotMatch(screen, /😍/);
-  assert.match(screen, /Start your creator channel/);
-  assert.match(screen, /Create a channel profile before publishing broadcasts/);
+  assert.match(screen, /Your channel is scheduled for permanent deletion/);
+  assert.match(screen, /Restore my channel/);
   assert.match(screen, /Live Stream · Coming Soon/);
 });
 
