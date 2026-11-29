@@ -86,7 +86,7 @@ if ($method === 'GET') {
     $action = strtolower(trim((string)($_GET['action'] ?? 'feed')));
     if ($action === 'directory') {
         $search = trim((string)($_GET['q'] ?? ''));
-        $stmt = $pdo->prepare('SELECT p.user_id,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.platform_verified_at,u.name,
+        $stmt = $pdo->prepare('SELECT p.user_id,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.platform_verified_at,u.name,u.user_id AS cloudcomai_id,
             (SELECT COUNT(*) FROM creator_clicks_follows f WHERE f.creator_id=p.user_id) AS follower_count,
             EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.user_id AND f.follower_id=?) AS is_following
             FROM creator_clicks_profiles p INNER JOIN users u ON u.id=p.user_id AND u.account_status="active"
@@ -129,13 +129,13 @@ if ($method === 'GET') {
     if ($action === 'profile') {
         $ownerId = (int)($_GET['user_id'] ?? $userId);
         if ($ownerId === $userId) {
-            $state = $pdo->prepare('SELECT channel_deleted_at,channel_delete_expires_at,channel_id FROM creator_clicks_profiles WHERE user_id=? LIMIT 1');
+            $state = $pdo->prepare('SELECT channel_deleted_at,channel_delete_expires_at,channel_id,GREATEST(0,CEIL(TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),channel_delete_expires_at)/86400)) AS days_remaining,CASE WHEN channel_delete_expires_at>UTC_TIMESTAMP() THEN 1 ELSE 0 END AS can_restore FROM creator_clicks_profiles WHERE user_id=? LIMIT 1');
             $state->execute([$ownerId]);
             $lifecycle = $state->fetch();
             if ($lifecycle && $lifecycle['channel_deleted_at'] !== null) {
                 $expiry = $lifecycle['channel_delete_expires_at'];
-                $remaining = $expiry ? max(0, (int)ceil((strtotime($expiry . ' UTC') - time()) / 86400)) : 0;
-                if ($expiry && strtotime($expiry . ' UTC') > time()) {
+                $remaining = (int)$lifecycle['days_remaining'];
+                if ($expiry && (int)$lifecycle['can_restore'] === 1) {
                     out(['profile' => null, 'posts' => [], 'recovery' => ['status' => 'recoverable', 'deleted_at' => $lifecycle['channel_deleted_at'], 'expires_at' => $expiry, 'days_remaining' => $remaining, 'channel_id' => $lifecycle['channel_id']]]);
                 }
                 out(['profile' => null, 'posts' => [], 'recovery' => ['status' => 'expired', 'deleted_at' => $lifecycle['channel_deleted_at'], 'expires_at' => $expiry, 'days_remaining' => 0, 'channel_id' => $lifecycle['channel_id']]]);
@@ -189,12 +189,12 @@ if ($method === 'POST' && $action === 'profile') {
 
     $pdo->beginTransaction();
     try {
-        $existing = $pdo->prepare('SELECT user_id,channel_deleted_at,channel_delete_expires_at,avatar_path,channel_avatar_path,background_path FROM creator_clicks_profiles WHERE user_id=? FOR UPDATE');
+        $existing = $pdo->prepare('SELECT user_id,channel_deleted_at,channel_delete_expires_at,(channel_delete_expires_at>UTC_TIMESTAMP()) AS can_restore,avatar_path,channel_avatar_path,background_path FROM creator_clicks_profiles WHERE user_id=? FOR UPDATE');
         $existing->execute([$userId]);
         $row = $existing->fetch();
         if ($row && $row['channel_deleted_at'] !== null) {
             $expiry = $row['channel_delete_expires_at'];
-            if (!$expiry || strtotime($expiry . ' UTC') > time()) {
+            if (!$expiry || (int)$row['can_restore'] === 1) {
                 $pdo->rollBack();
                 fail('Your deleted Creator Clicks channel can be restored during its 30-day recovery period', 409);
             }
@@ -230,14 +230,14 @@ if ($method === 'POST' && $action === 'profile') {
 if ($method === 'POST' && $action === 'restore_channel') {
     $pdo->beginTransaction();
     try {
-        $stmt = $pdo->prepare('SELECT channel_deleted_at,channel_delete_expires_at FROM creator_clicks_profiles WHERE user_id=? FOR UPDATE');
+        $stmt = $pdo->prepare('SELECT channel_deleted_at,channel_delete_expires_at,(channel_delete_expires_at>UTC_TIMESTAMP()) AS can_restore FROM creator_clicks_profiles WHERE user_id=? FOR UPDATE');
         $stmt->execute([$userId]);
         $row = $stmt->fetch();
         if (!$row || $row['channel_deleted_at'] === null) {
             $pdo->rollBack();
             fail('There is no deleted Creator Clicks channel to restore', 404);
         }
-        if (!$row['channel_delete_expires_at'] || strtotime($row['channel_delete_expires_at'] . ' UTC') <= time()) {
+        if (!$row['channel_delete_expires_at'] || (int)$row['can_restore'] !== 1) {
             $pdo->rollBack();
             fail('The 30-day channel recovery period has expired', 410);
         }
@@ -365,7 +365,9 @@ if ($method === 'DELETE') {
             if ($pdo->inTransaction()) $pdo->rollBack();
             throw $error;
         }
-        out(['channel_deleted' => true, 'recoverable_for_days' => 30, 'account_preserved' => true]);
+        $expiry = $pdo->prepare('SELECT channel_delete_expires_at FROM creator_clicks_profiles WHERE user_id=?');
+        $expiry->execute([$userId]);
+        out(['channel_deleted' => true, 'recoverable_for_days' => 30, 'expires_at' => $expiry->fetchColumn(), 'account_preserved' => true]);
     }
 
     $postId = (int)($_GET['post_id'] ?? 0);
