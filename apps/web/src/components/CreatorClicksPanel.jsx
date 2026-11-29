@@ -41,7 +41,7 @@ function CreatorClickMedia({ item, postId }) {
   if (failed) return <div role="alert" style={{ padding: 14, margin: '8px 0', borderRadius: 10, background: '#fff7ed', color: '#9a3412' }}>This media could not be loaded. Check your connection or access permissions and try again. <button type="button" style={buttonStyle} onClick={() => setAttempt(value => value + 1)}>Retry</button></div>;
   if (!url) return <p role="status" style={{ color: '#64748b', padding: 12 }}>Loading media…</p>;
   return item.type === 'video'
-    ? <video src={url} controls playsInline style={{ width: '100%', maxHeight: 420, objectFit: 'contain', borderRadius: 10 }} />
+    ? <video src={url} controls playsInline onError={() => setFailed(true)} style={{ width: '100%', maxHeight: 420, objectFit: 'contain', borderRadius: 10 }} />
     : <img src={url} alt="Creator post" onError={() => setFailed(true)} style={{ display: 'block', width: '100%', maxHeight: 480, objectFit: 'contain', borderRadius: 10 }} />;
 }
 
