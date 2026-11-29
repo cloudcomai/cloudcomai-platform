@@ -257,6 +257,7 @@ export default function CreatorClicksPanel({ user, close }) {
       if (creator.is_following) await platformApi.unfollowCreator(creator.user_id);
       else await platformApi.followCreator(creator.user_id);
       await load();
+      if (discoverSearch.trim()) await searchCreators(discoverSearch);
     } catch (e) { setError(e.message || 'Unable to update your follow.'); }
     finally { setBusy(false); }
   };
