@@ -189,7 +189,7 @@ if ($method === 'POST' && $action === 'profile') {
 
     $pdo->beginTransaction();
     try {
-        $existing = $pdo->prepare('SELECT user_id,channel_deleted_at,channel_delete_expires_at,(channel_delete_expires_at>UTC_TIMESTAMP()) AS can_restore,avatar_path,channel_avatar_path,background_path FROM creator_clicks_profiles WHERE user_id=? FOR UPDATE');
+        $existing = $pdo->prepare('SELECT user_id,channel_deleted_at,channel_delete_expires_at,(channel_delete_expires_at>UTC_TIMESTAMP()) AS can_restore,channel_purged_at,avatar_path,channel_avatar_path,background_path FROM creator_clicks_profiles WHERE user_id=? FOR UPDATE');
         $existing->execute([$userId]);
         $row = $existing->fetch();
         if ($row && $row['channel_deleted_at'] !== null) {
@@ -198,19 +198,21 @@ if ($method === 'POST' && $action === 'profile') {
                 $pdo->rollBack();
                 fail('Your deleted Creator Clicks channel can be restored during its 30-day recovery period', 409);
             }
-            // Expired channel data is purged transactionally before a fresh identity is issued.
-            $posts = $pdo->prepare('SELECT id,media_manifest FROM creator_clicks_posts WHERE creator_id=?');
-            $posts->execute([$userId]);
-            foreach ($posts->fetchAll() as $post) {
-                cc_queue_media_manifest($pdo, $userId, $post['media_manifest'] ?? null);
-                foreach (['creator_clicks_reactions','creator_clicks_post_views','creator_clicks_reports'] as $table) {
-                    $pdo->prepare('DELETE FROM ' . $table . ' WHERE post_id=?')->execute([(int)$post['id']]);
+            if ($row['channel_purged_at'] === null) {
+                // If the scheduled worker has not run yet, safely purge the expired channel here.
+                $posts = $pdo->prepare('SELECT id,media_manifest FROM creator_clicks_posts WHERE creator_id=?');
+                $posts->execute([$userId]);
+                foreach ($posts->fetchAll() as $post) {
+                    cc_queue_media_manifest($pdo, $userId, $post['media_manifest'] ?? null);
+                    foreach (['creator_clicks_reactions','creator_clicks_post_views','creator_clicks_reports'] as $table) {
+                        $pdo->prepare('DELETE FROM ' . $table . ' WHERE post_id=?')->execute([(int)$post['id']]);
+                    }
                 }
+                cc_queue_media_manifest($pdo, $userId, json_encode(['files' => array_values(array_filter([$row['avatar_path'] ?? null, $row['channel_avatar_path'] ?? null, $row['background_path'] ?? null]))]));
+                $pdo->prepare('DELETE FROM creator_clicks_posts WHERE creator_id=?')->execute([$userId]);
+                $pdo->prepare('DELETE FROM creator_clicks_follows WHERE creator_id=? OR follower_id=?')->execute([$userId, $userId]);
             }
-            cc_queue_media_manifest($pdo, $userId, json_encode(['files' => array_values(array_filter([$row['avatar_path'] ?? null, $row['channel_avatar_path'] ?? null, $row['background_path'] ?? null]))]));
-            $pdo->prepare('DELETE FROM creator_clicks_posts WHERE creator_id=?')->execute([$userId]);
-            $pdo->prepare('DELETE FROM creator_clicks_follows WHERE creator_id=? OR follower_id=?')->execute([$userId, $userId]);
-            $stmt = $pdo->prepare('UPDATE creator_clicks_profiles SET channel_id=UUID(),display_name=?,channel_name=?,bio=?,category=?,avatar_path=NULL,channel_avatar_path=NULL,background_path=NULL,channel_deleted_at=NULL,channel_delete_expires_at=NULL,updated_at=UTC_TIMESTAMP() WHERE user_id=?');
+            $stmt = $pdo->prepare('UPDATE creator_clicks_profiles SET channel_id=UUID(),display_name=?,channel_name=?,bio=?,category=?,avatar_path=NULL,channel_avatar_path=NULL,background_path=NULL,channel_deleted_at=NULL,channel_delete_expires_at=NULL,channel_purged_at=NULL,updated_at=UTC_TIMESTAMP() WHERE user_id=?');
             $stmt->execute([$displayName, $channelName, $bio, $category, $userId]);
         } elseif ($row) {
             $stmt = $pdo->prepare('UPDATE creator_clicks_profiles SET display_name=?,channel_name=?,bio=?,category=?,updated_at=UTC_TIMESTAMP() WHERE user_id=? AND channel_deleted_at IS NULL');
