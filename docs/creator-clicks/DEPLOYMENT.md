@@ -34,6 +34,7 @@ php backend/cron/creator_clicks_cleanup.php
 ```
 
 The worker:
+- Permanently purges Creator Clicks channel posts, followers, reactions, views, reports, and channel media after the server-timestamped 30-day recovery deadline. It leaves the CloudComAI account and the channel tombstone intact so the same account can create a fresh channel with a new channel UUID.
 - Deletes posts after their original 90-day retention deadline.
 - Removes dependent reactions, views, and reports for purged posts.
 - Processes queued media cleanup in retryable batches.
@@ -51,11 +52,11 @@ Run the worker under the same deployment account and PHP configuration used by t
 ## Rollout checklist
 
 1. Back up the database and Creator Clicks upload directory.
-2. Apply migrations 033, 034, and 035.
+2. Apply migrations 033, 034, 035, and 036 in order. Migration 036 adds the channel UUID and 30-day recovery/purge timestamps; it backfills expiry only from existing recorded deletion timestamps.
 3. Deploy backend API handlers and client changes.
 4. Verify `ffprobe` and storage permissions.
 5. Configure the daily cleanup worker.
 6. Validate uploads, authenticated media playback, feed/history expiry, post deletion, and channel deletion in staging.
 7. Only then consider production rollout under the normal release approval process.
 
-No production migration or deployment is performed by this PR.
+No production migration or deployment is performed by this PR. Deleted channels remain recoverable until the UTC database expiry timestamp; the daily CLI worker is required for unattended permanent cleanup.
