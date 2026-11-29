@@ -59,6 +59,7 @@ export class CloudComAiApi {
   reportCreatorClick(postId, reason, details = '', options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'report', post_id: postId, reason, details }, options); }
   deleteCreatorClick(postId, options = {}) { return this.client.delete(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, post_id: postId } }); }
   deleteCreatorClicksChannel(options = {}) { return this.client.request(ApiRoute.CREATOR_CLICKS, { ...options, method: 'DELETE', query: { ...options.query, action: 'channel' }, body: { ...(options.body || {}), action: 'channel' } }); }
+  restoreCreatorClicksChannel(options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'restore_channel' }, options); }
   uploadCreatorClicksMedia(formData, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS_MEDIA_UPLOAD, formData, options); }
   getCreatorClicksMedia(postId, filename, options = {}) { return this.client.get(ApiRoute.CREATOR_CLICKS_MEDIA, { ...options, query: { ...options.query, post_id: postId, file: filename } }); }
   publishCreatorClickMedia(input, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'publish', ...input }, options); }
