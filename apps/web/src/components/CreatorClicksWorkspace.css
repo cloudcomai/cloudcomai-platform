@@ -235,6 +235,7 @@
 .cc-settings-card { max-width:760px; }
 .cc-settings-card h2 { margin:0 0 7px; font-size:17px; }
 .cc-settings-card > p { color:var(--cc-muted); font-size:11px; }
+.cc-danger-link { color:#dc385b; margin-top:8px; }
 .cc-danger-zone { margin-top:28px; padding:18px; border:1px solid #f1b8c3; border-radius:13px; background:color-mix(in srgb,#e5486d 5%,var(--cc-surface)); }
 .cc-danger-zone > span { color:#dc385b; font-size:9px; font-weight:900; letter-spacing:1.4px; }
 .cc-danger-zone h3 { margin:8px 0; font-size:14px; }
@@ -275,6 +276,9 @@
 }
 @media (max-width:600px) {
   .cc-topbar { gap:8px; }
+  .cc-top-actions > .cc-icon-button:first-child { display:none; }
+  .cc-channel-actions { flex-wrap:wrap; }
+  .cc-channel-actions button { min-width:0; flex:1 1 118px; padding:8px 6px; font-size:9px; }
   .cc-brand-lockup { gap:7px; }
   .cc-brand-lockup small { letter-spacing:1px; }
   .cc-global-search { height:35px; padding:0 9px; }
