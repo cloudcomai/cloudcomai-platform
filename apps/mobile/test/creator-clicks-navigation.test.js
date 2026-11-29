@@ -106,3 +106,12 @@ test('Broadcast composer only exposes implemented text, image and video publishi
   assert.match(screen, /Add video/);
   assert.match(screen, /Draft saving and link attachments are not available yet/);
 });
+
+
+test('Creator Dashboard uses the authenticated analytics API and real date ranges', () => {
+  assert.match(screen, /getCreatorClicksAnalytics\(range\)/);
+  assert.match(screen, /\['7','30','90'\]/);
+  assert.match(screen, /analyticsData\?\.total_views/);
+  assert.match(screen, /analyticsData\?\.follower_growth/);
+  assert.match(screen, /audience demographics and detailed audience insights are not available yet/);
+});
