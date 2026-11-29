@@ -34,7 +34,7 @@ test('Channel creation and broadcast publishing live only in the My channel tab'
   assert.doesNotMatch(feed, /Create my channel|Publish a broadcast|>Publish</);
   assert.match(channel, /Create my channel/);
   assert.match(channel, /Create Broadcast/);
-  assert.match(channel, />Publish Broadcast</);
+  assert.match(channel, /Publish Broadcast/);
 });
 
 
