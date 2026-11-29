@@ -9,6 +9,13 @@ import { resolveChatTheme } from '../services/chatTheme';
 
 const reactions = ['👍','❤️','😂','🔥','👏','😮','😢'];
 
+function formatCreatorTimestamp(value) {
+  if (!value) return '';
+  const raw = String(value);
+  const date = new Date(raw.includes('T') ? raw : raw.replace(' ', 'T') + 'Z');
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+}
+
 function CreatorClickVideo({ uri, token, preview = false }) {
   const player = useVideoPlayer({ uri, headers: token ? { Authorization: 'Bearer ' + token } : {} }, instance => { instance.loop = false; });
   return <VideoView player={player} style={{ width: preview ? 160 : '100%', height: preview ? 100 : 240, borderRadius: 10, marginVertical: 8 }} nativeControls contentFit="contain" />;
@@ -422,7 +429,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         </View> : null}
         {posts.map(post => <View key={post.id} style={card}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={{ color: mutedColor, fontSize: 12 }}>{post.created_at}</Text>
+            <Text style={{ color: mutedColor, fontSize: 12 }}>{formatCreatorTimestamp(post.created_at)}</Text>
             {Number(post.creator_id) === Number(user?.id) ? <Pressable disabled={busy} onPress={() => deletePost(post)}><Text style={{ color: '#dc2626', fontWeight: '700' }}>Delete Post</Text></Pressable> : null}
           </View>
           <Text style={[styles.postBody, { color: textColor }]}>{post.body}</Text>
@@ -454,7 +461,7 @@ const styles = StyleSheet.create({
   postBody: { fontSize: 15, lineHeight: 22, marginVertical: 10 },
   reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   reaction: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 9, paddingVertical: 6 },
-  creatorRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  creatorRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   smallButton: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 },
   error: { color: '#b91c1c', backgroundColor: '#fef2f2', margin: 12, padding: 10, borderRadius: 8 },
   footer: { padding: 12, fontSize: 11, textAlign: 'center' },
