@@ -359,7 +359,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         <View style={{ width: 48 }} />
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
-        {['feed','discover','profile'].map(value => <Pressable key={value} onPress={() => { setTab(value); if (value !== 'profile') load(); if (value === 'profile') openProfile(Number(user?.id)); }} style={[styles.tab, { borderRadius: 999, borderColor: tab === value ? theme.colors.accent : theme.colors.border, backgroundColor: tab === value ? theme.colors.accent : 'transparent' }]}><Text style={{ color: tab === value ? '#fff' : textColor, fontWeight: '700' }}>{value === 'feed' ? 'Following feed' : value === 'discover' ? 'Discover' : 'My channel'}</Text></Pressable>)}
+        {['feed','discover','profile'].map(value => <Pressable key={value} onPress={() => { setTab(value); if (value === 'feed') load(); if (value === 'discover') searchCreators(discoverSearch); if (value === 'profile') openProfile(Number(user?.id)); }} style={[styles.tab, { borderRadius: 999, borderColor: tab === value ? theme.colors.accent : theme.colors.border, backgroundColor: tab === value ? theme.colors.accent : 'transparent' }]}><Text style={{ color: tab === value ? '#fff' : textColor, fontWeight: '700' }}>{value === 'feed' ? 'Following feed' : value === 'discover' ? 'Discover' : 'My channel'}</Text></Pressable>)}
         <View style={[styles.tab, styles.comingSoon]}><Text style={{ color: mutedColor, fontWeight: '700' }}>Live Stream · Coming Soon</Text></View>
       </ScrollView>
       {error ? <Text style={styles.error}>{error}</Text> : null}
