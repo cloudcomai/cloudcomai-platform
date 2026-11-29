@@ -19,7 +19,8 @@ test('Creator Clicks opens as an independent screen without changing chat routes
 });
 
 test('Live Streaming is displayed as Coming Soon only', () => {
-  assert.match(screen, /Live broadcasting is coming soon/);\n  assert.match(screen, /COMING SOON/);
+  assert.match(screen, /Live broadcasting is coming soon/);
+  assert.match(screen, /COMING SOON/);
   assert.doesNotMatch(screen, /getUserMedia|RTCPeerConnection|WebRTC|MediaStream/);
 });
 
