@@ -96,8 +96,8 @@ test('Creator channel has dedicated Edit Profile, Dashboard and Danger Zone scre
 test('Creator Dashboard never fabricates unavailable analytics', () => {
   assert.match(screen, /profile\.follower_count/);
   assert.match(screen, /profile\.post_count/);
-  assert.match(screen, /not available from the current backend/);
-  assert.match(screen, /Total views/);
+  assert.match(screen, /analyticsData\?\.engagement_rate/);
+  assert.match(screen, /Total views/);\n  assert.match(screen, /Audience demographics and detailed audience insights are not available yet/);
 });
 
 test('Broadcast composer only exposes implemented text, image and video publishing', () => {
