@@ -418,7 +418,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
               <CreatorClickProfileAvatar userId={creator.user_id} token={authToken} size={34}/>
               <Text numberOfLines={1} style={{color:textColor,fontWeight:'700',fontSize:12,marginTop:5,maxWidth:88}}>{creator.display_name || 'Creator'}</Text>
               <Pressable onPress={() => follow(creator)} style={{marginTop:5,backgroundColor:theme.colors.accent,borderRadius:8,paddingHorizontal:10,paddingVertical:5}}><Text style={{color:'#fff',fontSize:11,fontWeight:'700'}}>Follow</Text></Pressable>
-            </Pressable>)}
+            </View>)}
           </View>
           <Pressable onPress={() => {setTab('discover');searchCreators('');}} style={[styles.primary,{backgroundColor:theme.colors.accent,marginTop:16,paddingHorizontal:24}]}><Text style={styles.primaryText}>Discover Creators</Text></Pressable>
         </View> : null}
