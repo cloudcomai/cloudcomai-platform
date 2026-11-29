@@ -22,7 +22,7 @@ function cc_blocked(PDO $pdo, int $a, int $b): bool {
     return (bool)$stmt->fetchColumn();
 }
 function cc_profile(PDO $pdo, int $ownerId, int $viewerId): array {
-    $stmt = $pdo->prepare('SELECT p.user_id,p.channel_id,p.channel_recovery_incomplete,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.platform_verified_at,p.created_at,p.updated_at,u.name,
+    $stmt = $pdo->prepare('SELECT p.user_id,p.channel_id,p.channel_recovery_incomplete,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.platform_verified_at,p.created_at,p.updated_at,u.name,u.user_id AS cloudcomai_id,
         (SELECT COUNT(*) FROM creator_clicks_follows f WHERE f.creator_id=p.user_id) AS follower_count,
         (SELECT COUNT(*) FROM creator_clicks_posts x WHERE x.creator_id=p.user_id AND x.deleted_at IS NULL AND x.expires_at>UTC_TIMESTAMP()) AS post_count,
         EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.user_id AND f.follower_id=?) AS is_following
@@ -105,6 +105,61 @@ if ($method === 'GET') {
         }
         unset($item);
         out(['creators' => $items]);
+    }
+    if ($action === 'analytics') {
+        $days = (int)($_GET['days'] ?? 30);
+        if (!in_array($days, [7, 30, 90], true)) $days = 30;
+        $period = 'INTERVAL ' . $days . ' DAY';
+
+        $followers = $pdo->prepare('SELECT COUNT(*) FROM creator_clicks_follows WHERE creator_id=?');
+        $followers->execute([$userId]);
+        $totalFollowers = (int)$followers->fetchColumn();
+
+        $followerGrowth = $pdo->prepare('SELECT COUNT(*) FROM creator_clicks_follows WHERE creator_id=? AND created_at>=UTC_TIMESTAMP()-' . $period);
+        $followerGrowth->execute([$userId]);
+        $newFollowers = (int)$followerGrowth->fetchColumn();
+
+        $totalViews = $pdo->prepare('SELECT COUNT(*) FROM creator_clicks_post_views v INNER JOIN creator_clicks_posts p ON p.id=v.post_id WHERE p.creator_id=? AND p.deleted_at IS NULL');
+        $totalViews->execute([$userId]);
+        $allViews = (int)$totalViews->fetchColumn();
+
+        $periodViews = $pdo->prepare('SELECT COUNT(*) FROM creator_clicks_post_views v INNER JOIN creator_clicks_posts p ON p.id=v.post_id WHERE p.creator_id=? AND p.deleted_at IS NULL AND v.viewed_at>=UTC_TIMESTAMP()-' . $period);
+        $periodViews->execute([$userId]);
+        $views = (int)$periodViews->fetchColumn();
+
+        $periodReactions = $pdo->prepare('SELECT COUNT(*) FROM creator_clicks_reactions r INNER JOIN creator_clicks_posts p ON p.id=r.post_id WHERE p.creator_id=? AND p.deleted_at IS NULL AND r.created_at>=UTC_TIMESTAMP()-' . $period);
+        $periodReactions->execute([$userId]);
+        $reactionCount = (int)$periodReactions->fetchColumn();
+
+        $recent = $pdo->prepare('SELECT p.id,p.body,p.content_type,p.created_at,
+            (SELECT COUNT(*) FROM creator_clicks_post_views v WHERE v.post_id=p.id) AS view_count,
+            (SELECT COUNT(*) FROM creator_clicks_reactions r WHERE r.post_id=p.id) AS reaction_count
+            FROM creator_clicks_posts p
+            WHERE p.creator_id=? AND p.deleted_at IS NULL AND p.created_at>=UTC_TIMESTAMP()-' . $period . '
+            ORDER BY p.created_at DESC,p.id DESC LIMIT 5');
+        $recent->execute([$userId]);
+        $recentBroadcasts = array_map(static function (array $row): array {
+            return [
+                'id' => (int)$row['id'],
+                'body' => (string)$row['body'],
+                'content_type' => (string)$row['content_type'],
+                'created_at' => $row['created_at'],
+                'view_count' => (int)$row['view_count'],
+                'reaction_count' => (int)$row['reaction_count'],
+            ];
+        }, $recent->fetchAll());
+
+        out([
+            'days' => $days,
+            'total_followers' => $totalFollowers,
+            'follower_growth' => $newFollowers,
+            'total_views' => $allViews,
+            'period_views' => $views,
+            'period_reactions' => $reactionCount,
+            'engagement_rate' => $views > 0 ? round(($reactionCount / $views) * 100, 2) : null,
+            'recent_broadcasts' => $recentBroadcasts,
+            'audience_insights_available' => false,
+        ]);
     }
     if ($action === 'discover') {
         $stmt = $pdo->prepare('SELECT p.id,p.creator_id,p.content_type,p.body,p.media_manifest,p.created_at,p.expires_at,
