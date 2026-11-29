@@ -411,7 +411,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           <Text style={[styles.sectionTitle,{color:textColor,textAlign:'center'}]}>Your feed starts here</Text>
           <Text style={{color:mutedColor,textAlign:'center',lineHeight:20,marginTop:6}}>Follow creators to see their latest broadcasts in one place.</Text>
           <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:8,marginTop:14}}>
-            {(creators || []).filter(item => !item.is_following).slice(0,3).map(creator => <Pressable key={creator.user_id} onPress={() => openProfile(creator.user_id)} style={[styles.suggestedCreator,{borderColor:theme.colors.border,backgroundColor:theme.colors.panel}]}>
+            {(creators || []).filter(item => !item.is_following).slice(0,3).map(creator => <View key={creator.user_id} style={[styles.suggestedCreator,{borderColor:theme.colors.border,backgroundColor:theme.colors.panel}]}>
               <CreatorClickProfileAvatar userId={creator.user_id} token={authToken} size={34}/>
               <Text numberOfLines={1} style={{color:textColor,fontWeight:'700',fontSize:12,marginTop:5,maxWidth:88}}>{creator.display_name || 'Creator'}</Text>
               <Pressable onPress={() => follow(creator)} style={{marginTop:5,backgroundColor:theme.colors.accent,borderRadius:8,paddingHorizontal:10,paddingVertical:5}}><Text style={{color:'#fff',fontSize:11,fontWeight:'700'}}>Follow</Text></Pressable>
@@ -450,7 +450,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
               <View style={{flexDirection:'row',alignItems:'flex-end',marginTop:-48,marginBottom:12}}>
                 <View style={{padding:3,borderRadius:42,backgroundColor:theme.colors.surface || theme.colors.background,borderWidth:1,borderColor:theme.colors.border}}><CreatorClickProfileAvatar key={profile.channel_avatar_path || 'channel-avatar'} userId={profile.user_id} token={authToken} size={76}/></View>
                 <View style={{flex:1,alignItems:'flex-end',paddingBottom:5}}>
-                  {Number(profile.user_id)===Number(user?.id) ? <Pressable onPress={()=>setTab('edit')} style={[styles.primary,{backgroundColor:theme.colors.accent,paddingHorizontal:16}]}><Text style={styles.primaryText}>Edit Profile</Text></Pressable> : <Pressable disabled={busy} onPress={()=>follow({user_id:profile.user_id,is_following:profile.is_following})} style={[styles.primary,{backgroundColor:theme.colors.accent,paddingHorizontal:16}]}><Text style={styles.primaryText}>{profile.is_following?'Following':'Follow'}</Text></Pressable>}
+                  {Number(profile.user_id)===Number(user?.id) ? <Pressable onPress={()=>{setChannelName(profile.channel_name || '');setChannelBio(profile.bio || '');setTab('edit');}} style={[styles.primary,{backgroundColor:theme.colors.accent,paddingHorizontal:16}]}><Text style={styles.primaryText}>Edit Profile</Text></Pressable> : <Pressable disabled={busy} onPress={()=>follow({user_id:profile.user_id,is_following:profile.is_following})} style={[styles.primary,{backgroundColor:theme.colors.accent,paddingHorizontal:16}]}><Text style={styles.primaryText}>{profile.is_following?'Following':'Follow'}</Text></Pressable>}
                 </View>
               </View>
               <Text style={[styles.channelName,{color:textColor}]}>{profile.channel_name || profile.display_name}</Text>
