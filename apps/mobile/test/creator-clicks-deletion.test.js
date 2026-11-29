@@ -9,7 +9,7 @@ test('Mobile exposes separate owner-only post and channel deletion confirmations
   assert.match(screen, /Delete Post/);
   assert.match(screen, /Delete Channel/);
   assert.match(screen, /Only this selected post will be deleted/);
-  assert.match(screen, /CloudComAI account, login, chats, contacts and Moments will remain unchanged/);
+  assert.match(screen, /CloudComAI account, Chats, contacts and Moments will remain unchanged/);
   assert.match(screen, /Number\(post\.creator_id\) !== Number\(user\?\.id\)/);
   assert.match(screen, /Number\(profile\?\.user_id\) !== Number\(user\?\.id\)/);
   assert.match(client, /deleteCreatorClick\(postId/);
@@ -32,11 +32,20 @@ test('Mobile Creator Clicks keeps channel avatar and background media independen
 
 
 test('Mobile channel deletion resets the channel screen and does not send a broadcast id', () => {
-  assert.match(screen, /await platformApi\.deleteCreatorClicksChannel\(\);\s*setProfile\(null\);\s*setPosts\(\[\]\)/);
+  assert.match(screen, /const deleted = await platformApi\.deleteCreatorClicksChannel\(\);\s*setRecovery\(/);
   assert.match(client, /deleteCreatorClicksChannel\(options = \{\}\)/);
   const channelDeleteMethod = client.slice(client.indexOf('deleteCreatorClicksChannel'), client.indexOf('\n', client.indexOf('deleteCreatorClicksChannel')));
   assert.match(channelDeleteMethod, /method: 'DELETE'/);
   assert.match(channelDeleteMethod, /query: \{ \.\.\.options\.query, action: 'channel' \}/);
   assert.match(channelDeleteMethod, /body: \{ \.\.\.\(options\.body \|\| \{\}\), action: 'channel' \}/);
   assert.doesNotMatch(channelDeleteMethod, /broadcastId|broadcast_id|post_id/);
+});
+
+test('Mobile Creator Clicks exposes a mutually exclusive 30-day recovery state and creator search', () => {
+  assert.match(screen, /restoreCreatorClicksChannel/);
+  assert.match(screen, /Restore my channel/);
+  assert.match(screen, /days remaining to restore your channel/);
+  assert.match(screen, /Search creator, channel or CloudComAI ID/);
+  assert.match(screen, /KeyboardAvoidingView/);
+  assert.match(screen, /media could not be loaded|image could not be loaded/i);
 });
