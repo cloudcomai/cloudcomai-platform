@@ -322,3 +322,7 @@
 @media (prefers-reduced-motion: reduce) {
   .cc-workspace *, .cc-workspace *::before, .cc-workspace *::after { scroll-behavior:auto !important; transition:none !important; animation:none !important; }
 }
+
+.cc-loading-state { min-height:150px; display:grid; place-items:center; border:1px dashed var(--cc-border); border-radius:16px; color:var(--cc-muted); background:var(--cc-surface); font-size:12px; }
+.cc-loading-state::before { content:""; width:28px; height:28px; margin-bottom:10px; border:3px solid var(--cc-border); border-top-color:var(--cc-indigo); border-radius:50%; animation:cc-spin .8s linear infinite; }
+@keyframes cc-spin { to { transform:rotate(360deg); } }
