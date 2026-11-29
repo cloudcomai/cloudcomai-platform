@@ -1,0 +1,8 @@
+# Creator Clicks media is private and must only be served by authenticated PHP endpoints.
+Options -Indexes
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Deny from all
+</IfModule>
