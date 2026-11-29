@@ -474,7 +474,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
                 </View>
               </View>
               <Text style={[styles.channelName,{color:textColor}]}>{profile.channel_name || profile.display_name}</Text>
-              <Text style={{color:mutedColor,fontSize:12,marginTop:3}}>{profile.category || 'Creator'}{profile.badge ? ' · '+profile.badge+' creator' : ''}</Text>
+              <Text style={{color:mutedColor,fontSize:12,marginTop:3}}>{profile.category || 'Creator'}{profile.badge ? ' · '+profile.badge+' creator' : ''}</Text><Text style={{color:mutedColor,fontSize:12,marginTop:3}}>{profile.cloudcomai_id ? '@'+profile.cloudcomai_id : 'Creator ID unavailable'}</Text>
               <Text style={{color:textColor,lineHeight:21,marginTop:10}}>{profile.bio || 'This creator has not added a channel description yet.'}</Text>
               <View style={styles.statsRow}>
                 <View style={[styles.statTile,{backgroundColor:theme.colors.panel}]}><Text style={[styles.statValue,{color:textColor}]}>{profile.follower_count ?? 0}</Text><Text style={{color:mutedColor,fontSize:11}}>Followers</Text></View>
