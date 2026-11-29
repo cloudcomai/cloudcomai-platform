@@ -44,6 +44,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [profile, setProfile] = useState(null);
   const [recovery, setRecovery] = useState(null);
   const [discoverSearch, setDiscoverSearch] = useState('');
+  const [discoverSearchBusy, setDiscoverSearchBusy] = useState(false);
   const [body, setBody] = useState('');
   const [channelName, setChannelName] = useState('');
   const channelNameInputRef = useRef(null);
@@ -328,10 +329,13 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
 
   const searchCreators = async value => {
     setDiscoverSearch(value);
+    setDiscoverSearchBusy(true);
     try {
       const result = await platformApi.listCreatorDirectory(value.trim());
       setCreators(result?.data?.creators || []);
+      setError('');
     } catch (e) { setError(e.message || 'Unable to search creators.'); }
+    finally { setDiscoverSearchBusy(false); }
   };
 
   const card = [styles.card, { backgroundColor: theme.colors.surface || theme.colors.panel || theme.colors.background, borderColor: theme.colors.border }];
