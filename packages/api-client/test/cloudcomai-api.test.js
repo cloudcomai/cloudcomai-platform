@@ -185,3 +185,13 @@ test('deletes a Creator Clicks channel without requiring or sending a broadcast 
   assert.equal('post_id' in calls[0].args[1].query, false);
   assert.equal('broadcast_id' in calls[0].args[1].query, false);
 });
+
+test('restores a Creator Clicks channel through its explicit lifecycle action', async () => {
+  const { client, calls } = recorder();
+  const api = new CloudComAiApi(client);
+  await api.restoreCreatorClicksChannel();
+  assert.deepEqual(calls[0], {
+    method: 'post',
+    args: ['v1/creator-clicks', { action: 'restore_channel' }, {}],
+  });
+});
