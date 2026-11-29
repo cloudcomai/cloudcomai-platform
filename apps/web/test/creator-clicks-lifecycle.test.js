@@ -18,8 +18,10 @@ test('Creator Clicks separates 24-hour feed expiry from 90-day history retention
   assert.match(api, /p\.expires_at>UTC_TIMESTAMP\(\)/);
 });
 
-test('Discover excludes followed creators and feed is restricted to followed creators', () => {
-  assert.match(api, /NOT EXISTS\(SELECT 1 FROM creator_clicks_follows followed WHERE followed\.follower_id=\? AND followed\.creator_id=p\.user_id\)/);
+test('Discover search includes active followed and unfollowed creators by name, channel and CloudComAI ID', () => {
+  assert.match(api, /p\.channel_name LIKE \?/);
+  assert.match(api, /u\.user_id LIKE \?/);
+  assert.match(api, /ORDER BY CASE WHEN u\.user_id=\? THEN 0 ELSE 1 END/);
   assert.match(api, /EXISTS\(SELECT 1 FROM creator_clicks_follows f WHERE f\.creator_id=p\.creator_id AND f\.follower_id=\?\)/);
 });
 
@@ -31,13 +33,15 @@ test('Post deletion is a separate owner-scoped transaction and never deletes the
   assert.match(client, /deleteCreatorClick\(postId/);
 });
 
-test('Channel deletion is an independent owner-scoped operation and leaves the account intact', () => {
+test('Channel deletion is a soft-delete with a 30-day recovery window and account isolation', () => {
   assert.match(api, /\$operation === 'channel'/);
-  assert.match(api, /SELECT user_id,channel_deleted_at,avatar_path,channel_avatar_path,background_path FROM creator_clicks_profiles WHERE user_id=\? FOR UPDATE/);
-  assert.match(api, /DELETE FROM creator_clicks_follows WHERE creator_id=\? OR follower_id=\?/);
+  assert.match(api, /channel_delete_expires_at=UTC_TIMESTAMP\(\)\+INTERVAL 30 DAY/);
+  assert.match(api, /'recoverable_for_days' => 30/);
   assert.match(api, /'account_preserved' => true/);
   assert.match(api, /channel_deleted_at=UTC_TIMESTAMP\(\)/);
   assert.match(api, /channel_deleted_at IS NULL/);
+  assert.match(api, /restore_channel/);
+  assert.match(api, /channel_purged_at/);
   assert.match(panel, /Delete Channel/);
   assert.match(client, /deleteCreatorClicksChannel/);
   assert.match(api, /\$deleteData = input\(\)/);
@@ -119,8 +123,8 @@ test('Creator Clicks exposes only the seven requested reactions in Web and backe
   assert.match(api, /\$allowed = \['👍','❤️','😂','🔥','👏','😮','😢'\]/);
   assert.doesNotMatch(panel, /😍/);
   assert.doesNotMatch(api, /'😍'/);
-  assert.match(panel, /Start your creator channel/);
-  assert.match(panel, /Create a channel profile before publishing broadcasts/);
+  assert.match(panel, /Your channel is scheduled for permanent deletion/);
+  assert.match(panel, /Restore my channel/);
   assert.match(panel, /openCreator\(post\.creator_id\)/);
 });
 
@@ -130,4 +134,17 @@ test('Creator Clicks channel history paginates through the complete retained pos
   assert.match(panel, /before_id: profileCursor, limit: 20/);
   assert.match(panel, /Load more posts/);
   assert.match(panel, /profile && Number\(profile\.user_id\) === Number\(user\?\.id\)/);
+});
+
+test('Creator Clicks media and recovery surfaces expose retry and 30-day recovery states', () => {
+  const recoveryMigration = read('../../../backend/database/migrations/036_creator_clicks_recovery.sql');
+  assert.match(recoveryMigration, /channel_id CHAR\(36\)/);
+  assert.match(recoveryMigration, /DATE_ADD\(channel_deleted_at, INTERVAL 30 DAY\)/);
+  assert.match(worker, /channel_purged_at IS NULL/);
+  assert.match(worker, /channel_purged_at=UTC_TIMESTAMP\(\)/);
+  assert.match(api, /TIMESTAMPDIFF\(SECOND,UTC_TIMESTAMP\(\),channel_delete_expires_at\)/);
+  assert.match(api, /channel_deleted_at=NULL,channel_delete_expires_at=NULL/);
+  assert.match(panel, /No matching creator channels found/);
+  assert.match(panel, /media could not be loaded/);
+  assert.match(panel, /Retry/);
 });
