@@ -15,9 +15,15 @@ function CreatorClickVideo({ uri, token, preview = false }) {
 }
 
 function CreatorClickMedia({ item, postId, token }) {
-  const uri = API_BASE_URL + '/v1/creator-clicks/media?post_id=' + Number(postId) + '&file=' + encodeURIComponent(item.filename);
-  if (item.type === 'video') return <CreatorClickVideo uri={uri} token={token} />;
-  return <Image source={{ uri, headers: token ? { Authorization: 'Bearer ' + token } : {} }} resizeMode="contain" style={{ width: '100%', height: 260, borderRadius: 10, marginVertical: 8 }} />;
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const uri = API_BASE_URL + '/v1/creator-clicks/media?post_id=' + Number(postId) + '&file=' + encodeURIComponent(item.filename) + '&retry=' + attempt;
+  if (item.type === 'video') return failed
+    ? <View style={{ padding: 12, backgroundColor: '#fff7ed', borderRadius: 10 }}><Text style={{ color: '#9a3412' }}>This video could not be loaded.</Text><Pressable onPress={() => { setFailed(false); setAttempt(value => value + 1); }}><Text style={{ color: '#3157d5', fontWeight: '700', marginTop: 6 }}>Retry</Text></Pressable></View>
+    : <CreatorClickVideo uri={uri} token={token} />;
+  return failed
+    ? <View style={{ padding: 12, marginVertical: 8, backgroundColor: '#fff7ed', borderRadius: 10 }}><Text style={{ color: '#9a3412' }}>This image could not be loaded. Check your connection or access permissions and try again.</Text><Pressable onPress={() => { setFailed(false); setAttempt(value => value + 1); }}><Text style={{ color: '#3157d5', fontWeight: '700', marginTop: 6 }}>Retry</Text></Pressable></View>
+    : <Image source={{ uri, headers: token ? { Authorization: 'Bearer ' + token } : {} }} onError={() => setFailed(true)} resizeMode="contain" style={{ width: '100%', height: 260, borderRadius: 10, marginVertical: 8 }} />;
 }
 
 function CreatorClickProfileAvatar({ userId, token, size = 42 }) {
