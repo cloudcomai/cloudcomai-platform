@@ -61,7 +61,7 @@ export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUp
   </View>;
 }
 
-export function CreatorClicksCommunityManager({userId,colors}) {
+export function CreatorClicksCommunityManager({userId,colors,onOpenPost}) {
   const [section,setSection]=useState('followers');
   const [followers,setFollowers]=useState([]);
   const [requests,setRequests]=useState([]);
@@ -83,6 +83,5 @@ export function CreatorClicksCommunityManager({userId,colors}) {
     {error?<Text style={{color:'#b91c1c',marginBottom:6}}>{error}</Text>:null}
     {section==='followers'?followers.length?followers.map(item=><View key={item.user_id} style={[row,{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}]}><Text style={{color:colors.text,flex:1}}>{item.name||item.cloudcomai_id||'CloudComAI user'}</Text><Pressable disabled={busy} onPress={()=>remove(item.user_id)}><Text style={{color:'#dc2626',fontWeight:'700'}}>Remove</Text></Pressable></View>):<Text style={{color:colors.muted}}>No followers yet.</Text>:null}
     {section==='requests'?requests.length?requests.map(item=><View key={item.id} style={[row,{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}]}><Text style={{color:colors.text,flex:1}}>{item.name||item.cloudcomai_id||'User'}</Text><Pressable disabled={busy} onPress={()=>decide(item.id,'approve')}><Text style={{color:'#0878ED',fontWeight:'800'}}>Approve</Text></Pressable><Pressable disabled={busy} onPress={()=>decide(item.id,'reject')}><Text style={{color:'#dc2626',fontWeight:'800'}}>Reject</Text></Pressable></View>):<Text style={{color:colors.muted}}>No pending requests.</Text>:null}
-    {section==='saved'?saved.length?saved.map(item=><View key={item.id} style={[row,{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}]}><Text numberOfLines={1} style={{color:colors.text,flex:1}}>{item.body||item.display_name||'Saved post'}</Text><Pressable onPress={()=>platformApi.unsaveCreatorClick(item.id).then(load).catch(e=>setError(e.message))}><Text style={{color:'#dc2626',fontWeight:'700'}}>Remove</Text></Pressable></View>):<Text style={{color:colors.muted}}>No saved posts.</Text>:null}
-  </View>;
+    {section==='saved'?saved.length?saved.map(item=><View key={item.id} style={[row,{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8}]}><Text numberOfLines={2} style={{color:colors.text,flex:1}}>{item.body||item.display_name||'Saved post'}{item.available===false?' · Unavailable':''}</Text><View style={{flexDirection:'row',gap:10}}>{item.available!==false?<Pressable onPress={()=>onOpenPost?.(item.id)}><Text style={{color:'#0878ED',fontWeight:'700'}}>Open</Text></Pressable>:null}<Pressable onPress={()=>platformApi.unsaveCreatorClick(item.id).then(load).catch(e=>setError(e.message))}><Text style={{color:'#dc2626',fontWeight:'700'}}>Remove</Text></Pressable></View></View>):<Text style={{color:colors.muted}}>No saved posts.</Text>:null}</View>;
 }
