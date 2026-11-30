@@ -103,6 +103,19 @@ if ($method === 'GET') {
     $limit = max(1, min(50, (int)($_GET['limit'] ?? 20)));
     $beforeId = max(0, (int)($_GET['before_id'] ?? 0));
     $action = strtolower(trim((string)($_GET['action'] ?? 'feed')));
+    if ($action === 'post') {
+        $postId=(int)($_GET['post_id'] ?? 0);
+        if($postId<=0)fail('Post is required',422);
+        cc_authorized_post($pdo,$postId,$userId);
+        $stmt=$pdo->prepare('SELECT p.id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.expires_at,c.display_name,u.name,
+            (SELECT COUNT(*) FROM creator_clicks_reactions r WHERE r.post_id=p.id) AS reaction_count,
+            (SELECT COUNT(*) FROM creator_clicks_post_views v WHERE v.post_id=p.id) AS view_count,
+            (SELECT r.reaction FROM creator_clicks_reactions r WHERE r.post_id=p.id AND r.user_id=? LIMIT 1) AS my_reaction
+            FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL INNER JOIN users u ON u.id=p.creator_id WHERE p.id=? LIMIT 1');
+        $stmt->execute([$userId,$postId]);$row=$stmt->fetch();
+        if(!$row)fail('Creator Clicks post is unavailable',404);
+        out(['post'=>cc_post_row($row)]);
+    }
     if ($action === 'followers') {
         $ownerId=(int)($_GET['user_id'] ?? $userId);
         if($ownerId!==$userId) fail('Only the channel owner can view the full follower list',403);
@@ -468,7 +481,9 @@ if ($method === 'POST' && in_array($action,['comment','edit_comment','delete_com
     }
     if($action==='share_post'){
         if(!cc_interaction_allowed($post,'share'))fail('Sharing is disabled for this post or unavailable to your account',403);
-        out(['post_id'=>$postId,'share_path'=>'/creator-clicks?post_id='.$postId,'access_rechecked'=>true]);
+        $sharePath='/#app/creator-clicks/post/'.$postId;
+        $webBase=rtrim((string)(getenv('CLOUDCOMAI_WEB_BASE_URL') ?: 'https://cloudcomai.com'),'/');
+        out(['post_id'=>$postId,'share_path'=>$sharePath,'share_url'=>$webBase.$sharePath,'access_rechecked'=>true]);
     }
 }
 
