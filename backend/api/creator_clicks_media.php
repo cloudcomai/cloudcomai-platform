@@ -11,7 +11,7 @@ $postId = (int)($_GET['post_id'] ?? 0);
 $filename = basename((string)($_GET['file'] ?? ''));
 if ($postId <= 0 || $filename === '' || !preg_match('/^[a-f0-9]{32}\.(jpg|png|webp|mp4|mov|webm)$/i', $filename)) fail('Creator Clicks media not found', 404);
 
-$stmt = db()->prepare('SELECT p.creator_id,p.media_manifest,p.feed_expires_at FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() LIMIT 1');
+$stmt = db()->prepare('SELECT p.creator_id,p.media_manifest,p.feed_expires_at,p.audience FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() LIMIT 1');
 $stmt->execute([$postId]);
 $post = $stmt->fetch();
 if (!$post) fail('Creator Clicks post not found or expired', 404);
