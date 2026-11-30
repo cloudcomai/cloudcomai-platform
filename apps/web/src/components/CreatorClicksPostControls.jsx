@@ -51,6 +51,24 @@ export default function CreatorClicksPostControls({ post, userId, onReact, onPos
     finally { setBusy(false); }
   };
 
+  const editComment = async comment => {
+    const body = window.prompt('Edit your comment', comment.body || '');
+    if (body == null || !body.trim()) return;
+    setBusy(true);
+    try { await platformApi.editCreatorClickComment(post.id, comment.id, body.trim()); await loadComments(); }
+    catch (e) { setError(e.message || 'Unable to edit comment.'); }
+    finally { setBusy(false); }
+  };
+
+  const reportComment = async comment => {
+    const reason = window.prompt('Why are you reporting this comment?');
+    if (!reason?.trim()) return;
+    setBusy(true);
+    try { await platformApi.reportCreatorClickComment(post.id, comment.id, reason.trim()); setError('Comment reported for moderation.'); }
+    catch (e) { setError(e.message || 'Unable to report comment.'); }
+    finally { setBusy(false); }
+  };
+
   const removeComment = async comment => {
     if (!window.confirm('Delete this comment?')) return;
     setBusy(true);
@@ -91,7 +109,7 @@ export default function CreatorClicksPostControls({ post, userId, onReact, onPos
       {Object.entries(policies).map(([key, value]) => <label key={key}>{key.replace('_policy','').replace(/^./,s=>s.toUpperCase())} <select style={selectStyle} value={value} disabled={busy} onChange={e => updateSetting(key,e.target.value)}><option value="everyone">Everyone who can view</option><option value="followers">Followers only</option><option value="disabled">Disabled</option></select></label>)}
     </div> : null}
     {commentsOpen ? <div className="cc-comment-panel">
-      {comments.map(comment => <div className="cc-comment-row" key={comment.id}><p><strong>{comment.name || comment.cloudcomai_id || 'User'}:</strong> {comment.body}</p>{(Number(comment.author_id) === Number(userId) || owner) ? <button type="button" onClick={() => removeComment(comment)}>Delete</button> : null}</div>)}
+      {comments.map(comment => <div className="cc-comment-row" key={comment.id}><p><strong>{comment.name || comment.cloudcomai_id || 'User'}:</strong> {comment.body}</p><span>{Number(comment.author_id)===Number(userId)?<button type="button" onClick={()=>editComment(comment)}>Edit</button>:null}{(Number(comment.author_id) === Number(userId) || owner) ? <button type="button" onClick={() => removeComment(comment)}>Delete</button> : null}<button type="button" onClick={()=>reportComment(comment)}>Report</button></span></div>)}
       {policies.comment_policy !== 'disabled' ? <div className="cc-comment-compose"><input value={draft} maxLength={1000} onChange={e => setDraft(e.target.value)} placeholder="Write a comment..." /><button type="button" disabled={busy || !draft.trim()} onClick={submitComment}>Send</button></div> : <p>Comments are disabled for this post.</p>}
     </div> : null}
     {error ? <p className="cc-muted" role="status">{error}</p> : null}
