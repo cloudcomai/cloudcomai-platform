@@ -12,6 +12,8 @@ export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUp
   const [draft,setDraft]=useState('');
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
+  const [editingCommentId,setEditingCommentId]=useState(null);
+  const [editDraft,setEditDraft]=useState('');
   const owner=Number(post.creator_id)===Number(userId);
   const settings={audience:post.audience||'public',reaction_policy:post.reaction_policy||'everyone',comment_policy:post.comment_policy||'everyone',share_policy:post.share_policy||'everyone',save_policy:post.save_policy||'everyone'};
   const loadComments=async()=>{try{const r=await platformApi.listCreatorClickComments(post.id);setComments(r?.data?.comments||[]);setError('');}catch(e){setError(e.message||'Unable to load comments.');}};
@@ -24,6 +26,10 @@ export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUp
   };
   const cycleValue=(key,values)=>values[(values.indexOf(settings[key])+1)%values.length];
   const send=async()=>{if(!draft.trim()||busy)return;setBusy(true);try{await platformApi.createCreatorClickComment(post.id,draft.trim());setDraft('');await loadComments();}catch(e){setError(e.message||'Unable to comment.');}finally{setBusy(false);}};
+  const saveEdit=async(commentId)=>{if(!editDraft.trim()||busy)return;setBusy(true);try{await platformApi.editCreatorClickComment(post.id,commentId,editDraft.trim());setEditingCommentId(null);setEditDraft('');await loadComments();}catch(e){setError(e.message||'Unable to edit comment.');}finally{setBusy(false);}};
+  const removeComment=async(comment)=>{Alert.alert('Delete comment?','This comment will be removed.',[{text:'Cancel',style:'cancel'},{text:'Delete',style:'destructive',onPress:async()=>{setBusy(true);try{await platformApi.deleteCreatorClickComment(post.id,comment.id);await loadComments();}catch(e){setError(e.message||'Unable to delete comment.');}finally{setBusy(false);}}}]);};
+  const reportComment=async(comment)=>{Alert.alert('Report comment','Choose a reason',[{text:'Spam',onPress:()=>sendReport(comment,'Spam')},{text:'Harassment',onPress:()=>sendReport(comment,'Harassment')},{text:'Other',onPress:()=>sendReport(comment,'Other')},{text:'Cancel',style:'cancel'}]);};
+  const sendReport=async(comment,reason)=>{setBusy(true);try{await platformApi.reportCreatorClickComment(post.id,comment.id,reason);setError('Comment reported for moderation.');}catch(e){setError(e.message||'Unable to report comment.');}finally{setBusy(false);}};
   const save=async()=>{setBusy(true);try{await platformApi.saveCreatorClick(post.id);Alert.alert('Saved','Added to your private Saved collection.');}catch(e){setError(e.message||'Unable to save post.');}finally{setBusy(false);}};
   const share=async()=>{setBusy(true);try{const r=await platformApi.shareCreatorClick(post.id);const path=r?.data?.share_path||('/creator-clicks?post_id='+post.id);await Share.share({message:'Creator Clicks post: '+path,url:path});}catch(e){setError(e.message||'Unable to share post.');}finally{setBusy(false);}};
   const pill={borderWidth:1,borderColor:colors.border,borderRadius:9,paddingHorizontal:10,paddingVertical:8,marginRight:6,marginTop:6};
@@ -39,7 +45,15 @@ export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUp
       {['audience','reaction_policy','comment_policy','share_policy','save_policy'].map(key=><Pressable key={key} disabled={busy} onPress={()=>update(key,cycleValue(key,key==='audience'?cycle.audience:cycle.policy))} style={{paddingVertical:8,borderBottomWidth:0.5,borderBottomColor:colors.border}}><Text style={{color:colors.text}}>{key==='audience'?'Audience':key.replace('_policy','').replace(/^./,s=>s.toUpperCase())}: {label(settings[key])}  ›</Text></Pressable>)}
     </View>:null}
     {open?<View style={{marginTop:8,padding:10,borderRadius:10,backgroundColor:colors.panel}}>
-      {comments.map(item=><View key={item.id} style={{paddingVertical:6,borderBottomWidth:0.5,borderBottomColor:colors.border}}><Text style={{color:colors.text,fontWeight:'700'}}>{item.name||item.cloudcomai_id||'User'}</Text><Text style={{color:colors.text,marginTop:2}}>{item.body}</Text></View>)}
+      {comments.map(item=><View key={item.id} style={{paddingVertical:8,borderBottomWidth:0.5,borderBottomColor:colors.border}}>
+        <Text style={{color:colors.text,fontWeight:'700'}}>{item.name||item.cloudcomai_id||'User'}</Text>
+        {Number(editingCommentId)===Number(item.id)?<View style={{marginTop:6}}><TextInput value={editDraft} onChangeText={setEditDraft} maxLength={1000} style={{borderWidth:1,borderColor:colors.border,borderRadius:8,padding:8,color:colors.text}}/><View style={{flexDirection:'row',gap:12,marginTop:6}}><Pressable disabled={busy} onPress={()=>saveEdit(item.id)}><Text style={{color:'#0878ED',fontWeight:'800'}}>Save edit</Text></Pressable><Pressable onPress={()=>{setEditingCommentId(null);setEditDraft('');}}><Text style={{color:colors.muted}}>Cancel</Text></Pressable></View></View>:<Text style={{color:colors.text,marginTop:2}}>{item.body}</Text>}
+        <View style={{flexDirection:'row',gap:14,marginTop:6}}>
+          {Number(item.author_id)===Number(userId)?<Pressable onPress={()=>{setEditingCommentId(item.id);setEditDraft(item.body);}}><Text style={{color:'#0878ED',fontSize:12,fontWeight:'700'}}>Edit</Text></Pressable>:null}
+          {(Number(item.author_id)===Number(userId)||owner)?<Pressable onPress={()=>removeComment(item)}><Text style={{color:'#dc2626',fontSize:12,fontWeight:'700'}}>Delete</Text></Pressable>:null}
+          <Pressable onPress={()=>reportComment(item)}><Text style={{color:colors.muted,fontSize:12,fontWeight:'700'}}>Report</Text></Pressable>
+        </View>
+      </View>)}
       {settings.comment_policy!=='disabled'?<View style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:8}}><TextInput value={draft} onChangeText={setDraft} maxLength={1000} placeholder="Write a comment..." placeholderTextColor={colors.muted} style={{flex:1,minWidth:0,borderWidth:1,borderColor:colors.border,borderRadius:9,padding:9,color:colors.text}}/><Pressable disabled={busy||!draft.trim()} onPress={send} style={{backgroundColor:'#0878ED',borderRadius:9,padding:10}}><Text style={{color:'#fff',fontWeight:'800'}}>Send</Text></Pressable></View>:<Text style={{color:colors.muted}}>Comments are disabled.</Text>}
     </View>:null}
     {error?<Text style={{color:'#b91c1c',fontSize:12,marginTop:6}}>{error}</Text>:null}
