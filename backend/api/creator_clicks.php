@@ -116,13 +116,16 @@ if ($method === 'GET') {
         $stmt->execute([$userId]);out(['requests'=>$stmt->fetchAll()]);
     }
     if ($action === 'saved') {
-        $stmt=$pdo->prepare('SELECT s.post_id AS id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.expires_at,p.deleted_at,c.display_name,u.name FROM creator_clicks_saved_posts s LEFT JOIN creator_clicks_posts p ON p.id=s.post_id LEFT JOIN creator_clicks_profiles c ON c.user_id=p.creator_id LEFT JOIN users u ON u.id=p.creator_id WHERE s.user_id=? ORDER BY s.saved_at DESC LIMIT 100');
+        $stmt=$pdo->prepare('SELECT s.post_id AS id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.expires_at,p.deleted_at,c.display_name,c.channel_deleted_at,u.name,CASE WHEN p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() AND c.channel_deleted_at IS NULL THEN 1 ELSE 0 END AS post_active FROM creator_clicks_saved_posts s LEFT JOIN creator_clicks_posts p ON p.id=s.post_id LEFT JOIN creator_clicks_profiles c ON c.user_id=p.creator_id LEFT JOIN users u ON u.id=p.creator_id WHERE s.user_id=? ORDER BY s.saved_at DESC LIMIT 100');
         $stmt->execute([$userId]);$items=[];
         foreach($stmt->fetchAll() as $row){
-            $row['available']=false;
-            try{if(!empty($row['creator_id'])){cc_authorized_post($pdo,(int)$row['id'],$userId);$row['available']=true;$row=cc_post_row($row);}}
-            catch(Throwable $ignored){$row['post_unavailable']=true;}
-            if(!$row['available']){$row['post_unavailable']=true;$row['body']=$row['body'] ?? 'This saved post is no longer available';$row['creator_id']=(int)($row['creator_id'] ?? 0);$row['id']=(int)$row['id'];}
+            $creatorId=(int)($row['creator_id'] ?? 0);$owner=$creatorId===$userId;$follower=$owner;
+            if($creatorId>0 && !$owner){$follow=$pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=? LIMIT 1');$follow->execute([$userId,$creatorId]);$follower=(bool)$follow->fetchColumn();}
+            $audience=(string)($row['audience'] ?? 'public');
+            $row['available']=!empty($row['post_active']) && $creatorId>0 && !cc_blocked($pdo,$userId,$creatorId) && ($owner || $audience==='public' || ($audience==='followers' && $follower));
+            if($row['available'])$row=cc_post_row($row);
+            else{$row['post_unavailable']=true;$row['body']=$row['body'] ?? 'This saved post is no longer available';$row['creator_id']=$creatorId;$row['id']=(int)$row['id'];}
+            unset($row['post_active'],$row['deleted_at'],$row['channel_deleted_at']);
             $items[]=$row;
         }
         out(['posts'=>$items]);
