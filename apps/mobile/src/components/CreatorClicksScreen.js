@@ -455,10 +455,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           </View>
           {post.body ? <Text style={[styles.postBody,{color:textColor}]}>{post.body}</Text> : null}
           {(post.media || []).map(item => <CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken}/>)}
-          <View style={[styles.broadcastActions,{borderTopColor:theme.colors.border}]}>
-            <View style={styles.reactions}>{reactions.slice(0,4).map(item => <Pressable key={item} accessibilityRole="button" accessibilityLabel={'React '+item} onPress={() => react(post,item)} style={[styles.reaction,{borderColor:post.my_reaction===item?CREATOR_PRIMARY:theme.colors.border,backgroundColor:post.my_reaction===item?(theme.colors.panel || 'transparent'):'transparent'}]}><Text>{item}</Text></Pressable>)}</View>
-            <Text style={{color:mutedColor,fontSize:12}}>{post.reaction_count || 0} reactions · {post.view_count || 0} views</Text>
-          </View>
+
           <CreatorClicksSocialControls post={post} userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={react} onPostUpdated={updated=>{setPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item));setDiscoverPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item));}} />
         </View>)}
         {!posts.length ? <View style={[card,styles.emptyState]}>
@@ -491,7 +488,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           </View>
           <Text style={[styles.postBody, { color: textColor }]}>{post.body}</Text>
           {(post.media || []).map(item => <CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken} />)}
-          <View style={[styles.reactions, { marginTop: 8 }]}>{reactions.map(item => <Pressable key={item} onPress={() => react(post, item)} style={[styles.reaction, { borderColor: post.my_reaction === item ? CREATOR_PRIMARY : theme.colors.border, backgroundColor: post.my_reaction === item ? theme.colors.panel : 'transparent' }]}><Text>{item}</Text></Pressable>)}</View><Text style={{ color: mutedColor }}>{post.reaction_count || 0} reactions · {post.view_count || 0} views</Text>
+
           <CreatorClicksSocialControls post={post} userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={react} onPostUpdated={updated=>setDiscoverPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item))} />
         </View>)}
       </ScrollView> : null}
@@ -535,7 +532,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{color:mutedColor,fontSize:11}}>{formatCreatorTimestamp(post.created_at)}</Text>{Number(post.creator_id)===Number(user?.id)?<Pressable disabled={busy} onPress={()=>deletePost(post)}><Text style={{color:'#dc2626',fontWeight:'700'}}>Delete</Text></Pressable>:null}</View>
             {post.body ? <Text style={[styles.postBody,{color:textColor}]}>{post.body}</Text>:null}
             {(post.media || []).map(item=><CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken}/>)}
-            <View style={[styles.broadcastActions,{borderTopColor:theme.colors.border}]}><View style={styles.reactions}>{reactions.slice(0,4).map(item=><Pressable key={item} onPress={()=>react(post,item)} style={[styles.reaction,{borderColor:post.my_reaction===item?CREATOR_PRIMARY:theme.colors.border}]}><Text>{item}</Text></Pressable>)}</View><Text style={{color:mutedColor,fontSize:12}}>{post.reaction_count || 0} reactions · {post.view_count || 0} views</Text></View>
+
             <CreatorClicksSocialControls post={post} userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={react} onPostUpdated={updated=>setPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item))} />
           </View>)}
           {profileSection!=='about' && !(profileSection==='media'?posts.some(post=>(post.media || []).length>0):posts.length>0) ? <Text style={{color:mutedColor,textAlign:'center',padding:22}}>No {profileSection==='media'?'media':'broadcasts'} published yet.</Text>:null}
