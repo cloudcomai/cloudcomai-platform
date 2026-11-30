@@ -101,6 +101,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
   const [analyticsRange, setAnalyticsRange] = useState(30);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsError, setAnalyticsError] = useState('');
+  const [sharedPost, setSharedPost] = useState(null);
 
   const load = useCallback(async () => {
     setError('');
@@ -133,6 +134,15 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
   }, [user?.id]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const match = window.location.hash.match(/^#app\/creator-clicks\/post\/(\d+)/i);
+    if (!match) return undefined;
+    let active = true;
+    platformApi.getCreatorClicksPost(Number(match[1]))
+      .then(result => { if (active) { setSharedPost(result?.data?.post || null); setTab('feed'); } })
+      .catch(e => { if (active) setError(e.message || 'This Creator Clicks post is unavailable or its audience no longer permits access.'); });
+    return () => { active = false; };
+  }, [user?.id]);
   useEffect(() => {
     let active = true;
     let channelObjectUrl = '';
@@ -466,6 +476,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
             <section className="cc-following-strip"><div className="cc-section-heading"><div><h2>Following</h2><p>Creators you have connected with</p></div><button type="button" onClick={() => navigate('discover')}>Discover more <ChevronRight size={15}/></button></div>
               {followedCreators.length ? <div className="cc-following-avatars">{followedCreators.slice(0,18).map(creator => <button type="button" key={creator.user_id} onClick={() => openCreator(creator.user_id)} title={creator.display_name || 'Creator'}><CreatorClickAvatar userId={creator.user_id} kind="profile" size={54}/><span>{creator.display_name || creator.channel_name || 'Creator'}</span></button>)}</div> : <div className="cc-inline-empty"><Users size={22}/><span>You are not following any creators yet.</span><button type="button" onClick={() => navigate('discover')}>Discover creators</button></div>}</section>
             <div className="cc-section-heading cc-feed-heading"><div><h2>{tab === 'following' ? 'Following feed' : 'Latest broadcasts'}</h2><p>Updates from your creator network</p></div><span className="cc-live-count">{posts.length} posts</span></div>
+            {sharedPost ? <article className="cc-broadcast-card"><div className="cc-broadcast-head"><button type="button" className="cc-creator-identity" onClick={()=>openCreator(sharedPost.creator_id)}><CreatorClickAvatar userId={sharedPost.creator_id} size={44}/><span><strong>{sharedPost.display_name || sharedPost.name || 'Creator'}</strong><small>Shared Creator Clicks post · {formatCreatorTimestamp(sharedPost.created_at)}</small></span></button><button type="button" className="cc-text-link" onClick={()=>setSharedPost(null)}>Close shared post</button></div>{sharedPost.body?<p className="cc-broadcast-copy">{sharedPost.body}</p>:null}{(sharedPost.media||[]).map(item=><CreatorClickMedia key={item.filename} item={item} postId={sharedPost.id}/>)}<CreatorClicksPostControls post={sharedPost} userId={user?.id} onReact={react} onPostUpdated={setSharedPost}/></article> : null}
             {initialLoading && !feedItems.length ? <div className="cc-loading-state" role="status">Loading your creator feed…</div> : feedItems.length ? feedItems.map(post => <article key={post.id} className="cc-broadcast-card"><div className="cc-broadcast-head"><button type="button" className="cc-creator-identity" onClick={() => openCreator(post.creator_id)}><CreatorClickAvatar userId={post.creator_id} size={44}/><span><strong>{post.display_name || post.name || 'Creator'}</strong><small>{formatCreatorTimestamp(post.created_at)}</small></span></button><span className="cc-post-kind">BROADCAST</span></div>{post.body ? <p className="cc-broadcast-copy">{post.body}</p> : null}{(post.media || []).map(item => <CreatorClickMedia key={item.filename} item={item} postId={post.id}/>)}<CreatorClicksPostControls post={post} userId={user?.id} onReact={react} onPostUpdated={updated=>{setPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item));setDiscoverPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item));}} /></article>) : <div className="cc-empty-state"><div className="cc-empty-icon"><Sparkles size={28}/></div><h3>Your feed is ready for its first story</h3><p>Follow creators to see their latest broadcasts here. Discover channels that match your interests.</p><button type="button" className="cc-primary-button" onClick={() => navigate('discover')}>Discover Creators <ChevronRight size={16}/></button></div>}
           </section><aside className="cc-feed-aside"><div className="cc-side-card"><span className="cc-card-kicker">DISCOVER</span><h3>Find your community</h3><p>Explore creators across topics and interests.</p><button type="button" className="cc-secondary-button" onClick={() => navigate('discover')}>Browse creators <ChevronRight size={15}/></button></div><div className="cc-side-card cc-side-card-soft"><span className="cc-card-kicker">YOUR CHANNEL</span><h3>{profile?.channel_name || 'Create your channel'}</h3><p>{profile ? (profile.follower_count || 0) + ' people follow your updates.' : 'Start sharing updates with your audience.'}</p><button type="button" className="cc-primary-button" onClick={() => navigate('profile')}>{profile ? 'Open My Channel' : 'Create channel'} <ChevronRight size={15}/></button></div></aside></div> : null}
 
