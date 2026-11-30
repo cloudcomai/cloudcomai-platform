@@ -58,6 +58,7 @@ function cc_post_row(array $row): array {
     $row['reaction_count'] = (int)($row['reaction_count'] ?? 0);
     $row['view_count'] = (int)($row['view_count'] ?? 0);
     $row['is_owner'] = (bool)($row['is_owner'] ?? false);
+    foreach (['audience'=>'public','reaction_policy'=>'everyone','comment_policy'=>'everyone','share_policy'=>'everyone','save_policy'=>'everyone'] as $key=>$default) $row[$key] = $row[$key] ?? $default;
     $row['my_reaction'] = $row['my_reaction'] ?: null;
     $row['creator_avatar_url'] = 'v1/creator-clicks/profile-media?kind=creator&user_id=' . $row['creator_id'];
     $row['channel_avatar_url'] = 'v1/creator-clicks/profile-media?kind=channel&user_id=' . $row['creator_id'];
@@ -171,7 +172,7 @@ if ($method === 'GET') {
             FROM creator_clicks_posts p
             INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL
             INNER JOIN users u ON u.id=p.creator_id AND u.account_status="active"
-            WHERE p.deleted_at IS NULL AND p.feed_expires_at>UTC_TIMESTAMP() AND p.creator_id<>?
+            WHERE p.deleted_at IS NULL AND p.feed_expires_at>UTC_TIMESTAMP() AND p.creator_id<>? AND p.audience='public'
             AND NOT EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.follower_id=? AND f.creator_id=p.creator_id)
             AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.creator_id) OR (b.blocker_id=p.creator_id AND b.blocked_id=?))
             AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=p.creator_id) OR (b.user_id=p.creator_id AND b.blocked_user_id=?))
@@ -203,9 +204,10 @@ if ($method === 'GET') {
             (SELECT r.reaction FROM creator_clicks_reactions r WHERE r.post_id=p.id AND r.user_id=? LIMIT 1) AS my_reaction,
             CASE WHEN p.creator_id=? THEN 1 ELSE 0 END AS is_owner
             FROM creator_clicks_posts p WHERE p.creator_id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP()
+            AND (p.creator_id=? OR p.audience='public' OR (p.audience='followers' AND EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.creator_id AND f.follower_id=?)))
             AND (?=0 OR p.id<?)
             ORDER BY p.created_at DESC,p.id DESC LIMIT ' . $limit);
-        $stmt->execute([$userId, $userId, $userId, $ownerId, $beforeId, $beforeId]);
+        $stmt->execute([$userId, $userId, $userId, $ownerId, $ownerId, $userId, $beforeId, $beforeId]);
         $posts = array_map('cc_post_row', $stmt->fetchAll());
         out(['profile' => $profile, 'posts' => $posts]);
     }
@@ -218,7 +220,7 @@ if ($method === 'GET') {
         FROM creator_clicks_posts p
         INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL
         INNER JOIN users u ON u.id=p.creator_id AND u.account_status="active"
-        WHERE p.deleted_at IS NULL AND p.feed_expires_at>UTC_TIMESTAMP()
+        WHERE p.deleted_at IS NULL AND p.feed_expires_at>UTC_TIMESTAMP() AND p.audience IN ('public','followers')
         AND EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.creator_id AND f.follower_id=?)
         AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.creator_id) OR (b.blocker_id=p.creator_id AND b.blocked_id=?))
         AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=p.creator_id) OR (b.user_id=p.creator_id AND b.blocked_user_id=?))
@@ -369,10 +371,16 @@ if ($method === 'POST' && $action === 'react') {
     $reaction = trim((string)($data['reaction'] ?? ''));
     $allowed = ['👍','❤️','😂','🔥','👏','😮','😢'];
     if ($postId <= 0 || !in_array($reaction, $allowed, true)) fail('Choose a valid reaction', 422);
-    $post = $pdo->prepare('SELECT p.creator_id FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() LIMIT 1');
+    $post = $pdo->prepare('SELECT p.* FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() LIMIT 1');
     $post->execute([$postId]);
-    $creatorId = (int)$post->fetchColumn();
+    $postRow=$post->fetch();
+    $creatorId = (int)($postRow['creator_id'] ?? 0);
     if (!$creatorId || cc_blocked($pdo, $userId, $creatorId)) fail('Broadcast is unavailable', 404);
+    $isFollower=$creatorId===$userId;
+    if(!$isFollower){$follow=$pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=?');$follow->execute([$userId,$creatorId]);$isFollower=(bool)$follow->fetchColumn();}
+    $canView=$creatorId===$userId || ($postRow['audience']==='public') || ($postRow['audience']==='followers' && $isFollower);
+    if(!$canView) fail('Broadcast is unavailable',404);
+    if(($postRow['reaction_policy'] ?? 'everyone')==='disabled' || (($postRow['reaction_policy'] ?? 'everyone')==='followers' && !$isFollower)) fail('Reactions are disabled for this post or unavailable to your account',403);
     $stmt = $pdo->prepare('INSERT INTO creator_clicks_reactions(post_id,user_id,reaction) VALUES(?,?,?)
         ON DUPLICATE KEY UPDATE reaction=VALUES(reaction),updated_at=UTC_TIMESTAMP()');
     $stmt->execute([$postId, $userId, $reaction]);
@@ -381,11 +389,14 @@ if ($method === 'POST' && $action === 'react') {
 
 if ($method === 'POST' && $action === 'view') {
     $postId = (int)($data['post_id'] ?? 0);
-    $stmt = $pdo->prepare('SELECT p.creator_id,p.feed_expires_at FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() LIMIT 1');
+    $stmt = $pdo->prepare('SELECT p.* FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() LIMIT 1');
     $stmt->execute([$postId]);
     $post = $stmt->fetch();
     $creatorId = (int)($post['creator_id'] ?? 0);
     if (!$creatorId || cc_blocked($pdo, $userId, $creatorId)) fail('Broadcast is unavailable', 404);
+    $isFollower=$creatorId===$userId;
+    if(!$isFollower){$follow=$pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=?');$follow->execute([$userId,$creatorId]);$isFollower=(bool)$follow->fetchColumn();}
+    if(!($creatorId===$userId || ($post['audience']==='public') || ($post['audience']==='followers' && $isFollower))) fail('Broadcast is unavailable',404);
     if ($creatorId === $userId) out(['post_id' => $postId, 'viewed' => false, 'counted' => false]);
     $pdo->prepare('INSERT IGNORE INTO creator_clicks_post_views(post_id,viewer_id,viewed_at) VALUES(?,?,UTC_TIMESTAMP())')->execute([$postId, $userId]);
     out(['post_id' => $postId, 'viewed' => true]);
