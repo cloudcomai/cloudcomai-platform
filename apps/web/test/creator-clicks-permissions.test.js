@@ -61,7 +61,7 @@ test('Creator Clicks shared links reopen a post through the current audience che
   assert.match(app,/creatorClicksPostIdFromLocation/);
   assert.match(app,/useState\(\(\) => creatorClicksPostIdFromLocation/);
   assert.match(panel,/getCreatorClicksPost/);
-  assert.match(panel,/creator-clicks\/post/);
+  assert.match(panel,/window\.location\.hash\.match/);
   assert.match(api,/if \(\$action === 'post'\)/);
   assert.match(api,/share_url/);
 });
