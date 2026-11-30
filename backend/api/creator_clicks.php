@@ -308,6 +308,50 @@ if ($method === 'POST' && $action === 'restore_channel') {
     out(['restored' => true, 'profile' => cc_profile($pdo, $userId, $userId)]);
 }
 
+if ($method === 'POST' && $action === 'update_follow_policy') {
+    $policy=(string)($data['follow_policy'] ?? '');
+    if(!in_array($policy,['instant','approval'],true)) fail('Choose a valid follow policy',422);
+    $stmt=$pdo->prepare('UPDATE creator_clicks_profiles SET follow_policy=?,updated_at=UTC_TIMESTAMP() WHERE user_id=? AND channel_deleted_at IS NULL');
+    $stmt->execute([$policy,$userId]);
+    if(!$stmt->rowCount()){ $check=$pdo->prepare('SELECT 1 FROM creator_clicks_profiles WHERE user_id=? AND channel_deleted_at IS NULL');$check->execute([$userId]);if(!$check->fetchColumn())fail('Create your channel first',409); }
+    out(['follow_policy'=>$policy]);
+}
+
+if ($method === 'POST' && $action === 'update_post_settings') {
+    $postId=(int)($data['post_id'] ?? 0); $audience=(string)($data['audience'] ?? '');
+    $values=[];
+    foreach(['reaction','comment','share','save'] as $feature){$v=(string)($data[$feature.'_policy'] ?? '');if(!in_array($v,['everyone','followers','disabled'],true))fail('Choose valid interaction permissions',422);$values[]=$v;}
+    if($postId<=0 || !in_array($audience,['public','followers','private'],true))fail('Choose a valid post audience',422);
+    $stmt=$pdo->prepare('UPDATE creator_clicks_posts SET audience=?,reaction_policy=?,comment_policy=?,share_policy=?,save_policy=? WHERE id=? AND creator_id=? AND deleted_at IS NULL');
+    $stmt->execute([$audience,...$values,$postId,$userId]);
+    if(!$stmt->rowCount()){ $check=$pdo->prepare('SELECT 1 FROM creator_clicks_posts WHERE id=? AND creator_id=? AND deleted_at IS NULL');$check->execute([$postId,$userId]);if(!$check->fetchColumn())fail('Post not found or not owned by you',404); }
+    out(['post_id'=>$postId,'audience'=>$audience,'reaction_policy'=>$values[0],'comment_policy'=>$values[1],'share_policy'=>$values[2],'save_policy'=>$values[3]]);
+}
+
+if ($method === 'POST' && in_array($action,['decide_follow_request','cancel_follow_request','remove_follower'],true)) {
+    if($action==='remove_follower'){
+        $followerId=(int)($data['follower_id'] ?? 0);if($followerId<=0)fail('Follower is required',422);
+        $pdo->prepare('DELETE FROM creator_clicks_follows WHERE follower_id=? AND creator_id=?')->execute([$followerId,$userId]);
+        out(['follower_id'=>$followerId,'removed'=>true]);
+    }
+    if($action==='cancel_follow_request'){
+        $creatorId=(int)($data['creator_id'] ?? 0);if($creatorId<=0)fail('Creator is required',422);
+        $pdo->prepare("UPDATE creator_clicks_follow_requests SET status='cancelled',decided_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE follower_id=? AND creator_id=? AND status='pending'")->execute([$userId,$creatorId]);
+        out(['creator_id'=>$creatorId,'cancelled'=>true]);
+    }
+    $requestId=(int)($data['request_id'] ?? 0);$decision=(string)($data['decision'] ?? '');
+    if($requestId<=0 || !in_array($decision,['approve','reject'],true))fail('Choose a valid request decision',422);
+    $pdo->beginTransaction();
+    try{
+        $stmt=$pdo->prepare("SELECT id,follower_id FROM creator_clicks_follow_requests WHERE id=? AND creator_id=? AND status='pending' FOR UPDATE");
+        $stmt->execute([$requestId,$userId]);$request=$stmt->fetch();if(!$request)fail('Pending request not found',404);
+        if($decision==='approve')$pdo->prepare('INSERT IGNORE INTO creator_clicks_follows(follower_id,creator_id,created_at) VALUES(?,?,UTC_TIMESTAMP())')->execute([(int)$request['follower_id'],$userId]);
+        $pdo->prepare('UPDATE creator_clicks_follow_requests SET status=?,decided_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE id=?')->execute([$decision==='approve'?'approved':'rejected',$requestId]);
+        $pdo->commit();
+    }catch(Throwable $error){if($pdo->inTransaction())$pdo->rollBack();throw $error;}
+    out(['request_id'=>$requestId,'status'=>$decision==='approve'?'approved':'rejected']);
+}
+
 if ($method === 'POST' && in_array($action, ['follow','unfollow'], true)) {
     $creatorId = (int)($data['creator_id'] ?? 0);
     if ($creatorId <= 0 || $creatorId === $userId) fail('Choose another creator to follow', 422);
@@ -315,11 +359,20 @@ if ($method === 'POST' && in_array($action, ['follow','unfollow'], true)) {
     $profile->execute([$creatorId]);
     if (!$profile->fetchColumn() || cc_blocked($pdo, $userId, $creatorId)) fail('Creator is unavailable', 404);
     if ($action === 'follow') {
-        $pdo->prepare('INSERT IGNORE INTO creator_clicks_follows(follower_id,creator_id,created_at) VALUES(?,?,UTC_TIMESTAMP())')->execute([$userId, $creatorId]);
-    } else {
-        $pdo->prepare('DELETE FROM creator_clicks_follows WHERE follower_id=? AND creator_id=?')->execute([$userId, $creatorId]);
+        $policyStmt=$pdo->prepare('SELECT follow_policy FROM creator_clicks_profiles WHERE user_id=? AND channel_deleted_at IS NULL');
+        $policyStmt->execute([$creatorId]);$policy=(string)($policyStmt->fetchColumn() ?: 'instant');
+        if($policy==='approval'){
+            try{$pdo->prepare("INSERT INTO creator_clicks_follow_requests(follower_id,creator_id,status) VALUES(?,?,'pending')")->execute([$userId,$creatorId]);}
+            catch(PDOException $error){if((string)$error->getCode()!=='23000')throw $error;}
+            out(['creator_id'=>$creatorId,'is_following'=>false,'status'=>'pending'],201);
+        }
+        $pdo->prepare('INSERT IGNORE INTO creator_clicks_follows(follower_id,creator_id,created_at) VALUES(?,?,UTC_TIMESTAMP())')->execute([$userId,$creatorId]);
+        $pdo->prepare("UPDATE creator_clicks_follow_requests SET status='approved',decided_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE follower_id=? AND creator_id=? AND status='pending'")->execute([$userId,$creatorId]);
+        out(['creator_id'=>$creatorId,'is_following'=>true,'status'=>'approved']);
     }
-    out(['creator_id' => $creatorId, 'is_following' => $action === 'follow']);
+    $pdo->prepare('DELETE FROM creator_clicks_follows WHERE follower_id=? AND creator_id=?')->execute([$userId,$creatorId]);
+    $pdo->prepare("UPDATE creator_clicks_follow_requests SET status='cancelled',decided_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE follower_id=? AND creator_id=? AND status='pending'")->execute([$userId,$creatorId]);
+    out(['creator_id'=>$creatorId,'is_following'=>false,'status'=>'not_following']);
 }
 
 if ($method === 'POST' && $action === 'publish') {
