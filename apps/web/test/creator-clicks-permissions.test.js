@@ -72,6 +72,7 @@ test('Creator Clicks comment editing and reporting are available in Web',()=>{
 });
 
 test('Web publishing sends audience and four independent interaction policies to the backend',()=>{
+  const panel=read('../src/components/CreatorClicksPanel.jsx');
   assert.match(panel,/publishAudience/);
   assert.match(panel,/publishPolicies/);
   assert.match(client,/publishCreatorClick\(body, options = \{\}, settings = \{\}\)/);
