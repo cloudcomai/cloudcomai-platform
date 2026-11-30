@@ -1,10 +1,10 @@
 # CloudComAI Creator Clicks — Functional Specification
 
-Status: approved product requirements. This document is the acceptance baseline for implementation.
+Status: approved product requirements and implementation acceptance baseline.
 
 ## Product purpose
 
-Creator Clicks is a standalone creator discovery and one-way publishing ecosystem. It is separate from Chats and Moments. Live Streaming remains visible as a disabled Coming Soon entry and is not part of this milestone.
+Creator Clicks is a standalone creator discovery and publishing ecosystem, separate from Chats and Moments. Live Streaming remains visible as a disabled "Coming Soon" entry and is not part of this milestone.
 
 ## Finalized product decisions
 
@@ -17,7 +17,7 @@ Post audiences:
 - **Followers:** only users who are currently approved followers may view the post.
 - **Private:** only the channel owner may view the post.
 
-Enforce the selected audience consistently in Following, Discover, creator profiles/history, view tracking, reaction actions and authenticated media delivery. Restricted posts must not leak through counts, search results, pagination, cached responses or direct media URLs. Selected-user/group audiences are outside this milestone.
+Enforce the selected audience consistently in Following, Discover, creator profiles/history, view tracking, comments, reactions, sharing, saving, search, pagination, cached responses and authenticated media delivery. Restricted posts must not leak through counts, search results, pagination, cached responses or direct media URLs. Selected-user/group audiences are outside this milestone.
 
 ### 2. Creator-selected following policy
 
@@ -29,40 +29,71 @@ Owners can approve or reject pending requests. Requesters can cancel pending req
 
 ### 3. Owner-controlled post interactions
 
-The owner selects an interaction policy for each post:
-- **Everyone who can view:** every user authorized to view the post may react.
-- **Followers only:** only current approved followers may react.
-- **Disabled:** reactions are disabled for everyone except platform reporting.
+Each post has independent controls for the following features. The post owner can change these settings after publishing; changes apply immediately to new and existing interaction access.
 
-The current platform supports reactions, not comments, bookmarks or creator-specific sharing. Do not show nonfunctional controls or claim these capabilities are implemented. Reporting remains available regardless of interaction settings.
+For **reactions**, **comments**, **sharing**, and **saving**, the owner can select:
+- **Everyone who can view:** any user who passes the post audience check may use the feature.
+- **Followers only:** only current approved followers may use the feature, and they must also be allowed to view the post.
+- **Disabled:** the feature is unavailable for that post.
 
-## Core experiences
+The four controls are independent. For example, a creator may allow reactions and comments, disable sharing, and allow saving only for approved followers. A pending follow request never qualifies as a follower.
+
+#### Comments
+
+- Authorized viewers can add comments when comments are enabled for them.
+- Comment authors can edit/delete their own comments.
+- The post owner can delete comments on their own post and can hide/report abusive comments using supported moderation flows.
+- Users can report comments; reporting remains available even when comments are disabled.
+- Enforce comment read/create/edit/delete permissions on the server. Disabling comments prevents new comments and edits; existing comments remain visible only to users who can view the post, with no new comment submission.
+
+#### Sharing
+
+- Sharing creates or copies a Creator Clicks post link and may open the device's native share sheet where supported.
+- A shared link is a reference to the post, not a copy of its media or a grant of access.
+- The recipient must authenticate and pass the post's current audience check before seeing the post or its media. Revoked access takes effect even for previously copied links.
+- Do not change Chat message, forwarding, attachment or WebSocket behaviour to implement Creator Clicks sharing. Do not silently send content into Chats.
+
+#### Saving
+
+- Saving adds the post to the current user's private Creator Clicks Saved collection.
+- Saved items are visible only to the user who saved them; they are not public bookmarks and are not visible to the creator or other users.
+- A saved item is a reference, not a media copy or permission grant. Re-check current post visibility whenever the Saved collection is opened. If access is revoked or the post is deleted, show an unavailable state and do not expose cached media.
+- Users can remove items from their Saved collection. The post owner can disable future saves; disabling saves does not expose other users' saved lists.
+
+#### Reporting
+
+Platform reporting remains available for posts and comments regardless of the creator's reaction, comment, share or save settings. Creator controls must never disable platform safety reporting.
+
+### 4. Core experiences
 
 - **Following:** posts from channels the user follows, filtered by each post's audience.
 - **Discover:** public creator directory and public posts only.
 - **My Channel:** always the authenticated user's own channel and owner controls.
 - **Visitor profile:** another creator's public profile and only posts the visitor is authorized to view.
+- **Saved:** the signed-in user's private saved-post collection, with access revalidated on every read.
 - **Live:** visible but disabled and labelled Coming Soon.
 
 Opening another creator's profile must never replace the identity or data of My Channel.
 
 ## Owner controls
 
-The channel owner can edit channel details, set the following policy, and choose audience and interaction settings when publishing each post. The owner can manage pending follow requests and remove followers. Post deletion and channel deletion remain separate operations. Deleting a post must not delete its channel; deleting a channel must not delete the CloudComAI account, chats, contacts or Moments.
+The channel owner can edit channel details, set the following policy, and choose each post's audience and four independent interaction settings (reactions, comments, sharing, saving) when publishing. The owner can edit these settings later, manage pending follow requests and remove followers. Post deletion and channel deletion remain separate operations. Deleting a post must not delete its channel; deleting a channel must not delete the CloudComAI account, chats, contacts or Moments.
 
 ## Authorization and data protection
 
 - The authenticated user identity is authoritative; never trust a client-supplied owner ID for owner actions.
 - Backend authorization is mandatory. Hiding a control in Web or Mobile is not authorization.
-- Re-check visibility and interaction permissions for every read or write request.
+- Re-check visibility and feature permissions for every read or write request.
 - Enforce the same audience rules in the media-serving endpoint; private media must not be retrievable using a copied URL.
 - Pending follow requests are not approved follows.
+- Share links do not bypass visibility; saved records do not preserve access after revocation.
+- Do not expose private saved collections or hidden interaction counts to other users.
 - Preserve existing authentication and Creator Clicks lifecycle/deletion behaviour.
 - Keep all schema and endpoint changes confined to Creator Clicks. Do not alter chat message processing, chat APIs, WebSocket contracts, attachment permissions, notifications or Moments.
 
 ## Compatibility and rollout
 
-Existing channels and posts must retain their current access behaviour during migration: channels remain discoverable, existing follows remain approved, existing posts remain public and existing reactions remain enabled. Use additive Creator Clicks-only schema changes with safe defaults and a documented rollback. Do not run production migrations or deploy without explicit owner approval.
+Existing channels and posts must retain their current access behaviour during migration: channels remain discoverable, existing follows remain approved, existing posts remain public, and existing reactions remain enabled. Existing posts also retain enabled comments/sharing/saving only if those capabilities already exist and are migrated with a backward-compatible default. Use additive Creator Clicks-only schema changes with safe defaults and a documented rollback. Do not run production migrations or deploy without explicit owner approval.
 
 ## Acceptance criteria
 
@@ -74,14 +105,18 @@ Existing channels and posts must retain their current access behaviour during mi
 6. Instant-follow channels create an approved follow immediately.
 7. Approval-required channels create a pending request; pending users cannot see followers-only posts or interact as followers.
 8. Owners can approve/reject requests; requesters can cancel; users can unfollow; duplicate active requests and duplicate follower rows are prevented.
-9. Reactions are allowed only when the post's interaction policy and audience permit them.
-10. Disabled interactions reject reaction writes at the backend; reporting remains available.
-11. Web and Mobile expose consistent, functional controls for following policy and post audience/interaction settings.
-12. My Channel always resolves to the authenticated user's own channel.
-13. Post deletion and channel deletion remain independent; account, chat and Moments data is untouched.
-14. Existing chat and Moments regression suites pass on the final implementation branch head.
-15. All tests, builds and staging checks are reported with evidence as PASS, FAIL, NOT RUN or BLOCKED. No merge or deployment occurs without explicit owner approval.
+9. Reactions are allowed only when the post's reaction policy and audience permit them.
+10. Comments support authorized create/read, author edit/delete, owner moderation and reporting; disabled comments reject writes server-side.
+11. Sharing is controlled per post; copied links never bypass authentication or current post visibility, and sharing does not alter Chat functionality.
+12. Saving is controlled per post; saved collections are private to the saver and re-check access when opened.
+13. The four interaction controls are independent, editable by the post owner, and consistently enforced by backend, Web and Mobile.
+14. Platform reporting remains available regardless of creator interaction settings.
+15. Web and Mobile expose consistent, functional controls for following policy, post audience and all four interaction settings.
+16. My Channel always resolves to the authenticated user's own channel.
+17. Post deletion and channel deletion remain independent; account, chat and Moments data is untouched.
+18. Existing chat and Moments regression suites pass on the final implementation branch head.
+19. All tests, builds and staging checks are reported with evidence as PASS, FAIL, NOT RUN or BLOCKED. No merge or deployment occurs without explicit owner approval.
 
 ## Pull request scope note
 
-This specification and its additive schema foundation are the first, draft implementation milestone. They do not by themselves implement or enable the new behavior. API authorization, media authorization, Web/Mobile controls and regression tests must be completed and validated in subsequent commits before this feature is release-ready.
+This specification and its additive schema foundation are the first implementation milestone. They do not by themselves implement or enable the new behavior. API authorization, comment/reaction/share/save endpoints, media authorization, Web/Mobile controls and regression tests must be completed and validated before this feature is release-ready.
