@@ -39,3 +39,9 @@ test('Mobile Saved posts can reopen the selected post with current permissions',
   assert.match(screen,/getCreatorClicksPost/);
   assert.match(screen,/onOpenPost/);
 });
+
+test('Mobile publishing sends audience and independent interaction policies',()=>{
+  assert.match(screen,/publishAudience/);
+  assert.match(screen,/publishPolicies/);
+  assert.match(client,/publishCreatorClick\(body, options = \{\}, settings = \{\}\)/);
+});
