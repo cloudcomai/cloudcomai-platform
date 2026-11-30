@@ -6,6 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { ApiRoute } from '@cloudcomai/api-client';
 import { API_BASE_URL, platformApi, sessionManager, uploadMobileFile } from '../services/platform';
 import { resolveChatTheme } from '../services/chatTheme';
+import { CreatorClicksSocialControls, CreatorClicksCommunityManager } from './CreatorClicksSocialControls';
 
 const reactions = ['👍','❤️','😂','🔥','👏','😮','😢'];
 const CREATOR_PRIMARY = '#0878ED';
@@ -452,6 +453,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             <View style={styles.reactions}>{reactions.slice(0,4).map(item => <Pressable key={item} accessibilityRole="button" accessibilityLabel={'React '+item} onPress={() => react(post,item)} style={[styles.reaction,{borderColor:post.my_reaction===item?CREATOR_PRIMARY:theme.colors.border,backgroundColor:post.my_reaction===item?(theme.colors.panel || 'transparent'):'transparent'}]}><Text>{item}</Text></Pressable>)}</View>
             <Text style={{color:mutedColor,fontSize:12}}>{post.reaction_count || 0} reactions · {post.view_count || 0} views</Text>
           </View>
+          <CreatorClicksSocialControls post={post} userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={react} onPostUpdated={updated=>{setPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item));setDiscoverPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item));}} />
         </View>)}
         {!posts.length ? <View style={[card,styles.emptyState]}>
           <Text style={{fontSize:34,marginBottom:8}}>✦</Text>
@@ -514,6 +516,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
               </View> : null}
             </View>
           </View>
+          {Number(profile.user_id)===Number(user?.id) ? <CreatorClicksCommunityManager userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} /> : null}
           {Number(profile.user_id)===Number(user?.id) ? <Pressable onPress={()=>{setTab('dashboard');loadAnalytics(30);}} style={[card,styles.dashboardCard]}>
             <View style={{flex:1}}><Text style={[styles.cardTitle,{color:textColor}]}>Creator Dashboard</Text><Text style={{color:mutedColor,fontSize:12,marginTop:4}}>Channel performance and audience insights</Text></View><Text style={{color:CREATOR_PRIMARY,fontSize:22}}>›</Text>
           </Pressable> : null}
@@ -526,6 +529,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             {post.body ? <Text style={[styles.postBody,{color:textColor}]}>{post.body}</Text>:null}
             {(post.media || []).map(item=><CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken}/>)}
             <View style={[styles.broadcastActions,{borderTopColor:theme.colors.border}]}><View style={styles.reactions}>{reactions.slice(0,4).map(item=><Pressable key={item} onPress={()=>react(post,item)} style={[styles.reaction,{borderColor:post.my_reaction===item?CREATOR_PRIMARY:theme.colors.border}]}><Text>{item}</Text></Pressable>)}</View><Text style={{color:mutedColor,fontSize:12}}>{post.reaction_count || 0} reactions · {post.view_count || 0} views</Text></View>
+            <CreatorClicksSocialControls post={post} userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={react} onPostUpdated={updated=>setPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item))} />
           </View>)}
           {profileSection!=='about' && !(profileSection==='media'?posts.some(post=>(post.media || []).length>0):posts.length>0) ? <Text style={{color:mutedColor,textAlign:'center',padding:22}}>No {profileSection==='media'?'media':'broadcasts'} published yet.</Text>:null}
           {profileHasMore && profileSection!=='about' ? <Pressable disabled={busy} onPress={loadMoreProfilePosts} style={[styles.secondaryAction,{borderColor:theme.colors.border,alignItems:'center',marginBottom:12}]}><Text style={{color:textColor,fontWeight:'700'}}>Load more broadcasts</Text></Pressable>:null}
