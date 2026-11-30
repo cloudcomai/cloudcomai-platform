@@ -18,6 +18,7 @@ require_contains($api, 'p.audience="public"', 'Discover must return public posts
 require_contains($api, 'p.audience IN ("public","followers")', 'Following must exclude private posts');
 require_contains($api, 'p.audience="followers" AND EXISTS', 'Profile history must gate follower-only posts');
 require_contains($api, 'function cc_authorized_post', 'Write actions must share server-side post authorization');
+require_contains($api, 'media_manifest,audience,reaction_policy,comment_policy,share_policy,save_policy', 'Publishing must persist audience and all four independent interaction policies');
 require_contains($api, 'cc_interaction_allowed($post', 'Interaction policies must be enforced server-side');
 require_contains($media, 'audience', 'Protected media query must include audience');
 require_contains($media, 'isFollower', 'Protected media must check approved follower status');
