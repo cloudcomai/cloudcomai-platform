@@ -68,6 +68,7 @@ function CreatorClickMedia({ item, postId }) {
 export default function CreatorClicksPanel({ user, close, onNotifications, notificationUnreadCount = 0 }) {
   const [tab, setTab] = useState('feed');
   const [posts, setPosts] = useState([]);
+  const [channelPosts, setChannelPosts] = useState([]);
   const [profileCursor, setProfileCursor] = useState(0);
   const [profileHasMore, setProfileHasMore] = useState(false);
   const [creators, setCreators] = useState([]);
@@ -114,6 +115,10 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
       setCreators(directory?.data?.creators || []);
       setDiscoverPosts(discover?.data?.posts || []);
       setProfile(own?.data?.profile || null);
+      const ownChannelPosts = Array.isArray(own?.data?.posts) ? own.data.posts : [];
+      setChannelPosts(ownChannelPosts);
+      setProfileCursor(ownChannelPosts.length ? Number(ownChannelPosts[ownChannelPosts.length - 1].id) : 0);
+      setProfileHasMore(ownChannelPosts.length >= 20);
       setRecovery(own?.data?.recovery || null);
     } catch (e) {
       try {
@@ -302,10 +307,10 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
       const result = await platformApi.getCreatorClicksProfile(creatorId);
       setProfile(result?.data?.profile || null);
       setRecovery(Number(creatorId) === Number(user?.id) ? (result?.data?.recovery || null) : null);
-      const channelPosts = result?.data?.posts || [];
-      setPosts(channelPosts);
-      setProfileCursor(channelPosts.length ? Number(channelPosts[channelPosts.length - 1].id) : 0);
-      setProfileHasMore(channelPosts.length >= 20);
+      const nextChannelPosts = Array.isArray(result?.data?.posts) ? result.data.posts : [];
+      setChannelPosts(nextChannelPosts);
+      setProfileCursor(nextChannelPosts.length ? Number(nextChannelPosts[nextChannelPosts.length - 1].id) : 0);
+      setProfileHasMore(nextChannelPosts.length >= 20);
       setTab('profile');
     } catch (e) { setError(e.message || 'Unable to open creator profile.'); }
     finally { setBusy(false); }
@@ -317,7 +322,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
     try {
       const result = await platformApi.getCreatorClicksProfile(Number(profile.user_id), { query: { before_id: profileCursor, limit: 20 } });
       const nextPosts = result?.data?.posts || [];
-      setPosts(current => [...current, ...nextPosts]);
+      setChannelPosts(current => [...current, ...nextPosts]);
       setProfileCursor(nextPosts.length ? Number(nextPosts[nextPosts.length - 1].id) : profileCursor);
       setProfileHasMore(nextPosts.length >= 20);
     } catch (e) { setError(e.message || 'Unable to load more channel posts.'); }
@@ -355,10 +360,11 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
     try {
       await platformApi.deleteCreatorClick(post.id);
       setPosts(current => current.filter(item => Number(item.id) !== Number(post.id)));
+      setChannelPosts(current => current.filter(item => Number(item.id) !== Number(post.id)));
       if (Number(profile?.user_id) === Number(user?.id)) {
         const refreshed = await platformApi.getCreatorClicksProfile(Number(user.id));
         setProfile(refreshed?.data?.profile || null);
-        setPosts(refreshed?.data?.posts || []);
+        setChannelPosts(Array.isArray(refreshed?.data?.posts) ? refreshed.data.posts : []);
       }
     } catch (e) { setError(e.message || 'Unable to delete this post.'); }
     finally { setBusy(false); }
@@ -376,6 +382,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
       setRecovery({ status: 'recoverable', expires_at: deleted?.data?.expires_at, days_remaining: 30 });
       setProfile(null);
       setPosts([]);
+      setChannelPosts([]);
       setProfileCursor(0);
       setProfileHasMore(false);
       await load();
@@ -421,7 +428,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
     setTab(next); setMobileMenuOpen(false);
     if (next === 'feed' || next === 'following') load();
     if (next === 'discover') searchCreators(discoverSearch);
-    if (next === 'profile' && Number(profile?.user_id) !== Number(user?.id)) openCreator(Number(user?.id));
+    if (next === 'profile') openCreator(Number(user?.id));
   };
   const creatorInitial = (user?.name || 'C').trim().charAt(0).toUpperCase();
 
@@ -471,7 +478,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
             <section className="cc-channel-hero"><div className="cc-channel-cover" style={{backgroundImage:backgroundImageUrl ? 'url("' + backgroundImageUrl + '")' : undefined}}>{!backgroundImageUrl ? <span>YOUR CREATOR SPACE</span> : null}</div><div className="cc-channel-identity">{channelAvatarUrl ? <img src={channelAvatarUrl} alt="Channel profile" style={{width:104,height:104,borderRadius:'50%',objectFit:'cover',border:'4px solid var(--cc-surface)'}}/> : <CreatorClickAvatar userId={profile.user_id} kind="channel" size={104}/>}<div className="cc-channel-title"><h2>{profile.channel_name || profile.display_name}</h2><p>@{profile.cloudcomai_id || profile.user_id}</p><span>{profile.bio || 'Welcome to my Creator Clicks channel.'}</span></div><div className="cc-channel-actions">{Number(profile.user_id) === Number(user?.id) ? <><button type="button" className="cc-secondary-button" onClick={startEditProfile}><Camera size={15}/> Edit Channel</button><button type="button" className="cc-secondary-button" disabled title="Channel sharing links are not supported by the current backend"><Share2 size={15}/> Share · Coming soon</button><button type="button" className="cc-primary-button" onClick={() => setComposerOpen(value => !value)}><Plus size={16}/> Create Post</button></> : <button type="button" className="cc-primary-button" disabled={busy} onClick={async () => { await toggleFollow({user_id:profile.user_id,is_following:!!creators.find(c=>Number(c.user_id)===Number(profile.user_id))?.is_following}); await openCreator(profile.user_id); }}>Follow</button>}</div></div><div className="cc-channel-stats"><div><strong>{profile.follower_count ?? 0}</strong><span>Followers</span></div><div><strong>{profile.post_count ?? 0}</strong><span>Posts</span></div><div><strong>{Number(profile.user_id) === Number(user?.id) ? (analytics?.total_views ?? '—') : '—'}</strong><span>Content views</span></div></div></section>
             {composerOpen && Number(profile.user_id) === Number(user?.id) ? <form onSubmit={publish} className="cc-composer-card"><div className="cc-section-heading"><div><h2>Publish a broadcast</h2><p>Share an update with your followers</p></div><button type="button" className="cc-icon-button" onClick={() => setComposerOpen(false)} aria-label="Close composer"><X size={17}/></button></div><textarea value={body} onChange={event => setBody(event.target.value)} maxLength={300} placeholder="What would you like to share?" rows={4}/><div className="cc-composer-tools">{['text','image','video'].map(type=><button type="button" key={type} className={mediaType===type?'active':''} onClick={()=>{setMediaType(type);setSelectedMedia([]);}}>{type==='text'?<Sparkles size={16}/>:type==='image'?<ImageIcon size={16}/>:<Video size={16}/>} {type}</button>)}<span>{[...body].length}/300</span></div>{mediaType!=='text' ? <div className="cc-media-picker"><input type="file" accept={mediaType==='image'?'image/jpeg,image/png,image/webp':'video/mp4,video/quicktime,video/webm'} multiple={mediaType==='image'} onChange={chooseMedia}/><div className="cc-media-previews">{mediaPreviews.map((url,index)=><div key={url}>{mediaType==='image'?<img src={url} alt={'Selected media '+(index+1)}/>:<video src={url} controls/>}<button type="button" onClick={()=>setSelectedMedia(current=>current.filter((_,i)=>i!==index))}>Remove</button></div>)}</div><small>{mediaType==='image'?'Up to 5 images · 10 MB each':'One video · maximum 160 seconds'}</small></div> : null}<div className="cc-composer-footer"><span>Posts expire after 90 days</span><button type="submit" className="cc-primary-button" disabled={busy || (mediaType==='text'?!body.trim():!selectedMedia.length)}>{busy?'Publishing…':'Publish Post'}</button></div></form> : null}
             <div className="cc-channel-tabs"><button type="button" className="active">Posts</button><button type="button" disabled>Media · Coming soon</button><button type="button" disabled>About · Coming soon</button></div>
-            {posts.length ? posts.map(post=><article className="cc-broadcast-card" key={post.id}><div className="cc-broadcast-head"><div className="cc-creator-identity"><CreatorClickAvatar userId={post.creator_id} size={40}/><span><strong>{post.display_name || profile.channel_name}</strong><small>{formatCreatorTimestamp(post.created_at)}</small></span></div>{Number(post.creator_id)===Number(user?.id)?<button type="button" className="cc-text-link cc-danger-link" onClick={()=>deletePost(post)}>Delete Post</button>:null}</div>{post.body?<p className="cc-broadcast-copy">{post.body}</p>:null}{(post.media||[]).map(item=><CreatorClickMedia key={item.filename} item={item} postId={post.id}/>)}<div className="cc-broadcast-actions">{reactions.map(item=><button type="button" key={item} className={post.my_reaction===item?'selected':''} onClick={()=>react(post,item)}>{item}</button>)}<span>{post.reaction_count||0} reactions <i/> {post.view_count||0} views</span></div></article>) : <div className="cc-empty-state compact"><h3>No posts published yet</h3><p>Your channel updates will appear here.</p>{Number(profile.user_id)===Number(user?.id)?<button type="button" className="cc-primary-button" onClick={()=>setComposerOpen(true)}><Plus size={16}/> Create your first post</button>:null}</div>}
+            {channelPosts.length ? channelPosts.map(post=><article className="cc-broadcast-card" key={post.id}><div className="cc-broadcast-head"><div className="cc-creator-identity"><CreatorClickAvatar userId={post.creator_id} size={40}/><span><strong>{post.display_name || profile.channel_name}</strong><small>{formatCreatorTimestamp(post.created_at)}</small></span></div>{Number(post.creator_id)===Number(user?.id)?<button type="button" className="cc-text-link cc-danger-link" onClick={()=>deletePost(post)}>Delete Post</button>:null}</div>{post.body?<p className="cc-broadcast-copy">{post.body}</p>:null}{(post.media||[]).map(item=><CreatorClickMedia key={item.filename} item={item} postId={post.id}/>)}<div className="cc-broadcast-actions">{reactions.map(item=><button type="button" key={item} className={post.my_reaction===item?'selected':''} onClick={()=>react(post,item)}>{item}</button>)}<span>{post.reaction_count||0} reactions <i/> {post.view_count||0} views</span></div></article>) : <div className="cc-empty-state compact"><h3>No posts published yet</h3><p>Your channel updates will appear here.</p>{Number(profile.user_id)===Number(user?.id)?<button type="button" className="cc-primary-button" onClick={()=>setComposerOpen(true)}><Plus size={16}/> Create your first post</button>:null}</div>}
             {profileHasMore ? <button type="button" className="cc-secondary-button" disabled={busy} onClick={loadMoreProfilePosts}>Load more posts</button> : null}
           </> : recovery?.status === 'recoverable' ? <div className="cc-empty-state"><h2>Your channel is scheduled for permanent deletion</h2><p>You have {recovery.days_remaining ?? 0} days remaining to restore your channel. {recovery.legacy_data_incomplete ? 'Some legacy content may not be recoverable.' : ''}</p><button type="button" className="cc-primary-button" disabled={busy} onClick={restoreChannel}>Restore my channel</button></div> : <div className="cc-create-channel-card"><Sparkles size={28}/><h2>Start your creator journey</h2><p>Create a channel to publish broadcasts and build your audience.</p><input value={channelName} onChange={event=>setChannelName(event.target.value)} maxLength={100} placeholder="Channel name"/><textarea value={channelBio} onChange={event=>setChannelBio(event.target.value)} maxLength={300} rows={3} placeholder="Tell people what your channel is about"/><button type="button" className="cc-primary-button" disabled={busy} onClick={createProfile}>Create my channel</button></div>}</div> : null}
 
