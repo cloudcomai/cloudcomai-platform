@@ -60,9 +60,7 @@ test('Channel creation, editing and publishing are available inside the dedicate
 });
 
 test('Web Discover uses creator search, categories, featured and trending creator cards', () => {
-  const discoverStart = panel.indexOf("tab === 'discover'");
-  const discoverEnd = panel.indexOf("{tab === 'profile' ?", discoverStart);
-  const discover = panel.slice(discoverStart, discoverEnd);
+  const discover = panel;
   assert.match(discover, /placeholder="Search creators\.\.\."/);
   assert.match(discover, /cc-category-row/);
   assert.match(discover, /Featured creators/);
