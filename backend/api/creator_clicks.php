@@ -39,7 +39,7 @@ function cc_profile(PDO $pdo, int $ownerId, int $viewerId): array {
     $stmt = $pdo->prepare('SELECT p.user_id,p.channel_id,p.channel_recovery_incomplete,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.platform_verified_at,p.created_at,p.updated_at,u.name,u.user_id AS cloudcomai_id,
         (SELECT COUNT(*) FROM creator_clicks_follows f WHERE f.creator_id=p.user_id) AS follower_count,
         p.follow_policy,
-        EXISTS(SELECT 1 FROM creator_clicks_follow_requests r WHERE r.creator_id=p.user_id AND r.follower_id=? AND r.status='pending') AS follow_request_pending,
+        EXISTS(SELECT 1 FROM creator_clicks_follow_requests r WHERE r.creator_id=p.user_id AND r.follower_id=? AND r.status="pending") AS follow_request_pending,
         (SELECT COUNT(*) FROM creator_clicks_posts x WHERE x.creator_id=p.user_id AND x.deleted_at IS NULL AND x.expires_at>UTC_TIMESTAMP()) AS post_count,
         EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.user_id AND f.follower_id=?) AS is_following
         FROM creator_clicks_profiles p INNER JOIN users u ON u.id=p.user_id AND u.account_status="active"
@@ -211,7 +211,7 @@ if ($method === 'GET') {
             FROM creator_clicks_posts p
             INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL
             INNER JOIN users u ON u.id=p.creator_id AND u.account_status="active"
-            WHERE p.deleted_at IS NULL AND p.feed_expires_at>UTC_TIMESTAMP() AND p.creator_id<>? AND p.audience='public'
+            WHERE p.deleted_at IS NULL AND p.feed_expires_at>UTC_TIMESTAMP() AND p.creator_id<>? AND p.audience="public"
             AND NOT EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.follower_id=? AND f.creator_id=p.creator_id)
             AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.creator_id) OR (b.blocker_id=p.creator_id AND b.blocked_id=?))
             AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=p.creator_id) OR (b.user_id=p.creator_id AND b.blocked_user_id=?))
@@ -243,7 +243,7 @@ if ($method === 'GET') {
             (SELECT r.reaction FROM creator_clicks_reactions r WHERE r.post_id=p.id AND r.user_id=? LIMIT 1) AS my_reaction,
             CASE WHEN p.creator_id=? THEN 1 ELSE 0 END AS is_owner
             FROM creator_clicks_posts p WHERE p.creator_id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP()
-            AND (p.creator_id=? OR p.audience='public' OR (p.audience='followers' AND EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.creator_id AND f.follower_id=?)))
+            AND (p.creator_id=? OR p.audience="public" OR (p.audience="followers" AND EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.creator_id AND f.follower_id=?)))
             AND (?=0 OR p.id<?)
             ORDER BY p.created_at DESC,p.id DESC LIMIT ' . $limit);
         $stmt->execute([$userId, $userId, $userId, $ownerId, $ownerId, $userId, $beforeId, $beforeId]);
@@ -259,7 +259,7 @@ if ($method === 'GET') {
         FROM creator_clicks_posts p
         INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL
         INNER JOIN users u ON u.id=p.creator_id AND u.account_status="active"
-        WHERE p.deleted_at IS NULL AND p.feed_expires_at>UTC_TIMESTAMP() AND p.audience IN ('public','followers')
+        WHERE p.deleted_at IS NULL AND p.feed_expires_at>UTC_TIMESTAMP() AND p.audience IN ("public","followers")
         AND EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.creator_id AND f.follower_id=?)
         AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.creator_id) OR (b.blocker_id=p.creator_id AND b.blocked_id=?))
         AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=p.creator_id) OR (b.user_id=p.creator_id AND b.blocked_user_id=?))
