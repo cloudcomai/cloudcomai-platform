@@ -350,3 +350,7 @@
 .cc-comment-compose{display:flex;gap:8px;margin-top:10px}
 .cc-comment-compose input{flex:1;min-width:0;border:1px solid var(--cc-border);border-radius:8px;padding:9px;background:var(--cc-surface);color:var(--cc-text)}
 @media(max-width:640px){.cc-post-permission-controls label{flex:1 1 45%}.cc-community-row{align-items:flex-start;flex-direction:column}.cc-comment-compose{flex-direction:column}}
+
+.cc-post-publish-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0;padding:12px;border:1px solid var(--cc-border);border-radius:12px;background:var(--cc-surface-muted)}
+.cc-post-publish-settings label{display:flex;flex-direction:column;gap:5px;color:var(--cc-muted);font-size:11px;font-weight:700}
+.cc-post-publish-settings select{width:100%;max-width:100%;border:1px solid var(--cc-border);border-radius:8px;padding:8px;background:var(--cc-surface);color:var(--cc-text)}
