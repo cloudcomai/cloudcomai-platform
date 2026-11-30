@@ -54,6 +54,7 @@ export class CloudComAiApi {
   updateCreatorClicksFollowPolicy(followPolicy, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'update_follow_policy', follow_policy: followPolicy }, options); }
   getCreatorClicksFollowers(userId, options = {}) { return this.client.get(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, action: 'followers', user_id: userId } }); }
   getCreatorClicksFollowRequests(options = {}) { return this.client.get(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, action: 'follow_requests' } }); }
+  getCreatorClicksPost(postId, options = {}) { return this.client.get(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, action: 'post', post_id: postId } }); }
   decideCreatorClicksFollowRequest(requestId, decision, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'decide_follow_request', request_id: requestId, decision }, options); }
   cancelCreatorClicksFollowRequest(creatorId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'cancel_follow_request', creator_id: creatorId }, options); }
   removeCreatorClicksFollower(followerId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'remove_follower', follower_id: followerId }, options); }
