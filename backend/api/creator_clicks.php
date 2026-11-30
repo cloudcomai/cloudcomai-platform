@@ -77,7 +77,7 @@ function cc_post_row(array $row): array {
     $row['view_count'] = (int)($row['view_count'] ?? 0);
     $row['is_owner'] = (bool)($row['is_owner'] ?? false);
     foreach (['audience'=>'public','reaction_policy'=>'everyone','comment_policy'=>'everyone','share_policy'=>'everyone','save_policy'=>'everyone'] as $key=>$default) $row[$key] = $row[$key] ?? $default;
-    $row['my_reaction'] = $row['my_reaction'] ?: null;
+    $row['my_reaction'] = $row['my_reaction'] ?? null;
     $row['creator_avatar_url'] = 'v1/creator-clicks/profile-media?kind=creator&user_id=' . $row['creator_id'];
     $row['channel_avatar_url'] = 'v1/creator-clicks/profile-media?kind=channel&user_id=' . $row['creator_id'];
     $manifest = json_decode((string)($row['media_manifest'] ?? ''), true);
@@ -116,10 +116,16 @@ if ($method === 'GET') {
         $stmt->execute([$userId]);out(['requests'=>$stmt->fetchAll()]);
     }
     if ($action === 'saved') {
-        $stmt=$pdo->prepare('SELECT p.id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.expires_at,c.display_name,u.name FROM creator_clicks_saved_posts s INNER JOIN creator_clicks_posts p ON p.id=s.post_id INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL INNER JOIN users u ON u.id=p.creator_id WHERE s.user_id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() ORDER BY s.saved_at DESC LIMIT 100');
-        $stmt->execute([$userId]);$visible=[];
-        foreach($stmt->fetchAll() as $row){try{cc_authorized_post($pdo,(int)$row['id'],$userId);$visible[]=cc_post_row($row);}catch(Throwable $ignored){}}
-        out(['posts'=>$visible]);
+        $stmt=$pdo->prepare('SELECT s.post_id AS id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.expires_at,p.deleted_at,c.display_name,u.name FROM creator_clicks_saved_posts s LEFT JOIN creator_clicks_posts p ON p.id=s.post_id LEFT JOIN creator_clicks_profiles c ON c.user_id=p.creator_id LEFT JOIN users u ON u.id=p.creator_id WHERE s.user_id=? ORDER BY s.saved_at DESC LIMIT 100');
+        $stmt->execute([$userId]);$items=[];
+        foreach($stmt->fetchAll() as $row){
+            $row['available']=false;
+            try{if(!empty($row['creator_id'])){cc_authorized_post($pdo,(int)$row['id'],$userId);$row['available']=true;$row=cc_post_row($row);}}
+            catch(Throwable $ignored){$row['post_unavailable']=true;}
+            if(!$row['available']){$row['post_unavailable']=true;$row['body']=$row['body'] ?? 'This saved post is no longer available';$row['creator_id']=(int)($row['creator_id'] ?? 0);$row['id']=(int)$row['id'];}
+            $items[]=$row;
+        }
+        out(['posts'=>$items]);
     }
     if ($action === 'comments') {
         $postId=(int)($_GET['post_id'] ?? 0);$post=cc_authorized_post($pdo,$postId,$userId);
@@ -424,7 +430,12 @@ if ($method === 'POST' && in_array($action, ['follow','unfollow'], true)) {
 }
 
 if ($method === 'POST' && in_array($action,['comment','edit_comment','delete_comment','report_comment','save_post','unsave_post','share_post'],true)) {
-    $postId=(int)($data['post_id'] ?? 0);$post=cc_authorized_post($pdo,$postId,$userId);
+    $postId=(int)($data['post_id'] ?? 0);
+    if($action==='unsave_post'){
+        $pdo->prepare('DELETE FROM creator_clicks_saved_posts WHERE user_id=? AND post_id=?')->execute([$userId,$postId]);
+        out(['post_id'=>$postId,'saved'=>false]);
+    }
+    $post=cc_authorized_post($pdo,$postId,$userId);
     if($action==='comment'){
         if(!cc_interaction_allowed($post,'comment'))fail('Comments are disabled for this post or unavailable to your account',403);
         $body=trim((string)($data['body'] ?? ''));if($body==='' || cc_length($body)>1000)fail('Comments must contain 1 to 1000 characters',422);
@@ -451,9 +462,6 @@ if ($method === 'POST' && in_array($action,['comment','edit_comment','delete_com
     if($action==='save_post'){
         if(!cc_interaction_allowed($post,'save'))fail('Saving is disabled for this post or unavailable to your account',403);
         $pdo->prepare('INSERT IGNORE INTO creator_clicks_saved_posts(user_id,post_id) VALUES(?,?)')->execute([$userId,$postId]);out(['post_id'=>$postId,'saved'=>true]);
-    }
-    if($action==='unsave_post'){
-        $pdo->prepare('DELETE FROM creator_clicks_saved_posts WHERE user_id=? AND post_id=?')->execute([$userId,$postId]);out(['post_id'=>$postId,'saved'=>false]);
     }
     if($action==='share_post'){
         if(!cc_interaction_allowed($post,'share'))fail('Sharing is disabled for this post or unavailable to your account',403);
