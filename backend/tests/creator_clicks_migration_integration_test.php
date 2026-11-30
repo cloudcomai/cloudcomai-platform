@@ -34,8 +34,8 @@ try {
         (1,'creator','Creator','creator@example.test','not-exported','1990-01-01','Male',UTC_TIMESTAMP()),
         (2,'follower','Follower','follower@example.test','not-exported','1990-01-01','Female',UTC_TIMESTAMP()),
         (3,'requester','Requester','requester@example.test','not-exported','1990-01-01','Male',UTC_TIMESTAMP())");
-    $admin->exec("INSERT INTO creator_clicks_profiles(user_id,display_name,channel_name) VALUES
-        (1,'Creator','Creator Channel')");
+    $admin->exec("INSERT INTO creator_clicks_profiles(user_id,channel_id,display_name,channel_name) VALUES
+        (1,UUID(),'Creator','Creator Channel')");
     $admin->exec("INSERT INTO creator_clicks_posts(creator_id,content_type,body,created_at,feed_expires_at,expires_at)
         VALUES(1,'text','Existing public post',UTC_TIMESTAMP(),UTC_TIMESTAMP()+INTERVAL 1 DAY,UTC_TIMESTAMP()+INTERVAL 90 DAY)");
 
