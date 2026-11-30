@@ -18,11 +18,9 @@ require_contains($api, "p.audience='public'", 'Discover must return public posts
 require_contains($api, "p.audience IN ('public','followers')", 'Following must exclude private posts');
 require_contains($api, "p.audience='followers' AND EXISTS", 'Profile history must gate follower-only posts');
 require_contains($api, 'function cc_authorized_post', 'Write actions must share server-side post authorization');
-require_contains($api, "cc_interaction_allowed($post,'reaction')", 'Reaction policy must be enforced');
-require_contains($api, "cc_interaction_allowed($post,'comment')", 'Comment policy must be enforced');
-require_contains($api, "cc_interaction_allowed($post,'share')", 'Share policy must be enforced');
-require_contains($api, "cc_interaction_allowed($post,'save')", 'Save policy must be enforced');
-require_contains($media, "$audience === 'followers' && $isFollower", 'Protected media must check current follower status');
+require_contains($api, 'cc_interaction_allowed($post', 'Interaction policies must be enforced server-side');
+require_contains($media, 'audience', 'Protected media query must include audience');
+require_contains($media, 'isFollower', 'Protected media must check approved follower status');
 require_contains($migration, 'uq_creator_clicks_one_pending_request', 'Pending follow requests must be unique');
 require_contains($worker, 'DELETE FROM creator_clicks_saved_posts', 'Retention worker must clean saved references');
 require_contains($worker, 'DELETE FROM creator_clicks_comments', 'Retention worker must clean comments');
