@@ -21,6 +21,20 @@ function cc_blocked(PDO $pdo, int $a, int $b): bool {
     $stmt->execute([$a, $b, $b, $a]);
     return (bool)$stmt->fetchColumn();
 }
+function cc_authorized_post(PDO $pdo, int $postId, int $viewerId): array {
+    $stmt=$pdo->prepare('SELECT p.* FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() LIMIT 1');
+    $stmt->execute([$postId]);$post=$stmt->fetch();
+    if(!$post || cc_blocked($pdo,$viewerId,(int)$post['creator_id']))fail('Creator Clicks post is unavailable',404);
+    $owner=(int)$post['creator_id']===$viewerId;$follower=$owner;
+    if(!$follower){$follow=$pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=? LIMIT 1');$follow->execute([$viewerId,(int)$post['creator_id']]);$follower=(bool)$follow->fetchColumn();}
+    $audience=(string)($post['audience'] ?? 'public');
+    if(!$owner && !($audience==='public' || ($audience==='followers' && $follower)))fail('Creator Clicks post is unavailable',404);
+    $post['_owner']=$owner;$post['_follower']=$follower;return $post;
+}
+function cc_interaction_allowed(array $post, string $kind): bool {
+    $policy=(string)($post[$kind.'_policy'] ?? 'everyone');
+    return $policy!=='disabled' && ($policy!=='followers' || !empty($post['_follower']));
+}
 function cc_profile(PDO $pdo, int $ownerId, int $viewerId): array {
     $stmt = $pdo->prepare('SELECT p.user_id,p.channel_id,p.channel_recovery_incomplete,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.platform_verified_at,p.created_at,p.updated_at,u.name,u.user_id AS cloudcomai_id,
         (SELECT COUNT(*) FROM creator_clicks_follows f WHERE f.creator_id=p.user_id) AS follower_count,
@@ -85,6 +99,28 @@ if ($method === 'GET') {
     $limit = max(1, min(50, (int)($_GET['limit'] ?? 20)));
     $beforeId = max(0, (int)($_GET['before_id'] ?? 0));
     $action = strtolower(trim((string)($_GET['action'] ?? 'feed')));
+    if ($action === 'followers') {
+        $ownerId=(int)($_GET['user_id'] ?? $userId);
+        $stmt=$pdo->prepare('SELECT f.follower_id AS user_id,u.name,u.user_id AS cloudcomai_id,u.profile_picture,f.created_at FROM creator_clicks_follows f INNER JOIN users u ON u.id=f.follower_id AND u.account_status="active" WHERE f.creator_id=? ORDER BY f.created_at DESC LIMIT 500');
+        $stmt->execute([$ownerId]);$items=$stmt->fetchAll();
+        foreach($items as &$item){$item['user_id']=(int)$item['user_id'];$item['is_owner']=$ownerId===$userId;}unset($item);
+        out(['followers'=>$items]);
+    }
+    if ($action === 'follow_requests') {
+        $stmt=$pdo->prepare("SELECT r.id,r.follower_id AS user_id,u.name,u.user_id AS cloudcomai_id,r.created_at FROM creator_clicks_follow_requests r INNER JOIN users u ON u.id=r.follower_id WHERE r.creator_id=? AND r.status='pending' ORDER BY r.created_at ASC LIMIT 200");
+        $stmt->execute([$userId]);out(['requests'=>$stmt->fetchAll()]);
+    }
+    if ($action === 'saved') {
+        $stmt=$pdo->prepare('SELECT p.id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.expires_at,c.display_name,u.name FROM creator_clicks_saved_posts s INNER JOIN creator_clicks_posts p ON p.id=s.post_id INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL INNER JOIN users u ON u.id=p.creator_id WHERE s.user_id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() ORDER BY s.saved_at DESC LIMIT 100');
+        $stmt->execute([$userId]);$visible=[];
+        foreach($stmt->fetchAll() as $row){try{cc_authorized_post($pdo,(int)$row['id'],$userId);$visible[]=cc_post_row($row);}catch(Throwable $ignored){}}
+        out(['posts'=>$visible]);
+    }
+    if ($action === 'comments') {
+        $postId=(int)($_GET['post_id'] ?? 0);$post=cc_authorized_post($pdo,$postId,$userId);
+        $stmt=$pdo->prepare('SELECT c.id,c.post_id,c.author_id,c.body,c.edited_at,c.created_at,u.name,u.user_id AS cloudcomai_id FROM creator_clicks_comments c INNER JOIN users u ON u.id=c.author_id WHERE c.post_id=? AND c.deleted_at IS NULL ORDER BY c.id ASC LIMIT 200');
+        $stmt->execute([$postId]);out(['comments'=>$stmt->fetchAll(),'can_comment'=>cc_interaction_allowed($post,'comment'),'is_owner'=>!empty($post['_owner'])]);
+    }
     if ($action === 'directory') {
         $search = trim((string)($_GET['q'] ?? ''));
         $stmt = $pdo->prepare('SELECT p.user_id,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.platform_verified_at,u.name,u.user_id AS cloudcomai_id,
@@ -373,6 +409,44 @@ if ($method === 'POST' && in_array($action, ['follow','unfollow'], true)) {
     $pdo->prepare('DELETE FROM creator_clicks_follows WHERE follower_id=? AND creator_id=?')->execute([$userId,$creatorId]);
     $pdo->prepare("UPDATE creator_clicks_follow_requests SET status='cancelled',decided_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE follower_id=? AND creator_id=? AND status='pending'")->execute([$userId,$creatorId]);
     out(['creator_id'=>$creatorId,'is_following'=>false,'status'=>'not_following']);
+}
+
+if ($method === 'POST' && in_array($action,['comment','edit_comment','delete_comment','report_comment','save_post','unsave_post','share_post'],true)) {
+    $postId=(int)($data['post_id'] ?? 0);$post=cc_authorized_post($pdo,$postId,$userId);
+    if($action==='comment'){
+        if(!cc_interaction_allowed($post,'comment'))fail('Comments are disabled for this post or unavailable to your account',403);
+        $body=trim((string)($data['body'] ?? ''));if($body==='' || cc_length($body)>1000)fail('Comments must contain 1 to 1000 characters',422);
+        $stmt=$pdo->prepare('INSERT INTO creator_clicks_comments(post_id,author_id,body) VALUES(?,?,?)');$stmt->execute([$postId,$userId,$body]);
+        out(['comment_id'=>(int)$pdo->lastInsertId(),'post_id'=>$postId,'body'=>$body],201);
+    }
+    if($action==='edit_comment'){
+        if(!cc_interaction_allowed($post,'comment'))fail('Comments are disabled for this post or unavailable to your account',403);
+        $id=(int)($data['comment_id'] ?? 0);$body=trim((string)($data['body'] ?? ''));if($id<=0 || $body==='' || cc_length($body)>1000)fail('Provide a valid comment',422);
+        $stmt=$pdo->prepare('UPDATE creator_clicks_comments SET body=?,edited_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE id=? AND post_id=? AND author_id=? AND deleted_at IS NULL');
+        $stmt->execute([$body,$id,$postId,$userId]);if(!$stmt->rowCount())fail('Comment not found or you cannot edit it',404);out(['comment_id'=>$id,'updated'=>true]);
+    }
+    if($action==='delete_comment'){
+        $id=(int)($data['comment_id'] ?? 0);if($id<=0)fail('Comment is required',422);
+        $stmt=$pdo->prepare('UPDATE creator_clicks_comments SET deleted_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE id=? AND post_id=? AND deleted_at IS NULL AND (author_id=? OR ?=?)');
+        $stmt->execute([$id,$postId,$userId,$userId,(int)$post['creator_id']]);if(!$stmt->rowCount())fail('Comment not found or you cannot delete it',404);out(['comment_id'=>$id,'deleted'=>true]);
+    }
+    if($action==='report_comment'){
+        $id=(int)($data['comment_id'] ?? 0);$reason=trim((string)($data['reason'] ?? ''));$details=trim((string)($data['details'] ?? ''));
+        if($id<=0 || $reason==='' || cc_length($reason)>80 || cc_length($details)>500)fail('Provide a valid comment report',422);
+        $stmt=$pdo->prepare('INSERT IGNORE INTO creator_clicks_comment_reports(comment_id,reporter_id,reason,details) SELECT id,?,?,? FROM creator_clicks_comments WHERE id=? AND post_id=? AND deleted_at IS NULL');
+        $stmt->execute([$userId,$reason,$details,$id,$postId]);if(!$stmt->rowCount())fail('Comment not found or already reported',404);out(['comment_id'=>$id,'reported'=>true],201);
+    }
+    if($action==='save_post'){
+        if(!cc_interaction_allowed($post,'save'))fail('Saving is disabled for this post or unavailable to your account',403);
+        $pdo->prepare('INSERT IGNORE INTO creator_clicks_saved_posts(user_id,post_id) VALUES(?,?)')->execute([$userId,$postId]);out(['post_id'=>$postId,'saved'=>true]);
+    }
+    if($action==='unsave_post'){
+        $pdo->prepare('DELETE FROM creator_clicks_saved_posts WHERE user_id=? AND post_id=?')->execute([$userId,$postId]);out(['post_id'=>$postId,'saved'=>false]);
+    }
+    if($action==='share_post'){
+        if(!cc_interaction_allowed($post,'share'))fail('Sharing is disabled for this post or unavailable to your account',403);
+        out(['post_id'=>$postId,'share_path'=>'/creator-clicks?post_id='.$postId,'access_rechecked'=>true]);
+    }
 }
 
 if ($method === 'POST' && $action === 'publish') {
