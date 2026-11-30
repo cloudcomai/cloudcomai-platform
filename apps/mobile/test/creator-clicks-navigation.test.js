@@ -125,3 +125,32 @@ test('Following feed includes loading skeletons, pull-to-refresh and a working o
   assert.match(screen, /platformApi\.reportCreatorClick\(post\.id, 'Spam'\)/);
   assert.match(screen, /Delete broadcast/);
 });
+
+
+test('Creator Clicks tab labels reserve vertical space and remain readable with Android font padding disabled', () => {
+  assert.match(screen, /minHeight: 42/);
+  assert.match(screen, /lineHeight: 19/);
+  assert.match(screen, /includeFontPadding: false/);
+  assert.match(screen, /allowFontScaling/);
+  assert.match(screen, /flexShrink: 0/);
+});
+
+test('Creator Clicks waits for the stored session token before loading protected media', () => {
+  assert.match(screen, /sessionManager\.getToken\(\)/);
+  assert.match(screen, /if \(authReady\) load\(\)/);
+  assert.match(screen, /if \(!token\) return <View/);
+  assert.match(screen, /headers:\{Authorization:'Bearer '\+authToken\}/);
+  assert.match(screen, /setFailed\(false\); \}, \[uri, token\]/);
+});
+
+test('Creator Clicks cover media is requested only with an authenticated session and can recover on load', () => {
+  assert.match(screen, /profile\.background_path && authReady && authToken/);
+  assert.match(screen, /onLoad=\{\(\)=>setBackgroundImageFailed\(false\)\}/);
+  assert.match(screen, /setBackgroundImageFailed\(false\); \}, \[profile\?\.user_id, profile\?\.background_path, authToken\]/);
+});
+
+test('Creator Clicks broadcast image requests retain authenticated access and retry behavior', () => {
+  assert.match(screen, /headers: token \? \{ Authorization: 'Bearer ' \+ token \} : \{\}/);
+  assert.match(screen, /setAttempt\(value => value \+ 1\)/);
+  assert.match(screen, /This image could not be loaded\. Check your connection or access permissions and try again\./);
+});
