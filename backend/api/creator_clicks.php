@@ -38,17 +38,20 @@ function cc_interaction_allowed(array $post, string $kind): bool {
 function cc_profile(PDO $pdo, int $ownerId, int $viewerId): array {
     $stmt = $pdo->prepare('SELECT p.user_id,p.channel_id,p.channel_recovery_incomplete,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.platform_verified_at,p.created_at,p.updated_at,u.name,u.user_id AS cloudcomai_id,
         (SELECT COUNT(*) FROM creator_clicks_follows f WHERE f.creator_id=p.user_id) AS follower_count,
+        p.follow_policy,
+        EXISTS(SELECT 1 FROM creator_clicks_follow_requests r WHERE r.creator_id=p.user_id AND r.follower_id=? AND r.status='pending') AS follow_request_pending,
         (SELECT COUNT(*) FROM creator_clicks_posts x WHERE x.creator_id=p.user_id AND x.deleted_at IS NULL AND x.expires_at>UTC_TIMESTAMP()) AS post_count,
         EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.user_id AND f.follower_id=?) AS is_following
         FROM creator_clicks_profiles p INNER JOIN users u ON u.id=p.user_id AND u.account_status="active"
         WHERE p.user_id=? AND p.channel_deleted_at IS NULL LIMIT 1');
-    $stmt->execute([$viewerId, $ownerId]);
+    $stmt->execute([$viewerId, $viewerId, $ownerId]);
     $row = $stmt->fetch();
     if (!$row) fail('Creator profile not found', 404);
     if (cc_blocked($pdo, $viewerId, $ownerId) && $viewerId !== $ownerId) fail('Creator profile is unavailable', 404);
     $row['follower_count'] = (int)$row['follower_count'];
     $row['post_count'] = (int)$row['post_count'];
     $row['is_following'] = (bool)$row['is_following'];
+    $row['follow_request_pending'] = (bool)$row['follow_request_pending'];
     $row['badge'] = $row['platform_verified_at'] !== null ? ($row['follower_count'] >= 10000 ? 'gold' : ($row['follower_count'] >= 1000 ? 'silver' : ($row['follower_count'] >= 100 ? 'bronze' : null))) : null;
     return $row;
 }
@@ -578,6 +581,9 @@ if ($method === 'DELETE') {
         $pdo->prepare('DELETE FROM creator_clicks_reactions WHERE post_id=?')->execute([$postId]);
         $pdo->prepare('DELETE FROM creator_clicks_post_views WHERE post_id=?')->execute([$postId]);
         $pdo->prepare('DELETE FROM creator_clicks_reports WHERE post_id=?')->execute([$postId]);
+        $pdo->prepare('DELETE FROM creator_clicks_comment_reports WHERE comment_id IN (SELECT id FROM creator_clicks_comments WHERE post_id=?)')->execute([$postId]);
+        $pdo->prepare('DELETE FROM creator_clicks_comments WHERE post_id=?')->execute([$postId]);
+        $pdo->prepare('DELETE FROM creator_clicks_saved_posts WHERE post_id=?')->execute([$postId]);
         $pdo->prepare('DELETE FROM creator_clicks_posts WHERE id=? AND creator_id=?')->execute([$postId, $userId]);
         $pdo->commit();
     } catch (Throwable $error) {
