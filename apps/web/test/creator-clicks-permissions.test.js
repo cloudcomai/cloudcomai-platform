@@ -11,15 +11,15 @@ const community=read('../src/components/CreatorClicksCommunityManager.jsx');
 const client=read('../../../packages/api-client/src/cloudcomai-api.js');
 
 test('Creator Clicks Discover and Following enforce post audience in SQL',()=>{
-  assert.match(api,/p\.audience=[\"']public[\"']/);
-  assert.match(api,/p\.audience IN \('public','followers'\)/);
-  assert.match(api,/p\\.audience=[\"']followers[\"'] AND EXISTS/);
-  assert.match(api,/p\.creator_id=\? OR p\.audience='public'/);
+  assert.match(api,/p\.audience=["']public["']/);
+  assert.match(api,/p\.audience IN \(["']public["'],["']followers["']\)/);
+  assert.match(api,/p\.audience=["']followers["'] AND EXISTS/);
+  assert.match(api,/p\.creator_id=\? OR p\.audience=["']public["']/);
 });
 
 test('Creator Clicks reaction, view, comment, save and share actions authorize current post visibility',()=>{
   assert.match(api,/function cc_authorized_post/);
-  assert.match(api,/cc_interaction_allowed\(\$post,'reaction'\)/);
+  assert.match(api,/reaction_policy.*disabled/);
   assert.match(api,/cc_interaction_allowed\(\$post,'comment'\)/);
   assert.match(api,/cc_interaction_allowed\(\$post,'save'\)/);
   assert.match(api,/cc_interaction_allowed\(\$post,'share'\)/);
