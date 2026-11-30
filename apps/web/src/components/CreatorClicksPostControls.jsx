@@ -12,9 +12,6 @@ export default function CreatorClicksPostControls({ post, userId, onReact, onPos
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const owner = Number(post.creator_id) === Number(userId);
-  const canReact = policies.reaction_policy !== 'disabled' && (owner || post.can_react !== false);
-  const canSave = policies.save_policy !== 'disabled' && (owner || post.can_save !== false);
-  const canShare = policies.share_policy !== 'disabled' && (owner || post.can_share !== false);
   const audience = post.audience || 'public';
   const policies = {
     reaction_policy: post.reaction_policy || 'everyone',
@@ -22,6 +19,9 @@ export default function CreatorClicksPostControls({ post, userId, onReact, onPos
     share_policy: post.share_policy || 'everyone',
     save_policy: post.save_policy || 'everyone',
   };
+  const canReact = policies.reaction_policy !== 'disabled' && (owner || post.can_react !== false);
+  const canSave = policies.save_policy !== 'disabled' && (owner || post.can_save !== false);
+  const canShare = policies.share_policy !== 'disabled' && (owner || post.can_share !== false);
 
   const loadComments = async () => {
     try {
