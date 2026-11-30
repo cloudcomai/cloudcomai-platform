@@ -11,9 +11,9 @@ const community=read('../src/components/CreatorClicksCommunityManager.jsx');
 const client=read('../../../packages/api-client/src/cloudcomai-api.js');
 
 test('Creator Clicks Discover and Following enforce post audience in SQL',()=>{
-  assert.match(api,/p\.audience='public'/);
+  assert.match(api,/p\.audience=[\"']public[\"']/);
   assert.match(api,/p\.audience IN \('public','followers'\)/);
-  assert.match(api,/p\.audience='followers' AND EXISTS/);
+  assert.match(api,/p\\.audience=[\"']followers[\"'] AND EXISTS/);
   assert.match(api,/p\.creator_id=\? OR p\.audience='public'/);
 });
 
