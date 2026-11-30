@@ -59,7 +59,7 @@ test('Creator Clicks shared links reopen a post through the current audience che
   const app=read('../src/App.jsx');
   const panel=read('../src/components/CreatorClicksPanel.jsx');
   assert.match(app,/creatorClicksPostIdFromLocation/);
-  assert.match(app,/setModal\(\) => creatorClicksPostIdFromLocation/);
+  assert.match(app,/useState\(\(\) => creatorClicksPostIdFromLocation/);
   assert.match(panel,/getCreatorClicksPost/);
   assert.match(panel,/creator-clicks\/post/);
   assert.match(api,/if \(\$action === 'post'\)/);
