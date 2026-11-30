@@ -104,7 +104,7 @@ export default function CreatorClicksPostControls({ post, userId, onReact, onPos
   return <div className="cc-post-social-controls">
     <div className="cc-broadcast-actions">
       {canReact ? reactions.map(reaction => <button key={reaction} type="button" className={post.my_reaction === reaction ? 'selected' : ''} onClick={() => onReact?.(post, reaction)}>{reaction}</button>)  : <span>{policies.reaction_policy === 'disabled' ? 'Reactions disabled' : 'Followers only can react'}</span>}
-      <button type="button" onClick={() => setCommentsOpen(value => !value)} disabled={policies.comment_policy === 'disabled' && !owner}>Comments</button>
+      <button type="button" onClick={() => setCommentsOpen(value => !value)}>Comments</button>
       <button type="button" onClick={save} disabled={busy || !canSave}>Save</button>
       <button type="button" onClick={share} disabled={busy || !canShare}>Share</button>
       <span>{post.reaction_count || 0} reactions · {post.view_count || 0} views</span>
