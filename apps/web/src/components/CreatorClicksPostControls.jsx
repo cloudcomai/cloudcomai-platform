@@ -6,6 +6,7 @@ const selectStyle = { border: '1px solid var(--cc-border)', borderRadius: 8, pad
 
 export default function CreatorClicksPostControls({ post, userId, onReact, onPostUpdated }) {
   const [comments, setComments] = useState([]);
+  const [canComment, setCanComment] = useState(true);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -23,6 +24,7 @@ export default function CreatorClicksPostControls({ post, userId, onReact, onPos
     try {
       const result = await platformApi.listCreatorClickComments(post.id);
       setComments(result?.data?.comments || []);
+      setCanComment(result?.data?.can_comment !== false);
       setError('');
     } catch (e) { setError(e.message || 'Comments are unavailable.'); }
   };
@@ -110,7 +112,7 @@ export default function CreatorClicksPostControls({ post, userId, onReact, onPos
     </div> : null}
     {commentsOpen ? <div className="cc-comment-panel">
       {comments.map(comment => <div className="cc-comment-row" key={comment.id}><p><strong>{comment.name || comment.cloudcomai_id || 'User'}:</strong> {comment.body}</p><span>{Number(comment.author_id)===Number(userId)?<button type="button" onClick={()=>editComment(comment)}>Edit</button>:null}{(Number(comment.author_id) === Number(userId) || owner) ? <button type="button" onClick={() => removeComment(comment)}>Delete</button> : null}<button type="button" onClick={()=>reportComment(comment)}>Report</button></span></div>)}
-      {policies.comment_policy !== 'disabled' ? <div className="cc-comment-compose"><input value={draft} maxLength={1000} onChange={e => setDraft(e.target.value)} placeholder="Write a comment..." /><button type="button" disabled={busy || !draft.trim()} onClick={submitComment}>Send</button></div> : <p>Comments are disabled for this post.</p>}
+      {policies.comment_policy !== 'disabled' && canComment ? <div className="cc-comment-compose"><input value={draft} maxLength={1000} onChange={e => setDraft(e.target.value)} placeholder="Write a comment..." /><button type="button" disabled={busy || !draft.trim()} onClick={submitComment}>Send</button></div> : <p>{policies.comment_policy === 'disabled' ? 'Comments are disabled for this post.' : 'Only approved followers can comment on this post.'}</p>}
     </div> : null}
     {error ? <p className="cc-muted" role="status">{error}</p> : null}
   </div>;
