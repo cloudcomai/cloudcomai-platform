@@ -16,8 +16,8 @@ function cc_migration_check(bool $condition, string $message): void {
 }
 
 try {
-    $admin->exec("CREATE DATABASE \`$database\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-    $admin->exec("USE \`$database\`");
+    $admin->exec("CREATE DATABASE `$database` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    $admin->exec("USE `$database`");
     $admin->exec(file_get_contents($root . '/database/fresh-install.sql'));
 
     foreach ([
@@ -79,5 +79,5 @@ try {
 
     echo "Creator Clicks migrations 033-038 passed on isolated MySQL 8 database.\n";
 } finally {
-    $admin->exec("DROP DATABASE IF EXISTS \`$database\`");
+    $admin->exec("DROP DATABASE IF EXISTS `$database`");
 }
