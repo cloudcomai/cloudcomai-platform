@@ -8,6 +8,7 @@ const label=value=>value==='public'?'Public':value==='followers'?'Followers only
 
 export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUpdated}) {
   const [comments,setComments]=useState([]);
+  const [canComment,setCanComment]=useState(true);
   const [open,setOpen]=useState(false);
   const [draft,setDraft]=useState('');
   const [busy,setBusy]=useState(false);
@@ -16,7 +17,7 @@ export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUp
   const [editDraft,setEditDraft]=useState('');
   const owner=Number(post.creator_id)===Number(userId);
   const settings={audience:post.audience||'public',reaction_policy:post.reaction_policy||'everyone',comment_policy:post.comment_policy||'everyone',share_policy:post.share_policy||'everyone',save_policy:post.save_policy||'everyone'};
-  const loadComments=async()=>{try{const r=await platformApi.listCreatorClickComments(post.id);setComments(r?.data?.comments||[]);setError('');}catch(e){setError(e.message||'Unable to load comments.');}};
+  const loadComments=async()=>{try{const r=await platformApi.listCreatorClickComments(post.id);setComments(r?.data?.comments||[]);setCanComment(r?.data?.can_comment!==false);setError('');}catch(e){setError(e.message||'Unable to load comments.');}};
   useEffect(()=>{if(open)loadComments();},[open,post.id]);
   const update=async(key,value)=>{
     const next={...settings,[key]:value};setBusy(true);
@@ -54,7 +55,7 @@ export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUp
           <Pressable onPress={()=>reportComment(item)}><Text style={{color:colors.muted,fontSize:12,fontWeight:'700'}}>Report</Text></Pressable>
         </View>
       </View>)}
-      {settings.comment_policy!=='disabled'?<View style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:8}}><TextInput value={draft} onChangeText={setDraft} maxLength={1000} placeholder="Write a comment..." placeholderTextColor={colors.muted} style={{flex:1,minWidth:0,borderWidth:1,borderColor:colors.border,borderRadius:9,padding:9,color:colors.text}}/><Pressable disabled={busy||!draft.trim()} onPress={send} style={{backgroundColor:'#0878ED',borderRadius:9,padding:10}}><Text style={{color:'#fff',fontWeight:'800'}}>Send</Text></Pressable></View>:<Text style={{color:colors.muted}}>Comments are disabled.</Text>}
+      {settings.comment_policy!=='disabled'&&canComment?<View style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:8}}><TextInput value={draft} onChangeText={setDraft} maxLength={1000} placeholder="Write a comment..." placeholderTextColor={colors.muted} style={{flex:1,minWidth:0,borderWidth:1,borderColor:colors.border,borderRadius:9,padding:9,color:colors.text}}/><Pressable disabled={busy||!draft.trim()} onPress={send} style={{backgroundColor:'#0878ED',borderRadius:9,padding:10}}><Text style={{color:'#fff',fontWeight:'800'}}>Send</Text></Pressable></View>:<Text style={{color:colors.muted}}>{settings.comment_policy==='disabled'?'Comments are disabled.':'Only approved followers can comment.'}</Text>}
     </View>:null}
     {error?<Text style={{color:'#b91c1c',fontSize:12,marginTop:6}}>{error}</Text>:null}
   </View>;
