@@ -12,6 +12,9 @@ export default function CreatorClicksPostControls({ post, userId, onReact, onPos
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const owner = Number(post.creator_id) === Number(userId);
+  const canReact = policies.reaction_policy !== 'disabled' && (owner || post.can_react !== false);
+  const canSave = policies.save_policy !== 'disabled' && (owner || post.can_save !== false);
+  const canShare = policies.share_policy !== 'disabled' && (owner || post.can_share !== false);
   const audience = post.audience || 'public';
   const policies = {
     reaction_policy: post.reaction_policy || 'everyone',
@@ -100,10 +103,10 @@ export default function CreatorClicksPostControls({ post, userId, onReact, onPos
 
   return <div className="cc-post-social-controls">
     <div className="cc-broadcast-actions">
-      {post.can_react !== false && policies.reaction_policy !== 'disabled' ? reactions.map(reaction => <button key={reaction} type="button" className={post.my_reaction === reaction ? 'selected' : ''} onClick={() => onReact?.(post, reaction)}>{reaction}</button>)  : <span>{policies.reaction_policy === 'disabled' ? 'Reactions disabled' : 'Followers only can react'}</span>}
+      {canReact ? reactions.map(reaction => <button key={reaction} type="button" className={post.my_reaction === reaction ? 'selected' : ''} onClick={() => onReact?.(post, reaction)}>{reaction}</button>)  : <span>{policies.reaction_policy === 'disabled' ? 'Reactions disabled' : 'Followers only can react'}</span>}
       <button type="button" onClick={() => setCommentsOpen(value => !value)} disabled={policies.comment_policy === 'disabled' && !owner}>Comments</button>
-      <button type="button" onClick={save} disabled={busy || post.can_save === false || policies.save_policy === 'disabled'}>Save</button>
-      <button type="button" onClick={share} disabled={busy || post.can_share === false || policies.share_policy === 'disabled'}>Share</button>
+      <button type="button" onClick={save} disabled={busy || !canSave}>Save</button>
+      <button type="button" onClick={share} disabled={busy || !canShare}>Share</button>
       <span>{post.reaction_count || 0} reactions · {post.view_count || 0} views</span>
     </div>
     {owner ? <div className="cc-post-permission-controls">
