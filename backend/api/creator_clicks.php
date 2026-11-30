@@ -76,7 +76,10 @@ function cc_post_row(array $row): array {
     $row['reaction_count'] = (int)($row['reaction_count'] ?? 0);
     $row['view_count'] = (int)($row['view_count'] ?? 0);
     $row['is_owner'] = (bool)($row['is_owner'] ?? false);
+    $row['is_following'] = (bool)($row['is_following'] ?? false);
     foreach (['audience'=>'public','reaction_policy'=>'everyone','comment_policy'=>'everyone','share_policy'=>'everyone','save_policy'=>'everyone'] as $key=>$default) $row[$key] = $row[$key] ?? $default;
+    $canInteractAsFollower = $row['is_owner'] || $row['is_following'];
+    foreach (['reaction','comment','share','save'] as $feature) { $policy=$row[$feature.'_policy']; $row['can_'.$feature] = $policy !== 'disabled' && ($policy !== 'followers' || $canInteractAsFollower); }
     $row['my_reaction'] = $row['my_reaction'] ?? null;
     $row['creator_avatar_url'] = 'v1/creator-clicks/profile-media?kind=creator&user_id=' . $row['creator_id'];
     $row['channel_avatar_url'] = 'v1/creator-clicks/profile-media?kind=channel&user_id=' . $row['creator_id'];
@@ -110,9 +113,11 @@ if ($method === 'GET') {
         $stmt=$pdo->prepare('SELECT p.id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.expires_at,c.display_name,u.name,
             (SELECT COUNT(*) FROM creator_clicks_reactions r WHERE r.post_id=p.id) AS reaction_count,
             (SELECT COUNT(*) FROM creator_clicks_post_views v WHERE v.post_id=p.id) AS view_count,
-            (SELECT r.reaction FROM creator_clicks_reactions r WHERE r.post_id=p.id AND r.user_id=? LIMIT 1) AS my_reaction
+            (SELECT r.reaction FROM creator_clicks_reactions r WHERE r.post_id=p.id AND r.user_id=? LIMIT 1) AS my_reaction,
+            CASE WHEN p.creator_id=? THEN 1 ELSE 0 END AS is_owner,
+            EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.creator_id AND f.follower_id=?) AS is_following
             FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL INNER JOIN users u ON u.id=p.creator_id WHERE p.id=? LIMIT 1');
-        $stmt->execute([$userId,$postId]);$row=$stmt->fetch();
+        $stmt->execute([$userId,$userId,$userId,$postId]);$row=$stmt->fetch();
         if(!$row)fail('Creator Clicks post is unavailable',404);
         out(['post'=>cc_post_row($row)]);
     }
@@ -136,6 +141,7 @@ if ($method === 'GET') {
             if($creatorId>0 && !$owner){$follow=$pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=? LIMIT 1');$follow->execute([$userId,$creatorId]);$follower=(bool)$follow->fetchColumn();}
             $audience=(string)($row['audience'] ?? 'public');
             $row['available']=!empty($row['post_active']) && $creatorId>0 && !cc_blocked($pdo,$userId,$creatorId) && ($owner || $audience==='public' || ($audience==='followers' && $follower));
+            $row['is_owner']=$owner;$row['is_following']=$follower && !$owner;
             if($row['available'])$row=cc_post_row($row);
             else{$row['post_unavailable']=true;$row['body']=$row['body'] ?? 'This saved post is no longer available';$row['creator_id']=$creatorId;$row['id']=(int)$row['id'];}
             unset($row['post_active'],$row['deleted_at'],$row['channel_deleted_at']);
@@ -233,7 +239,7 @@ if ($method === 'GET') {
             (SELECT COUNT(*) FROM creator_clicks_reactions r WHERE r.post_id=p.id) AS reaction_count,
             (SELECT COUNT(*) FROM creator_clicks_post_views v WHERE v.post_id=p.id) AS view_count,
             (SELECT r.reaction FROM creator_clicks_reactions r WHERE r.post_id=p.id AND r.user_id=? LIMIT 1) AS my_reaction,
-            0 AS is_owner
+            0 AS is_owner, 0 AS is_following
             FROM creator_clicks_posts p
             INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL
             INNER JOIN users u ON u.id=p.creator_id AND u.account_status="active"
@@ -267,12 +273,13 @@ if ($method === 'GET') {
             (SELECT COUNT(*) FROM creator_clicks_post_views v WHERE v.post_id=p.id) AS view_count,
             EXISTS(SELECT 1 FROM creator_clicks_post_views v WHERE v.post_id=p.id AND v.viewer_id=?) AS viewed,
             (SELECT r.reaction FROM creator_clicks_reactions r WHERE r.post_id=p.id AND r.user_id=? LIMIT 1) AS my_reaction,
-            CASE WHEN p.creator_id=? THEN 1 ELSE 0 END AS is_owner
+            CASE WHEN p.creator_id=? THEN 1 ELSE 0 END AS is_owner,
+            EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.creator_id AND f.follower_id=?) AS is_following
             FROM creator_clicks_posts p WHERE p.creator_id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP()
             AND (p.creator_id=? OR p.audience="public" OR (p.audience="followers" AND EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.creator_id AND f.follower_id=?)))
             AND (?=0 OR p.id<?)
             ORDER BY p.created_at DESC,p.id DESC LIMIT ' . $limit);
-        $stmt->execute([$userId, $userId, $userId, $ownerId, $ownerId, $userId, $beforeId, $beforeId]);
+        $stmt->execute([$userId, $userId, $userId, $userId, $ownerId, $ownerId, $userId, $beforeId, $beforeId]);
         $posts = array_map('cc_post_row', $stmt->fetchAll());
         out(['profile' => $profile, 'posts' => $posts]);
     }
@@ -281,7 +288,7 @@ if ($method === 'GET') {
         (SELECT COUNT(*) FROM creator_clicks_reactions r WHERE r.post_id=p.id) AS reaction_count,
         (SELECT COUNT(*) FROM creator_clicks_post_views v WHERE v.post_id=p.id) AS view_count,
         (SELECT r.reaction FROM creator_clicks_reactions r WHERE r.post_id=p.id AND r.user_id=? LIMIT 1) AS my_reaction,
-        CASE WHEN p.creator_id=? THEN 1 ELSE 0 END AS is_owner
+        CASE WHEN p.creator_id=? THEN 1 ELSE 0 END AS is_owner, 1 AS is_following
         FROM creator_clicks_posts p
         INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL
         INNER JOIN users u ON u.id=p.creator_id AND u.account_status="active"
