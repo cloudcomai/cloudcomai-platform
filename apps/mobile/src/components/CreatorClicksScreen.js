@@ -464,7 +464,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             {(creators || []).filter(item => !item.is_following).slice(0,3).map(creator => <View key={creator.user_id} style={[styles.suggestedCreator,{borderColor:theme.colors.border,backgroundColor:theme.colors.panel}]}>
               <CreatorClickProfileAvatar userId={creator.user_id} token={authToken} size={34}/>
               <Text numberOfLines={1} style={{color:textColor,fontWeight:'700',fontSize:12,marginTop:5,maxWidth:88}}>{creator.display_name || 'Creator'}</Text>
-              <Pressable onPress={() => follow(creator)} style={{marginTop:5,backgroundColor:CREATOR_PRIMARY,borderRadius:8,paddingHorizontal:10,paddingVertical:5}}><Text style={{color:'#fff',fontSize:11,fontWeight:'700'}}>Follow</Text></Pressable>
+              <Pressable onPress={() => follow(creator)} style={{marginTop:5,backgroundColor:CREATOR_PRIMARY,borderRadius:8,paddingHorizontal:10,paddingVertical:5}}><Text style={{color:'#fff',fontSize:11,fontWeight:'700'}}>{creator.is_following?'Following':creator.follow_request_pending?'Requested · Cancel':'Follow'}</Text></Pressable>
             </View>)}
           </View>
           <Pressable onPress={() => {setTab('discover');searchCreators('');}} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,marginTop:16,paddingHorizontal:24}]}><Text style={styles.primaryText}>Discover Creators</Text></Pressable>
@@ -482,7 +482,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         <Text style={[styles.sectionTitle,{color:textColor,marginTop:14,marginBottom:10}]}>Trending broadcasts</Text>{discoverPosts.map(post => <View key={post.id} style={card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Pressable onPress={() => openProfile(post.creator_id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}><CreatorClickProfileAvatar userId={post.creator_id} token={authToken} size={40} /><Text style={[styles.cardTitle, { color: textColor }]}>{post.display_name || post.name || 'Creator'}</Text></Pressable>
-            <Pressable disabled={busy} onPress={() => follow({ user_id: post.creator_id, is_following: false })} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>Follow</Text></Pressable>
+            <Pressable disabled={busy} onPress={() => follow(creators.find(item=>Number(item.user_id)===Number(post.creator_id)) || { user_id: post.creator_id, is_following: false })} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>{creators.find(item=>Number(item.user_id)===Number(post.creator_id))?.is_following?'Following':creators.find(item=>Number(item.user_id)===Number(post.creator_id))?.follow_request_pending?'Requested · Cancel':'Follow'}</Text></Pressable>
           </View>
           <Text style={[styles.postBody, { color: textColor }]}>{post.body}</Text>
           {(post.media || []).map(item => <CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken} />)}
