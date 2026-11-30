@@ -60,6 +60,10 @@ Implement Creator Clicks as an isolated creator discovery and one-way broadcast 
 - Keep this PR in draft until implementation and validation evidence are complete.
 - Do not merge or deploy without explicit owner approval.
 
+## Approved audience and interaction requirements
+
+See [FUNCTIONAL_SPECIFICATION.md](./FUNCTIONAL_SPECIFICATION.md) for the finalized mixed-visibility, creator-selected following, and owner-controlled post-interaction decisions and their acceptance criteria. These requirements must be enforced by backend authorization and authenticated media delivery, not UI-only controls.
+
 ## Current status
 
 Implemented in the current PR branch:
