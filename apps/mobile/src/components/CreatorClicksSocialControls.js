@@ -43,6 +43,7 @@ export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUp
       <Pressable onPress={()=>setOpen(v=>!v)} style={pill}><Text style={{color:colors.text}}>Comments</Text></Pressable>
       <Pressable disabled={busy||!canSave} onPress={save} style={[pill,{opacity:settings.save_policy==='disabled'?0.4:1}]}><Text style={{color:colors.text}}>Save</Text></Pressable>
       <Pressable disabled={busy||!canShare} onPress={share} style={[pill,{opacity:settings.share_policy==='disabled'?0.4:1}]}><Text style={{color:colors.text}}>Share</Text></Pressable>
+      <Text style={{color:colors.muted,fontSize:11,marginTop:8}}>{post.reaction_count||0} reactions · {post.view_count||0} views</Text>
     </View>
     {owner?<View style={{marginTop:10,padding:10,borderRadius:10,backgroundColor:colors.panel}}>
       <Text style={{color:colors.text,fontWeight:'800'}}>Post permissions · tap to change</Text>
