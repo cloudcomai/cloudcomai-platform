@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { platformApi } from '../services/platform';
 
-export default function CreatorClicksCommunityManager({ userId }) {
+export default function CreatorClicksCommunityManager({ userId, onOpenPost }) {
   const [tab,setTab]=useState('followers');
   const [followers,setFollowers]=useState([]);
   const [requests,setRequests]=useState([]);
@@ -58,6 +58,6 @@ export default function CreatorClicksCommunityManager({ userId }) {
     {error?<p role="alert" className="cc-alert">{error}</p>:null}
     {tab==='followers'?followers.length?followers.map(item=><div className="cc-community-row" key={item.user_id}><div><strong>{item.name||item.cloudcomai_id||'CloudComAI user'}</strong><small>{item.cloudcomai_id?'@'+item.cloudcomai_id:''}</small></div><button type="button" className="cc-text-link cc-danger-link" disabled={busy} onClick={()=>remove(item.user_id)}>Remove follower</button></div>):<p className="cc-muted">Your approved followers will appear here.</p>:null}
     {tab==='requests'?requests.length?requests.map(item=><div className="cc-community-row" key={item.id}><div><strong>{item.name||item.cloudcomai_id||'CloudComAI user'}</strong><small>Requested {item.created_at||''}</small></div><span><button type="button" className="cc-primary-button" disabled={busy} onClick={()=>decide(item.id,'approve')}>Approve</button> <button type="button" className="cc-secondary-button" disabled={busy} onClick={()=>decide(item.id,'reject')}>Reject</button></span></div>):<p className="cc-muted">No pending follow requests.</p>:null}
-    {tab==='saved'?saved.length?saved.map(item=><div className="cc-community-row" key={item.id}><div><strong>{item.display_name||item.name||'Creator'}</strong><small>{item.body||'Media post'}</small></div><button type="button" className="cc-secondary-button" onClick={()=>platformApi.unsaveCreatorClick(item.id).then(load).catch(e=>setError(e.message))}>Remove saved</button></div>):<p className="cc-muted">Your private saved posts will appear here.</p>:null}
+    {tab==='saved'?saved.length?saved.map(item=><div className="cc-community-row" key={item.id}><div><strong>{item.display_name||item.name||'Creator'}</strong><small>{item.body||'Media post'}{item.available===false?' · No longer available':''}</small></div><span>{item.available!==false?<button type="button" className="cc-secondary-button" onClick={()=>onOpenPost?.(item.id)}>Open post</button>:null} <button type="button" className="cc-secondary-button" onClick={()=>platformApi.unsaveCreatorClick(item.id).then(load).catch(e=>setError(e.message))}>Remove saved</button></span></div>):<p className="cc-muted">Your private saved posts will appear here.</p>:null}
   </section>;
 }
