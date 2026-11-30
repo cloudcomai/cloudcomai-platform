@@ -27,6 +27,7 @@ function CreatorClickMedia({ item, postId, token }) {
   const [loading, setLoading] = useState(item.type !== 'video');
   const [attempt, setAttempt] = useState(0);
   const uri = API_BASE_URL + '/v1/creator-clicks/media?post_id=' + Number(postId) + '&file=' + encodeURIComponent(item.filename) + '&retry=' + attempt;
+  if (!token) return <View style={{ width: '100%', minHeight: 180, justifyContent: 'center' }}><ActivityIndicator color="#3157d5" /></View>;
   if (item.type === 'video') return failed
     ? <View style={{ padding: 12, backgroundColor: '#fff7ed', borderRadius: 10 }}><Text style={{ color: '#9a3412' }}>This video could not be loaded.</Text><Pressable onPress={() => { setFailed(false); setLoading(true); setAttempt(value => value + 1); }}><Text style={{ color: '#3157d5', fontWeight: '700', marginTop: 6 }}>Retry</Text></Pressable></View>
     : <CreatorClickVideo uri={uri} token={token} />;
@@ -38,6 +39,8 @@ function CreatorClickMedia({ item, postId, token }) {
 function CreatorClickProfileAvatar({ userId, token, size = 42 }) {
   const [failed, setFailed] = useState(false);
   const uri = API_BASE_URL + '/v1/creator-clicks/profile-media?kind=channel&user_id=' + Number(userId);
+  useEffect(() => { setFailed(false); }, [uri, token]);
+  if (!token) return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#e8edf5', alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator size="small" color="#3157d5" /></View>;
   if (failed) return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#e8edf5', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#475569', fontWeight: '800' }}>C</Text></View>;
   return <Image source={{ uri, headers: token ? { Authorization: 'Bearer ' + token } : {} }} onError={() => setFailed(true)} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#e8edf5' }} />;
 }
@@ -61,6 +64,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [mediaType, setMediaType] = useState('text');
   const [assets, setAssets] = useState([]);
   const [authToken, setAuthToken] = useState('');
+  const [authReady, setAuthReady] = useState(false);
   const [pendingProfileMedia, setPendingProfileMedia] = useState({});
   const [profileMediaErrors, setProfileMediaErrors] = useState({});
   const [backgroundImageFailed, setBackgroundImageFailed] = useState(false);
@@ -101,7 +105,16 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     } finally { setInitialLoading(false); }
   }, [user?.id]);
 
-  useEffect(() => { load(); sessionManager.getToken().then(value => setAuthToken(value || '')).catch(() => {}); }, [load]);
+  useEffect(() => {
+    let active = true;
+    sessionManager.getToken()
+      .then(value => { if (active) setAuthToken(value || ''); })
+      .catch(() => {})
+      .finally(() => { if (active) setAuthReady(true); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => { if (authReady) load(); }, [authReady, load]);
+  useEffect(() => { setBackgroundImageFailed(false); }, [profile?.user_id, profile?.background_path, authToken]);
 
   const chooseProfilePicture = async kind => {
     try {
@@ -413,7 +426,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         <Pressable onPress={() => { setTab('discover'); searchCreators(discoverSearch); }} accessibilityRole="button" accessibilityLabel="Search creators" style={styles.headerIcon}><Text style={{ color: CREATOR_PRIMARY, fontSize: 20 }}>⌕</Text></Pressable>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
-        {[['feed','Following'],['discover','Discover'],['profile','My Channel'],['live','Live']].map(([value,label]) => <Pressable key={value} onPress={() => { setTab(value); if (value === 'feed') load(); if (value === 'discover') searchCreators(discoverSearch); if (value === 'profile') openProfile(Number(user?.id)); }} style={[styles.tab, { borderRadius: 999, borderColor: tab === value ? CREATOR_PRIMARY : theme.colors.border, backgroundColor: tab === value ? CREATOR_PRIMARY : (theme.colors.panel || 'transparent') }]}><Text style={{ color: tab === value ? '#fff' : textColor, fontWeight: '700' }}>{label}</Text></Pressable>)}
+        {[['feed','Following'],['discover','Discover'],['profile','My Channel'],['live','Live']].map(([value,label]) => <Pressable key={value} onPress={() => { setTab(value); if (value === 'feed') load(); if (value === 'discover') searchCreators(discoverSearch); if (value === 'profile') openProfile(Number(user?.id)); }} style={[styles.tab, { borderRadius: 999, borderColor: tab === value ? CREATOR_PRIMARY : theme.colors.border, backgroundColor: tab === value ? CREATOR_PRIMARY : (theme.colors.panel || 'transparent') }]}><Text allowFontScaling style={styles.tabLabel}>{label}</Text></Pressable>)}
       </ScrollView>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {busy ? <ActivityIndicator color={CREATOR_PRIMARY} style={{ marginVertical: 10 }} /> : null}
@@ -477,7 +490,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         {profile ? <>
           <View style={[card,{padding:0,overflow:'hidden',borderRadius:18}]}>
             <View style={{height:156,backgroundColor:theme.colors.panel,justifyContent:'flex-end'}}>
-              {profile.background_path && !backgroundImageFailed ? <Image source={{uri:API_BASE_URL+'/v1/creator-clicks/profile-media?kind=background&user_id='+Number(profile.user_id),headers:authToken?{Authorization:'Bearer '+authToken}:{}}} onError={()=>setBackgroundImageFailed(true)} resizeMode="cover" style={{position:'absolute',width:'100%',height:156}}/> : <View style={{position:'absolute',width:'100%',height:156,backgroundColor:theme.colors.panel}}/>}
+              {profile.background_path && authReady && authToken && !backgroundImageFailed ? <Image source={{uri:API_BASE_URL+'/v1/creator-clicks/profile-media?kind=background&user_id='+Number(profile.user_id),headers:{Authorization:'Bearer '+authToken}}} onLoad={()=>setBackgroundImageFailed(false)} onError={()=>setBackgroundImageFailed(true)} resizeMode="cover" style={{position:'absolute',width:'100%',height:156}}/> : <View style={{position:'absolute',width:'100%',height:156,backgroundColor:theme.colors.panel}}/>}
               <View style={{alignSelf:'flex-end',margin:12,backgroundColor:'rgba(16,33,61,0.72)',paddingHorizontal:10,paddingVertical:6,borderRadius:9}}><Text style={{color:'#fff',fontSize:11,fontWeight:'700'}}>CREATOR CHANNEL</Text></View>
             </View>
             <View style={{padding:16}}>
@@ -524,7 +537,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           <View style={styles.subHeader}><Pressable onPress={()=>setTab('profile')}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Edit Profile</Text><View style={{width:34}}/></View>
           <Text style={{color:mutedColor,fontSize:12,marginBottom:6}}>Channel cover image</Text>
           <View style={{height:130,borderRadius:14,overflow:'hidden',backgroundColor:theme.colors.panel,justifyContent:'center',alignItems:'center'}}>
-            {pendingProfileMedia.background ? <Image source={{uri:pendingProfileMedia.background.uri}} style={{width:'100%',height:'100%'}} resizeMode="cover"/> : profile.background_path && !backgroundImageFailed ? <Image source={{uri:API_BASE_URL+'/v1/creator-clicks/profile-media?kind=background&user_id='+Number(profile.user_id),headers:authToken?{Authorization:'Bearer '+authToken}:{}}} onError={()=>setBackgroundImageFailed(true)} style={{width:'100%',height:'100%'}} resizeMode="cover"/> : <Text style={{color:mutedColor}}>No cover image selected</Text>}<Pressable onPress={()=>chooseProfilePicture('background')} style={{position:'absolute',right:10,bottom:10,backgroundColor:'rgba(16,33,61,0.82)',borderRadius:10,paddingHorizontal:10,paddingVertical:7}}><Text style={{color:'#fff',fontWeight:'700'}}>📷 Change cover</Text></Pressable>
+            {pendingProfileMedia.background ? <Image source={{uri:pendingProfileMedia.background.uri}} style={{width:'100%',height:'100%'}} resizeMode="cover"/> : profile.background_path && authReady && authToken && !backgroundImageFailed ? <Image source={{uri:API_BASE_URL+'/v1/creator-clicks/profile-media?kind=background&user_id='+Number(profile.user_id),headers:{Authorization:'Bearer '+authToken}}} onLoad={()=>setBackgroundImageFailed(false)} onError={()=>setBackgroundImageFailed(true)} style={{width:'100%',height:'100%'}} resizeMode="cover"/> : <Text style={{color:mutedColor}}>No cover image selected</Text>}<Pressable onPress={()=>chooseProfilePicture('background')} style={{position:'absolute',right:10,bottom:10,backgroundColor:'rgba(16,33,61,0.82)',borderRadius:10,paddingHorizontal:10,paddingVertical:7}}><Text style={{color:'#fff',fontWeight:'700'}}>📷 Change cover</Text></Pressable>
           </View>
           <Pressable onPress={()=>chooseProfilePicture('background')} style={[styles.secondaryAction,{borderColor:theme.colors.border,marginTop:8}]}><Text style={{color:textColor,fontWeight:'700'}}>Change Cover Image</Text></Pressable>{profile.background_path && !pendingProfileMedia.background ? <Pressable onPress={()=>removeProfilePicture('background')} style={{marginTop:8}}><Text style={{color:'#dc2626',fontWeight:'700'}}>Remove cover image</Text></Pressable>:null}
           {pendingProfileMedia.background ? <View style={{flexDirection:'row',gap:8,marginTop:8}}><Pressable onPress={()=>cancelProfilePicture('background')} style={[styles.secondaryAction,{borderColor:theme.colors.border,flex:1}]}><Text style={{color:textColor}}>Cancel</Text></Pressable><Pressable disabled={busy} onPress={()=>saveProfilePicture('background')} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,flex:1}]}><Text style={styles.primaryText}>Save Cover</Text></Pressable></View>:null}
@@ -585,7 +598,9 @@ const styles = StyleSheet.create({
   headerIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(8,120,237,0.08)' },
   back: { fontSize: 16, fontWeight: '700' },
   heading: { fontSize: 19, fontWeight: '800' },
-  tabs: { paddingHorizontal: 14, paddingVertical: 10, gap: 8, alignItems: 'center' },
+  tabs: { paddingHorizontal: 14, paddingVertical: 8, gap: 8, alignItems: 'center' },
+  tab: { minHeight: 42, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderRadius: 999, justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
+  tabLabel: { fontSize: 13, lineHeight: 19, includeFontPadding: false, fontWeight: '700', textAlign: 'center' },
   sectionHeading: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 10 },
   sectionTitle: { fontSize: 17, fontWeight: '800' },
   storyRail: { gap: 12, paddingVertical: 2, paddingRight: 8 },
@@ -597,7 +612,7 @@ const styles = StyleSheet.create({
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 28, paddingHorizontal: 18, borderRadius: 18 },
   suggestedCreator: { borderWidth: 1, borderRadius: 12, padding: 10, alignItems: 'center', minWidth: 104 },
   livePill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 18 },
-  tab: { paddingHorizontal: 12, paddingVertical: 9, borderWidth: 1, borderRadius: 999 },
+
   comingSoon: { opacity: 0.65 },
   content: { padding: 12, paddingTop: 8, paddingBottom: 28 },
   card: { borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 12 },
