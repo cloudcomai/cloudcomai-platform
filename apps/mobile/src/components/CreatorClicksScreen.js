@@ -267,6 +267,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       else { const result=await platformApi.followCreator(creator.user_id); status=result?.data?.status || 'approved'; }
       setProfile(current=>current && Number(current.user_id)===Number(creator.user_id)?{...current,is_following:status==='approved',follow_request_pending:status==='pending'}:current);
       await load();
+      if (tab === 'profile') await openProfile(creator.user_id);
       if (discoverSearch.trim()) await searchCreators(discoverSearch);
     } catch (e) { setError(e.message || 'Unable to update your follow.'); }
     finally { setBusy(false); }
