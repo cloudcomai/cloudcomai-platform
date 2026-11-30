@@ -112,9 +112,12 @@ test('Creator Clicks channel pages are publicly viewable with 90-day history whi
   const profileStart = api.indexOf("if ($action === 'profile')");
   const profileEnd = api.indexOf("\n    }\n    $stmt = $pdo->prepare('SELECT p.id", profileStart);
   const profileRoute = api.slice(profileStart, profileEnd);
-  assert.doesNotMatch(profileRoute, /Follow this creator to view their broadcasts|creator_clicks_follows/);
+  assert.doesNotMatch(profileRoute, /Follow this creator to view their broadcasts/);
+  assert.match(profileRoute, /p\.audience/);
+  assert.match(profileRoute, /creator_clicks_follows/);
   assert.match(profileRoute, /p\.expires_at>UTC_TIMESTAMP\(\)/);
   assert.match(media, /cc_media_blocked\(\$userId, \$creatorId\)/);
+  assert.match(media, /p\.audience/);
   assert.doesNotMatch(media, /Follow this creator to view this media/);
 });
 
