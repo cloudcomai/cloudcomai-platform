@@ -489,6 +489,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           <Text style={[styles.postBody, { color: textColor }]}>{post.body}</Text>
           {(post.media || []).map(item => <CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken} />)}
           <View style={[styles.reactions, { marginTop: 8 }]}>{reactions.map(item => <Pressable key={item} onPress={() => react(post, item)} style={[styles.reaction, { borderColor: post.my_reaction === item ? CREATOR_PRIMARY : theme.colors.border, backgroundColor: post.my_reaction === item ? theme.colors.panel : 'transparent' }]}><Text>{item}</Text></Pressable>)}</View><Text style={{ color: mutedColor }}>{post.reaction_count || 0} reactions · {post.view_count || 0} views</Text>
+          <CreatorClicksSocialControls post={post} userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={react} onPostUpdated={updated=>setDiscoverPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item))} />
         </View>)}
       </ScrollView> : null}
       {tab === 'profile' ? <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={CREATOR_PRIMARY}/>} contentContainerStyle={styles.content}>
