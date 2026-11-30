@@ -62,7 +62,9 @@ assert.match(reactionHelper, /Intl\.Segmenter/);
 assert.match(reactionTests, /👨‍👩‍👧‍👦/);
 assert.match(reactionTests, /🏳️‍🌈/);
 
-assert.match(contract, /"v1\/stories"[^\n]*"PUT"/);
+const storiesRoute = JSON.parse(contract).routes['v1/stories'];
+assert.ok(storiesRoute, 'Moments stories route must exist in the API contract');
+assert.ok(storiesRoute.methods.includes('PUT'), 'Moments stories route must support PUT privacy updates');
 assert.match(stories, /INTERVAL 36 HOUR/);
 assert.match(stories, /length > 500/);
 assert.match(stories, /'contacts', 'groups'/);

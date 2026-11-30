@@ -11,7 +11,7 @@ const recorder = () => {
       return { data: {}, status: 200, headers: new Headers() };
     };
   }
-  client.request = () => {};
+  client.request = async (...args) => { calls.push({ method: 'request', args }); return { data: {}, status: 200, headers: new Headers() }; };
   return { client, calls };
 };
 
@@ -167,4 +167,45 @@ test('maps owner-managed group attachment access operations to the PHP API contr
   assert.deepEqual(calls[2].args[1], { chat_id: 12, action: 'revoke_member', user_id: 34 });
   assert.deepEqual(calls[3].args[1], { chat_id: 12, action: 'grant_group', duration_hours: 48, download: true, forward: true });
   assert.deepEqual(calls[4].args[1], { chat_id: 12, action: 'revoke_group' });
+});
+
+
+test('deletes a Creator Clicks channel without requiring or sending a broadcast id', async () => {
+  const { client, calls } = recorder();
+  const api = new CloudComAiApi(client);
+  await api.deleteCreatorClicksChannel();
+  assert.deepEqual(calls[0], {
+    method: 'request',
+    args: ['v1/creator-clicks', {
+      method: 'DELETE',
+      query: { action: 'channel' },
+      body: { action: 'channel' },
+    }],
+  });
+  assert.equal('post_id' in calls[0].args[1].query, false);
+  assert.equal('broadcast_id' in calls[0].args[1].query, false);
+});
+
+test('restores a Creator Clicks channel through its explicit lifecycle action', async () => {
+  const { client, calls } = recorder();
+  const api = new CloudComAiApi(client);
+  await api.restoreCreatorClicksChannel();
+  assert.deepEqual(calls[0], {
+    method: 'post',
+    args: ['v1/creator-clicks', { action: 'restore_channel' }, {}],
+  });
+});
+
+
+test('maps Creator Clicks analytics date filters to the isolated creator endpoint', async () => {
+  const { client, calls } = recorder();
+  const api = new CloudComAiApi(client);
+  await api.getCreatorClicksAnalytics(7);
+  await api.getCreatorClicksAnalytics(30);
+  await api.getCreatorClicksAnalytics(90);
+  assert.deepEqual(calls, [
+    { method: 'get', args: ['v1/creator-clicks', { query: { action: 'analytics', days: 7 } }] },
+    { method: 'get', args: ['v1/creator-clicks', { query: { action: 'analytics', days: 30 } }] },
+    { method: 'get', args: ['v1/creator-clicks', { query: { action: 'analytics', days: 90 } }] },
+  ]);
 });

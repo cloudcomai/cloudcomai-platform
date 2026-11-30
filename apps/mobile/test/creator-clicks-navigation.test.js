@@ -1,0 +1,156 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+
+const app = fs.readFileSync(new URL('../App.js', import.meta.url), 'utf8');
+const screen = fs.readFileSync(new URL('../src/components/CreatorClicksScreen.js', import.meta.url), 'utf8');
+
+test('Creator Clicks is placed between Settings and Polls in the mobile Home quick actions', () => {
+  const settings = app.indexOf('accessibilityLabel="Open settings"');
+  const creator = app.indexOf('accessibilityLabel="Open Creator Clicks"');
+  const polls = app.indexOf('accessibilityLabel="Create poll"');
+  assert.ok(settings >= 0 && creator > settings && polls > creator);
+});
+
+test('Creator Clicks opens as an independent screen without changing chat routes', () => {
+  assert.match(app, /<CreatorClicksScreen user=\{session\.user\}/);
+  assert.match(app, /setCreatorClicksOpen\(true\)/);
+  assert.match(screen, /platformApi\.listCreatorClicksFeed\(\)/);
+});
+
+test('Live Streaming is displayed as Coming Soon only', () => {
+  assert.match(screen, /Live broadcasting is coming soon/);
+  assert.match(screen, /COMING SOON/);
+  assert.doesNotMatch(screen, /getUserMedia|RTCPeerConnection|WebRTC|MediaStream/);
+});
+
+test('Channel creation and broadcast publishing live only in the My channel tab', () => {
+  const feedStart = screen.indexOf("{tab === 'feed'");
+  const discoverStart = screen.indexOf("{tab === 'discover'");
+  const channelStart = screen.indexOf("{tab === 'profile'");
+  const footerStart = screen.indexOf('styles.footer');
+  const feed = screen.slice(feedStart, discoverStart);
+  const channel = screen.slice(channelStart, footerStart);
+  assert.doesNotMatch(feed, /Create my channel|Publish a broadcast|>Publish</);
+  assert.match(channel, /Create my channel/);
+  assert.match(channel, /Create Broadcast/);
+  assert.match(channel, /Publish Broadcast/);
+});
+
+
+test('Creator Clicks Mobile supports direct channel navigation, seven reactions and channel creation CTA', () => {
+  assert.match(screen, /onPress=\{\(\) => openProfile\(post\.creator_id\)\}/);
+  assert.match(screen, /onPress=\{\(\) => openProfile\(creator\.user_id\)\}/);
+  assert.match(screen, /const reactions = \['👍','❤️','😂','🔥','👏','😮','😢'\]/);
+  assert.doesNotMatch(screen, /😍/);
+  assert.match(screen, /Your channel is scheduled for permanent deletion/);
+  assert.match(screen, /Restore my channel/);
+  assert.match(screen, /Live broadcasting is coming soon/);
+});
+
+
+test('Creator Clicks Mobile channel history paginates and publishing is owner-only', () => {
+  assert.match(screen, /profileHasMore/);
+  assert.match(screen, /before_id: profileCursor, limit: 20/);
+  assert.match(screen, /Load more broadcasts/);
+  assert.match(screen, /Number\(profile\.user_id\)===Number\(user\?\.id\)/);
+});
+
+
+test('Mobile Discover cards keep profile, metadata and equal-width actions in separate rows', () => {
+  const discoverStart = screen.indexOf("{tab === 'discover'");
+  const postsStart = screen.indexOf("{discoverPosts.map", discoverStart);
+  const discover = screen.slice(discoverStart, postsStart);
+  assert.match(discover, /placeholder="Search creators\.\.\."/);
+  assert.match(discover, /size=\{50\}/);
+  assert.match(discover, /numberOfLines=\{1\}/);
+  assert.match(discover, /flexDirection: 'column'/);
+  assert.match(discover, /flex: 1, minWidth: 0, minHeight: 42/);
+  assert.match(discover, /creator\.follower_count/);
+  assert.match(discover, /onPress=\{\(\) => follow\(creator\)\}/);
+  assert.match(discover, /onPress=\{\(\) => openProfile\(creator\.user_id\)\}/);
+});
+
+
+test('Premium Creator Clicks mobile shell exposes Following, Discover, My Channel and Live tabs', () => {
+  assert.match(screen, /\['feed','Following'\],\['discover','Discover'\],\['profile','My Channel'\],\['live','Live'\]/);
+  assert.match(screen, /RefreshControl/);
+  assert.match(screen, /styles\.storyRail/);
+  assert.match(screen, /Latest broadcasts/);
+  assert.match(screen, /Discover Creators/);
+});
+
+test('Creator channel has dedicated Edit Profile, Dashboard and Danger Zone screens', () => {
+  assert.match(screen, /tab === 'edit'/);
+  assert.match(screen, /tab === 'dashboard'/);
+  assert.match(screen, /tab === 'settings'/);
+  assert.match(screen, /Change Cover Image/);
+  assert.match(screen, /Creator Dashboard/);
+  assert.match(screen, /Danger Zone/);
+  assert.match(screen, /Delete Channel/);
+  assert.match(screen, /profileSection==='broadcasts'/);
+  assert.match(screen, /profileSection==='media'/);
+  assert.match(screen, /profileSection==='about'/);
+});
+
+test('Creator Dashboard never fabricates unavailable analytics', () => {
+  assert.match(screen, /profile\.follower_count/);
+  assert.match(screen, /profile\.post_count/);
+  assert.match(screen, /analyticsData\?\.engagement_rate/);
+  assert.match(screen, /Total views/);
+  assert.match(screen, /Audience demographics and detailed audience insights are not available yet/);
+});
+
+test('Broadcast composer only exposes implemented text, image and video publishing', () => {
+  assert.match(screen, /tab === 'composer'/);
+  assert.match(screen, /Add images/);
+  assert.match(screen, /Add video/);
+  assert.match(screen, /Draft saving and link attachments are not available yet/);
+});
+
+
+test('Creator Dashboard uses the authenticated analytics API and real date ranges', () => {
+  assert.match(screen, /getCreatorClicksAnalytics\(range\)/);
+  assert.match(screen, /\['7','30','90'\]/);
+  assert.match(screen, /analyticsData\.total_views/);
+  assert.match(screen, /analyticsData\.follower_growth/);
+  assert.match(screen, /Audience demographics and detailed audience insights are not available yet/);
+});
+
+
+test('Following feed includes loading skeletons, pull-to-refresh and a working overflow action', () => {
+  assert.match(screen, /initialLoading && !posts\.length/);
+  assert.match(screen, /RefreshControl/);
+  assert.match(screen, /openPostMenu\(post\)/);
+  assert.match(screen, /platformApi\.reportCreatorClick\(post\.id, 'Spam'\)/);
+  assert.match(screen, /Delete broadcast/);
+});
+
+
+test('Creator Clicks tab labels reserve vertical space and remain readable with Android font padding disabled', () => {
+  assert.match(screen, /minHeight: 42/);
+  assert.match(screen, /lineHeight: 19/);
+  assert.match(screen, /includeFontPadding: false/);
+  assert.match(screen, /allowFontScaling/);
+  assert.match(screen, /flexShrink: 0/);
+});
+
+test('Creator Clicks waits for the stored session token before loading protected media', () => {
+  assert.match(screen, /sessionManager\.getToken\(\)/);
+  assert.match(screen, /if \(authReady\) load\(\)/);
+  assert.match(screen, /if \(!token\) return <View/);
+  assert.match(screen, /headers:\{Authorization:'Bearer '\+authToken\}/);
+  assert.match(screen, /setFailed\(false\); \}, \[uri, token\]/);
+});
+
+test('Creator Clicks cover media is requested only with an authenticated session and can recover on load', () => {
+  assert.match(screen, /profile\.background_path && authReady && authToken/);
+  assert.match(screen, /onLoad=\{\(\)=>setBackgroundImageFailed\(false\)\}/);
+  assert.match(screen, /setBackgroundImageFailed\(false\); \}, \[profile\?\.user_id, profile\?\.background_path, authToken\]/);
+});
+
+test('Creator Clicks broadcast image requests retain authenticated access and retry behavior', () => {
+  assert.match(screen, /headers: token \? \{ Authorization: 'Bearer ' \+ token \} : \{\}/);
+  assert.match(screen, /setAttempt\(value => value \+ 1\)/);
+  assert.match(screen, /This image could not be loaded\. Check your connection or access permissions and try again\./);
+});

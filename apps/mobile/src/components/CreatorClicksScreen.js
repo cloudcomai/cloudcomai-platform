@@ -1,46 +1,192 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { VideoView, useVideoPlayer } from 'expo-video';
 import * as ImagePicker from 'expo-image-picker';
 import { ApiRoute } from '@cloudcomai/api-client';
-import { platformApi, uploadMobileFile } from '../services/platform';
+import { API_BASE_URL, platformApi, sessionManager, uploadMobileFile } from '../services/platform';
 import { resolveChatTheme } from '../services/chatTheme';
 
-const reactions = ['👍','❤️','😂','🔥','👏','😍','😮','😢'];
+const reactions = ['👍','❤️','😂','🔥','👏','😮','😢'];
+const CREATOR_PRIMARY = '#0878ED';
+
+function formatCreatorTimestamp(value) {
+  if (!value) return '';
+  const raw = String(value);
+  const date = new Date(raw.includes('T') ? raw : raw.replace(' ', 'T') + 'Z');
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+}
+
+function CreatorClickVideo({ uri, token, preview = false }) {
+  const player = useVideoPlayer({ uri, headers: token ? { Authorization: 'Bearer ' + token } : {} }, instance => { instance.loop = false; });
+  return <VideoView player={player} style={{ width: preview ? 160 : '100%', height: preview ? 100 : 240, borderRadius: 10, marginVertical: 8 }} nativeControls contentFit="contain" />;
+}
+
+function CreatorClickMedia({ item, postId, token }) {
+  const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(item.type !== 'video');
+  const [attempt, setAttempt] = useState(0);
+  const uri = API_BASE_URL + '/v1/creator-clicks/media?post_id=' + Number(postId) + '&file=' + encodeURIComponent(item.filename) + '&retry=' + attempt;
+  if (!token) return <View style={{ width: '100%', minHeight: 180, justifyContent: 'center' }}><ActivityIndicator color="#3157d5" /></View>;
+  if (item.type === 'video') return failed
+    ? <View style={{ padding: 12, backgroundColor: '#fff7ed', borderRadius: 10 }}><Text style={{ color: '#9a3412' }}>This video could not be loaded.</Text><Pressable onPress={() => { setFailed(false); setLoading(true); setAttempt(value => value + 1); }}><Text style={{ color: '#3157d5', fontWeight: '700', marginTop: 6 }}>Retry</Text></Pressable></View>
+    : <CreatorClickVideo uri={uri} token={token} />;
+  return failed
+    ? <View style={{ padding: 12, marginVertical: 8, backgroundColor: '#fff7ed', borderRadius: 10 }}><Text style={{ color: '#9a3412' }}>This image could not be loaded. Check your connection or access permissions and try again.</Text><Pressable onPress={() => { setFailed(false); setAttempt(value => value + 1); }}><Text style={{ color: '#3157d5', fontWeight: '700', marginTop: 6 }}>Retry</Text></Pressable></View>
+    : <View style={{ width: '100%', minHeight: 180, justifyContent: 'center', alignItems: 'center' }}><Image source={{ uri, headers: token ? { Authorization: 'Bearer ' + token } : {} }} onLoadEnd={() => setLoading(false)} onError={() => { setLoading(false); setFailed(true); }} resizeMode="contain" style={{ width: '100%', height: 260, borderRadius: 10, marginVertical: 8 }} />{loading ? <ActivityIndicator color="#3157d5" style={{ position: 'absolute' }} /> : null}</View>;
+}
+
+function CreatorClickProfileAvatar({ userId, token, size = 42 }) {
+  const [failed, setFailed] = useState(false);
+  const uri = API_BASE_URL + '/v1/creator-clicks/profile-media?kind=channel&user_id=' + Number(userId);
+  useEffect(() => { setFailed(false); }, [uri, token]);
+  if (!token) return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#e8edf5', alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator size="small" color="#3157d5" /></View>;
+  if (failed) return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#e8edf5', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#475569', fontWeight: '800' }}>C</Text></View>;
+  return <Image source={{ uri, headers: token ? { Authorization: 'Bearer ' + token } : {} }} onError={() => setFailed(true)} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#e8edf5' }} />;
+}
 
 export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const theme = resolveChatTheme(themeSettings);
   const [tab, setTab] = useState('feed');
   const [posts, setPosts] = useState([]);
+  const [profileCursor, setProfileCursor] = useState(0);
+  const [profileHasMore, setProfileHasMore] = useState(false);
   const [creators, setCreators] = useState([]);
+  const [discoverPosts, setDiscoverPosts] = useState([]);
   const [profile, setProfile] = useState(null);
+  const [recovery, setRecovery] = useState(null);
+  const [discoverSearch, setDiscoverSearch] = useState('');
+  const [discoverSearchBusy, setDiscoverSearchBusy] = useState(false);
   const [body, setBody] = useState('');
+  const [channelName, setChannelName] = useState('');
+  const channelNameInputRef = useRef(null);
+  const [channelBio, setChannelBio] = useState('');
   const [mediaType, setMediaType] = useState('text');
   const [assets, setAssets] = useState([]);
+  const [authToken, setAuthToken] = useState('');
+  const [authReady, setAuthReady] = useState(false);
+  const [pendingProfileMedia, setPendingProfileMedia] = useState({});
+  const [profileMediaErrors, setProfileMediaErrors] = useState({});
+  const [backgroundImageFailed, setBackgroundImageFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [error, setError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const [dashboardRange, setDashboardRange] = useState('30');
+  const [profileSection, setProfileSection] = useState('broadcasts');
+  const [discoverCategory, setDiscoverCategory] = useState('All');
+  const [analyticsData, setAnalyticsData] = useState(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState('');
 
   const load = useCallback(async () => {
     setError('');
     try {
-      const [feed, directory, own] = await Promise.all([
+      const [feed, directory, discover, own] = await Promise.all([
         platformApi.listCreatorClicksFeed(),
         platformApi.listCreatorDirectory(),
+        platformApi.listCreatorClicksDiscoverFeed(),
         platformApi.getCreatorClicksProfile(Number(user?.id)),
       ]);
+      const visiblePosts = [...(feed?.data?.posts || []), ...(discover?.data?.posts || [])];
+      visiblePosts.forEach(post => { if (Number(post.creator_id) !== Number(user?.id)) platformApi.viewCreatorClick(post.id).catch(() => {}); });
       setPosts(feed?.data?.posts || []);
       setCreators(directory?.data?.creators || []);
+      setDiscoverPosts(discover?.data?.posts || []);
       setProfile(own?.data?.profile || null);
+      setRecovery(own?.data?.recovery || null);
     } catch (e) {
       try {
-        const [feed, directory] = await Promise.all([platformApi.listCreatorClicksFeed(), platformApi.listCreatorDirectory()]);
+        const [feed, directory, discover] = await Promise.all([platformApi.listCreatorClicksFeed(), platformApi.listCreatorDirectory(), platformApi.listCreatorClicksDiscoverFeed()]);
         setPosts(feed?.data?.posts || []);
         setCreators(directory?.data?.creators || []);
+        setDiscoverPosts(discover?.data?.posts || []);
       } catch (inner) { setError(inner?.message || e?.message || 'Unable to load Creator Clicks.'); }
-    }
+    } finally { setInitialLoading(false); }
   }, [user?.id]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    sessionManager.getToken()
+      .then(value => { if (active) setAuthToken(value || ''); })
+      .catch(() => {})
+      .finally(() => { if (active) setAuthReady(true); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => { if (authReady) load(); }, [authReady, load]);
+  useEffect(() => { setBackgroundImageFailed(false); }, [profile?.user_id, profile?.background_path, authToken]);
+
+  const chooseProfilePicture = async kind => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: kind === 'channel', quality: 0.9 });
+      if (result.canceled || !result.assets?.[0]) return;
+      const asset = result.assets[0];
+      if (Number(asset.fileSize || asset.size || 0) > 5 * 1024 * 1024) throw new Error('Images must be 5 MB or smaller.');
+      setPendingProfileMedia(current => ({ ...current, [kind]: asset }));
+      setProfileMediaErrors(current => ({ ...current, [kind]: '' }));
+      setError('');
+    } catch (e) { setProfileMediaErrors(current => ({ ...current, [kind]: e.message || 'Unable to select this image.' })); }
+  };
+
+  const cancelProfilePicture = kind => {
+    setPendingProfileMedia(current => {
+      const next = { ...current };
+      delete next[kind];
+      return next;
+    });
+    setProfileMediaErrors(current => ({ ...current, [kind]: '' }));
+  };
+
+  const saveProfilePicture = async kind => {
+    const asset = pendingProfileMedia[kind];
+    if (!asset || busy) return;
+    setBusy(true);
+    setProfileMediaErrors(current => ({ ...current, [kind]: '' }));
+    try {
+      const uploaded = await uploadMobileFile(ApiRoute.CREATOR_CLICKS_PROFILE_UPLOAD, { ...asset, size: asset.fileSize || asset.size }, {
+        fieldName: 'file',
+        fallbackName: kind === 'background' ? 'creator-channel-background.jpg' : 'creator-channel-profile.jpg',
+        fallbackMime: 'image/jpeg',
+        maxBytes: 5 * 1024 * 1024,
+        multipartPartMode: 'expo-file',
+        parameters: { kind },
+      });
+      cancelProfilePicture(kind);
+      const field = kind === 'channel' ? 'channel_avatar_path' : 'background_path';
+      if (uploaded?.data?.filename) setProfile(current => current ? { ...current, [field]: uploaded.data.filename } : current);
+      try {
+        const result = await platformApi.getCreatorClicksProfile(Number(user?.id));
+        setProfile(result?.data?.profile || null);
+      } catch { /* Upload succeeded; keep the saved field until the next refresh. */ }
+      setBackgroundImageFailed(false);
+    } catch (e) {
+      cancelProfilePicture(kind);
+      setProfileMediaErrors(current => ({ ...current, [kind]: e.message || 'Unable to save this image. Your previous image is unchanged.' }));
+    } finally { setBusy(false); }
+  };
+
+  const removeProfilePicture = kind => {
+    if (busy || Number(profile?.user_id) !== Number(user?.id)) return;
+    Alert.alert(kind === 'background' ? 'Remove background picture?' : 'Remove profile picture?', 'Only this channel image will be removed.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: async () => {
+        setBusy(true);
+        setProfileMediaErrors(current => ({ ...current, [kind]: '' }));
+        try {
+          await platformApi.removeCreatorClicksProfilePicture(Number(user.id), kind);
+          const field = kind === 'channel' ? 'channel_avatar_path' : 'background_path';
+          setProfile(current => current ? { ...current, [field]: null } : current);
+          try {
+            const result = await platformApi.getCreatorClicksProfile(Number(user.id));
+            setProfile(result?.data?.profile || null);
+          } catch { /* Removal succeeded; local state already shows the empty slot. */ }
+          if (kind === 'background') setBackgroundImageFailed(false);
+        } catch (e) {
+          setProfileMediaErrors(current => ({ ...current, [kind]: e.message || 'Unable to remove this image.' }));
+        } finally { setBusy(false); }
+      } },
+    ]);
+  };
 
   const pickMedia = async nextType => {
     setError('');
@@ -68,7 +214,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const createProfile = async () => {
     setBusy(true); setError('');
     try {
-      const result = await platformApi.saveCreatorClicksProfile({ display_name: user?.name || 'Creator', bio: '', category: 'Creator' });
+      const result = await platformApi.saveCreatorClicksProfile({ display_name: user?.name || 'Creator', channel_name: channelName.trim() || user?.name || 'Creator', bio: channelBio.trim(), category: 'Creator' });
       setProfile(result?.data?.profile || null);
       await load();
     } catch (e) { setError(e.message || 'Unable to create your creator profile.'); }
@@ -115,13 +261,20 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       if (creator.is_following) await platformApi.unfollowCreator(creator.user_id);
       else await platformApi.followCreator(creator.user_id);
       await load();
+      if (discoverSearch.trim()) await searchCreators(discoverSearch);
     } catch (e) { setError(e.message || 'Unable to update your follow.'); }
     finally { setBusy(false); }
   };
 
   const react = async (post, reaction) => {
-    try { await platformApi.reactToCreatorClick(post.id, reaction); await load(); }
-    catch (e) { setError(e.message || 'Unable to save reaction.'); }
+    try {
+      await platformApi.reactToCreatorClick(post.id, reaction);
+      const updateReaction = items => items.map(item => Number(item.id) === Number(post.id)
+        ? { ...item, my_reaction: reaction, reaction_count: Number(item.reaction_count || 0) + (post.my_reaction ? 0 : 1) }
+        : item);
+      setPosts(updateReaction);
+      setDiscoverPosts(updateReaction);
+    } catch (e) { setError(e.message || 'Unable to save reaction.'); }
   };
 
   const openProfile = async creatorId => {
@@ -129,9 +282,26 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     try {
       const result = await platformApi.getCreatorClicksProfile(creatorId);
       setProfile(result?.data?.profile || null);
-      setPosts(result?.data?.posts || []);
+      setRecovery(Number(creatorId) === Number(user?.id) ? (result?.data?.recovery || null) : null);
+      const channelPosts = result?.data?.posts || [];
+      setPosts(channelPosts);
+      setProfileCursor(channelPosts.length ? Number(channelPosts[channelPosts.length - 1].id) : 0);
+      setProfileHasMore(channelPosts.length >= 20);
       setTab('profile');
     } catch (e) { setError(e.message || 'Unable to open creator profile.'); }
+    finally { setBusy(false); }
+  };
+
+  const loadMoreProfilePosts = async () => {
+    if (!profileHasMore || busy || !profile?.user_id) return;
+    setBusy(true); setError('');
+    try {
+      const result = await platformApi.getCreatorClicksProfile(Number(profile.user_id), { query: { before_id: profileCursor, limit: 20 } });
+      const nextPosts = result?.data?.posts || [];
+      setPosts(current => [...current, ...nextPosts]);
+      setProfileCursor(nextPosts.length ? Number(nextPosts[nextPosts.length - 1].id) : profileCursor);
+      setProfileHasMore(nextPosts.length >= 20);
+    } catch (e) { setError(e.message || 'Unable to load more channel posts.'); }
     finally { setBusy(false); }
   };
 
@@ -153,17 +323,33 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     ]);
   };
 
+  const openPostMenu = post => {
+    const owner = Number(post.creator_id) === Number(user?.id);
+    Alert.alert('Broadcast options', owner ? 'Manage this broadcast.' : 'Report this broadcast if it violates the community rules.', [
+      { text: 'Cancel', style: 'cancel' },
+      ...(owner ? [{ text: 'Delete broadcast', style: 'destructive', onPress: () => deletePost(post) }] : [
+        { text: 'Report as spam', onPress: async () => {
+          try { await platformApi.reportCreatorClick(post.id, 'Spam'); setError('Broadcast reported.'); }
+          catch (e) { setError(e.message || 'Unable to report this broadcast.'); }
+        } },
+      ]),
+    ]);
+  };
+
   const deleteChannel = () => {
     if (Number(profile?.user_id) !== Number(user?.id)) return;
     const channelName = profile?.channel_name || profile?.display_name || 'your channel';
-    Alert.alert('Delete Creator Clicks channel?', 'This permanently removes "' + channelName + '" and its posts and followers. Your CloudComAI account, login, chats, contacts and Moments will remain unchanged.', [
+    Alert.alert('Delete Creator Clicks channel?', 'Your channel will be hidden immediately. You can restore it within 30 days. After 30 days, its posts and followers will be permanently deleted. Your CloudComAI account, Chats, contacts and Moments will remain unchanged.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete Channel', style: 'destructive', onPress: async () => {
         setBusy(true); setError('');
         try {
-          await platformApi.deleteCreatorClicksChannel();
+          const deleted = await platformApi.deleteCreatorClicksChannel();
+          setRecovery({ status: 'recoverable', expires_at: deleted?.data?.expires_at, days_remaining: 30 });
           setProfile(null);
           setPosts([]);
+          setProfileCursor(0);
+          setProfileHasMore(false);
           await load();
           setTab('profile');
         } catch (e) { setError(e.message || 'Unable to delete your Creator Clicks channel.'); }
@@ -172,81 +358,286 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     ]);
   };
 
+  const restoreChannel = async () => {
+    if (busy || recovery?.status !== 'recoverable') return;
+    setBusy(true); setError('');
+    try {
+      const result = await platformApi.restoreCreatorClicksChannel();
+      setProfile(result?.data?.profile || null);
+      setRecovery(null);
+      await load();
+      setTab('profile');
+    } catch (e) { setError(e.message || 'Unable to restore your Creator Clicks channel.'); }
+    finally { setBusy(false); }
+  };
+
+  const loadAnalytics = async days => {
+    const range = [7, 30, 90].includes(Number(days)) ? Number(days) : 30;
+    setDashboardRange(String(range));
+    setAnalyticsLoading(true);
+    setAnalyticsError('');
+    try {
+      const result = await platformApi.getCreatorClicksAnalytics(range);
+      setAnalyticsData(result?.data || null);
+    } catch (e) {
+      setAnalyticsError(e.message || 'Creator analytics are temporarily unavailable.');
+    } finally { setAnalyticsLoading(false); }
+  };
+
+  const saveChannelProfile = async () => {
+    if (busy || !profile || Number(profile.user_id) !== Number(user?.id)) return;
+    setBusy(true); setError('');
+    try {
+      const result = await platformApi.saveCreatorClicksProfile({ display_name: profile.display_name || user?.name || 'Creator', channel_name: channelName.trim() || profile.channel_name || profile.display_name, bio: channelBio.trim(), category: profile.category || 'Creator' });
+      setProfile(result?.data?.profile || profile);
+      await load();
+      setTab('profile');
+    } catch (e) { setError(e.message || 'Unable to save channel profile.'); }
+    finally { setBusy(false); }
+  };
+
+  const searchCreators = async value => {
+    setDiscoverSearch(value);
+    setDiscoverSearchBusy(true);
+    try {
+      const result = await platformApi.listCreatorDirectory(value.trim());
+      setCreators(result?.data?.creators || []);
+      setError('');
+    } catch (e) { setError(e.message || 'Unable to search creators.'); }
+    finally { setDiscoverSearchBusy(false); }
+  };
+
+  const refresh = async () => { setRefreshing(true); try { await load(); } finally { setRefreshing(false); } };
   const card = [styles.card, { backgroundColor: theme.colors.surface || theme.colors.panel || theme.colors.background, borderColor: theme.colors.border }];
   const textColor = theme.colors.text;
   const mutedColor = theme.colors.secondary || '#64748b';
+  const discoverCategories = ['All', ...new Set((creators || []).map(item => String(item.category || '').trim()).filter(Boolean))];
+  const filteredCreators = discoverCategory === 'All' ? creators : creators.filter(item => String(item.category || '') === discoverCategory);
 
   return (
     <SafeAreaView style={[styles.page, { backgroundColor: theme.colors.background }]} edges={['top','bottom','left','right']}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={0}>
       <View style={[styles.header, { borderBottomColor: theme.colors.border }]}>
-        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back to chats"><Text style={[styles.back, { color: theme.colors.accent }]}>‹ Back</Text></Pressable>
-        <Text style={[styles.heading, { color: textColor }]}>Creator Clicks</Text>
-        <View style={{ width: 48 }} />
+        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back to chats" style={styles.headerIcon}><Text style={[styles.back, { color: CREATOR_PRIMARY }]}>‹</Text></Pressable>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[styles.heading, { color: textColor }]}>Creator Clicks</Text>
+          <Text style={{ color: mutedColor, fontSize: 11, marginTop: 1 }}>Create. Connect. Broadcast.</Text>
+        </View>
+        <Pressable onPress={() => { setTab('discover'); searchCreators(discoverSearch); }} accessibilityRole="button" accessibilityLabel="Search creators" style={styles.headerIcon}><Text style={{ color: CREATOR_PRIMARY, fontSize: 20 }}>⌕</Text></Pressable>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
-        {['feed','discover','profile'].map(value => <Pressable key={value} onPress={() => { setTab(value); if (value !== 'profile') load(); if (value === 'profile') openProfile(Number(user?.id)); }} style={[styles.tab, { borderColor: tab === value ? theme.colors.accent : theme.colors.border, backgroundColor: tab === value ? theme.colors.panel : 'transparent' }]}><Text style={{ color: textColor, fontWeight: '700' }}>{value === 'feed' ? 'Following feed' : value === 'discover' ? 'Discover' : 'My channel'}</Text></Pressable>)}
-        <View style={[styles.tab, styles.comingSoon]}><Text style={{ color: mutedColor, fontWeight: '700' }}>Live Streaming · Coming Soon</Text></View>
+        {[['feed','Following'],['discover','Discover'],['profile','My Channel'],['live','Live']].map(([value,label]) => <Pressable key={value} onPress={() => { setTab(value); if (value === 'feed') load(); if (value === 'discover') searchCreators(discoverSearch); if (value === 'profile') openProfile(Number(user?.id)); }} style={[styles.tab, { borderRadius: 999, borderColor: tab === value ? CREATOR_PRIMARY : theme.colors.border, backgroundColor: tab === value ? CREATOR_PRIMARY : (theme.colors.panel || 'transparent') }]}><Text allowFontScaling style={styles.tabLabel}>{label}</Text></Pressable>)}
       </ScrollView>
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      {busy ? <ActivityIndicator color={theme.colors.accent} style={{ marginVertical: 10 }} /> : null}
-      {tab === 'feed' ? <ScrollView contentContainerStyle={styles.content}>
-        {posts.map(post => <View key={post.id} style={card}><Text style={[styles.cardTitle, { color: textColor }]}>{post.display_name || post.name || 'Creator'}</Text><Text style={[styles.postBody, { color: textColor }]}>{post.body}</Text><View style={styles.reactions}>{reactions.map(item => <Pressable key={item} onPress={() => react(post, item)} style={[styles.reaction, { borderColor: theme.colors.border }]}><Text>{item}</Text></Pressable>)}</View><Text style={{ color: mutedColor, marginTop: 8 }}>{post.reaction_count || 0} reactions · {post.view_count || 0} views</Text></View>)}
-        {!posts.length ? <Text style={{ color: mutedColor, padding: 16 }}>No broadcasts yet. Discover and follow creators.</Text> : null}
-      </ScrollView> : null}
-      {tab === 'discover' ? <ScrollView contentContainerStyle={styles.content}>{creators.map(creator => <View key={creator.user_id} style={[card, styles.creatorRow]}><View style={{ flex: 1 }}><Text style={[styles.cardTitle, { color: textColor }]}>{creator.display_name}</Text><Text style={{ color: mutedColor }}>{creator.bio || creator.category} · {creator.follower_count} followers</Text></View><Pressable onPress={() => follow(creator)} disabled={busy || Number(creator.user_id) === Number(user?.id)} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>{creator.is_following ? 'Following' : 'Follow'}</Text></Pressable><Pressable disabled={!creator.is_following && Number(creator.user_id) !== Number(user?.id)} onPress={() => openProfile(creator.user_id)} style={[styles.smallButton, { borderColor: theme.colors.border, opacity: creator.is_following || Number(creator.user_id) === Number(user?.id) ? 1 : 0.55 }]}><Text style={{ color: textColor }}>{creator.is_following || Number(creator.user_id) === Number(user?.id) ? "View" : "Follow to view"}</Text></Pressable></View>)}{!creators.length ? <Text style={{ color: mutedColor, padding: 16 }}>No creator channels are available yet.</Text> : null}</ScrollView> : null}
-      {tab === 'profile' ? <ScrollView contentContainerStyle={styles.content}>
-        <View style={card}>
-          {profile ? <><Text style={[styles.cardTitle, { color: textColor }]}>{profile.channel_name || profile.display_name}</Text><Text style={{ color: textColor, marginVertical: 8 }}>{profile.bio || 'Welcome to my Creator Clicks channel.'}</Text><Text style={{ color: mutedColor }}>{profile.follower_count} followers · {profile.post_count} broadcasts {profile.badge ? '· ' + profile.badge + ' milestone' : ''}</Text>{Number(profile.user_id) === Number(user?.id) ? <Pressable disabled={busy} onPress={deleteChannel} style={[styles.smallButton, { borderColor: '#dc2626', marginTop: 12 }]}><Text style={{ color: '#dc2626', fontWeight: '700' }}>Delete Channel</Text></Pressable> : null}</> : <><Text style={{ color: textColor }}>You have not created your Creator Clicks channel yet.</Text><Pressable disabled={busy} onPress={createProfile} style={[styles.primary, { backgroundColor: theme.colors.accent, marginTop: 12 }]}><Text style={styles.primaryText}>Create my channel</Text></Pressable></>}
-        </View>
-        {profile ? <View style={card}>
-          <Text style={[styles.cardTitle, { color: textColor }]}>Publish a broadcast</Text>
-          <View style={styles.reactions}>
-            {['text','image','video'].map(type => <Pressable key={type} onPress={() => { setMediaType(type); setAssets([]); if (type !== 'text') pickMedia(type); }} style={[styles.reaction, { borderColor: mediaType === type ? theme.colors.accent : theme.colors.border }]}><Text style={{ color: textColor }}>{type === 'text' ? 'Text' : type === 'image' ? 'Images' : 'Video'}</Text></Pressable>)}
+      {busy ? <ActivityIndicator color={CREATOR_PRIMARY} style={{ marginVertical: 10 }} /> : null}
+      {tab === 'feed' ? <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={CREATOR_PRIMARY} colors={[CREATOR_PRIMARY]} />} contentContainerStyle={styles.content}>
+        {initialLoading && !posts.length ? <View style={{gap:12,marginBottom:16}}>{[1,2,3].map(item=><View key={item} style={[card,{padding:16}]}><View style={{flexDirection:'row',alignItems:'center',gap:10}}><View style={{width:44,height:44,borderRadius:22,backgroundColor:theme.colors.panel}}/><View style={{flex:1,gap:7}}><View style={{height:12,width:'55%',borderRadius:6,backgroundColor:theme.colors.panel}}/><View style={{height:9,width:'32%',borderRadius:5,backgroundColor:theme.colors.panel}}/></View></View><View style={{height:14,marginTop:18,width:'90%',borderRadius:6,backgroundColor:theme.colors.panel}}/><View style={{height:120,marginTop:12,borderRadius:12,backgroundColor:theme.colors.panel}}/></View>)}</View> : null}\n        <View style={styles.sectionHeading}><Text style={[styles.sectionTitle,{color:textColor}]}>Following</Text><Text style={{color:mutedColor,fontSize:12}}>Creators you follow</Text></View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.storyRail}>
+          {(creators || []).filter(item => item.is_following).map(creator => <Pressable key={creator.user_id} onPress={() => openProfile(creator.user_id)} style={styles.storyItem}><View style={[styles.storyRing,{borderColor:CREATOR_PRIMARY}]}><CreatorClickProfileAvatar userId={creator.user_id} token={authToken} size={54}/></View><Text numberOfLines={1} style={{color:textColor,fontSize:11,marginTop:5,maxWidth:68,textAlign:'center'}}>{creator.channel_name || creator.display_name || 'Creator'}</Text></Pressable>)}
+          {!(creators || []).some(item => item.is_following) ? <Pressable onPress={() => {setTab('discover');searchCreators('');}} style={[styles.storyItem,styles.addStory]}><View style={[styles.storyRing,{borderColor:theme.colors.border,backgroundColor:theme.colors.panel}]}><Text style={{fontSize:24,color:CREATOR_PRIMARY}}>＋</Text></View><Text style={{color:mutedColor,fontSize:11,marginTop:5}}>Find creators</Text></Pressable> : null}
+        </ScrollView>
+        <View style={[styles.sectionHeading,{marginTop:18}]}><Text style={[styles.sectionTitle,{color:textColor}]}>Latest broadcasts</Text><Text style={{color:mutedColor,fontSize:12}}>{posts.length} updates</Text></View>
+        {posts.map(post => <View key={post.id} style={[card,styles.broadcastCard]}>
+          <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
+            <Pressable onPress={() => openProfile(post.creator_id)}><CreatorClickProfileAvatar userId={post.creator_id} token={authToken} size={44}/></Pressable>
+            <Pressable onPress={() => openProfile(post.creator_id)} style={{flex:1,minWidth:0}}>
+              <Text numberOfLines={1} style={[styles.cardTitle,{color:textColor}]}>{post.display_name || post.name || 'Creator'}</Text>
+              <Text style={{color:mutedColor,fontSize:11,marginTop:2}}>{formatCreatorTimestamp(post.created_at)}</Text>
+            </Pressable>
+            <Pressable onPress={()=>openPostMenu(post)} accessibilityRole="button" accessibilityLabel="Broadcast options" hitSlop={8}><Text style={{color:mutedColor,fontSize:20}}>•••</Text></Pressable>
           </View>
-          <TextInput multiline value={body} onChangeText={setBody} maxLength={300} placeholder="Add a caption or description…" placeholderTextColor={mutedColor} style={[styles.input, { color: textColor, borderColor: theme.colors.border }]} />
-          {mediaType !== 'text' ? <View style={{ marginBottom: 10 }}>
-            <Pressable onPress={() => pickMedia(mediaType)} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>Choose {mediaType === 'image' ? 'images' : 'video'}</Text></Pressable>
-            {assets.map((asset, index) => <View key={asset.uri || index} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 }}>
-              <Text numberOfLines={1} style={{ color: mutedColor, flex: 1 }}>{asset.fileName || asset.uri?.split('/').pop() || 'Selected media'}</Text>
-              <Pressable onPress={() => setAssets(current => current.filter((_, i) => i !== index))}><Text style={{ color: '#dc2626' }}>Remove</Text></Pressable>
+          {post.body ? <Text style={[styles.postBody,{color:textColor}]}>{post.body}</Text> : null}
+          {(post.media || []).map(item => <CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken}/>)}
+          <View style={[styles.broadcastActions,{borderTopColor:theme.colors.border}]}>
+            <View style={styles.reactions}>{reactions.slice(0,4).map(item => <Pressable key={item} accessibilityRole="button" accessibilityLabel={'React '+item} onPress={() => react(post,item)} style={[styles.reaction,{borderColor:post.my_reaction===item?CREATOR_PRIMARY:theme.colors.border,backgroundColor:post.my_reaction===item?(theme.colors.panel || 'transparent'):'transparent'}]}><Text>{item}</Text></Pressable>)}</View>
+            <Text style={{color:mutedColor,fontSize:12}}>{post.reaction_count || 0} reactions · {post.view_count || 0} views</Text>
+          </View>
+        </View>)}
+        {!posts.length ? <View style={[card,styles.emptyState]}>
+          <Text style={{fontSize:34,marginBottom:8}}>✦</Text>
+          <Text style={[styles.sectionTitle,{color:textColor,textAlign:'center'}]}>Your feed starts here</Text>
+          <Text style={{color:mutedColor,textAlign:'center',lineHeight:20,marginTop:6}}>Follow creators to see their latest broadcasts in one place.</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:8,marginTop:14}}>
+            {(creators || []).filter(item => !item.is_following).slice(0,3).map(creator => <View key={creator.user_id} style={[styles.suggestedCreator,{borderColor:theme.colors.border,backgroundColor:theme.colors.panel}]}>
+              <CreatorClickProfileAvatar userId={creator.user_id} token={authToken} size={34}/>
+              <Text numberOfLines={1} style={{color:textColor,fontWeight:'700',fontSize:12,marginTop:5,maxWidth:88}}>{creator.display_name || 'Creator'}</Text>
+              <Pressable onPress={() => follow(creator)} style={{marginTop:5,backgroundColor:CREATOR_PRIMARY,borderRadius:8,paddingHorizontal:10,paddingVertical:5}}><Text style={{color:'#fff',fontSize:11,fontWeight:'700'}}>Follow</Text></Pressable>
             </View>)}
-            <Text style={{ color: mutedColor, fontSize: 12 }}>{mediaType === 'image' ? 'Up to 5 images · 10 MB each' : 'One video · maximum 160 seconds'}</Text>
-          </View> : null}
-          <Text style={{ color: mutedColor, marginBottom: 10 }}>{Array.from(body).length}/300 characters · 24-hour feed · 90-day history</Text>
-          <Pressable disabled={busy || (mediaType === 'text' ? !body.trim() : !assets.length)} onPress={publish} style={[styles.primary, { backgroundColor: theme.colors.accent }]}><Text style={styles.primaryText}>Publish</Text></Pressable>
+          </View>
+          <Pressable onPress={() => {setTab('discover');searchCreators('');}} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,marginTop:16,paddingHorizontal:24}]}><Text style={styles.primaryText}>Discover Creators</Text></Pressable>
         </View> : null}
-        {posts.map(post => <View key={post.id} style={card}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={{ color: mutedColor, fontSize: 12 }}>{post.created_at}</Text>
-            {Number(post.creator_id) === Number(user?.id) ? <Pressable disabled={busy} onPress={() => deletePost(post)}><Text style={{ color: '#dc2626', fontWeight: '700' }}>Delete Post</Text></Pressable> : null}
+      </ScrollView> : null}
+      {tab === 'live' ? <ScrollView contentContainerStyle={[styles.content,{flexGrow:1,justifyContent:'center'}]}>
+        <View style={[card,styles.emptyState]}>
+          <Text style={{fontSize:42,marginBottom:12}}>◉</Text>
+          <Text style={[styles.sectionTitle,{color:textColor,textAlign:'center'}]}>Live broadcasting is coming soon</Text>
+          <Text style={{color:mutedColor,textAlign:'center',lineHeight:21,marginTop:8}}>We’re preparing live experiences for Creator Clicks. Live streaming is not available yet.</Text>
+          <View style={[styles.livePill,{backgroundColor:theme.colors.panel,borderColor:theme.colors.border}]}><Text style={{color:mutedColor,fontWeight:'700',fontSize:12}}>COMING SOON</Text></View>
+        </View>
+      </ScrollView> : null}
+      {tab === 'discover' ? <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={CREATOR_PRIMARY}/>} contentContainerStyle={[styles.content, { paddingTop: 8, paddingHorizontal: 12 }]}><View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, paddingHorizontal: 12, minHeight: 46, marginBottom: 12, backgroundColor: theme.colors.panel }}><Text style={{ color: mutedColor, fontSize: 19, marginRight: 8 }}>⌕</Text><TextInput value={discoverSearch} onChangeText={searchCreators} placeholder="Search creators..." placeholderTextColor={mutedColor} returnKeyType="search" accessibilityLabel="Search creators" style={{ flex: 1, minWidth: 0, paddingVertical: 10, color: textColor }} /></View><Text style={[styles.sectionTitle,{color:textColor,marginBottom:8}]}>Explore creators</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingBottom:10}}>{discoverCategories.map(category=><Pressable key={category} onPress={()=>setDiscoverCategory(category)} style={[styles.rangeButton,{flexGrow:0,paddingHorizontal:14,backgroundColor:discoverCategory===category?CREATOR_PRIMARY:theme.colors.panel,borderColor:theme.colors.border}]}><Text style={{color:discoverCategory===category?'#fff':textColor,fontWeight:'700'}}>{category}</Text></Pressable>)}</ScrollView><Text style={{color:mutedColor,fontSize:12,marginBottom:8}}>Featured and suggested channels</Text>{discoverSearchBusy ? <Text style={{ color: mutedColor, paddingVertical: 8 }}>Searching creators…</Text> : null}{filteredCreators.map(creator => <View key={creator.user_id} style={[card, { width: '100%', alignSelf: 'stretch', flexDirection: 'column', alignItems: 'stretch', padding: 14, marginBottom: 10, borderRadius: 14, borderColor: theme.colors.border, backgroundColor: theme.colors.panel }]}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 0 }}><Pressable onPress={() => openProfile(creator.user_id)} accessibilityLabel={`Open ${creator.display_name || 'creator'} profile`} style={{ flexShrink: 0 }}><CreatorClickProfileAvatar userId={creator.user_id} token={authToken} size={50} /></Pressable><View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} ellipsizeMode="tail" style={[styles.cardTitle, { color: textColor, flexShrink: 1 }]}>{creator.display_name || 'Creator'}</Text><Text numberOfLines={1} ellipsizeMode="tail" style={{ color: mutedColor, fontSize: 13, marginTop: 4 }}>{creator.channel_name || creator.bio || creator.category || 'Creator'} · {creator.follower_count ?? 0} followers</Text><Text numberOfLines={1} ellipsizeMode="tail" style={{ color: mutedColor, opacity: 0.75, fontSize: 11, marginTop: 2 }}>ID: {creator.cloudcomai_id || creator.user_id}</Text></View></View><View style={{ flexDirection: 'row', gap: 8, marginTop: 12, width: '100%' }}><Pressable onPress={() => follow(creator)} disabled={busy || Number(creator.user_id) === Number(user?.id)} style={{ flex: 1, minWidth: 0, minHeight: 42, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: CREATOR_PRIMARY, opacity: busy || Number(creator.user_id) === Number(user?.id) ? 0.55 : 1 }}><Text numberOfLines={1} style={{ color: '#fff', fontWeight: '700' }}>{creator.is_following ? 'Unfollow' : 'Follow'}</Text></Pressable><Pressable onPress={() => openProfile(creator.user_id)} style={{ flex: 1, minWidth: 0, minHeight: 42, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: CREATOR_PRIMARY, backgroundColor: 'transparent' }}><Text numberOfLines={1} style={{ color: CREATOR_PRIMARY, fontWeight: '700' }}>View channel</Text></Pressable></View></View>)}{!filteredCreators.length ? <Text style={{ color: mutedColor, padding: 12 }}>{discoverSearch.trim() ? 'No matching creator channels found.' : 'No creator channels in this category yet.'}</Text> : null}
+        <Text style={[styles.sectionTitle,{color:textColor,marginTop:14,marginBottom:10}]}>Trending broadcasts</Text>{discoverPosts.map(post => <View key={post.id} style={card}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Pressable onPress={() => openProfile(post.creator_id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}><CreatorClickProfileAvatar userId={post.creator_id} token={authToken} size={40} /><Text style={[styles.cardTitle, { color: textColor }]}>{post.display_name || post.name || 'Creator'}</Text></Pressable>
+            <Pressable disabled={busy} onPress={() => follow({ user_id: post.creator_id, is_following: false })} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>Follow</Text></Pressable>
           </View>
           <Text style={[styles.postBody, { color: textColor }]}>{post.body}</Text>
-          <Text style={{ color: mutedColor }}>{post.reaction_count || 0} reactions · {post.view_count || 0} views</Text>
+          {(post.media || []).map(item => <CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken} />)}
+          <View style={[styles.reactions, { marginTop: 8 }]}>{reactions.map(item => <Pressable key={item} onPress={() => react(post, item)} style={[styles.reaction, { borderColor: post.my_reaction === item ? CREATOR_PRIMARY : theme.colors.border, backgroundColor: post.my_reaction === item ? theme.colors.panel : 'transparent' }]}><Text>{item}</Text></Pressable>)}</View><Text style={{ color: mutedColor }}>{post.reaction_count || 0} reactions · {post.view_count || 0} views</Text>
         </View>)}
       </ScrollView> : null}
+      {tab === 'profile' ? <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={CREATOR_PRIMARY}/>} contentContainerStyle={styles.content}>
+        {profile ? <>
+          <View style={[card,{padding:0,overflow:'hidden',borderRadius:18}]}>
+            <View style={{height:156,backgroundColor:theme.colors.panel,justifyContent:'flex-end'}}>
+              {profile.background_path && authReady && authToken && !backgroundImageFailed ? <Image source={{uri:API_BASE_URL+'/v1/creator-clicks/profile-media?kind=background&user_id='+Number(profile.user_id),headers:{Authorization:'Bearer '+authToken}}} onLoad={()=>setBackgroundImageFailed(false)} onError={()=>setBackgroundImageFailed(true)} resizeMode="cover" style={{position:'absolute',width:'100%',height:156}}/> : <View style={{position:'absolute',width:'100%',height:156,backgroundColor:theme.colors.panel}}/>}
+              <View style={{alignSelf:'flex-end',margin:12,backgroundColor:'rgba(16,33,61,0.72)',paddingHorizontal:10,paddingVertical:6,borderRadius:9}}><Text style={{color:'#fff',fontSize:11,fontWeight:'700'}}>CREATOR CHANNEL</Text></View>
+            </View>
+            <View style={{padding:16}}>
+              <View style={{flexDirection:'row',alignItems:'flex-end',marginTop:-48,marginBottom:12}}>
+                <View style={{padding:3,borderRadius:42,backgroundColor:theme.colors.surface || theme.colors.background,borderWidth:1,borderColor:theme.colors.border}}><CreatorClickProfileAvatar key={profile.channel_avatar_path || 'channel-avatar'} userId={profile.user_id} token={authToken} size={76}/></View>
+                <View style={{flex:1,alignItems:'flex-end',paddingBottom:5}}>
+                  {Number(profile.user_id)===Number(user?.id) ? <Pressable onPress={()=>{setChannelName(profile.channel_name || '');setChannelBio(profile.bio || '');setTab('edit');}} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,paddingHorizontal:16}]}><Text style={styles.primaryText}>Edit Profile</Text></Pressable> : <Pressable disabled={busy} onPress={()=>follow({user_id:profile.user_id,is_following:profile.is_following})} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,paddingHorizontal:16}]}><Text style={styles.primaryText}>{profile.is_following?'Following':'Follow'}</Text></Pressable>}
+                </View>
+              </View>
+              <Text style={[styles.channelName,{color:textColor}]}>{profile.channel_name || profile.display_name}</Text>
+              <Text style={{color:mutedColor,fontSize:12,marginTop:3}}>{profile.category || 'Creator'}{profile.badge ? ' · '+profile.badge+' creator' : ''}</Text><Text style={{color:mutedColor,fontSize:12,marginTop:3}}>{profile.cloudcomai_id ? '@'+profile.cloudcomai_id : 'Creator ID unavailable'}</Text>
+              <Text style={{color:textColor,lineHeight:21,marginTop:10}}>{profile.bio || 'This creator has not added a channel description yet.'}</Text>
+              <View style={styles.statsRow}>
+                <View style={[styles.statTile,{backgroundColor:theme.colors.panel}]}><Text style={[styles.statValue,{color:textColor}]}>{profile.follower_count ?? 0}</Text><Text style={{color:mutedColor,fontSize:11}}>Followers</Text></View>
+                <View style={[styles.statTile,{backgroundColor:theme.colors.panel}]}><Text style={[styles.statValue,{color:textColor}]}>{profile.post_count ?? 0}</Text><Text style={{color:mutedColor,fontSize:11}}>Broadcasts</Text></View>
+                <View style={[styles.statTile,{backgroundColor:theme.colors.panel}]}><Text style={[styles.statValue,{color:textColor}]}>{analyticsData ? analyticsData.total_views : '—'}</Text><Text style={{color:mutedColor,fontSize:11}}>Total views</Text></View>
+              </View>
+              {Number(profile.user_id)===Number(user?.id) ? <View style={{flexDirection:'row',gap:8,marginTop:14}}>
+                <Pressable onPress={()=>setTab('composer')} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,flex:1}]}><Text style={styles.primaryText}>＋ Create Broadcast</Text></Pressable>
+                <Pressable onPress={()=>setTab('settings')} style={[styles.secondaryAction,{borderColor:theme.colors.border}]}><Text style={{color:textColor,fontWeight:'700'}}>Settings</Text></Pressable>
+              </View> : null}
+            </View>
+          </View>
+          {Number(profile.user_id)===Number(user?.id) ? <Pressable onPress={()=>{setTab('dashboard');loadAnalytics(30);}} style={[card,styles.dashboardCard]}>
+            <View style={{flex:1}}><Text style={[styles.cardTitle,{color:textColor}]}>Creator Dashboard</Text><Text style={{color:mutedColor,fontSize:12,marginTop:4}}>Channel performance and audience insights</Text></View><Text style={{color:CREATOR_PRIMARY,fontSize:22}}>›</Text>
+          </Pressable> : null}
+          <View style={styles.profileTabs}>
+            {['broadcasts','media','about'].map(value=><Pressable key={value} onPress={()=>setProfileSection(value)} style={[styles.profileTab,{borderBottomColor:profileSection===value?CREATOR_PRIMARY:'transparent'}]}><Text style={{color:profileSection===value?CREATOR_PRIMARY:mutedColor,fontWeight:'700',textTransform:'capitalize'}}>{value}</Text></Pressable>)}
+          </View>
+          {profileSection==='about' ? <View style={[card,{marginTop:12}]}><Text style={[styles.cardTitle,{color:textColor}]}>About this channel</Text><Text style={{color:mutedColor,marginTop:8,lineHeight:21}}>{profile.bio || 'No channel description has been added.'}</Text><Text style={{color:mutedColor,fontSize:12,marginTop:12}}>Category · {profile.category || 'Creator'}</Text></View> : null}
+          {(profileSection==='broadcasts' ? posts : posts.filter(post=>(post.media || []).length>0)).map(post=><View key={post.id} style={[card,styles.broadcastCard]}>
+            <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{color:mutedColor,fontSize:11}}>{formatCreatorTimestamp(post.created_at)}</Text>{Number(post.creator_id)===Number(user?.id)?<Pressable disabled={busy} onPress={()=>deletePost(post)}><Text style={{color:'#dc2626',fontWeight:'700'}}>Delete</Text></Pressable>:null}</View>
+            {post.body ? <Text style={[styles.postBody,{color:textColor}]}>{post.body}</Text>:null}
+            {(post.media || []).map(item=><CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken}/>)}
+            <View style={[styles.broadcastActions,{borderTopColor:theme.colors.border}]}><View style={styles.reactions}>{reactions.slice(0,4).map(item=><Pressable key={item} onPress={()=>react(post,item)} style={[styles.reaction,{borderColor:post.my_reaction===item?CREATOR_PRIMARY:theme.colors.border}]}><Text>{item}</Text></Pressable>)}</View><Text style={{color:mutedColor,fontSize:12}}>{post.reaction_count || 0} reactions · {post.view_count || 0} views</Text></View>
+          </View>)}
+          {profileSection!=='about' && !(profileSection==='media'?posts.some(post=>(post.media || []).length>0):posts.length>0) ? <Text style={{color:mutedColor,textAlign:'center',padding:22}}>No {profileSection==='media'?'media':'broadcasts'} published yet.</Text>:null}
+          {profileHasMore && profileSection!=='about' ? <Pressable disabled={busy} onPress={loadMoreProfilePosts} style={[styles.secondaryAction,{borderColor:theme.colors.border,alignItems:'center',marginBottom:12}]}><Text style={{color:textColor,fontWeight:'700'}}>Load more broadcasts</Text></Pressable>:null}
+          {profile.channel_recovery_incomplete ? <Text style={{color:'#9a3412',marginBottom:8}}>This is a legacy channel. Some older posts, followers or media may have been removed before recovery was introduced.</Text>:null}
+        </> : (recovery?.status==='recoverable' ? <View style={[card,{backgroundColor:theme.colors.panel}]}><Text style={[styles.cardTitle,{color:textColor}]}>Your channel is scheduled for permanent deletion</Text><Text style={{color:mutedColor,marginVertical:10}}>You have {recovery.days_remaining ?? 0} days remaining to restore your channel.</Text><Pressable disabled={busy} onPress={restoreChannel} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY}]}><Text style={styles.primaryText}>Restore my channel</Text></Pressable></View> : <View style={card}><Text style={[styles.cardTitle,{color:textColor}]}>Start your creator journey</Text><Text style={{color:mutedColor,marginTop:6}}>Create a channel to publish broadcasts and grow your audience.</Text><TextInput value={channelName} onChangeText={setChannelName} maxLength={100} placeholder="Choose your channel name" placeholderTextColor={mutedColor} style={[styles.input,{color:textColor,borderColor:theme.colors.border}]}/><TextInput value={channelBio} onChangeText={setChannelBio} maxLength={300} multiline placeholder="Describe your channel (up to 300 characters)" placeholderTextColor={mutedColor} style={[styles.input,{color:textColor,borderColor:theme.colors.border}]}/><Pressable disabled={busy} onPress={createProfile} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,marginTop:10}]}><Text style={styles.primaryText}>Create my channel</Text></Pressable></View>)}
+      </ScrollView> : null}
+      {tab === 'edit' && profile ? <ScrollView contentContainerStyle={styles.content}>
+        <View style={[card,{padding:18}]}>
+          <View style={styles.subHeader}><Pressable onPress={()=>setTab('profile')}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Edit Profile</Text><View style={{width:34}}/></View>
+          <Text style={{color:mutedColor,fontSize:12,marginBottom:6}}>Channel cover image</Text>
+          <View style={{height:130,borderRadius:14,overflow:'hidden',backgroundColor:theme.colors.panel,justifyContent:'center',alignItems:'center'}}>
+            {pendingProfileMedia.background ? <Image source={{uri:pendingProfileMedia.background.uri}} style={{width:'100%',height:'100%'}} resizeMode="cover"/> : profile.background_path && authReady && authToken && !backgroundImageFailed ? <Image source={{uri:API_BASE_URL+'/v1/creator-clicks/profile-media?kind=background&user_id='+Number(profile.user_id),headers:{Authorization:'Bearer '+authToken}}} onLoad={()=>setBackgroundImageFailed(false)} onError={()=>setBackgroundImageFailed(true)} style={{width:'100%',height:'100%'}} resizeMode="cover"/> : <Text style={{color:mutedColor}}>No cover image selected</Text>}<Pressable onPress={()=>chooseProfilePicture('background')} style={{position:'absolute',right:10,bottom:10,backgroundColor:'rgba(16,33,61,0.82)',borderRadius:10,paddingHorizontal:10,paddingVertical:7}}><Text style={{color:'#fff',fontWeight:'700'}}>📷 Change cover</Text></Pressable>
+          </View>
+          <Pressable onPress={()=>chooseProfilePicture('background')} style={[styles.secondaryAction,{borderColor:theme.colors.border,marginTop:8}]}><Text style={{color:textColor,fontWeight:'700'}}>Change Cover Image</Text></Pressable>{profile.background_path && !pendingProfileMedia.background ? <Pressable onPress={()=>removeProfilePicture('background')} style={{marginTop:8}}><Text style={{color:'#dc2626',fontWeight:'700'}}>Remove cover image</Text></Pressable>:null}
+          {pendingProfileMedia.background ? <View style={{flexDirection:'row',gap:8,marginTop:8}}><Pressable onPress={()=>cancelProfilePicture('background')} style={[styles.secondaryAction,{borderColor:theme.colors.border,flex:1}]}><Text style={{color:textColor}}>Cancel</Text></Pressable><Pressable disabled={busy} onPress={()=>saveProfilePicture('background')} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,flex:1}]}><Text style={styles.primaryText}>Save Cover</Text></Pressable></View>:null}
+          <View style={{flexDirection:'row',alignItems:'center',gap:12,marginTop:18}}>
+            <CreatorClickProfileAvatar userId={profile.user_id} token={authToken} size={68}/>
+            <View style={{flex:1}}><Text style={{color:textColor,fontWeight:'700'}}>Channel profile picture</Text><Pressable onPress={()=>chooseProfilePicture('channel')}><Text style={{color:CREATOR_PRIMARY,marginTop:5,fontWeight:'700'}}>Change profile picture</Text></Pressable>{profile.channel_avatar_path && !pendingProfileMedia.channel ? <Pressable onPress={()=>removeProfilePicture('channel')} style={{marginTop:5}}><Text style={{color:'#dc2626',fontWeight:'700'}}>Remove profile picture</Text></Pressable>:null}</View>
+          </View>
+          {pendingProfileMedia.channel ? <View style={{flexDirection:'row',gap:8,marginTop:8}}><Pressable onPress={()=>cancelProfilePicture('channel')} style={[styles.secondaryAction,{borderColor:theme.colors.border,flex:1}]}><Text style={{color:textColor}}>Cancel</Text></Pressable><Pressable disabled={busy} onPress={()=>saveProfilePicture('channel')} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,flex:1}]}><Text style={styles.primaryText}>Save Picture</Text></Pressable></View>:null}
+          <Text style={{color:textColor,fontWeight:'700',marginTop:20}}>Channel name</Text><TextInput value={channelName} onChangeText={setChannelName} maxLength={100} placeholder={profile.channel_name || 'Channel name'} placeholderTextColor={mutedColor} style={[styles.input,{color:textColor,borderColor:theme.colors.border,minHeight:48}]}/>
+          <Text style={{color:textColor,fontWeight:'700'}}>Description</Text><TextInput value={channelBio} onChangeText={setChannelBio} maxLength={300} multiline placeholder="Describe your channel" placeholderTextColor={mutedColor} style={[styles.input,{color:textColor,borderColor:theme.colors.border}]}/>
+          <Text style={{color:mutedColor,textAlign:'right',fontSize:11}}>{Array.from(channelBio).length}/300</Text>
+          <Pressable disabled={busy} onPress={saveChannelProfile} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,marginTop:14}]}><Text style={styles.primaryText}>Save Changes</Text></Pressable>
+        </View>
+      </ScrollView> : null}
+      {tab === 'dashboard' && profile ? <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={()=>loadAnalytics(dashboardRange)} tintColor={CREATOR_PRIMARY}/>} contentContainerStyle={styles.content}>
+        <View style={styles.subHeader}><Pressable onPress={()=>setTab('profile')}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Creator Dashboard</Text><View style={{width:34}}/></View>
+        <View style={styles.rangeRow}>{['7','30','90'].map(value=><Pressable key={value} disabled={analyticsLoading} onPress={()=>loadAnalytics(value)} style={[styles.rangeButton,{backgroundColor:dashboardRange===value?CREATOR_PRIMARY:theme.colors.panel,borderColor:theme.colors.border,opacity:analyticsLoading?0.6:1}]}><Text style={{color:dashboardRange===value?'#fff':textColor,fontWeight:'700'}}>{value} days</Text></Pressable>)}</View>
+        {analyticsError ? <Text style={styles.error}>{analyticsError}</Text> : null}
+        {analyticsLoading ? <ActivityIndicator color={CREATOR_PRIMARY} style={{marginVertical:14}}/> : null}
+        <View style={styles.dashboardGrid}>
+          <View style={[card,styles.dashboardMetric]}><Text style={{color:mutedColor,fontSize:12}}>Total followers</Text><Text style={[styles.dashboardValue,{color:textColor}]}>{analyticsData?.total_followers ?? profile.follower_count ?? 0}</Text></View>
+          <View style={[card,styles.dashboardMetric]}><Text style={{color:mutedColor,fontSize:12}}>Total views</Text><Text style={[styles.dashboardValue,{color:textColor}]}>{analyticsData ? analyticsData.total_views : '—'}</Text></View>
+          <View style={[card,styles.dashboardMetric]}><Text style={{color:mutedColor,fontSize:12}}>Engagement rate</Text><Text style={[styles.dashboardValue,{color:textColor}]}>{analyticsData?.engagement_rate == null ? '—' : analyticsData.engagement_rate+'%'}</Text></View>
+          <View style={[card,styles.dashboardMetric]}><Text style={{color:mutedColor,fontSize:12}}>New followers · {dashboardRange}d</Text><Text style={[styles.dashboardValue,{color:textColor}]}>{analyticsData ? analyticsData.follower_growth : '—'}</Text></View>
+        </View>
+        {analyticsData ? <View style={[card,{padding:16}]}><Text style={[styles.cardTitle,{color:textColor}]}>Performance · last {dashboardRange} days</Text><Text style={{color:mutedColor,marginTop:8}}>{analyticsData.period_views} views · {analyticsData.period_reactions} reactions</Text></View> : null}
+        <View style={[card,{padding:16}]}><Text style={[styles.cardTitle,{color:textColor}]}>Recent broadcast performance</Text>
+          {analyticsData?.recent_broadcasts?.length ? analyticsData.recent_broadcasts.map(item=><View key={item.id} style={{paddingVertical:10,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:theme.colors.border}}><Text numberOfLines={2} style={{color:textColor,fontWeight:'700'}}>{item.body || (item.content_type==='video'?'Video broadcast':'Image broadcast')}</Text><Text style={{color:mutedColor,fontSize:12,marginTop:4}}>{item.view_count} views · {item.reaction_count} reactions</Text></View>) : <Text style={{color:mutedColor,marginTop:8}}>{analyticsData ? 'No broadcasts in this period.' : 'Performance data will appear when analytics are loaded.'}</Text>}
+        </View>
+        <View style={[card,{padding:16}]}><Text style={[styles.cardTitle,{color:textColor}]}>Audience insights</Text><Text style={{color:mutedColor,lineHeight:20,marginTop:8}}>Audience demographics and detailed audience insights are not available yet. No audience characteristics are inferred or displayed.</Text></View>
+      </ScrollView> : null}
+      {tab === 'settings' && profile ? <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.subHeader}><Pressable onPress={()=>setTab('profile')}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Channel Settings</Text><View style={{width:34}}/></View>
+        <View style={card}><Text style={[styles.cardTitle,{color:textColor}]}>Channel preferences</Text><Text style={{color:mutedColor,marginTop:6}}>Manage your Creator Clicks channel profile and content.</Text><Pressable onPress={()=>{setChannelName(profile.channel_name || '');setChannelBio(profile.bio || '');setTab('edit');}} style={[styles.secondaryAction,{borderColor:theme.colors.border,marginTop:14}]}><Text style={{color:textColor,fontWeight:'700'}}>Edit Profile</Text></Pressable></View>
+        <View style={[card,{borderColor:'#ef4444'}]}><Text style={{color:'#dc2626',fontWeight:'800'}}>Danger Zone</Text><Text style={{color:mutedColor,marginVertical:8}}>Deleting your channel hides it immediately. It can be restored for 30 days before permanent cleanup.</Text><Pressable disabled={busy} onPress={deleteChannel} style={[styles.secondaryAction,{borderColor:'#ef4444'}]}><Text style={{color:'#dc2626',fontWeight:'800'}}>Delete Channel</Text></Pressable></View>
+      </ScrollView> : null}
+      {tab === 'composer' && profile ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <View style={[card,{padding:16}]}>
+          <View style={styles.subHeader}><Pressable onPress={()=>setTab('profile')}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Create Broadcast</Text><View style={{width:34}}/></View>
+          <TextInput multiline value={body} onChangeText={setBody} maxLength={300} placeholder="What would you like to share with your audience?" placeholderTextColor={mutedColor} style={[styles.input,{color:textColor,borderColor:theme.colors.border,minHeight:120}]}/>
+          <Text style={{color:mutedColor,textAlign:'right',fontSize:11}}>{Array.from(body).length}/300 characters</Text>
+          <View style={styles.reactions}>{['text','image','video'].map(type=><Pressable key={type} onPress={()=>{setMediaType(type);setAssets([]);if(type!=='text')pickMedia(type);}} style={[styles.reaction,{borderColor:mediaType===type?CREATOR_PRIMARY:theme.colors.border}]}><Text style={{color:textColor}}>{type==='text'?'Text':type==='image'?'Add images':'Add video'}</Text></Pressable>)}</View>
+          {assets.map((asset,index)=><View key={asset.uri || index} style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:10}}>{mediaType==='image'?<Image source={{uri:asset.uri}} style={{width:76,height:76,borderRadius:10}} resizeMode="cover"/>:<CreatorClickVideo uri={asset.uri} token="" preview/>}<Text numberOfLines={1} style={{color:mutedColor,flex:1}}>{asset.fileName || 'Selected media'}</Text><Pressable onPress={()=>setAssets(current=>current.filter((_,i)=>i!==index))}><Text style={{color:'#dc2626'}}>Remove</Text></Pressable></View>)}
+          <Text style={{color:mutedColor,fontSize:11,marginTop:10}}>{mediaType==='image'?'Up to 5 images · 10 MB each':mediaType==='video'?'One video · maximum 160 seconds':'Text broadcast'} · 24-hour feed visibility</Text>
+          <Pressable disabled={busy || (mediaType==='text'?!body.trim():!assets.length)} onPress={publish} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,marginTop:14}]}><Text style={styles.primaryText}>{busy?'Publishing…':'Publish Broadcast'}</Text></Pressable>
+          <Text style={{color:mutedColor,fontSize:11,marginTop:10}}>Draft saving and link attachments are not available yet.</Text>
+        </View>
+      </ScrollView> : null}
       <Text style={[styles.footer, { color: mutedColor }]}>Creator Clicks is separate from Chats and Moments. Live Streaming is not available yet.</Text>
+    </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  header: { minHeight: 56, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth },
+  header: { minHeight: 62, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  headerIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(8,120,237,0.08)' },
   back: { fontSize: 16, fontWeight: '700' },
   heading: { fontSize: 19, fontWeight: '800' },
-  tabs: { paddingHorizontal: 12, paddingVertical: 12, gap: 8, alignItems: 'center' },
-  tab: { paddingHorizontal: 12, paddingVertical: 9, borderWidth: 1, borderRadius: 12 },
+  tabs: { paddingHorizontal: 14, paddingVertical: 8, gap: 8, alignItems: 'center' },
+  tab: { minHeight: 42, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderRadius: 999, justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
+  tabLabel: { fontSize: 13, lineHeight: 19, includeFontPadding: false, fontWeight: '700', textAlign: 'center' },
+  sectionHeading: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 10 },
+  sectionTitle: { fontSize: 17, fontWeight: '800' },
+  storyRail: { gap: 12, paddingVertical: 2, paddingRight: 8 },
+  storyItem: { width: 68, alignItems: 'center' },
+  storyRing: { width: 62, height: 62, borderRadius: 31, borderWidth: 2, padding: 2, alignItems: 'center', justifyContent: 'center' },
+  addStory: { opacity: 0.9 },
+  broadcastCard: { padding: 14, borderRadius: 16, shadowColor: '#10213D', shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: {width:0,height:4}, elevation: 2 },
+  broadcastActions: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
+  emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 28, paddingHorizontal: 18, borderRadius: 18 },
+  suggestedCreator: { borderWidth: 1, borderRadius: 12, padding: 10, alignItems: 'center', minWidth: 104 },
+  livePill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 18 },
+
   comingSoon: { opacity: 0.65 },
-  content: { padding: 14, paddingBottom: 28 },
+  content: { padding: 12, paddingTop: 8, paddingBottom: 28 },
   card: { borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 12 },
   cardTitle: { fontSize: 16, fontWeight: '800' },
+  channelName: {fontSize:23,fontWeight:'900',letterSpacing:-0.4},
+  statsRow: {flexDirection:'row',gap:8,marginTop:16},
+  statTile: {flex:1,minWidth:0,borderRadius:12,padding:10,alignItems:'center'},
+  statValue: {fontSize:19,fontWeight:'900'},
+  secondaryAction: {borderWidth:1,borderRadius:11,paddingHorizontal:14,paddingVertical:11,alignItems:'center',justifyContent:'center'},
+  dashboardCard: {flexDirection:'row',alignItems:'center',marginTop:12},
+  profileTabs: {flexDirection:'row',borderBottomWidth:1,borderBottomColor:'#94a3b8',marginTop:16},
+  profileTab: {flex:1,alignItems:'center',paddingVertical:12,borderBottomWidth:2},
+  subHeader: {flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:16},
+  rangeRow: {flexDirection:'row',gap:8,marginBottom:12},
+  dashboardGrid: {flexDirection:'row',flexWrap:'wrap',gap:8},
+  dashboardMetric: {width:'48%',flexGrow:1,padding:14},
+  rangeButton: {flex:1,borderWidth:1,borderRadius:10,paddingVertical:10,alignItems:'center'},
+  dashboardValue: {fontSize:26,fontWeight:'900',marginTop:5},
   input: { minHeight: 90, borderWidth: 1, borderRadius: 10, padding: 12, textAlignVertical: 'top', marginVertical: 10 },
   primary: { padding: 12, borderRadius: 10, alignItems: 'center' },
   primaryText: { color: '#fff', fontWeight: '800' },
   postBody: { fontSize: 15, lineHeight: 22, marginVertical: 10 },
   reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   reaction: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 9, paddingVertical: 6 },
-  creatorRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  creatorRow: { flexDirection: 'column', alignItems: 'stretch', gap: 10 },
   smallButton: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 },
   error: { color: '#b91c1c', backgroundColor: '#fef2f2', margin: 12, padding: 10, borderRadius: 8 },
   footer: { padding: 12, fontSize: 11, textAlign: 'center' },
