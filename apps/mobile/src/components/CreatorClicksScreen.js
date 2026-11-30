@@ -517,7 +517,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
               </View> : null}
             </View>
           </View>
-          {Number(profile.user_id)===Number(user?.id) ? <CreatorClicksCommunityManager userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} /> : null}
+          {Number(profile.user_id)===Number(user?.id) ? <CreatorClicksCommunityManager userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onOpenPost={async postId=>{try{const result=await platformApi.getCreatorClicksPost(postId);const shared=result?.data?.post;if(shared){setPosts(items=>[shared,...items.filter(item=>Number(item.id)!==Number(shared.id))]);setTab('feed');}}catch(e){setError(e.message||'This saved post is no longer available.');}}} /> : null}
           {Number(profile.user_id)===Number(user?.id) ? <Pressable onPress={()=>{setTab('dashboard');loadAnalytics(30);}} style={[card,styles.dashboardCard]}>
             <View style={{flex:1}}><Text style={[styles.cardTitle,{color:textColor}]}>Creator Dashboard</Text><Text style={{color:mutedColor,fontSize:12,marginTop:4}}>Channel performance and audience insights</Text></View><Text style={{color:CREATOR_PRIMARY,fontSize:22}}>›</Text>
           </Pressable> : null}
