@@ -63,6 +63,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const channelNameInputRef = useRef(null);
   const [channelBio, setChannelBio] = useState('');
   const [mediaType, setMediaType] = useState('text');
+  const [publishAudience, setPublishAudience] = useState('public');
+  const [publishPolicies, setPublishPolicies] = useState({ reaction_policy: 'everyone', comment_policy: 'everyone', share_policy: 'everyone', save_policy: 'everyone' });
   const [assets, setAssets] = useState([]);
   const [authToken, setAuthToken] = useState('');
   const [authReady, setAuthReady] = useState(false);
@@ -227,7 +229,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     setBusy(true); setError('');
     try {
       if (mediaType === 'text') {
-        await platformApi.publishCreatorClick(body.trim());
+        await platformApi.publishCreatorClick(body.trim(), {}, { audience: publishAudience, ...publishPolicies });
       } else {
         if (!assets.length) throw new Error('Choose media before publishing.');
         const uploaded = [];
@@ -244,7 +246,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           if (!item.filename || !item.type) throw new Error('The media upload did not return a valid file.');
           uploaded.push(item);
         }
-        await platformApi.publishCreatorClickMedia({ content_type: mediaType, body: body.trim(), media: uploaded });
+        await platformApi.publishCreatorClickMedia({ content_type: mediaType, body: body.trim(), media: uploaded, audience: publishAudience, ...publishPolicies });
       }
       setBody('');
       setAssets([]);
@@ -587,6 +589,11 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           <View style={styles.reactions}>{['text','image','video'].map(type=><Pressable key={type} onPress={()=>{setMediaType(type);setAssets([]);if(type!=='text')pickMedia(type);}} style={[styles.reaction,{borderColor:mediaType===type?CREATOR_PRIMARY:theme.colors.border}]}><Text style={{color:textColor}}>{type==='text'?'Text':type==='image'?'Add images':'Add video'}</Text></Pressable>)}</View>
           {assets.map((asset,index)=><View key={asset.uri || index} style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:10}}>{mediaType==='image'?<Image source={{uri:asset.uri}} style={{width:76,height:76,borderRadius:10}} resizeMode="cover"/>:<CreatorClickVideo uri={asset.uri} token="" preview/>}<Text numberOfLines={1} style={{color:mutedColor,flex:1}}>{asset.fileName || 'Selected media'}</Text><Pressable onPress={()=>setAssets(current=>current.filter((_,i)=>i!==index))}><Text style={{color:'#dc2626'}}>Remove</Text></Pressable></View>)}
           <Text style={{color:mutedColor,fontSize:11,marginTop:10}}>{mediaType==='image'?'Up to 5 images · 10 MB each':mediaType==='video'?'One video · maximum 160 seconds':'Text broadcast'} · 24-hour feed visibility</Text>
+          <View style={{marginTop:12,padding:12,borderRadius:12,backgroundColor:theme.colors.panel,borderWidth:1,borderColor:theme.colors.border}}>
+            <Text style={{color:textColor,fontWeight:'800',marginBottom:8}}>Post audience and interaction permissions</Text>
+            <Pressable disabled={busy} onPress={()=>setPublishAudience(value=>value==='public'?'followers':value==='followers'?'private':'public')} style={{paddingVertical:9,borderBottomWidth:0.5,borderBottomColor:theme.colors.border}}><Text style={{color:textColor}}>Audience: {publishAudience==='public'?'Public':publishAudience==='followers'?'Followers':'Private · only me'} · Change</Text></Pressable>
+            {Object.entries(publishPolicies).map(([key,value])=><Pressable key={key} disabled={busy} onPress={()=>setPublishPolicies(current=>({...current,[key]:value==='everyone'?'followers':value==='followers'?'disabled':'everyone'}))} style={{paddingVertical:9,borderBottomWidth:0.5,borderBottomColor:theme.colors.border}}><Text style={{color:textColor}}>{key.replace('_policy','').replace(/^./,s=>s.toUpperCase())}: {value==='everyone'?'Everyone who can view':value==='followers'?'Followers only':'Disabled'} · Change</Text></Pressable>)}
+          </View>
           <Pressable disabled={busy || (mediaType==='text'?!body.trim():!assets.length)} onPress={publish} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,marginTop:14}]}><Text style={styles.primaryText}>{busy?'Publishing…':'Publish Broadcast'}</Text></Pressable>
           <Text style={{color:mutedColor,fontSize:11,marginTop:10}}>Draft saving and link attachments are not available yet.</Text>
         </View>
