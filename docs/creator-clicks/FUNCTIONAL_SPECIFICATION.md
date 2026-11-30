@@ -1,6 +1,8 @@
 # CloudComAI Creator Clicks — Functional Specification
 
-Status: approved product requirements and implementation acceptance baseline.\n\nImplementation status for PR #258: backend audience enforcement, follow approval lifecycle, per-post interaction APIs, protected media checks, shared-post lookup, Web controls and Mobile controls are implemented on the draft branch. Automated validation is in progress. Production migration, staging/device acceptance and release approval remain outstanding.
+Status: approved product requirements and implementation acceptance baseline.
+
+Implementation status for PR #258: backend audience enforcement, follow approval lifecycle, per-post interaction APIs, protected media checks, shared-post lookup, Web controls and Mobile controls are implemented on the draft branch. Automated validation is in progress. Production migration, staging/device acceptance and release approval remain outstanding.
 
 ## Product purpose
 
