@@ -66,6 +66,7 @@ const screenFromLocation = () => {
 
 const tabFromLocation = () => { const route = window.location.hash.replace(/^#/, '').toLowerCase(); return route.startsWith('app/public') ? 'public' : route.startsWith('app/groups') ? 'groups' : route.startsWith('app/people') ? 'people' : 'chats'; };
 const publicRoomIdFromLocation = () => { const match = window.location.hash.match(/^#app\/public\/(\d+)/i); return match ? Number(match[1]) : 0; };
+const creatorClicksPostIdFromLocation = () => { const match = window.location.hash.match(/^#app\/creator-clicks\/post\/(\d+)/i); return match ? Number(match[1]) : 0; };
 
 const screenHashes = {
     home: '#top',
@@ -101,7 +102,7 @@ function App() {
     const sendInProgress = useRef(false);
     const [replyTo, setReplyTo] = useState(null);
     const [editing, setEditing] = useState(null);
-    const [modal, setModal] = useState(null);
+    const [modal, setModal] = useState(() => creatorClicksPostIdFromLocation() ? 'creator_clicks' : null);
     const returnToManageGroupRef = useRef(false);
     const [pollEditTarget, setPollEditTarget] = useState(null);
     const [chatFilter, setChatFilter] = useState('all');
