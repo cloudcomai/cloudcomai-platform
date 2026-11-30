@@ -14,9 +14,9 @@ function require_contains(string $source, string $needle, string $message): void
     }
 }
 
-require_contains($api, "p.audience='public'", 'Discover must return public posts only');
-require_contains($api, "p.audience IN ('public','followers')", 'Following must exclude private posts');
-require_contains($api, "p.audience='followers' AND EXISTS", 'Profile history must gate follower-only posts');
+require_contains($api, 'p.audience="public"', 'Discover must return public posts only');
+require_contains($api, 'p.audience IN ("public","followers")', 'Following must exclude private posts');
+require_contains($api, 'p.audience="followers" AND EXISTS', 'Profile history must gate follower-only posts');
 require_contains($api, 'function cc_authorized_post', 'Write actions must share server-side post authorization');
 require_contains($api, 'cc_interaction_allowed($post', 'Interaction policies must be enforced server-side');
 require_contains($media, 'audience', 'Protected media query must include audience');
