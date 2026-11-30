@@ -531,6 +531,7 @@ if ($method === 'POST' && $action === 'view') {
 
 if ($method === 'POST' && $action === 'report') {
     $postId = (int)($data['post_id'] ?? 0);
+    cc_authorized_post($pdo,$postId,$userId);
     $reason = trim((string)($data['reason'] ?? ''));
     $details = trim((string)($data['details'] ?? ''));
     if ($postId <= 0 || $reason === '' || cc_length($reason) > 80 || cc_length($details) > 500) fail('Provide a valid report reason', 422);
