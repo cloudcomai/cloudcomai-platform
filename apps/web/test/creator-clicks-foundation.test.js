@@ -85,3 +85,19 @@ test('Creator Clicks is a full-screen responsive web workspace with isolated nav
   assert.match(panel, /getCreatorClicksAnalytics/);
   assert.match(panel, /Share · Coming soon/);
 });
+
+
+test('My Channel hydrates its own posts from the profile response independently of the Home Feed', () => {
+  assert.match(panel, /const \[channelPosts, setChannelPosts\] = useState\(\[\]\)/);
+  assert.match(panel, /Array\.isArray\(own\?\.data\?\.posts\) \? own\.data\.posts : \[\]/);
+  assert.match(panel, /setChannelPosts\(ownChannelPosts\)/);
+  assert.match(panel, /setChannelPosts\(nextChannelPosts\)/);
+  assert.match(panel, /channelPosts\.length \? channelPosts\.map/);
+  assert.match(panel, /setChannelPosts\(current => \[\.\.\.current, \.\.\.nextPosts\]\)/);
+});
+
+test('WORKSPACE My Channel navigation always hydrates the signed-in creator profile and stays active on edit', () => {
+  assert.match(panel, /if \(next === 'profile'\) openCreator\(Number\(user\?\.id\)\)/);
+  assert.match(panel, /item\.id === 'profile' && tab === 'edit'/);
+  assert.match(panel, /tab === item\.id/);
+});
