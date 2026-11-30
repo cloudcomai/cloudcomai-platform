@@ -36,10 +36,10 @@ export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUp
   const pill={borderWidth:1,borderColor:colors.border,borderRadius:9,paddingHorizontal:10,paddingVertical:8,marginRight:6,marginTop:6};
   return <View style={{borderTopWidth:1,borderTopColor:colors.border,marginTop:10,paddingTop:8}}>
     <View style={{flexDirection:'row',flexWrap:'wrap',alignItems:'center'}}>
-      {settings.reaction_policy!=='disabled'?reactions.map(item=><Pressable key={item} onPress={()=>onReact?.(post,item)} style={pill}><Text>{item}</Text></Pressable>):<Text style={{color:colors.muted}}>Reactions disabled</Text>}
+      {post.can_react!==false&&settings.reaction_policy!=='disabled'?reactions.map(item=><Pressable key={item} onPress={()=>onReact?.(post,item)} style={pill}><Text>{item}</Text></Pressable>) :<Text style={{color:colors.muted}}>{settings.reaction_policy==='disabled'?'Reactions disabled':'Followers only can react'}</Text>}
       <Pressable onPress={()=>setOpen(v=>!v)} style={pill}><Text style={{color:colors.text}}>Comments</Text></Pressable>
-      <Pressable disabled={busy||settings.save_policy==='disabled'} onPress={save} style={[pill,{opacity:settings.save_policy==='disabled'?0.4:1}]}><Text style={{color:colors.text}}>Save</Text></Pressable>
-      <Pressable disabled={busy||settings.share_policy==='disabled'} onPress={share} style={[pill,{opacity:settings.share_policy==='disabled'?0.4:1}]}><Text style={{color:colors.text}}>Share</Text></Pressable>
+      <Pressable disabled={busy||post.can_save===false||settings.save_policy==='disabled'} onPress={save} style={[pill,{opacity:settings.save_policy==='disabled'?0.4:1}]}><Text style={{color:colors.text}}>Save</Text></Pressable>
+      <Pressable disabled={busy||post.can_share===false||settings.share_policy==='disabled'} onPress={share} style={[pill,{opacity:settings.share_policy==='disabled'?0.4:1}]}><Text style={{color:colors.text}}>Share</Text></Pressable>
     </View>
     {owner?<View style={{marginTop:10,padding:10,borderRadius:10,backgroundColor:colors.panel}}>
       <Text style={{color:colors.text,fontWeight:'800'}}>Post permissions · tap to change</Text>
