@@ -36,6 +36,6 @@ test('Mobile Creator Clicks supports comment editing, deletion and reporting',()
 });
 
 test('Mobile Saved posts can reopen the selected post with current permissions',()=>{
-  assert.match(controls,/getCreatorClicksPost/);
+  assert.match(screen,/getCreatorClicksPost/);
   assert.match(screen,/onOpenPost/);
 });
