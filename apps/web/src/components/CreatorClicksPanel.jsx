@@ -300,6 +300,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
       else if (creator.follow_request_pending) await platformApi.cancelCreatorClicksFollowRequest(creator.user_id);
       else await platformApi.followCreator(creator.user_id);
       await load();
+      if (tab === 'profile') await openCreator(creator.user_id);
       if (discoverSearch.trim()) await searchCreators(discoverSearch);
     } catch (e) { setError(e.message || 'Unable to update your follow.'); }
     finally { setBusy(false); }
