@@ -70,3 +70,10 @@ test('Creator Clicks comment editing and reporting are available in Web',()=>{
   assert.match(controls,/editCreatorClickComment/);
   assert.match(controls,/reportCreatorClickComment/);
 });
+
+test('Web publishing sends audience and four independent interaction policies to the backend',()=>{
+  assert.match(panel,/publishAudience/);
+  assert.match(panel,/publishPolicies/);
+  assert.match(client,/publishCreatorClick\(body, options = \{\}, settings = \{\}\)/);
+  assert.match(api,/INSERT INTO creator_clicks_posts\(creator_id,content_type,body,media_manifest,audience,reaction_policy,comment_policy,share_policy,save_policy/);
+});
