@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+
+const read=path=>fs.readFileSync(new URL(path,import.meta.url),'utf8');
+const screen=read('../src/components/CreatorClicksScreen.js');
+const controls=read('../src/components/CreatorClicksSocialControls.js');
+const client=read('../../../packages/api-client/src/cloudcomai-api.js');
+
+test('Mobile Creator Clicks integrates independent audience and interaction controls',()=>{
+  assert.match(screen,/CreatorClicksSocialControls/);
+  assert.match(screen,/CreatorClicksCommunityManager/);
+  assert.match(controls,/updateCreatorClickSettings/);
+  assert.match(controls,/listCreatorClickComments/);
+  assert.match(controls,/saveCreatorClick/);
+  assert.match(controls,/shareCreatorClick/);
+});
+
+test('Mobile Creator Clicks exposes follower lists, approval requests and private Saved collection',()=>{
+  assert.match(controls,/getCreatorClicksFollowers/);
+  assert.match(controls,/getCreatorClicksFollowRequests/);
+  assert.match(controls,/listSavedCreatorClicks/);
+  assert.match(controls,/decideCreatorClicksFollowRequest/);
+  assert.match(controls,/removeCreatorClicksFollower/);
+});
+
+test('Creator Clicks controls do not call Chat or Moments messaging APIs',()=>{
+  assert.doesNotMatch(controls,/sendMessage|forwardMessage|ApiRoute\.MESSAGES|WebSocket/i);
+  assert.match(client,/shareCreatorClick/);
+});
