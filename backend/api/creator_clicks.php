@@ -302,10 +302,14 @@ if ($method === 'POST' && $action === 'profile') {
                     foreach (['creator_clicks_reactions','creator_clicks_post_views','creator_clicks_reports'] as $table) {
                         $pdo->prepare('DELETE FROM ' . $table . ' WHERE post_id=?')->execute([(int)$post['id']]);
                     }
+                    $pdo->prepare('DELETE FROM creator_clicks_comment_reports WHERE comment_id IN (SELECT id FROM creator_clicks_comments WHERE post_id=?)')->execute([(int)$post['id']]);
+                    $pdo->prepare('DELETE FROM creator_clicks_comments WHERE post_id=?')->execute([(int)$post['id']]);
+                    $pdo->prepare('DELETE FROM creator_clicks_saved_posts WHERE post_id=?')->execute([(int)$post['id']]);
                 }
                 cc_queue_media_manifest($pdo, $userId, json_encode(['files' => array_values(array_filter([$row['avatar_path'] ?? null, $row['channel_avatar_path'] ?? null, $row['background_path'] ?? null]))]));
                 $pdo->prepare('DELETE FROM creator_clicks_posts WHERE creator_id=?')->execute([$userId]);
                 $pdo->prepare('DELETE FROM creator_clicks_follows WHERE creator_id=? OR follower_id=?')->execute([$userId, $userId]);
+                $pdo->prepare('DELETE FROM creator_clicks_follow_requests WHERE creator_id=? OR follower_id=?')->execute([$userId,$userId]);
             }
             $stmt = $pdo->prepare('UPDATE creator_clicks_profiles SET channel_id=UUID(),display_name=?,channel_name=?,bio=?,category=?,avatar_path=NULL,channel_avatar_path=NULL,background_path=NULL,channel_deleted_at=NULL,channel_delete_expires_at=NULL,channel_purged_at=NULL,channel_recovery_incomplete=0,updated_at=UTC_TIMESTAMP() WHERE user_id=?');
             $stmt->execute([$displayName, $channelName, $bio, $category, $userId]);
@@ -398,6 +402,7 @@ if ($method === 'POST' && in_array($action, ['follow','unfollow'], true)) {
     $profile->execute([$creatorId]);
     if (!$profile->fetchColumn() || cc_blocked($pdo, $userId, $creatorId)) fail('Creator is unavailable', 404);
     if ($action === 'follow') {
+        if (cc_is_follower($pdo,$userId,$creatorId)) out(['creator_id'=>$creatorId,'is_following'=>true,'status'=>'approved']);
         $policyStmt=$pdo->prepare('SELECT follow_policy FROM creator_clicks_profiles WHERE user_id=? AND channel_deleted_at IS NULL');
         $policyStmt->execute([$creatorId]);$policy=(string)($policyStmt->fetchColumn() ?: 'instant');
         if($policy==='approval'){
