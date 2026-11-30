@@ -40,11 +40,12 @@ function cc_profile(PDO $pdo, int $ownerId, int $viewerId): array {
         (SELECT COUNT(*) FROM creator_clicks_follows f WHERE f.creator_id=p.user_id) AS follower_count,
         p.follow_policy,
         EXISTS(SELECT 1 FROM creator_clicks_follow_requests r WHERE r.creator_id=p.user_id AND r.follower_id=? AND r.status="pending") AS follow_request_pending,
-        (SELECT COUNT(*) FROM creator_clicks_posts x WHERE x.creator_id=p.user_id AND x.deleted_at IS NULL AND x.expires_at>UTC_TIMESTAMP()) AS post_count,
+        (SELECT COUNT(*) FROM creator_clicks_posts x WHERE x.creator_id=p.user_id AND x.deleted_at IS NULL AND x.expires_at>UTC_TIMESTAMP()
+            AND (p.user_id=? OR x.audience="public" OR (x.audience="followers" AND EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=x.creator_id AND f.follower_id=?)))) AS post_count,
         EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.user_id AND f.follower_id=?) AS is_following
         FROM creator_clicks_profiles p INNER JOIN users u ON u.id=p.user_id AND u.account_status="active"
         WHERE p.user_id=? AND p.channel_deleted_at IS NULL LIMIT 1');
-    $stmt->execute([$viewerId, $viewerId, $ownerId]);
+    $stmt->execute([$viewerId, $viewerId, $viewerId, $viewerId, $ownerId]);
     $row = $stmt->fetch();
     if (!$row) fail('Creator profile not found', 404);
     if (cc_blocked($pdo, $viewerId, $ownerId) && $viewerId !== $ownerId) fail('Creator profile is unavailable', 404);
@@ -104,7 +105,8 @@ if ($method === 'GET') {
     $action = strtolower(trim((string)($_GET['action'] ?? 'feed')));
     if ($action === 'followers') {
         $ownerId=(int)($_GET['user_id'] ?? $userId);
-        $stmt=$pdo->prepare('SELECT f.follower_id AS user_id,u.name,u.user_id AS cloudcomai_id,u.profile_picture,f.created_at FROM creator_clicks_follows f INNER JOIN users u ON u.id=f.follower_id AND u.account_status="active" WHERE f.creator_id=? ORDER BY f.created_at DESC LIMIT 500');
+        if($ownerId!==$userId) fail('Only the channel owner can view the full follower list',403);
+        $stmt=$pdo->prepare('SELECT f.follower_id AS user_id,u.name,u.user_id AS cloudcomai_id,f.created_at FROM creator_clicks_follows f INNER JOIN users u ON u.id=f.follower_id AND u.account_status="active" WHERE f.creator_id=? ORDER BY f.created_at DESC LIMIT 500');
         $stmt->execute([$ownerId]);$items=$stmt->fetchAll();
         foreach($items as &$item){$item['user_id']=(int)$item['user_id'];$item['is_owner']=$ownerId===$userId;}unset($item);
         out(['followers'=>$items]);
