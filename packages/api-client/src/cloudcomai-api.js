@@ -51,6 +51,22 @@ export class CloudComAiApi {
   listCreatorClicksDiscoverFeed(options = {}) { return this.client.get(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, action: 'discover' } }); }
   getCreatorClicksProfile(userId, options = {}) { return this.client.get(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, action: 'profile', user_id: userId } }); }
   getCreatorClicksAnalytics(days = 30, options = {}) { return this.client.get(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, action: 'analytics', days } }); }
+  updateCreatorClicksFollowPolicy(followPolicy, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'update_follow_policy', follow_policy: followPolicy }, options); }
+  getCreatorClicksFollowers(userId, options = {}) { return this.client.get(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, action: 'followers', user_id: userId } }); }
+  getCreatorClicksFollowRequests(options = {}) { return this.client.get(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, action: 'follow_requests' } }); }
+  decideCreatorClicksFollowRequest(requestId, decision, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'decide_follow_request', request_id: requestId, decision }, options); }
+  cancelCreatorClicksFollowRequest(creatorId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'cancel_follow_request', creator_id: creatorId }, options); }
+  removeCreatorClicksFollower(followerId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'remove_follower', follower_id: followerId }, options); }
+  updateCreatorClickSettings(postId, settings, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'update_post_settings', post_id: postId, ...settings }, options); }
+  listCreatorClickComments(postId, options = {}) { return this.client.get(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, action: 'comments', post_id: postId } }); }
+  createCreatorClickComment(postId, body, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'comment', post_id: postId, body }, options); }
+  editCreatorClickComment(postId, commentId, body, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'edit_comment', post_id: postId, comment_id: commentId, body }, options); }
+  deleteCreatorClickComment(postId, commentId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'delete_comment', post_id: postId, comment_id: commentId }, options); }
+  reportCreatorClickComment(postId, commentId, reason, details = '', options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'report_comment', post_id: postId, comment_id: commentId, reason, details }, options); }
+  listSavedCreatorClicks(options = {}) { return this.client.get(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, action: 'saved' } }); }
+  saveCreatorClick(postId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'save_post', post_id: postId }, options); }
+  unsaveCreatorClick(postId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'unsave_post', post_id: postId }, options); }
+  shareCreatorClick(postId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'share_post', post_id: postId }, options); }
   saveCreatorClicksProfile(profile, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'profile', ...profile }, options); }
   followCreator(creatorId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'follow', creator_id: creatorId }, options); }
   unfollowCreator(creatorId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'unfollow', creator_id: creatorId }, options); }
