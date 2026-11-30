@@ -54,3 +54,19 @@ test('Creator Clicks API client exposes dedicated Creator Clicks operations only
   for(const method of ['updateCreatorClickSettings','decideCreatorClicksFollowRequest','createCreatorClickComment','saveCreatorClick','shareCreatorClick']) assert.match(client,new RegExp(method+'\\('));
   assert.doesNotMatch(controls,/sendMessage|forwardMessage|ApiRoute\.MESSAGES|WebSocket/i);
 });
+
+test('Creator Clicks shared links reopen a post through the current audience check',()=>{
+  const app=read('../src/App.jsx');
+  const panel=read('../src/components/CreatorClicksPanel.jsx');
+  assert.match(app,/creatorClicksPostIdFromLocation/);
+  assert.match(app,/setModal\(\) => creatorClicksPostIdFromLocation/);
+  assert.match(panel,/getCreatorClicksPost/);
+  assert.match(panel,/creator-clicks\/post/);
+  assert.match(api,/if \(\$action === 'post'\)/);
+  assert.match(api,/share_url/);
+});
+
+test('Creator Clicks comment editing and reporting are available in Web',()=>{
+  assert.match(controls,/editCreatorClickComment/);
+  assert.match(controls,/reportCreatorClickComment/);
+});
