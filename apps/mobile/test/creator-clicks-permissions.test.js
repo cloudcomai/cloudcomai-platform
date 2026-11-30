@@ -28,3 +28,14 @@ test('Creator Clicks controls do not call Chat or Moments messaging APIs',()=>{
   assert.doesNotMatch(controls,/sendMessage|forwardMessage|ApiRoute\.MESSAGES|WebSocket/i);
   assert.match(client,/shareCreatorClick/);
 });
+
+test('Mobile Creator Clicks supports comment editing, deletion and reporting',()=>{
+  assert.match(controls,/editCreatorClickComment/);
+  assert.match(controls,/deleteCreatorClickComment/);
+  assert.match(controls,/reportCreatorClickComment/);
+});
+
+test('Mobile Saved posts can reopen the selected post with current permissions',()=>{
+  assert.match(controls,/getCreatorClicksPost/);
+  assert.match(screen,/onOpenPost/);
+});
