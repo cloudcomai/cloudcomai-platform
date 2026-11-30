@@ -1,6 +1,6 @@
 # CloudComAI Creator Clicks — Functional Specification
 
-Status: approved product requirements and implementation acceptance baseline.
+Status: approved product requirements and implementation acceptance baseline.\n\nImplementation status for PR #258: backend audience enforcement, follow approval lifecycle, per-post interaction APIs, protected media checks, shared-post lookup, Web controls and Mobile controls are implemented on the draft branch. Automated validation is in progress. Production migration, staging/device acceptance and release approval remain outstanding.
 
 ## Product purpose
 
@@ -119,4 +119,4 @@ Existing channels and posts must retain their current access behaviour during mi
 
 ## Pull request scope note
 
-This specification and its additive schema foundation are the first implementation milestone. They do not by themselves implement or enable the new behavior. API authorization, comment/reaction/share/save endpoints, media authorization, Web/Mobile controls and regression tests must be completed and validated before this feature is release-ready.
+PR #258 now contains the additive schema, server-side audience and interaction enforcement, follow approval lifecycle, comment moderation/reporting, private Saved references, protected media delivery, permission-checked shared-post links, and matching Web/Mobile controls. The PR remains a draft until the latest CI run is green and the migration is validated against a disposable database plus staging/manual Web and physical-device acceptance. Production migration, merge and deployment are explicitly out of scope without owner approval.
