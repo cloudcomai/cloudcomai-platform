@@ -199,3 +199,13 @@ test('iOS edge swipe returns one Creator Clicks page while Android hardware Back
   assert.match(screen,/gesture\.dx > 80/);
   assert.match(screen,/BackHandler\.addEventListener\('hardwareBackPress'/);
 });
+
+
+test('Discover creator directory uses paged results and keeps request ordering stable',()=>{
+  assert.match(screen,/discoverPage/);
+  assert.match(screen,/offset: nextPage \* 100/);
+  assert.match(screen,/discoverRequestRef\.current/);
+  assert.match(screen,/loadMoreDiscoverCreators/);
+  assert.match(screen,/p\.user_id DESC LIMIT 100 OFFSET/);
+  assert.doesNotMatch(screen,/creators\.find\(/);
+});
