@@ -74,7 +74,7 @@ export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUp
   </View>;
 }
 
-export function CreatorClicksCommunityManager({userId,colors,onOpenPost}) {
+export function CreatorClicksCommunityManager({userId,colors,onOpenPost,initialSection='followers',savedOnly=false,onCommunityChanged}) {
   const [section,setSection]=useState('followers');
   const [followers,setFollowers]=useState([]);
   const [requests,setRequests]=useState([]);
@@ -82,17 +82,17 @@ export function CreatorClicksCommunityManager({userId,colors,onOpenPost}) {
   const [policy,setPolicy]=useState('instant');
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
-  const load=async()=>{try{const [f,r,s,p]=await Promise.all([platformApi.getCreatorClicksFollowers(Number(userId)),platformApi.getCreatorClicksFollowRequests(),platformApi.listSavedCreatorClicks(),platformApi.getCreatorClicksProfile(Number(userId))]);setFollowers(f?.data?.followers||[]);setRequests(r?.data?.requests||[]);setSaved(s?.data?.posts||[]);setPolicy(p?.data?.profile?.follow_policy||'instant');setError('');}catch(e){setError(e.message||'Unable to load creator community.');}};
-  useEffect(()=>{load();},[userId]);
+  const load=async()=>{try{const [f,r,s,p]=await Promise.all([platformApi.getCreatorClicksFollowers(Number(userId)),platformApi.getCreatorClicksFollowRequests(),platformApi.listSavedCreatorClicks(),platformApi.getCreatorClicksProfile(Number(userId)).catch(()=>null)]);const nextFollowers=f?.data?.followers||[];setFollowers(nextFollowers);setRequests(r?.data?.requests||[]);setSaved(s?.data?.posts||[]);setPolicy(p?.data?.profile?.follow_policy||'instant');onCommunityChanged?.(nextFollowers.length);setError('');}catch(e){setError(e.message||'Unable to load creator community.');}};
+  useEffect(()=>{setSection(initialSection);load();},[userId,initialSection]);
   const decide=async(id,decision)=>{setBusy(true);try{await platformApi.decideCreatorClicksFollowRequest(id,decision);await load();}catch(e){setError(e.message||'Unable to update request.');}finally{setBusy(false);}};
   const remove=async(id)=>{Alert.alert('Remove follower?','They will lose access to followers-only posts.',[{text:'Cancel',style:'cancel'},{text:'Remove',style:'destructive',onPress:async()=>{setBusy(true);try{await platformApi.removeCreatorClicksFollower(id);await load();}catch(e){setError(e.message||'Unable to remove follower.');}finally{setBusy(false);}}}]);};
-  const tabs=[['followers','Followers ('+followers.length+')'],['requests','Requests ('+requests.length+')'],['saved','Saved ('+saved.length+')']];
+  const tabs=savedOnly?[['saved','Saved ('+saved.length+')']]:[['followers','Followers ('+followers.length+')'],['requests','Requests ('+requests.length+')'],['saved','Saved ('+saved.length+')']];
   const row={padding:10,borderBottomWidth:0.5,borderBottomColor:colors.border};
   return <View style={{padding:12,borderWidth:1,borderColor:colors.border,borderRadius:12,marginBottom:12}}>
     <Text style={{fontSize:16,fontWeight:'900',color:colors.text}}>Community management</Text>
     <Text style={{color:colors.muted,marginTop:4}}>Manage followers, requests and private saved posts.</Text>
-    <Pressable disabled={busy} onPress={()=>{const next=policy==='instant'?'approval':'instant';setPolicy(next);platformApi.updateCreatorClicksFollowPolicy(next).catch(e=>{setPolicy(policy);setError(e.message||'Unable to update follow policy.');});}} style={row}><Text style={{color:colors.text,fontWeight:'700'}}>Follow policy: {policy==='instant'?'Instant follow':'Approval required'} · Change</Text></Pressable>
-    <View style={{flexDirection:'row',flexWrap:'wrap',marginVertical:8}}>{tabs.map(([id,title])=><Pressable key={id} onPress={()=>setSection(id)} style={{padding:8,marginRight:6,borderRadius:8,backgroundColor:section===id?'#0878ED':colors.panel}}><Text style={{color:section===id?'#fff':colors.text,fontWeight:'700',fontSize:12}}>{title}</Text></Pressable>)}</View>
+    {!savedOnly?<Pressable disabled={busy} onPress={()=>{const next=policy==='instant'?'approval':'instant';setPolicy(next);platformApi.updateCreatorClicksFollowPolicy(next).catch(e=>{setPolicy(policy);setError(e.message||'Unable to update follow policy.');});}} style={row}><Text style={{color:colors.text,fontWeight:'700'}}>Follow policy: {policy==='instant'?'Instant follow':'Approval required'} · Change</Text></Pressable>:null}
+    {!savedOnly?<View style={{flexDirection:'row',flexWrap:'wrap',marginVertical:8}}>{tabs.map(([id,title])=><Pressable key={id} onPress={()=>setSection(id)} style={{padding:8,marginRight:6,borderRadius:8,backgroundColor:section===id?'#0878ED':colors.panel}}><Text style={{color:section===id?'#fff':colors.text,fontWeight:'700',fontSize:12}}>{title}</Text></Pressable>)}</View>:null}
     {error?<Text style={{color:'#b91c1c',marginBottom:6}}>{error}</Text>:null}
     {section==='followers'?followers.length?followers.map(item=><View key={item.user_id} style={[row,{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:10}]}><CreatorClicksMemberAvatar userId={item.user_id} name={item.name}/><Text style={{color:colors.text,flex:1}}>{item.name||'Creator'}</Text><Pressable disabled={busy} onPress={()=>remove(item.user_id)}><Text style={{color:'#dc2626',fontWeight:'700'}}>Remove</Text></Pressable></View>):<Text style={{color:colors.muted}}>No followers yet.</Text>:null}
     {section==='requests'?requests.length?requests.map(item=><View key={item.id} style={[row,{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}]}><CreatorClicksMemberAvatar userId={item.user_id} name={item.name}/><Text style={{color:colors.text,flex:1}}>{item.name||'Creator'}</Text><Pressable disabled={busy} onPress={()=>decide(item.id,'approve')}><Text style={{color:'#0878ED',fontWeight:'800'}}>Approve</Text></Pressable><Pressable disabled={busy} onPress={()=>decide(item.id,'reject')}><Text style={{color:'#dc2626',fontWeight:'800'}}>Reject</Text></Pressable></View>):<Text style={{color:colors.muted}}>No pending requests.</Text>:null}
