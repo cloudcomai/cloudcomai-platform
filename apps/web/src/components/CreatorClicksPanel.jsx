@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, BarChart3, Bell, Camera, ChevronRight, Compass, Eye, Home, Image as ImageIcon, Menu, Moon, Plus, Radio, RefreshCw, Search, Settings, Share2, Sparkles, Sun, UserRound, Users, Video, X } from 'lucide-react';
 import './CreatorClicksWorkspace.css';
 import { platformApi, fetchApiBlob } from '../services/platform';
@@ -73,7 +73,12 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
   const [channelPosts, setChannelPosts] = useState([]);
   const [profileCursor, setProfileCursor] = useState(0);
   const [profileHasMore, setProfileHasMore] = useState(false);
-  const [creators, setCreators] = useState([]);
+  const [followingCreators, setFollowingCreators] = useState([]);
+  const [discoverCreators, setDiscoverCreators] = useState([]);
+  const [discoverPage, setDiscoverPage] = useState(0);
+  const [discoverHasMore, setDiscoverHasMore] = useState(false);
+  const discoverRequestRef = useRef(0);
+  const tabHistoryRef = useRef([]);
   const [discoverPosts, setDiscoverPosts] = useState([]);
   const [profile, setProfile] = useState(null);
   const [recovery, setRecovery] = useState(null);
@@ -117,7 +122,9 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
       const visiblePosts = [...(feed?.data?.posts || []), ...(discover?.data?.posts || [])];
       visiblePosts.forEach(post => { if (Number(post.creator_id) !== Number(user?.id)) platformApi.viewCreatorClick(post.id).catch(() => {}); });
       setPosts(feed?.data?.posts || []);
-      setCreators(directory?.data?.creators || []);
+      setFollowingCreators(directory?.data?.creators || []);
+      setDiscoverCreators(directory?.data?.creators || []);
+      setDiscoverHasMore((directory?.data?.creators || []).length === 100);
       setDiscoverPosts(discover?.data?.posts || []);
       setProfile(own?.data?.profile || null);
       const ownChannelPosts = Array.isArray(own?.data?.posts) ? own.data.posts : [];
@@ -129,7 +136,9 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
       try {
         const [feed, directory, discover] = await Promise.all([platformApi.listCreatorClicksFeed(), platformApi.listCreatorDirectory(), platformApi.listCreatorClicksDiscoverFeed()]);
         setPosts(feed?.data?.posts || []);
-        setCreators(directory?.data?.creators || []);
+        setFollowingCreators(directory?.data?.creators || []);
+        setDiscoverCreators(directory?.data?.creators || []);
+        setDiscoverHasMore((directory?.data?.creators || []).length === 100);
         setDiscoverPosts(discover?.data?.posts || []);
       } catch (inner) { setError(inner?.message || e?.message || 'Unable to load Creator Clicks.'); }
     } finally { setInitialLoading(false); }
@@ -360,13 +369,35 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
 
   const searchCreators = async value => {
     setDiscoverSearch(value);
+    const requestId = ++discoverRequestRef.current;
+    setDiscoverPage(0);
+    setDiscoverHasMore(false);
     setDiscoverSearchBusy(true);
     try {
-      const result = await platformApi.listCreatorDirectory(value.trim());
-      setCreators(result?.data?.creators || []);
+      const result = await platformApi.listCreatorDirectory(value.trim(), { query: { offset: 0 } });
+      if (requestId !== discoverRequestRef.current) return;
+      const items = result?.data?.creators || [];
+      setDiscoverCreators(items);
+      setDiscoverHasMore(items.length === 100);
       setError('');
-    } catch (e) { setError(e.message || 'Unable to search creators.'); }
-    finally { setDiscoverSearchBusy(false); }
+    } catch (e) { if (requestId === discoverRequestRef.current) setError(e.message || 'Unable to search creators.'); }
+    finally { if (requestId === discoverRequestRef.current) setDiscoverSearchBusy(false); }
+  };
+
+  const loadMoreDiscoverCreators = async () => {
+    if (discoverSearchBusy || !discoverHasMore) return;
+    const nextPage = discoverPage + 1;
+    const requestId = ++discoverRequestRef.current;
+    setDiscoverSearchBusy(true);
+    try {
+      const result = await platformApi.listCreatorDirectory(discoverSearch.trim(), { query: { offset: nextPage * 100 } });
+      if (requestId !== discoverRequestRef.current) return;
+      const items = result?.data?.creators || [];
+      setDiscoverCreators(current => [...current, ...items]);
+      setDiscoverPage(nextPage);
+      setDiscoverHasMore(items.length === 100);
+    } catch (e) { if (requestId === discoverRequestRef.current) setError(e.message || 'Unable to load more creators.'); }
+    finally { if (requestId === discoverRequestRef.current) setDiscoverSearchBusy(false); }
   };
 
   const deletePost = async post => {
@@ -423,10 +454,10 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
   }, [close, accountMenuOpen, mobileMenuOpen]);
   useEffect(() => { if (tab === 'studio') loadAnalytics(analyticsRange); }, [tab, analyticsRange, loadAnalytics]);
 
-  const followedCreators = useMemo(() => creators.filter(item => item.is_following), [creators]);
+  const followedCreators = useMemo(() => followingCreators.filter(item => item.is_following), [followingCreators]);
   const feedItems = useMemo(() => tab === 'feed' ? [...posts, ...discoverPosts].filter((item, index, all) => all.findIndex(other => Number(other.id) === Number(item.id)) === index).sort((a,b) => new Date(b.created_at) - new Date(a.created_at)) : posts, [tab, posts, discoverPosts]);
-  const categories = useMemo(() => ['All', ...new Set(creators.map(item => item.category).filter(Boolean))], [creators]);
-  const visibleCreators = useMemo(() => selectedCategory === 'All' ? creators : creators.filter(item => item.category === selectedCategory), [creators, selectedCategory]);
+  const categories = useMemo(() => ['All', ...new Set(discoverCreators.map(item => item.category).filter(Boolean))], [discoverCreators]);
+  const visibleCreators = useMemo(() => selectedCategory === 'All' ? discoverCreators : discoverCreators.filter(item => item.category === selectedCategory), [discoverCreators, selectedCategory]);
   const startEditProfile = () => { setChannelName(profile?.channel_name || profile?.display_name || ''); setChannelBio(profile?.bio || ''); setTab('edit'); };
   const saveChannelDetails = async event => {
     event?.preventDefault?.(); if (busy || !profile || Number(profile.user_id) !== Number(user?.id)) return;
@@ -441,18 +472,24 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
   const navigate = next => {
+    if (next !== tab) tabHistoryRef.current.push(tab);
     setTab(next); setMobileMenuOpen(false);
     if (next === 'feed' || next === 'following') load();
     if (next === 'discover') searchCreators(discoverSearch);
     if (next === 'profile') openCreator(Number(user?.id));
+  };
+  const goBack = () => {
+    const previous = tabHistoryRef.current.pop();
+    if (previous) { setTab(previous); setMobileMenuOpen(false); return; }
+    close();
   };
   const creatorInitial = (user?.name || 'C').trim().charAt(0).toUpperCase();
 
   return (
     <div className={'cc-workspace ' + (workspaceTheme === 'dark' ? 'cc-dark' : '')} data-theme={workspaceTheme}>
       <header className="cc-topbar">
-        <div className="cc-brand-lockup"><span className="cc-brand-mark"><Sparkles size={19}/></span><span><strong>CloudComAI</strong><small>CREATOR CLICKS</small></span></div>
-        <label className="cc-global-search"><Search size={18}/><input value={discoverSearch} onFocus={() => { if (tab !== 'discover') setTab('discover'); }} onChange={event => searchCreators(event.target.value)} placeholder="Search creators..." aria-label="Search creators"/></label>
+        <button type="button" className="cc-workspace-back" onClick={goBack} aria-label="Go back"><ArrowLeft size={17}/><span>Back</span></button><div className="cc-brand-lockup"><span className="cc-brand-mark"><Sparkles size={19}/></span><span><strong>CloudComAI</strong><small>CREATOR CLICKS</small></span></div>
+        <label className="cc-global-search"><Search size={18}/><input value={discoverSearch} onFocus={() => { if (tab !== 'discover') navigate('discover'); }} onChange={event => searchCreators(event.target.value)} placeholder="Search creators..." aria-label="Search creators"/></label>
         <div className="cc-top-actions">
           <button type="button" className="cc-icon-button" onClick={() => setWorkspaceTheme(value => value === 'dark' ? 'light' : 'dark')} aria-label={workspaceTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{workspaceTheme === 'dark' ? <Sun size={18}/> : <Moon size={18}/>}</button>
           <button type="button" className="cc-icon-button cc-notification-button" onClick={onNotifications} aria-label={notificationUnreadCount ? 'Notifications, ' + notificationUnreadCount + ' unread' : 'Notifications'}><Bell size={18}/>{notificationUnreadCount > 0 ? <span>{notificationUnreadCount > 99 ? '99+' : notificationUnreadCount}</span> : null}</button>
@@ -486,7 +523,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
           {tab === 'discover' ? <div className="cc-discover-page"><div className="cc-discover-hero"><div><span className="cc-banner-kicker">DISCOVER SOMETHING NEW</span><h2>Ideas travel further when communities connect.</h2><p>Meet creators, explore new perspectives and follow the channels that inspire you.</p></div><div className="cc-discover-hero-art"><Compass size={52}/><span/></div></div>
             <label className="cc-discover-search"><Search size={19}/><input value={discoverSearch} onChange={event => searchCreators(event.target.value)} placeholder="Search creators..." aria-label="Search creators"/>{discoverSearch ? <button type="button" onClick={() => searchCreators('')} aria-label="Clear search"><X size={16}/></button> : null}</label>
             {discoverSearchBusy ? <p role="status" className="cc-muted">Searching creators…</p> : null}<div className="cc-category-row" aria-label="Creator categories">{categories.map(category => <button type="button" key={category} className={selectedCategory === category ? 'active' : ''} onClick={() => setSelectedCategory(category)}>{category}</button>)}</div>
-            <section className="cc-discover-section"><div className="cc-section-heading"><div><h2>Featured creators</h2><p>Channels to get you started</p></div></div>{visibleCreators.length ? <div className="cc-creator-grid">{visibleCreators.slice(0,3).map(creator => <article className="cc-featured-creator" key={creator.user_id}><CreatorClickCover userId={creator.user_id} category={creator.category}/><div className="cc-feature-body"><CreatorClickAvatar userId={creator.user_id} kind="profile" size={58}/><h3>{creator.display_name || creator.channel_name || 'Creator'}</h3><p>{creator.bio || creator.channel_name || 'Creator on CloudComAI'}</p><small>{creator.follower_count ?? 0} followers</small><div><button type="button" className="cc-primary-button" disabled={busy || Number(creator.user_id) === Number(user?.id)} onClick={() => toggleFollow(creator)}>{creator.is_following ? 'Unfollow' : creator.follow_request_pending ? 'Requested · Cancel' : 'Follow'}</button><button type="button" className="cc-secondary-button" onClick={() => openCreator(creator.user_id)}>View Channel</button></div></div></article>)}</div> : <div className="cc-empty-state compact"><h3>{discoverSearch ? 'No matching creator channels found' : 'No creator channels to feature yet'}</h3><p>When creators publish channels, they will appear here.</p></div>}</section>
+            <section className="cc-discover-section"><div className="cc-section-heading"><div><h2>Featured creators</h2><p>Channels to get you started</p></div></div>{visibleCreators.length ? <div className="cc-creator-grid">{visibleCreators.slice(0,3).map(creator => <article className="cc-featured-creator" key={creator.user_id}><CreatorClickCover userId={creator.user_id} category={creator.category}/><div className="cc-feature-body"><CreatorClickAvatar userId={creator.user_id} kind="profile" size={58}/><h3>{creator.display_name || creator.channel_name || 'Creator'}</h3><p>{creator.bio || creator.channel_name || 'Creator on CloudComAI'}</p><small>{creator.follower_count ?? 0} followers</small><div><button type="button" className="cc-primary-button" disabled={busy || Number(creator.user_id) === Number(user?.id)} onClick={() => toggleFollow(creator)}>{creator.is_following ? 'Unfollow' : creator.follow_request_pending ? 'Requested · Cancel' : 'Follow'}</button><button type="button" className="cc-secondary-button" onClick={() => openCreator(creator.user_id)}>View Channel</button></div></div></article>)}</div> : <div className="cc-empty-state compact"><h3>{discoverSearch ? 'No matching creator channels found' : 'No creator channels to feature yet'}</h3><p>When creators publish channels, they will appear here.</p></div>}{discoverHasMore ? <div className="cc-discover-pagination"><span>{discoverCreators.length} creators loaded</span><button type="button" className="cc-secondary-button" disabled={discoverSearchBusy} onClick={loadMoreDiscoverCreators}>{discoverSearchBusy ? 'Loading…' : 'Load more creators'}</button></div> : null}</section>
             <section className="cc-discover-section"><div className="cc-section-heading"><div><h2>Trending broadcasts</h2><p>Recent public creator updates</p></div></div>{discoverPosts.length ? <div className="cc-trending-grid">{discoverPosts.slice(0,6).map(post => <article className="cc-trending-card" key={post.id}><div className="cc-broadcast-head"><button type="button" className="cc-creator-identity" onClick={() => openCreator(post.creator_id)}><CreatorClickAvatar userId={post.creator_id} size={38}/><span><strong>{post.display_name || post.name || 'Creator'}</strong><small>{formatCreatorTimestamp(post.created_at)}</small></span></button><span className="cc-trending-tag">RECENT</span></div><p>{post.body || 'Media broadcast'}</p><div className="cc-trending-stats"><span>{post.reaction_count || 0} reactions</span><span>{post.view_count || 0} views</span></div><button type="button" className="cc-text-link" onClick={() => openCreator(post.creator_id)}>View channel <ChevronRight size={14}/></button></article>)}</div> : <p className="cc-muted">Broadcast discovery will appear as creators publish content.</p>}</section>
             <section className="cc-discover-section"><div className="cc-section-heading"><div><h2>All creators</h2><p>Explore the complete creator directory</p></div><span className="cc-live-count">{visibleCreators.length} channels</span></div>{visibleCreators.length ? <div className="cc-directory-grid">{visibleCreators.map(creator => <article className="cc-directory-card" key={creator.user_id}><CreatorClickAvatar userId={creator.user_id} kind="profile" size={50}/><div><strong>{creator.display_name || creator.channel_name || 'Creator'}</strong><p>{creator.bio || creator.category || 'Creator channel'}</p><small>{creator.follower_count ?? 0} followers</small></div><div className="cc-directory-actions"><button type="button" className="cc-secondary-button" onClick={() => openCreator(creator.user_id)}>View Channel</button><button type="button" className="cc-primary-button" disabled={busy || Number(creator.user_id) === Number(user?.id)} onClick={() => toggleFollow(creator)}>{creator.is_following ? 'Unfollow' : 'Follow'}</button></div></article>)}</div> : null}</section>
           </div> : null}
