@@ -121,7 +121,7 @@ test('Web Creator Clicks does not expose public account identifiers in channel o
 });
 
 test('Web reaction controls consume the backend can_reaction permission field',()=>{
-  assert.match(api,/'can_\$feature'/);
+  assert.match(api,/can_'\.\$feature/);
   assert.match(controls,/post\.can_reaction !== false/);
   assert.doesNotMatch(controls,/post\.can_react !== false/);
 });
