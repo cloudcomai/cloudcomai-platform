@@ -488,7 +488,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           {post.body ? <Text style={[styles.postBody,{color:textColor}]}>{post.body}</Text> : null}
           {(post.media || []).map(item => <CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken}/>)}
 
-          <CreatorClicksSocialControls post={post} userId={user?.id} token={authToken} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={react} onPostUpdated={updated=>{setPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item));setDiscoverPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item));}} />
+          <CreatorClicksSocialControls post={post} userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={react} onPostUpdated={updated=>{setPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item));setDiscoverPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item));}} />
         </View>)}
         {!posts.length ? <View style={[card,styles.emptyState]}>
           <Text style={{fontSize:34,marginBottom:8}}>✦</Text>
@@ -521,7 +521,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           <Text style={[styles.postBody, { color: textColor }]}>{post.body}</Text>
           {(post.media || []).map(item => <CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken} />)}
 
-          <CreatorClicksSocialControls post={post} userId={user?.id} token={authToken} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={react} onPostUpdated={updated=>setDiscoverPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item))} />
+          <CreatorClicksSocialControls post={post} userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={react} onPostUpdated={updated=>setDiscoverPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item))} />
         </View>)}
       </ScrollView> : null}
       {tab === 'profile' ? <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={CREATOR_PRIMARY}/>} contentContainerStyle={styles.content}>
@@ -552,7 +552,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
               </View> : null}
             </View>
           </View>
-          {Number(profile.user_id)===Number(user?.id) ? <CreatorClicksCommunityManager userId={user?.id} token={authToken} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onOpenPost={async postId=>{try{const result=await platformApi.getCreatorClicksPost(postId);const shared=result?.data?.post;if(shared){setPosts(items=>[shared,...items.filter(item=>Number(item.id)!==Number(shared.id))]);navigateTo('feed');}}catch(e){setError(e.message||'This saved post is no longer available.');}}} /> : null}
+          {Number(profile.user_id)===Number(user?.id) ? <CreatorClicksCommunityManager userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onOpenPost={async postId=>{try{const result=await platformApi.getCreatorClicksPost(postId);const shared=result?.data?.post;if(shared){setPosts(items=>[shared,...items.filter(item=>Number(item.id)!==Number(shared.id))]);navigateTo('feed');}}catch(e){setError(e.message||'This saved post is no longer available.');}}} /> : null}
           {Number(profile.user_id)===Number(user?.id) ? <Pressable onPress={()=>{navigateTo('dashboard');loadAnalytics(30);}} style={[card,styles.dashboardCard]}>
             <View style={{flex:1}}><Text style={[styles.cardTitle,{color:textColor}]}>Creator Dashboard</Text><Text style={{color:mutedColor,fontSize:12,marginTop:4}}>Channel performance and audience insights</Text></View><Text style={{color:CREATOR_PRIMARY,fontSize:22}}>›</Text>
           </Pressable> : null}
@@ -565,7 +565,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             {post.body ? <Text style={[styles.postBody,{color:textColor}]}>{post.body}</Text>:null}
             {(post.media || []).map(item=><CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken}/>)}
 
-            <CreatorClicksSocialControls post={post} userId={user?.id} token={authToken} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={react} onPostUpdated={updated=>setPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item))} />
+            <CreatorClicksSocialControls post={post} userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={react} onPostUpdated={updated=>setPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item))} />
           </View>)}
           {profileSection!=='about' && !(profileSection==='media'?posts.some(post=>(post.media || []).length>0):posts.length>0) ? <Text style={{color:mutedColor,textAlign:'center',padding:22}}>No {profileSection==='media'?'media':'broadcasts'} published yet.</Text>:null}
           {profileHasMore && profileSection!=='about' ? <Pressable disabled={busy} onPress={loadMoreProfilePosts} style={[styles.secondaryAction,{borderColor:theme.colors.border,alignItems:'center',marginBottom:12}]}><Text style={{color:textColor,fontWeight:'700'}}>Load more broadcasts</Text></Pressable>:null}
