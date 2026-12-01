@@ -45,3 +45,10 @@ test('Mobile publishing sends audience and independent interaction policies',()=
   assert.match(screen,/publishPolicies/);
   assert.match(client,/publishCreatorClick\(body, options = \{\}, settings = \{\}\)/);
 });
+
+test('Creator Clicks never exposes CloudComAI account IDs in mobile UI or public API source',()=>{
+  const backend=read('../../../backend/api/creator_clicks.php');
+  assert.doesNotMatch(screen,/cloudcomai_id|Creator ID unavailable|ID: \\{/i);
+  assert.doesNotMatch(controls,/cloudcomai_id/i);
+  assert.doesNotMatch(backend,/cloudcomai_id|u\\.user_id LIKE \\?/i);
+});
