@@ -62,3 +62,15 @@ test('Creator Clicks avatars fall back from channel media to creator media and s
   assert.match(screen,/mediaUrl\('user'/);
   assert.match(controls,/mediaUrl\('user'/);
 });
+
+
+test('Creator Clicks directory search does not search or rank by CloudComAI account ID',()=>{
+  const backend=read('../../../backend/api/creator_clicks.php');
+  assert.doesNotMatch(backend,/u\.user_id LIKE \?/);
+  assert.doesNotMatch(backend,/ORDER BY CASE WHEN u\.user_id/);
+});
+
+test('Saved broadcasts can be loaded when the current user has no channel profile',()=>{
+  assert.match(controls,/getCreatorClicksProfile\(Number\(userId\)\)\.catch\(\(\)=>null\)/);
+  assert.match(controls,/savedOnly/);
+});
