@@ -6,7 +6,7 @@ const reactions=['👍','❤️','😂','🔥','👏','😮','😢'];
 const cycle={audience:['public','followers','private'],policy:['everyone','followers','disabled']};
 const label=value=>value==='public'?'Public':value==='followers'?'Followers only':value==='private'?'Private':value==='everyone'?'Everyone who can view':'Disabled';
 
-function CreatorClicksMemberAvatar({userId,name,token,size=38}) {
+function CreatorClicksMemberAvatar({userId,name,size=38}) {
   const [failed,setFailed]=useState(false);
   const uri=mediaUrl('user',Number(userId));
   useEffect(()=>{setFailed(false);},[uri,token]);
@@ -15,7 +15,7 @@ function CreatorClicksMemberAvatar({userId,name,token,size=38}) {
   return <Image source={{uri}} onError={()=>setFailed(true)} style={{width:size,height:size,borderRadius:size/2,backgroundColor:'#e8edf5'}}/>;
 }
 
-export function CreatorClicksSocialControls({post,userId,token,colors,onReact,onPostUpdated}) {
+export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUpdated}) {
   const [comments,setComments]=useState([]);
   const [canComment,setCanComment]=useState(true);
   const [open,setOpen]=useState(false);
@@ -59,7 +59,7 @@ export function CreatorClicksSocialControls({post,userId,token,colors,onReact,on
       {['audience','reaction_policy','comment_policy','share_policy','save_policy'].map(key=><Pressable key={key} disabled={busy} onPress={()=>update(key,cycleValue(key,key==='audience'?cycle.audience:cycle.policy))} style={{paddingVertical:8,borderBottomWidth:0.5,borderBottomColor:colors.border}}><Text style={{color:colors.text}}>{key==='audience'?'Audience':key.replace('_policy','').replace(/^./,s=>s.toUpperCase())}: {label(settings[key])}  ›</Text></Pressable>)}
     </View>:null}
     {open?<View style={{marginTop:8,padding:10,borderRadius:10,backgroundColor:colors.panel}}>
-      {comments.map(item=><View key={item.id} style={{paddingVertical:8,borderBottomWidth:0.5,borderBottomColor:colors.border,flexDirection:'row',gap:10}}><CreatorClicksMemberAvatar userId={item.author_id} name={item.name} token={token}/><View style={{flex:1,minWidth:0}}>
+      {comments.map(item=><View key={item.id} style={{paddingVertical:8,borderBottomWidth:0.5,borderBottomColor:colors.border,flexDirection:'row',gap:10}}><CreatorClicksMemberAvatar userId={item.author_id} name={item.name}/><View style={{flex:1,minWidth:0}}>
         <Text style={{color:colors.text,fontWeight:'700'}}>{item.name||'Creator'}</Text>
         {Number(editingCommentId)===Number(item.id)?<View style={{marginTop:6}}><TextInput value={editDraft} onChangeText={setEditDraft} maxLength={1000} style={{borderWidth:1,borderColor:colors.border,borderRadius:8,padding:8,color:colors.text}}/><View style={{flexDirection:'row',gap:12,marginTop:6}}><Pressable disabled={busy} onPress={()=>saveEdit(item.id)}><Text style={{color:'#0878ED',fontWeight:'800'}}>Save edit</Text></Pressable><Pressable onPress={()=>{setEditingCommentId(null);setEditDraft('');}}><Text style={{color:colors.muted}}>Cancel</Text></Pressable></View></View>:<Text style={{color:colors.text,marginTop:2}}>{item.body}</Text>}
         <View style={{flexDirection:'row',gap:14,marginTop:6}}>
@@ -74,7 +74,7 @@ export function CreatorClicksSocialControls({post,userId,token,colors,onReact,on
   </View>;
 }
 
-export function CreatorClicksCommunityManager({userId,token,colors,onOpenPost}) {
+export function CreatorClicksCommunityManager({userId,colors,onOpenPost}) {
   const [section,setSection]=useState('followers');
   const [followers,setFollowers]=useState([]);
   const [requests,setRequests]=useState([]);
@@ -94,7 +94,7 @@ export function CreatorClicksCommunityManager({userId,token,colors,onOpenPost}) 
     <Pressable disabled={busy} onPress={()=>{const next=policy==='instant'?'approval':'instant';setPolicy(next);platformApi.updateCreatorClicksFollowPolicy(next).catch(e=>{setPolicy(policy);setError(e.message||'Unable to update follow policy.');});}} style={row}><Text style={{color:colors.text,fontWeight:'700'}}>Follow policy: {policy==='instant'?'Instant follow':'Approval required'} · Change</Text></Pressable>
     <View style={{flexDirection:'row',flexWrap:'wrap',marginVertical:8}}>{tabs.map(([id,title])=><Pressable key={id} onPress={()=>setSection(id)} style={{padding:8,marginRight:6,borderRadius:8,backgroundColor:section===id?'#0878ED':colors.panel}}><Text style={{color:section===id?'#fff':colors.text,fontWeight:'700',fontSize:12}}>{title}</Text></Pressable>)}</View>
     {error?<Text style={{color:'#b91c1c',marginBottom:6}}>{error}</Text>:null}
-    {section==='followers'?followers.length?followers.map(item=><View key={item.user_id} style={[row,{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:10}]}><CreatorClicksMemberAvatar userId={item.user_id} name={item.name} token={token}/><Text style={{color:colors.text,flex:1}}>{item.name||'Creator'}</Text><Pressable disabled={busy} onPress={()=>remove(item.user_id)}><Text style={{color:'#dc2626',fontWeight:'700'}}>Remove</Text></Pressable></View>):<Text style={{color:colors.muted}}>No followers yet.</Text>:null}
-    {section==='requests'?requests.length?requests.map(item=><View key={item.id} style={[row,{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}]}><CreatorClicksMemberAvatar userId={item.user_id} name={item.name} token={token}/><Text style={{color:colors.text,flex:1}}>{item.name||'Creator'}</Text><Pressable disabled={busy} onPress={()=>decide(item.id,'approve')}><Text style={{color:'#0878ED',fontWeight:'800'}}>Approve</Text></Pressable><Pressable disabled={busy} onPress={()=>decide(item.id,'reject')}><Text style={{color:'#dc2626',fontWeight:'800'}}>Reject</Text></Pressable></View>):<Text style={{color:colors.muted}}>No pending requests.</Text>:null}
+    {section==='followers'?followers.length?followers.map(item=><View key={item.user_id} style={[row,{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:10}]}><CreatorClicksMemberAvatar userId={item.user_id} name={item.name}/><Text style={{color:colors.text,flex:1}}>{item.name||'Creator'}</Text><Pressable disabled={busy} onPress={()=>remove(item.user_id)}><Text style={{color:'#dc2626',fontWeight:'700'}}>Remove</Text></Pressable></View>):<Text style={{color:colors.muted}}>No followers yet.</Text>:null}
+    {section==='requests'?requests.length?requests.map(item=><View key={item.id} style={[row,{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}]}><CreatorClicksMemberAvatar userId={item.user_id} name={item.name}/><Text style={{color:colors.text,flex:1}}>{item.name||'Creator'}</Text><Pressable disabled={busy} onPress={()=>decide(item.id,'approve')}><Text style={{color:'#0878ED',fontWeight:'800'}}>Approve</Text></Pressable><Pressable disabled={busy} onPress={()=>decide(item.id,'reject')}><Text style={{color:'#dc2626',fontWeight:'800'}}>Reject</Text></Pressable></View>):<Text style={{color:colors.muted}}>No pending requests.</Text>:null}
     {section==='saved'?saved.length?saved.map(item=><View key={item.id} style={[row,{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8}]}><Text numberOfLines={2} style={{color:colors.text,flex:1}}>{item.body||item.display_name||'Saved post'}{item.available===false?' · Unavailable':''}</Text><View style={{flexDirection:'row',gap:10}}>{item.available!==false?<Pressable onPress={()=>onOpenPost?.(item.id)}><Text style={{color:'#0878ED',fontWeight:'700'}}>Open</Text></Pressable>:null}<Pressable onPress={()=>platformApi.unsaveCreatorClick(item.id).then(load).catch(e=>setError(e.message))}><Text style={{color:'#dc2626',fontWeight:'700'}}>Remove</Text></Pressable></View></View>):<Text style={{color:colors.muted}}>No saved posts.</Text>:null}</View>;
 }
