@@ -121,6 +121,29 @@ if ($method === 'GET') {
         if(!$row)fail('Creator Clicks post is unavailable',404);
         out(['post'=>cc_post_row($row)]);
     }
+    if ($action === 'following_creators') {
+        $stmt = $pdo->prepare('SELECT p.user_id,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.platform_verified_at,u.name,
+            (SELECT COUNT(*) FROM creator_clicks_follows f2 WHERE f2.creator_id=p.user_id) AS follower_count,
+            1 AS is_following,0 AS follow_request_pending
+            FROM creator_clicks_follows f
+            INNER JOIN creator_clicks_profiles p ON p.user_id=f.creator_id AND p.channel_deleted_at IS NULL
+            INNER JOIN users u ON u.id=p.user_id AND u.account_status="active"
+            WHERE f.follower_id=?
+            AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?))
+            AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=p.user_id) OR (b.user_id=p.user_id AND b.blocked_user_id=?))
+            ORDER BY f.created_at DESC,p.user_id DESC LIMIT 500');
+        $stmt->execute([$userId,$userId,$userId,$userId,$userId]);
+        $items = $stmt->fetchAll();
+        foreach ($items as &$item) {
+            $item['user_id'] = (int)$item['user_id'];
+            $item['follower_count'] = (int)$item['follower_count'];
+            $item['is_following'] = true;
+            $item['follow_request_pending'] = false;
+            $item['badge'] = $item['platform_verified_at'] !== null ? ($item['follower_count'] >= 10000 ? 'gold' : ($item['follower_count'] >= 1000 ? 'silver' : ($item['follower_count'] >= 100 ? 'bronze' : null))) : null;
+        }
+        unset($item);
+        out(['creators' => $items]);
+    }
     if ($action === 'followers') {
         $ownerId=(int)($_GET['user_id'] ?? $userId);
         if($ownerId!==$userId) fail('Only the channel owner can view the full follower list',403);
