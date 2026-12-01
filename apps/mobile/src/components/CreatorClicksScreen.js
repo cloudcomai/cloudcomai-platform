@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import * as ImagePicker from 'expo-image-picker';
 import { ApiRoute } from '@cloudcomai/api-client';
-import { API_BASE_URL, platformApi, sessionManager, uploadMobileFile } from '../services/platform';
+import { API_BASE_URL, mediaUrl, platformApi, sessionManager, uploadMobileFile } from '../services/platform';
 import { resolveChatTheme } from '../services/chatTheme';
 import { CreatorClicksSocialControls, CreatorClicksCommunityManager } from './CreatorClicksSocialControls';
 
@@ -40,7 +40,9 @@ function CreatorClickMedia({ item, postId, token }) {
 function CreatorClickProfileAvatar({ userId, token, size = 42, name = 'Creator' }) {
   const [imageKind, setImageKind] = useState('channel');
   const [failed, setFailed] = useState(false);
-  const uri = API_BASE_URL + '/v1/creator-clicks/profile-media?kind=' + imageKind + '&user_id=' + Number(userId);
+  const uri = imageKind === 'user'
+    ? mediaUrl('user', Number(userId))
+    : API_BASE_URL + '/v1/creator-clicks/profile-media?kind=' + imageKind + '&user_id=' + Number(userId);
   useEffect(() => { setImageKind('channel'); setFailed(false); }, [userId, token]);
   const initials = Array.from(String(name || 'Creator').trim())[0]?.toUpperCase() || 'C';
   const fallback = <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#e8edf5', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#475569', fontWeight: '800' }}>{initials}</Text></View>;
@@ -48,6 +50,7 @@ function CreatorClickProfileAvatar({ userId, token, size = 42, name = 'Creator' 
   if (failed) return fallback;
   return <Image source={{ uri, headers: { Authorization: 'Bearer ' + token } }} onError={() => {
     if (imageKind === 'channel') { setImageKind('creator'); setFailed(false); }
+    else if (imageKind === 'creator') { setImageKind('user'); setFailed(false); }
     else setFailed(true);
   }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#e8edf5' }} />;
 }
