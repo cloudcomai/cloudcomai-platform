@@ -60,11 +60,12 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [tab, setTabState] = useState('feed');
   const tabRef = useRef('feed');
   const pageHistoryRef = useRef([]);
+  const navigationSnapshotRef = useRef(null);
   const goBackRef = useRef(null);
   const edgeSwipeStartRef = useRef(false);
   const setTab = useCallback(next => { tabRef.current = next; setTabState(next); }, []);
   const navigateTo = useCallback(next => {
-    if (tabRef.current !== next) pageHistoryRef.current.push(tabRef.current);
+    if (tabRef.current !== next) pageHistoryRef.current.push({ tab: tabRef.current, snapshot: navigationSnapshotRef.current });
     setTab(next);
   }, [setTab]);
   const switchRootTab = useCallback(next => {
@@ -73,7 +74,22 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   }, [setTab]);
   const goBack = useCallback(() => {
     const previous = pageHistoryRef.current.pop();
-    if (previous) { setTab(previous); return; }
+    if (previous?.tab) {
+      const snapshot = previous.snapshot;
+      if (snapshot) {
+        setProfile(snapshot.profile);
+        setPosts(snapshot.posts);
+        setProfileCursor(snapshot.profileCursor);
+        setProfileHasMore(snapshot.profileHasMore);
+        setRecovery(snapshot.recovery);
+        setSelectedBroadcast(snapshot.selectedBroadcast);
+        setProfileSection(snapshot.profileSection);
+        setAnalyticsData(snapshot.analyticsData);
+        setDashboardRange(snapshot.dashboardRange);
+      }
+      setTab(previous.tab);
+      return;
+    }
     onBack?.();
   }, [onBack, setTab]);
   goBackRef.current = goBack;
@@ -133,6 +149,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [analyticsData, setAnalyticsData] = useState(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsError, setAnalyticsError] = useState('');
+  navigationSnapshotRef.current = { profile, posts, profileCursor, profileHasMore, recovery, selectedBroadcast, profileSection, analyticsData, dashboardRange };
 
   const load = useCallback(async () => {
     setError('');
