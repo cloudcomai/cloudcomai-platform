@@ -20,6 +20,7 @@ export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUp
   const [canComment,setCanComment]=useState(true);
   const [open,setOpen]=useState(false);
   const [draft,setDraft]=useState('');
+  const [replyingTo,setReplyingTo]=useState(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [editingCommentId,setEditingCommentId]=useState(null);
@@ -38,7 +39,7 @@ export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUp
     finally{setBusy(false);}
   };
   const cycleValue=(key,values)=>values[(values.indexOf(settings[key])+1)%values.length];
-  const send=async()=>{if(!draft.trim()||busy)return;setBusy(true);try{await platformApi.createCreatorClickComment(post.id,draft.trim());setDraft('');await loadComments();}catch(e){setError(e.message||'Unable to comment.');}finally{setBusy(false);}};
+  const send=async()=>{if(!draft.trim()||busy)return;setBusy(true);try{await platformApi.createCreatorClickComment(post.id,draft.trim(),replyingTo?.id||null);setDraft('');setReplyingTo(null);await loadComments();}catch(e){setError(e.message||'Unable to comment.');}finally{setBusy(false);}};
   const saveEdit=async(commentId)=>{if(!editDraft.trim()||busy)return;setBusy(true);try{await platformApi.editCreatorClickComment(post.id,commentId,editDraft.trim());setEditingCommentId(null);setEditDraft('');await loadComments();}catch(e){setError(e.message||'Unable to edit comment.');}finally{setBusy(false);}};
   const removeComment=async(comment)=>{Alert.alert('Delete comment?','This comment will be removed.',[{text:'Cancel',style:'cancel'},{text:'Delete',style:'destructive',onPress:async()=>{setBusy(true);try{await platformApi.deleteCreatorClickComment(post.id,comment.id);await loadComments();}catch(e){setError(e.message||'Unable to delete comment.');}finally{setBusy(false);}}}]);};
   const reportComment=async(comment)=>{Alert.alert('Report comment','Choose a reason',[{text:'Spam',onPress:()=>sendReport(comment,'Spam')},{text:'Harassment',onPress:()=>sendReport(comment,'Harassment')},{text:'Other',onPress:()=>sendReport(comment,'Other')},{text:'Cancel',style:'cancel'}]);};
@@ -59,16 +60,17 @@ export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUp
       {['audience','reaction_policy','comment_policy','share_policy','save_policy'].map(key=><Pressable key={key} disabled={busy} onPress={()=>update(key,cycleValue(key,key==='audience'?cycle.audience:cycle.policy))} style={{paddingVertical:8,borderBottomWidth:0.5,borderBottomColor:colors.border}}><Text style={{color:colors.text}}>{key==='audience'?'Audience':key.replace('_policy','').replace(/^./,s=>s.toUpperCase())}: {label(settings[key])}  ›</Text></Pressable>)}
     </View>:null}
     {open?<View style={{marginTop:8,padding:10,borderRadius:10,backgroundColor:colors.panel}}>
-      {comments.map(item=><View key={item.id} style={{paddingVertical:8,borderBottomWidth:0.5,borderBottomColor:colors.border,flexDirection:'row',gap:10}}><CreatorClicksMemberAvatar userId={item.author_id} name={item.name}/><View style={{flex:1,minWidth:0}}>
+      {comments.map(item=><View key={item.id} style={{paddingVertical:8,paddingLeft:item.parent_comment_id?24:0,borderBottomWidth:0.5,borderBottomColor:colors.border,flexDirection:'row',gap:10}}><CreatorClicksMemberAvatar userId={item.author_id} name={item.name}/><View style={{flex:1,minWidth:0}}>
         <Text style={{color:colors.text,fontWeight:'700'}}>{item.name||'Creator'}</Text>
         {Number(editingCommentId)===Number(item.id)?<View style={{marginTop:6}}><TextInput value={editDraft} onChangeText={setEditDraft} maxLength={1000} style={{borderWidth:1,borderColor:colors.border,borderRadius:8,padding:8,color:colors.text}}/><View style={{flexDirection:'row',gap:12,marginTop:6}}><Pressable disabled={busy} onPress={()=>saveEdit(item.id)}><Text style={{color:'#0878ED',fontWeight:'800'}}>Save edit</Text></Pressable><Pressable onPress={()=>{setEditingCommentId(null);setEditDraft('');}}><Text style={{color:colors.muted}}>Cancel</Text></Pressable></View></View>:<Text style={{color:colors.text,marginTop:2}}>{item.body}</Text>}
         <View style={{flexDirection:'row',gap:14,marginTop:6}}>
           {Number(item.author_id)===Number(userId)?<Pressable onPress={()=>{setEditingCommentId(item.id);setEditDraft(item.body);}}><Text style={{color:'#0878ED',fontSize:12,fontWeight:'700'}}>Edit</Text></Pressable>:null}
+          {!item.parent_comment_id && canComment ? <Pressable onPress={()=>setReplyingTo({id:item.id,name:item.name||'Creator'})}><Text style={{color:'#0878ED',fontSize:12,fontWeight:'700'}}>Reply</Text></Pressable>:null}
           {(Number(item.author_id)===Number(userId)||owner)?<Pressable onPress={()=>removeComment(item)}><Text style={{color:'#dc2626',fontSize:12,fontWeight:'700'}}>Delete</Text></Pressable>:null}
           <Pressable onPress={()=>reportComment(item)}><Text style={{color:colors.muted,fontSize:12,fontWeight:'700'}}>Report</Text></Pressable>
         </View>
       </View></View>)}
-      {settings.comment_policy!=='disabled'&&canComment?<View style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:8}}><TextInput value={draft} onChangeText={setDraft} maxLength={1000} placeholder="Write a comment..." placeholderTextColor={colors.muted} style={{flex:1,minWidth:0,borderWidth:1,borderColor:colors.border,borderRadius:9,padding:9,color:colors.text}}/><Pressable disabled={busy||!draft.trim()} onPress={send} style={{backgroundColor:'#0878ED',borderRadius:9,padding:10}}><Text style={{color:'#fff',fontWeight:'800'}}>Send</Text></Pressable></View>:<Text style={{color:colors.muted}}>{settings.comment_policy==='disabled'?'Comments are disabled.':'Only approved followers can comment.'}</Text>}
+      {settings.comment_policy!=='disabled'&&canComment?<View style={{marginTop:8}}>{replyingTo?<View style={{flexDirection:'row',justifyContent:'space-between',marginBottom:6}}><Text style={{color:colors.muted,fontSize:12}}>Replying to {replyingTo.name}</Text><Pressable onPress={()=>setReplyingTo(null)}><Text style={{color:'#0878ED',fontSize:12,fontWeight:'700'}}>Cancel</Text></Pressable></View>:null}<View style={{flexDirection:'row',alignItems:'center',gap:8}}><TextInput value={draft} onChangeText={setDraft} maxLength={1000} placeholder={replyingTo?'Write a reply...':'Write a comment...'} placeholderTextColor={colors.muted} style={{flex:1,minWidth:0,borderWidth:1,borderColor:colors.border,borderRadius:9,padding:9,color:colors.text}}/><Pressable disabled={busy||!draft.trim()} onPress={send} style={{backgroundColor:'#0878ED',borderRadius:9,padding:10}}><Text style={{color:'#fff',fontWeight:'800'}}>Send</Text></Pressable></View>:<Text style={{color:colors.muted}}>{settings.comment_policy==='disabled'?'Comments are disabled.':'Only approved followers can comment.'}</Text>}
     </View>:null}
     {error?<Text style={{color:'#b91c1c',fontSize:12,marginTop:6}}>{error}</Text>:null}
   </View>;
