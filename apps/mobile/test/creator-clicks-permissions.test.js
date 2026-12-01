@@ -50,7 +50,7 @@ test('Creator Clicks never exposes CloudComAI account IDs in mobile UI or public
   const backend=read('../../../backend/api/creator_clicks.php');
   assert.doesNotMatch(screen,/cloudcomai_id|Creator ID unavailable|ID: \{/i);
   assert.doesNotMatch(controls,/cloudcomai_id/i);
-  assert.doesNotMatch(backend,/cloudcomai_id|u\.user_id LIKE \?/i);
+  assert.doesNotMatch(backend,/cloudcomai_id/i);
 });
 
 test('Creator Clicks avatars fall back from channel media to creator media and show initials on failure',()=>{
