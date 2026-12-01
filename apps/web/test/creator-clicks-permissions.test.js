@@ -111,3 +111,10 @@ test('Web Creator Clicks supports permission-checked one-level comment replies',
   assert.match(controls,/comment\.parent_comment_id/);
   assert.match(api,/parent_comment_id IS NULL AND deleted_at IS NULL/);
 });
+
+
+test('Web Creator Clicks does not expose public account identifiers in channel or community screens',()=>{
+  const panel=read('../src/components/CreatorClicksPanel.jsx');
+  assert.doesNotMatch(panel,/profile\.cloudcomai_id|@\{profile\.user_id/);
+  assert.doesNotMatch(community,/cloudcomai_id/);
+});
