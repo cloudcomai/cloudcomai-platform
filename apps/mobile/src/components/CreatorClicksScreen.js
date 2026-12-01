@@ -107,6 +107,9 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [recovery, setRecovery] = useState(null);
   const [discoverSearch, setDiscoverSearch] = useState('');
   const [discoverSearchBusy, setDiscoverSearchBusy] = useState(false);
+  const [discoverPage, setDiscoverPage] = useState(0);
+  const [discoverHasMore, setDiscoverHasMore] = useState(false);
+  const discoverRequestRef = useRef(0);
   const [body, setBody] = useState('');
   const [channelName, setChannelName] = useState('');
   const channelNameInputRef = useRef(null);
@@ -471,13 +474,35 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
 
   const searchCreators = async value => {
     setDiscoverSearch(value);
+    const requestId = ++discoverRequestRef.current;
+    setDiscoverPage(0);
+    setDiscoverHasMore(false);
     setDiscoverSearchBusy(true);
     try {
-      const result = await platformApi.listCreatorDirectory(value.trim());
-      setDiscoverCreators(result?.data?.creators || []);
+      const result = await platformApi.listCreatorDirectory(value.trim(), { query: { offset: 0 } });
+      if (requestId !== discoverRequestRef.current) return;
+      const items = result?.data?.creators || [];
+      setDiscoverCreators(items);
+      setDiscoverHasMore(items.length === 100);
       setError('');
-    } catch (e) { setError(e.message || 'Unable to search creators.'); }
-    finally { setDiscoverSearchBusy(false); }
+    } catch (e) { if (requestId === discoverRequestRef.current) setError(e.message || 'Unable to search creators.'); }
+    finally { if (requestId === discoverRequestRef.current) setDiscoverSearchBusy(false); }
+  };
+
+  const loadMoreDiscoverCreators = async () => {
+    if (discoverSearchBusy || !discoverHasMore) return;
+    const nextPage = discoverPage + 1;
+    const requestId = ++discoverRequestRef.current;
+    setDiscoverSearchBusy(true);
+    try {
+      const result = await platformApi.listCreatorDirectory(discoverSearch.trim(), { query: { offset: nextPage * 100 } });
+      if (requestId !== discoverRequestRef.current) return;
+      const items = result?.data?.creators || [];
+      setDiscoverCreators(current => [...current, ...items]);
+      setDiscoverPage(nextPage);
+      setDiscoverHasMore(items.length === 100);
+    } catch (e) { if (requestId === discoverRequestRef.current) setError(e.message || 'Unable to load more creators.'); }
+    finally { if (requestId === discoverRequestRef.current) setDiscoverSearchBusy(false); }
   };
 
   const refresh = async () => { setRefreshing(true); try { await load(); } finally { setRefreshing(false); } };
@@ -561,10 +586,11 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         </View>
       </ScrollView> : null}
       {tab === 'discover' ? <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={CREATOR_PRIMARY}/>} contentContainerStyle={[styles.content, { paddingTop: 8, paddingHorizontal: 12 }]}><View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, paddingHorizontal: 12, minHeight: 46, marginBottom: 12, backgroundColor: theme.colors.panel }}><Text style={{ color: mutedColor, fontSize: 19, marginRight: 8 }}>⌕</Text><TextInput value={discoverSearch} onChangeText={searchCreators} placeholder="Search creators..." placeholderTextColor={mutedColor} returnKeyType="search" accessibilityLabel="Search creators" style={{ flex: 1, minWidth: 0, paddingVertical: 10, color: textColor }} /></View><Text style={[styles.sectionTitle,{color:textColor,marginBottom:8}]}>Explore creators</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingBottom:10}}>{discoverCategories.map(category=><Pressable key={category} onPress={()=>setDiscoverCategory(category)} style={[styles.rangeButton,{flexGrow:0,paddingHorizontal:14,backgroundColor:discoverCategory===category?CREATOR_PRIMARY:theme.colors.panel,borderColor:theme.colors.border}]}><Text style={{color:discoverCategory===category?'#fff':textColor,fontWeight:'700'}}>{category}</Text></Pressable>)}</ScrollView><Text style={{color:mutedColor,fontSize:12,marginBottom:8}}>Featured and suggested channels</Text>{discoverSearchBusy ? <Text style={{ color: mutedColor, paddingVertical: 8 }}>Searching creators…</Text> : null}{filteredCreators.map(creator => <View key={creator.user_id} style={[card, { width: '100%', alignSelf: 'stretch', flexDirection: 'column', alignItems: 'stretch', padding: 14, marginBottom: 10, borderRadius: 14, borderColor: theme.colors.border, backgroundColor: theme.colors.panel }]}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 0 }}><Pressable onPress={() => openProfile(creator.user_id)} accessibilityLabel={`Open ${creator.display_name || 'creator'} profile`} style={{ flexShrink: 0 }}><CreatorClickProfileAvatar userId={creator.user_id} token={authToken} size={50} name={creator.channel_name || creator.display_name}/></Pressable><View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} ellipsizeMode="tail" style={[styles.cardTitle, { color: textColor, flexShrink: 1 }]}>{creator.display_name || 'Creator'}</Text><Text numberOfLines={1} ellipsizeMode="tail" style={{ color: mutedColor, fontSize: 13, marginTop: 4 }}>{creator.channel_name || creator.bio || creator.category || 'Creator'} · {creator.follower_count ?? 0} followers</Text></View></View><View style={{ flexDirection: 'row', gap: 8, marginTop: 12, width: '100%' }}><Pressable onPress={() => follow(creator)} disabled={busy || Number(creator.user_id) === Number(user?.id)} style={{ flex: 1, minWidth: 0, minHeight: 42, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: CREATOR_PRIMARY, opacity: busy || Number(creator.user_id) === Number(user?.id) ? 0.55 : 1 }}><Text numberOfLines={1} style={{ color: '#fff', fontWeight: '700' }}>{creator.is_following ? 'Unfollow' : creator.follow_request_pending ? 'Requested · Cancel' : 'Follow'}</Text></Pressable><Pressable onPress={() => openProfile(creator.user_id)} style={{ flex: 1, minWidth: 0, minHeight: 42, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: CREATOR_PRIMARY, backgroundColor: 'transparent' }}><Text numberOfLines={1} style={{ color: CREATOR_PRIMARY, fontWeight: '700' }}>View channel</Text></Pressable></View></View>)}{!filteredCreators.length ? <Text style={{ color: mutedColor, padding: 12 }}>{discoverSearch.trim() ? 'No matching creator channels found.' : 'No creator channels in this category yet.'}</Text> : null}
+        {discoverHasMore ? <Pressable disabled={discoverSearchBusy} onPress={loadMoreDiscoverCreators} style={[styles.secondaryAction,{borderColor:theme.colors.border,marginBottom:12}]}><Text style={{color:textColor,fontWeight:'700'}}>{discoverSearchBusy?'Loading…':'Load more creators'}</Text></Pressable> : null}
         <Text style={[styles.sectionTitle,{color:textColor,marginTop:14,marginBottom:10}]}>Trending broadcasts</Text>{discoverPosts.map(post => <View key={post.id} style={card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Pressable onPress={() => openProfile(post.creator_id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}><CreatorClickProfileAvatar userId={post.creator_id} token={authToken} size={40} name={post.display_name || post.name}/><Text style={[styles.cardTitle, { color: textColor }]}>{post.display_name || post.name || 'Creator'}</Text></Pressable>
-            <Pressable disabled={busy} onPress={() => follow(creators.find(item=>Number(item.user_id)===Number(post.creator_id)) || { user_id: post.creator_id, is_following: false })} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>{creators.find(item=>Number(item.user_id)===Number(post.creator_id))?.is_following?'Following':creators.find(item=>Number(item.user_id)===Number(post.creator_id))?.follow_request_pending?'Requested · Cancel':'Follow'}</Text></Pressable>
+            <Pressable disabled={busy} onPress={() => follow(discoverCreators.find(item=>Number(item.user_id)===Number(post.creator_id)) || { user_id: post.creator_id, is_following: false })} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>{creators.find(item=>Number(item.user_id)===Number(post.creator_id))?.is_following?'Following':creators.find(item=>Number(item.user_id)===Number(post.creator_id))?.follow_request_pending?'Requested · Cancel':'Follow'}</Text></Pressable>
           </View>
           <Text style={[styles.postBody, { color: textColor }]}>{post.body}</Text>
           {(post.media || []).map(item => <CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken} />)}
