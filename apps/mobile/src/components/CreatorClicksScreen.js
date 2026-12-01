@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Image, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Image, PanResponder, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import * as ImagePicker from 'expo-image-picker';
@@ -60,6 +60,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [tab, setTabState] = useState('feed');
   const tabRef = useRef('feed');
   const pageHistoryRef = useRef([]);
+  const goBackRef = useRef(null);
+  const edgeSwipeStartRef = useRef(false);
   const setTab = useCallback(next => { tabRef.current = next; setTabState(next); }, []);
   const navigateTo = useCallback(next => {
     if (tabRef.current !== next) pageHistoryRef.current.push(tabRef.current);
@@ -74,6 +76,19 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     if (previous) { setTab(previous); return; }
     onBack?.();
   }, [onBack, setTab]);
+  goBackRef.current = goBack;
+  const iosBackPanResponder = useRef(PanResponder.create({
+    onStartShouldSetPanResponderCapture: event => {
+      edgeSwipeStartRef.current = Platform.OS === 'ios' && event.nativeEvent.pageX <= 28;
+      return false;
+    },
+    onMoveShouldSetPanResponderCapture: (_event, gesture) => edgeSwipeStartRef.current && gesture.dx > 55 && Math.abs(gesture.dy) < 36,
+    onPanResponderRelease: (_event, gesture) => {
+      if (edgeSwipeStartRef.current && gesture.dx > 80) goBackRef.current?.();
+      edgeSwipeStartRef.current = false;
+    },
+    onPanResponderTerminate: () => { edgeSwipeStartRef.current = false; },
+  })).current;
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       goBack();
@@ -84,7 +99,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [posts, setPosts] = useState([]);
   const [profileCursor, setProfileCursor] = useState(0);
   const [profileHasMore, setProfileHasMore] = useState(false);
-  const [creators, setCreators] = useState([]);
+  const [followingCreators, setFollowingCreators] = useState([]);
+  const [discoverCreators, setDiscoverCreators] = useState([]);
   const [discoverPosts, setDiscoverPosts] = useState([]);
   const [selectedBroadcast, setSelectedBroadcast] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -127,7 +143,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       const visiblePosts = [...(feed?.data?.posts || []), ...(discover?.data?.posts || [])];
       visiblePosts.forEach(post => { if (Number(post.creator_id) !== Number(user?.id)) platformApi.viewCreatorClick(post.id).catch(() => {}); });
       setPosts(feed?.data?.posts || []);
-      setCreators(directory?.data?.creators || []);
+      setFollowingCreators(directory?.data?.creators || []);
+      setDiscoverCreators(directory?.data?.creators || []);
       setDiscoverPosts(discover?.data?.posts || []);
       setProfile(own?.data?.profile || null);
       setRecovery(own?.data?.recovery || null);
@@ -135,7 +152,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       try {
         const [feed, directory, discover] = await Promise.all([platformApi.listCreatorClicksFeed(), platformApi.listCreatorDirectory(), platformApi.listCreatorClicksDiscoverFeed()]);
         setPosts(feed?.data?.posts || []);
-        setCreators(directory?.data?.creators || []);
+        setFollowingCreators(directory?.data?.creators || []);
+        setDiscoverCreators(directory?.data?.creators || []);
         setDiscoverPosts(discover?.data?.posts || []);
       } catch (inner) { setError(inner?.message || e?.message || 'Unable to load Creator Clicks.'); }
     } finally { setInitialLoading(false); }
@@ -456,7 +474,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     setDiscoverSearchBusy(true);
     try {
       const result = await platformApi.listCreatorDirectory(value.trim());
-      setCreators(result?.data?.creators || []);
+      setDiscoverCreators(result?.data?.creators || []);
       setError('');
     } catch (e) { setError(e.message || 'Unable to search creators.'); }
     finally { setDiscoverSearchBusy(false); }
@@ -466,11 +484,11 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const card = [styles.card, { backgroundColor: theme.colors.surface || theme.colors.panel || theme.colors.background, borderColor: theme.colors.border }];
   const textColor = theme.colors.text;
   const mutedColor = theme.colors.secondary || '#64748b';
-  const discoverCategories = ['All', ...new Set((creators || []).map(item => String(item.category || '').trim()).filter(Boolean))];
-  const filteredCreators = discoverCategory === 'All' ? creators : creators.filter(item => String(item.category || '') === discoverCategory);
+  const discoverCategories = ['All', ...new Set((discoverCreators || []).map(item => String(item.category || '').trim()).filter(Boolean))];
+  const filteredCreators = discoverCategory === 'All' ? discoverCreators : discoverCreators.filter(item => String(item.category || '') === discoverCategory);
 
   return (
-    <SafeAreaView style={[styles.page, { backgroundColor: theme.colors.background }]} edges={['top','bottom','left','right']}>
+    <SafeAreaView {...(Platform.OS === 'ios' ? iosBackPanResponder.panHandlers : {})} style={[styles.page, { backgroundColor: theme.colors.background }]} edges={['top','bottom','left','right']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={0}>
       <View style={[styles.header, { borderBottomColor: theme.colors.border }]}>
         <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Back" style={styles.headerIcon}><Text style={[styles.back, { color: CREATOR_PRIMARY }]}>‹</Text></Pressable>
@@ -478,7 +496,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           <Text style={[styles.heading, { color: textColor }]}>Creator Clicks</Text>
           <Text style={{ color: mutedColor, fontSize: 11, marginTop: 1 }}>Create. Connect. Broadcast.</Text>
         </View>
-        <Pressable onPress={() => { switchRootTab('discover'); searchCreators(discoverSearch); }} accessibilityRole="button" accessibilityLabel="Search creators" style={styles.headerIcon}><Text style={{ color: CREATOR_PRIMARY, fontSize: 20 }}>⌕</Text></Pressable>
+        <Pressable onPress={() => { navigateTo('discover'); searchCreators(discoverSearch); }} accessibilityRole="button" accessibilityLabel="Search creators" style={styles.headerIcon}><Text style={{ color: CREATOR_PRIMARY, fontSize: 20 }}>⌕</Text></Pressable>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
         {[['feed','Following'],['discover','Discover'],['profile','My Channel'],['live','Live']].map(([value,label]) => <Pressable key={value} onPress={() => { switchRootTab(value); if (value === 'feed') load(); if (value === 'discover') searchCreators(discoverSearch); if (value === 'profile') openProfile(Number(user?.id)); }} style={[styles.tab, { borderRadius: 999, borderColor: tab === value ? CREATOR_PRIMARY : theme.colors.border, backgroundColor: tab === value ? CREATOR_PRIMARY : (theme.colors.panel || 'transparent') }]}><Text allowFontScaling style={styles.tabLabel}>{label}</Text></Pressable>)}
@@ -488,8 +506,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       {tab === 'feed' ? <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={CREATOR_PRIMARY} colors={[CREATOR_PRIMARY]} />} contentContainerStyle={styles.content}>
         {initialLoading && !posts.length ? <View style={{gap:12,marginBottom:16}}>{[1,2,3].map(item=><View key={item} style={[card,{padding:16}]}><View style={{flexDirection:'row',alignItems:'center',gap:10}}><View style={{width:44,height:44,borderRadius:22,backgroundColor:theme.colors.panel}}/><View style={{flex:1,gap:7}}><View style={{height:12,width:'55%',borderRadius:6,backgroundColor:theme.colors.panel}}/><View style={{height:9,width:'32%',borderRadius:5,backgroundColor:theme.colors.panel}}/></View></View><View style={{height:14,marginTop:18,width:'90%',borderRadius:6,backgroundColor:theme.colors.panel}}/><View style={{height:120,marginTop:12,borderRadius:12,backgroundColor:theme.colors.panel}}/></View>)}</View> : null}\n        <View style={styles.sectionHeading}><Text style={[styles.sectionTitle,{color:textColor}]}>Following</Text><Text style={{color:mutedColor,fontSize:12}}>Creators you follow</Text></View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.storyRail}>
-          {(creators || []).filter(item => item.is_following).map(creator => <Pressable key={creator.user_id} onPress={() => openProfile(creator.user_id)} style={styles.storyItem}><View style={[styles.storyRing,{borderColor:CREATOR_PRIMARY}]}><CreatorClickProfileAvatar userId={creator.user_id} token={authToken} size={54} name={creator.channel_name || creator.display_name}/></View><Text numberOfLines={1} style={{color:textColor,fontSize:11,marginTop:5,maxWidth:68,textAlign:'center'}}>{creator.channel_name || creator.display_name || 'Creator'}</Text></Pressable>)}
-          {!(creators || []).some(item => item.is_following) ? <Pressable onPress={() => {switchRootTab('discover');searchCreators('');}} style={[styles.storyItem,styles.addStory]}><View style={[styles.storyRing,{borderColor:theme.colors.border,backgroundColor:theme.colors.panel}]}><Text style={{fontSize:24,color:CREATOR_PRIMARY}}>＋</Text></View><Text style={{color:mutedColor,fontSize:11,marginTop:5}}>Find creators</Text></Pressable> : null}
+          {(followingCreators || []).filter(item => item.is_following).map(creator => <Pressable key={creator.user_id} onPress={() => openProfile(creator.user_id)} style={styles.storyItem}><View style={[styles.storyRing,{borderColor:CREATOR_PRIMARY}]}><CreatorClickProfileAvatar userId={creator.user_id} token={authToken} size={54} name={creator.channel_name || creator.display_name}/></View><Text numberOfLines={1} style={{color:textColor,fontSize:11,marginTop:5,maxWidth:68,textAlign:'center'}}>{creator.channel_name || creator.display_name || 'Creator'}</Text></Pressable>)}
+          {!(followingCreators || []).some(item => item.is_following) ? <Pressable onPress={() => {switchRootTab('discover');searchCreators('');}} style={[styles.storyItem,styles.addStory]}><View style={[styles.storyRing,{borderColor:theme.colors.border,backgroundColor:theme.colors.panel}]}><Text style={{fontSize:24,color:CREATOR_PRIMARY}}>＋</Text></View><Text style={{color:mutedColor,fontSize:11,marginTop:5}}>Find creators</Text></Pressable> : null}
         </ScrollView>
         <View style={{flexDirection:'row',justifyContent:'flex-end',marginTop:10}}><Pressable onPress={()=>navigateTo('saved')} style={[styles.secondaryAction,{borderColor:theme.colors.border}]}><Text style={{color:textColor,fontWeight:'700'}}>Saved broadcasts</Text></Pressable></View>
         <View style={[styles.sectionHeading,{marginTop:18}]}><Text style={[styles.sectionTitle,{color:textColor}]}>Latest broadcasts</Text><Text style={{color:mutedColor,fontSize:12}}>{posts.length} updates</Text></View>
@@ -512,7 +530,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           <Text style={[styles.sectionTitle,{color:textColor,textAlign:'center'}]}>Your feed starts here</Text>
           <Text style={{color:mutedColor,textAlign:'center',lineHeight:20,marginTop:6}}>Follow creators to see their latest broadcasts in one place.</Text>
           <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:8,marginTop:14}}>
-            {(creators || []).filter(item => !item.is_following).slice(0,3).map(creator => <View key={creator.user_id} style={[styles.suggestedCreator,{borderColor:theme.colors.border,backgroundColor:theme.colors.panel}]}>
+            {(followingCreators || []).filter(item => !item.is_following).slice(0,3).map(creator => <View key={creator.user_id} style={[styles.suggestedCreator,{borderColor:theme.colors.border,backgroundColor:theme.colors.panel}]}>
               <CreatorClickProfileAvatar userId={creator.user_id} token={authToken} size={34} name={creator.display_name}/>
               <Text numberOfLines={1} style={{color:textColor,fontWeight:'700',fontSize:12,marginTop:5,maxWidth:88}}>{creator.display_name || 'Creator'}</Text>
               <Pressable onPress={() => follow(creator)} style={{marginTop:5,backgroundColor:CREATOR_PRIMARY,borderRadius:8,paddingHorizontal:10,paddingVertical:5}}><Text style={{color:'#fff',fontSize:11,fontWeight:'700'}}>{creator.is_following?'Following':creator.follow_request_pending?'Requested · Cancel':'Follow'}</Text></Pressable>
