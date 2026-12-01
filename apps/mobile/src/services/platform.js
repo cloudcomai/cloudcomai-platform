@@ -41,7 +41,7 @@ export const uploadMediaAsset=(asset,parameters={})=>uploadMobileFile(ApiRoute.M
 export async function downloadCreatorClicksMedia(postId, filename, { refresh = false } = {}) {
   const id = Number(postId);
   const name = String(filename || '');
-  if (!Number.isSafeInteger(id) || id <= 0 || !/^[a-f0-9]{32}\\.(jpg|png|webp)$/i.test(name)) {
+  if (!Number.isSafeInteger(id) || id <= 0 || !/^[a-f0-9]{32}\.(jpg|png|webp)$/i.test(name)) {
     throw new ApiError('Creator Clicks image reference is invalid.');
   }
   const token = await sessionManager.getToken();
