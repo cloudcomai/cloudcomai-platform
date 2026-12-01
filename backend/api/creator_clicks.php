@@ -151,7 +151,7 @@ if ($method === 'GET') {
     }
     if ($action === 'comments') {
         $postId=(int)($_GET['post_id'] ?? 0);$post=cc_authorized_post($pdo,$postId,$userId);
-        $stmt=$pdo->prepare('SELECT c.id,c.post_id,c.author_id,c.body,c.edited_at,c.created_at,u.name FROM creator_clicks_comments c INNER JOIN users u ON u.id=c.author_id WHERE c.post_id=? AND c.deleted_at IS NULL ORDER BY c.id ASC LIMIT 200');
+        $stmt=$pdo->prepare('SELECT c.id,c.post_id,c.parent_comment_id,c.author_id,c.body,c.edited_at,c.created_at,u.name FROM creator_clicks_comments c INNER JOIN users u ON u.id=c.author_id WHERE c.post_id=? AND c.deleted_at IS NULL ORDER BY c.id ASC LIMIT 200');
         $stmt->execute([$postId]);out(['comments'=>$stmt->fetchAll(),'can_comment'=>cc_interaction_allowed($post,'comment'),'is_owner'=>!empty($post['_owner'])]);
     }
     if ($action === 'directory') {
@@ -462,7 +462,9 @@ if ($method === 'POST' && in_array($action,['comment','edit_comment','delete_com
     if($action==='comment'){
         if(!cc_interaction_allowed($post,'comment'))fail('Comments are disabled for this post or unavailable to your account',403);
         $body=trim((string)($data['body'] ?? ''));if($body==='' || cc_length($body)>1000)fail('Comments must contain 1 to 1000 characters',422);
-        $stmt=$pdo->prepare('INSERT INTO creator_clicks_comments(post_id,author_id,body) VALUES(?,?,?)');$stmt->execute([$postId,$userId,$body]);
+        $parentId=(int)($data['parent_comment_id'] ?? 0);
+        if($parentId>0){$parent=$pdo->prepare('SELECT id FROM creator_clicks_comments WHERE id=? AND post_id=? AND parent_comment_id IS NULL AND deleted_at IS NULL');$parent->execute([$parentId,$postId]);if(!$parent->fetchColumn())fail('Reply target is unavailable',404);}
+        $stmt=$pdo->prepare('INSERT INTO creator_clicks_comments(post_id,parent_comment_id,author_id,body) VALUES(?,?,?,?)');$stmt->execute([$postId,$parentId>0?$parentId:null,$userId,$body]);
         out(['comment_id'=>(int)$pdo->lastInsertId(),'post_id'=>$postId,'body'=>$body],201);
     }
     if($action==='edit_comment'){
@@ -474,7 +476,9 @@ if ($method === 'POST' && in_array($action,['comment','edit_comment','delete_com
     if($action==='delete_comment'){
         $id=(int)($data['comment_id'] ?? 0);if($id<=0)fail('Comment is required',422);
         $stmt=$pdo->prepare('UPDATE creator_clicks_comments SET deleted_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE id=? AND post_id=? AND deleted_at IS NULL AND (author_id=? OR ?=?)');
-        $stmt->execute([$id,$postId,$userId,$userId,(int)$post['creator_id']]);if(!$stmt->rowCount())fail('Comment not found or you cannot delete it',404);out(['comment_id'=>$id,'deleted'=>true]);
+        $stmt->execute([$id,$postId,$userId,$userId,(int)$post['creator_id']]);if(!$stmt->rowCount())fail('Comment not found or you cannot delete it',404);
+        $pdo->prepare('UPDATE creator_clicks_comments SET deleted_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE parent_comment_id=? AND post_id=? AND deleted_at IS NULL')->execute([$id,$postId]);
+        out(['comment_id'=>$id,'deleted'=>true]);
     }
     if($action==='report_comment'){
         $id=(int)($data['comment_id'] ?? 0);$reason=trim((string)($data['reason'] ?? ''));$details=trim((string)($data['details'] ?? ''));
