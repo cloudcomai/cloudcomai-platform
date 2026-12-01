@@ -154,3 +154,11 @@ test('Creator Clicks broadcast image requests retain authenticated access and re
   assert.match(screen, /setAttempt\(value => value \+ 1\)/);
   assert.match(screen, /This image could not be loaded\. Check your connection or access permissions and try again\./);
 });
+
+test('Creator Clicks keeps a local page history and handles Android hardware Back one level at a time',()=>{
+  assert.match(screen,/pageHistoryRef/);
+  assert.match(screen,/const navigateTo = useCallback/);
+  assert.match(screen,/const goBack = useCallback/);
+  assert.match(screen,/BackHandler\.addEventListener\('hardwareBackPress'/);
+  assert.match(screen,/accessibilityLabel="Back"/);
+});
