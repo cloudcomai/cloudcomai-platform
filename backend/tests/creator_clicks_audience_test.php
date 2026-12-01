@@ -18,6 +18,8 @@ require_contains($api, 'p.audience="public"', 'Discover must return public posts
 require_contains($api, 'p.audience IN ("public","followers")', 'Following must exclude private posts');
 require_contains($api, 'p.audience="followers" AND EXISTS', 'Profile history must gate follower-only posts');
 require_contains($api, 'function cc_authorized_post', 'Write actions must share server-side post authorization');
+require_contains($api, 'parent_comment_id IS NULL AND deleted_at IS NULL', 'Replies must target an active top-level comment on the same post');
+require_contains($api, 'INSERT INTO creator_clicks_comments(post_id,parent_comment_id,author_id,body)', 'Creator Clicks replies must be stored in the dedicated comment table');
 require_contains($api, 'media_manifest,audience,reaction_policy,comment_policy,share_policy,save_policy', 'Publishing must persist audience and all four independent interaction policies');
 require_contains($api, 'cc_interaction_allowed($post', 'Interaction policies must be enforced server-side');
 require_contains($media, 'audience', 'Protected media query must include audience');
