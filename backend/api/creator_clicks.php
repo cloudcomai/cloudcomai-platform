@@ -161,12 +161,12 @@ if ($method === 'GET') {
             EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.user_id AND f.follower_id=?) AS is_following,
             EXISTS(SELECT 1 FROM creator_clicks_follow_requests r WHERE r.creator_id=p.user_id AND r.follower_id=? AND r.status="pending") AS follow_request_pending
             FROM creator_clicks_profiles p INNER JOIN users u ON u.id=p.user_id AND u.account_status="active"
-            WHERE p.channel_deleted_at IS NULL AND (?="" OR p.display_name LIKE ? OR p.channel_name LIKE ? OR u.user_id LIKE ? OR p.bio LIKE ? OR p.category LIKE ?)
+            WHERE p.channel_deleted_at IS NULL AND (?="" OR p.display_name LIKE ? OR p.channel_name LIKE ? OR p.bio LIKE ? OR p.category LIKE ?)
             AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?))
             AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=p.user_id) OR (b.user_id=p.user_id AND b.blocked_user_id=?))
-            ORDER BY CASE WHEN u.user_id=? THEN 0 ELSE 1 END,follower_count DESC,p.updated_at DESC LIMIT 100');
+            ORDER BY follower_count DESC,p.updated_at DESC LIMIT 100');
         $like = '%' . $search . '%';
-        $stmt->execute([$userId, $userId, $search, $like, $like, $like, $like, $like, $userId, $userId, $userId, $userId, $search]);
+        $stmt->execute([$userId, $userId, $search, $like, $like, $like, $like, $userId, $userId, $userId, $userId]);
         $items = $stmt->fetchAll();
         foreach ($items as &$item) {
             $item['user_id'] = (int)$item['user_id'];
