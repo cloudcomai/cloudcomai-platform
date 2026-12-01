@@ -78,3 +78,36 @@ test('Web publishing sends audience and four independent interaction policies to
   assert.match(client,/publishCreatorClick\(body, options = \{\}, settings = \{\}\)/);
   assert.match(api,/INSERT INTO creator_clicks_posts\(creator_id,content_type,body,media_manifest,audience,reaction_policy,comment_policy,share_policy,save_policy/);
 });
+
+
+test('Web Following and Discover keep independent creator collections',()=>{
+  const panel=read('../src/components/CreatorClicksPanel.jsx');
+  assert.match(panel,/followingCreators/);
+  assert.match(panel,/discoverCreators/);
+  assert.match(panel,/setDiscoverCreators\(items\)/);
+  assert.match(panel,/followedCreators = useMemo\(\(\) => followingCreators/);
+});
+
+test('Web Discover uses offset pagination without stale search overwrites',()=>{
+  const panel=read('../src/components/CreatorClicksPanel.jsx');
+  assert.match(panel,/discoverRequestRef\.current/);
+  assert.match(panel,/offset: nextPage \* 100/);
+  assert.match(panel,/loadMoreDiscoverCreators/);
+  assert.match(panel,/Load more creators/);
+});
+
+test('Web Creator Clicks preserves in-workspace Back history from search and nested pages',()=>{
+  const panel=read('../src/components/CreatorClicksPanel.jsx');
+  assert.match(panel,/tabHistoryRef\.current\.push\(tab\)/);
+  assert.match(panel,/const goBack = \(\) =>/);
+  assert.match(panel,/onFocus=\{\(\) => \{ if \(tab !== 'discover'\) navigate\('discover'\); \}\}/);
+  assert.match(panel,/cc-workspace-back/);
+});
+
+test('Web Creator Clicks supports permission-checked one-level comment replies',()=>{
+  const controls=read('../src/components/CreatorClicksPostControls.jsx');
+  assert.match(controls,/createCreatorClickComment\(post\.id, draft\.trim\(\), replyingTo\?\.id \|\| null\)/);
+  assert.match(controls,/Replying to/);
+  assert.match(controls,/comment\.parent_comment_id/);
+  assert.match(api,/parent_comment_id IS NULL AND deleted_at IS NULL/);
+});
