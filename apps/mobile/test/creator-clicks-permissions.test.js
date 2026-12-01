@@ -58,5 +58,7 @@ test('Creator Clicks avatars fall back from channel media to creator media and s
   assert.match(screen,/kind=' \+ imageKind/);
   assert.match(screen,/name=\{creator\.channel_name \|\| creator\.display_name\}/);
   assert.match(controls,/CreatorClicksMemberAvatar/);
-  assert.match(controls,/kind=creator/);
+  assert.match(screen,/imageKind === 'creator'/);
+  assert.match(screen,/mediaUrl\('user'/);
+  assert.match(controls,/mediaUrl\('user'/);
 });
