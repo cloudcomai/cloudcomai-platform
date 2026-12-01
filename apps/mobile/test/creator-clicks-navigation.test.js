@@ -6,6 +6,7 @@ const app = fs.readFileSync(new URL('../App.js', import.meta.url), 'utf8');
 const screen = fs.readFileSync(new URL('../src/components/CreatorClicksScreen.js', import.meta.url), 'utf8');
 const api = fs.readFileSync(new URL('../../../backend/api/creator_clicks.php', import.meta.url), 'utf8');
 const client = fs.readFileSync(new URL('../../../packages/api-client/src/cloudcomai-api.js', import.meta.url), 'utf8');
+const controls = fs.readFileSync(new URL('../src/components/CreatorClicksSocialControls.js', import.meta.url), 'utf8');
 
 test('Creator Clicks is placed between Settings and Polls in the mobile Home quick actions', () => {
   const settings = app.indexOf('accessibilityLabel="Open settings"');
@@ -187,7 +188,7 @@ test('Publishing refreshes the channel and returns to the previous page instead 
 test('Following creator rail is isolated from Discover search results',()=>{
   assert.match(screen,/const \[followingCreators, setFollowingCreators\] = useState\(\[\]\)/);
   assert.match(screen,/const \[discoverCreators, setDiscoverCreators\] = useState\(\[\]\)/);
-  assert.match(screen,/setDiscoverCreators\(result\?\.data\?\.creators \|\| \[\]\)/);
+  assert.match(screen,/setDiscoverCreators\(items\)/);
   assert.match(screen,/\(followingCreators \|\| \[\]\)\.filter\(item => item\.is_following\)/);
 });
 
@@ -218,5 +219,5 @@ test('Creator Clicks comments support permission-checked one-level replies witho
   assert.match(api,/parent_comment_id IS NULL AND deleted_at IS NULL/);
   assert.match(api,/INSERT INTO creator_clicks_comments\(post_id,parent_comment_id,author_id,body\)/);
   assert.match(client,/createCreatorClickComment\(postId, body, parentCommentId = null/);
-  assert.match(screen,/Replying to/);
+  assert.match(controls,/Replying to/);
 });
