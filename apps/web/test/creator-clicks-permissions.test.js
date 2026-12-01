@@ -119,3 +119,28 @@ test('Web Creator Clicks does not expose public account identifiers in channel o
   assert.doesNotMatch(community,/cloudcomai_id/);
   assert.doesNotMatch(controls,/cloudcomai_id/);
 });
+
+test('Web reaction controls consume the backend can_reaction permission field',()=>{
+  assert.match(api,/'can_\$feature'/);
+  assert.match(controls,/post\.can_reaction !== false/);
+  assert.doesNotMatch(controls,/post\.can_react !== false/);
+});
+
+test('Web creator avatars request supported creator media kind',()=>{
+  const panel=read('../src/components/CreatorClicksPanel.jsx');
+  assert.match(panel,/kind="creator"/);
+  assert.doesNotMatch(panel,/kind="profile"/);
+  const mediaRoute=read('../../../backend/api/creator_clicks_profile_media.php');
+  assert.match(mediaRoute,/\['creator','channel','background'\]/);
+});
+
+test('Web Following loads followed creators from a dedicated relationship query, not the first directory page',()=>{
+  const panel=read('../src/components/CreatorClicksPanel.jsx');
+  assert.match(panel,/listCreatorClicksFollowingCreators\(\)/);
+  assert.match(panel,/setFollowingCreators\(following\?\.data\?\.creators \|\| \[\]\)/);
+  assert.match(client,/listCreatorClicksFollowingCreators\(options = \{\}\)/);
+  assert.match(api,/action === 'following_creators'/);
+  assert.match(api,/WHERE f\.follower_id=\?/);
+  assert.match(panel,/followedCreators\.map\(creator =>/);
+  assert.doesNotMatch(panel,/followedCreators\.slice\(0,18\)/);
+});
