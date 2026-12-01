@@ -52,3 +52,11 @@ test('Creator Clicks never exposes CloudComAI account IDs in mobile UI or public
   assert.doesNotMatch(controls,/cloudcomai_id/i);
   assert.doesNotMatch(backend,/cloudcomai_id|u\\.user_id LIKE \\?/i);
 });
+
+test('Creator Clicks avatars fall back from channel media to creator media and show initials on failure',()=>{
+  assert.match(screen,/imageKind === 'channel'/);
+  assert.match(screen,/kind=' \+ imageKind/);
+  assert.match(screen,/name=\{creator\.channel_name \|\| creator\.display_name\}/);
+  assert.match(controls,/CreatorClicksMemberAvatar/);
+  assert.match(controls,/kind=creator/);
+});
