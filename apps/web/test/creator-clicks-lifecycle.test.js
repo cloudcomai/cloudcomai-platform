@@ -18,13 +18,13 @@ test('Creator Clicks separates 24-hour feed expiry from 90-day history retention
   assert.match(api, /p\.expires_at>UTC_TIMESTAMP\(\)/);
 });
 
-test('Discover search includes active followed and unfollowed creators by name, channel and CloudComAI ID', () => {
+test('Discover search includes active followed and unfollowed creators by name and channel without exposing account-ID lookup', () => {
+  assert.match(api, /p\.display_name LIKE \?/);
   assert.match(api, /p\.channel_name LIKE \?/);
-  assert.match(api, /u\.user_id LIKE \?/);
-  assert.match(api, /ORDER BY CASE WHEN u\.user_id=\? THEN 0 ELSE 1 END/);
+  assert.doesNotMatch(api, /u\.user_id LIKE \?/);
+  assert.doesNotMatch(api, /ORDER BY CASE WHEN u\.user_id=\? THEN 0 ELSE 1 END/);
   assert.match(api, /EXISTS\(SELECT 1 FROM creator_clicks_follows f WHERE f\.creator_id=p\.creator_id AND f\.follower_id=\?\)/);
 });
-
 test('Post deletion is a separate owner-scoped transaction and never deletes the channel', () => {
   assert.match(api, /WHERE id=\? AND creator_id=\? AND deleted_at IS NULL FOR UPDATE/);
   assert.match(api, /'channel_preserved' => true/);
