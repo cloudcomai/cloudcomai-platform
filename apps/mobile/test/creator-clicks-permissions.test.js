@@ -85,3 +85,15 @@ test('Creator Clicks mobile images download through the authenticated file API b
   assert.match(platform,/File\.downloadFileAsync\([\s\S]*v1\/creator-clicks\/media[\s\S]*Authorization/);
   assert.match(platform,/cloudcomai-creator-clicks-media/);
 });
+
+
+test('Creator Clicks mobile video player reports playback errors and supports a fresh authenticated retry',()=>{
+  assert.match(screen,/player\.addListener\('statusChange'/);
+  assert.match(screen,/status === 'error'/);
+  assert.match(screen,/status === 'readyToPlay'/);
+  assert.match(screen,/<CreatorClickVideo key=\{attempt\}/);
+  assert.match(screen,/onError=\{handleVideoError\}/);
+  assert.match(screen,/onReady=\{handleVideoReady\}/);
+  assert.match(screen,/Authorization: 'Bearer ' \+ token/);
+  assert.match(screen,/This video could not be loaded/);
+});
