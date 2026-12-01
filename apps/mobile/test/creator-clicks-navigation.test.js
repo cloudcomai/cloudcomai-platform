@@ -140,7 +140,7 @@ test('Creator Clicks waits for the stored session token before loading protected
   assert.match(screen, /if \(authReady\) load\(\)/);
   assert.match(screen, /if \(!token\) return <View/);
   assert.match(screen, /headers:\{Authorization:'Bearer '\+authToken\}/);
-  assert.match(screen, /setFailed\(false\); \}, \[uri, token\]/);
+  assert.match(screen, /setImageKind\('channel'\); setFailed\(false\); \}, \[userId, token\]/);
 });
 
 test('Creator Clicks cover media is requested only with an authenticated session and can recover on load', () => {
