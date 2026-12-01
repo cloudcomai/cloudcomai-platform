@@ -221,3 +221,11 @@ test('Creator Clicks comments support permission-checked one-level replies witho
   assert.match(client,/createCreatorClickComment\(postId, body, parentCommentId = null/);
   assert.match(controls,/Replying to/);
 });
+
+
+test('Creator Clicks Back restores the previous screen resource context, not only its tab name',()=>{
+  assert.match(screen,/pageHistoryRef\.current\.push\(\{ tab: tabRef\.current, snapshot: navigationSnapshotRef\.current \}\)/);
+  assert.match(screen,/setProfile\(snapshot\.profile\)/);
+  assert.match(screen,/setPosts\(snapshot\.posts\)/);
+  assert.match(screen,/setSelectedBroadcast\(snapshot\.selectedBroadcast\)/);
+});
