@@ -48,7 +48,7 @@ function CreatorClickProfileAvatar({ userId, token, size = 42, name = 'Creator' 
   const fallback = <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#e8edf5', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#475569', fontWeight: '800' }}>{initials}</Text></View>;
   if (!token || !Number(userId)) return fallback;
   if (failed) return fallback;
-  return <Image source={{ uri, headers: { Authorization: 'Bearer ' + token } }} onError={() => {
+  return <Image source={{ uri, headers: { Authorization: 'Bearer ' + token }, cache: 'reload' }} onError={() => {
     if (imageKind === 'channel') { setImageKind('creator'); setFailed(false); }
     else if (imageKind === 'creator') { setImageKind('user'); setFailed(false); }
     else setFailed(true);
@@ -86,6 +86,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [profileHasMore, setProfileHasMore] = useState(false);
   const [creators, setCreators] = useState([]);
   const [discoverPosts, setDiscoverPosts] = useState([]);
+  const [selectedBroadcast, setSelectedBroadcast] = useState(null);
   const [profile, setProfile] = useState(null);
   const [recovery, setRecovery] = useState(null);
   const [discoverSearch, setDiscoverSearch] = useState('');
@@ -284,8 +285,13 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       setAssets([]);
       setMediaType('text');
       await load();
-      switchRootTab('profile');
-      await openProfile(Number(user?.id));
+      const refreshedChannel = await platformApi.getCreatorClicksProfile(Number(user?.id));
+      setProfile(refreshedChannel?.data?.profile || null);
+      setRecovery(refreshedChannel?.data?.recovery || null);
+      setPosts(refreshedChannel?.data?.posts || []);
+      setProfileCursor((refreshedChannel?.data?.posts || []).length ? Number(refreshedChannel.data.posts[refreshedChannel.data.posts.length - 1].id) : 0);
+      setProfileHasMore((refreshedChannel?.data?.posts || []).length >= 20);
+      goBack();
     } catch (e) { setError(e.message || 'Unable to publish this broadcast.'); }
     finally { setBusy(false); }
   };
@@ -314,6 +320,16 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       setPosts(updateReaction);
       setDiscoverPosts(updateReaction);
     } catch (e) { setError(e.message || 'Unable to save reaction.'); }
+  };
+
+  const openSavedBroadcast = async postId => {
+    try {
+      const result = await platformApi.getCreatorClicksPost(postId);
+      const post = result?.data?.post;
+      if (!post) throw new Error('This saved broadcast is no longer available.');
+      setSelectedBroadcast(post);
+      navigateTo('broadcastDetails');
+    } catch (e) { setError(e.message || 'This saved broadcast is no longer available.'); }
   };
 
   const openProfile = async creatorId => {
@@ -475,6 +491,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           {(creators || []).filter(item => item.is_following).map(creator => <Pressable key={creator.user_id} onPress={() => openProfile(creator.user_id)} style={styles.storyItem}><View style={[styles.storyRing,{borderColor:CREATOR_PRIMARY}]}><CreatorClickProfileAvatar userId={creator.user_id} token={authToken} size={54} name={creator.channel_name || creator.display_name}/></View><Text numberOfLines={1} style={{color:textColor,fontSize:11,marginTop:5,maxWidth:68,textAlign:'center'}}>{creator.channel_name || creator.display_name || 'Creator'}</Text></Pressable>)}
           {!(creators || []).some(item => item.is_following) ? <Pressable onPress={() => {switchRootTab('discover');searchCreators('');}} style={[styles.storyItem,styles.addStory]}><View style={[styles.storyRing,{borderColor:theme.colors.border,backgroundColor:theme.colors.panel}]}><Text style={{fontSize:24,color:CREATOR_PRIMARY}}>＋</Text></View><Text style={{color:mutedColor,fontSize:11,marginTop:5}}>Find creators</Text></Pressable> : null}
         </ScrollView>
+        <View style={{flexDirection:'row',justifyContent:'flex-end',marginTop:10}}><Pressable onPress={()=>navigateTo('saved')} style={[styles.secondaryAction,{borderColor:theme.colors.border}]}><Text style={{color:textColor,fontWeight:'700'}}>Saved broadcasts</Text></Pressable></View>
         <View style={[styles.sectionHeading,{marginTop:18}]}><Text style={[styles.sectionTitle,{color:textColor}]}>Latest broadcasts</Text><Text style={{color:mutedColor,fontSize:12}}>{posts.length} updates</Text></View>
         {posts.map(post => <View key={post.id} style={[card,styles.broadcastCard]}>
           <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
@@ -503,6 +520,19 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           </View>
           <Pressable onPress={() => {switchRootTab('discover');searchCreators('');}} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,marginTop:16,paddingHorizontal:24}]}><Text style={styles.primaryText}>Discover Creators</Text></Pressable>
         </View> : null}
+      </ScrollView> : null}
+      {tab === 'saved' ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <View style={styles.subHeader}><Pressable onPress={goBack}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Saved broadcasts</Text><View style={{width:34}}/></View>
+        <CreatorClicksCommunityManager userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} initialSection="saved" savedOnly onOpenPost={openSavedBroadcast}/>
+      </ScrollView> : null}
+      {tab === 'broadcastDetails' && selectedBroadcast ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <View style={styles.subHeader}><Pressable onPress={goBack}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Broadcast</Text><View style={{width:34}}/></View>
+        <View style={[card,styles.broadcastCard]}>
+          <View style={{flexDirection:'row',alignItems:'center',gap:10}}><CreatorClickProfileAvatar userId={selectedBroadcast.creator_id} token={authToken} size={42} name={selectedBroadcast.display_name || selectedBroadcast.name}/><View style={{flex:1}}><Text style={[styles.cardTitle,{color:textColor}]}>{selectedBroadcast.display_name || selectedBroadcast.name || 'Creator'}</Text><Text style={{color:mutedColor,fontSize:11}}>{formatCreatorTimestamp(selectedBroadcast.created_at)}</Text></View></View>
+          {selectedBroadcast.body ? <Text style={[styles.postBody,{color:textColor}]}>{selectedBroadcast.body}</Text> : null}
+          {(selectedBroadcast.media || []).map(item=><CreatorClickMedia key={item.filename} item={item} postId={selectedBroadcast.id} token={authToken}/>)}
+          <CreatorClicksSocialControls post={selectedBroadcast} userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={(post,reaction)=>{react(post,reaction);setSelectedBroadcast(current=>current&&Number(current.id)===Number(post.id)?{...current,my_reaction:reaction}:current);}} onPostUpdated={updated=>setSelectedBroadcast(updated)}/>
+        </View>
       </ScrollView> : null}
       {tab === 'live' ? <ScrollView contentContainerStyle={[styles.content,{flexGrow:1,justifyContent:'center'}]}>
         <View style={[card,styles.emptyState]}>
@@ -552,7 +582,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
               </View> : null}
             </View>
           </View>
-          {Number(profile.user_id)===Number(user?.id) ? <CreatorClicksCommunityManager userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onOpenPost={async postId=>{try{const result=await platformApi.getCreatorClicksPost(postId);const shared=result?.data?.post;if(shared){setPosts(items=>[shared,...items.filter(item=>Number(item.id)!==Number(shared.id))]);navigateTo('feed');}}catch(e){setError(e.message||'This saved post is no longer available.');}}} /> : null}
+          {Number(profile.user_id)===Number(user?.id) ? <CreatorClicksCommunityManager userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onOpenPost={openSavedBroadcast} onCommunityChanged={count=>setProfile(current=>current?{...current,follower_count:count}:current)} /> : null}
           {Number(profile.user_id)===Number(user?.id) ? <Pressable onPress={()=>{navigateTo('dashboard');loadAnalytics(30);}} style={[card,styles.dashboardCard]}>
             <View style={{flex:1}}><Text style={[styles.cardTitle,{color:textColor}]}>Creator Dashboard</Text><Text style={{color:mutedColor,fontSize:12,marginTop:4}}>Channel performance and audience insights</Text></View><Text style={{color:CREATOR_PRIMARY,fontSize:22}}>›</Text>
           </Pressable> : null}
