@@ -162,3 +162,21 @@ test('Creator Clicks keeps a local page history and handles Android hardware Bac
   assert.match(screen,/BackHandler\.addEventListener\('hardwareBackPress'/);
   assert.match(screen,/accessibilityLabel="Back"/);
 });
+
+
+test('Saved broadcasts are reachable without owning a Creator Clicks channel and open a dedicated detail route',()=>{
+  assert.match(screen,/tab === 'saved'/);
+  assert.match(screen,/initialSection="saved" savedOnly/);
+  assert.match(screen,/openSavedBroadcast/);
+  assert.match(screen,/tab === 'broadcastDetails'/);
+  assert.match(screen,/navigateTo\('broadcastDetails'\)/);
+});
+
+test('Publishing refreshes the channel and returns to the previous page instead of resetting navigation',()=>{
+  const publishStart=screen.indexOf('const publish = async');
+  const publishEnd=screen.indexOf('const follow = async',publishStart);
+  const publishBody=screen.slice(publishStart,publishEnd);
+  assert.match(publishBody,/getCreatorClicksProfile\(Number\(user\?\.id\)\)/);
+  assert.match(publishBody,/goBack\(\)/);
+  assert.doesNotMatch(publishBody,/switchRootTab\('profile'\)|openProfile\(Number\(user\?\.id\)\)/);
+});
