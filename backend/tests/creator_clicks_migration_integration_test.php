@@ -46,6 +46,7 @@ try {
         (3,1,'pending',UTC_TIMESTAMP()-INTERVAL 1 MINUTE,UTC_TIMESTAMP()-INTERVAL 1 MINUTE)");
     $chatCountBefore = (int)$admin->query('SELECT COUNT(*) FROM chats')->fetchColumn();
     $admin->exec(file_get_contents($root . '/database/migrations/038_creator_clicks_integrity.sql'));
+    $admin->exec(file_get_contents($root . '/database/migrations/039_creator_clicks_comment_replies.sql'));
 
     $approved = (int)$admin->query('SELECT COUNT(*) FROM creator_clicks_follows WHERE follower_id=2 AND creator_id=1')->fetchColumn();
     cc_migration_check($approved === 1, 'Approved follow requests were not reconciled into follower relationships');
@@ -62,9 +63,12 @@ try {
 
     $admin->exec("INSERT INTO creator_clicks_comments(post_id,author_id,body) VALUES(1,2,'A test comment')");
     $commentId = (int)$admin->lastInsertId();
+    $admin->exec("INSERT INTO creator_clicks_comments(post_id,parent_comment_id,author_id,body) VALUES(1,$commentId,3,'A test reply')");
+    $replyParent = (int)$admin->query('SELECT parent_comment_id FROM creator_clicks_comments WHERE body=\'A test reply\'')->fetchColumn();
+    cc_migration_check($replyParent === $commentId, 'Threaded Creator Clicks replies must retain their top-level parent');
     $admin->exec("INSERT INTO creator_clicks_comment_reports(comment_id,reporter_id,reason) VALUES($commentId,3,'Spam')");
     $admin->exec('INSERT INTO creator_clicks_saved_posts(user_id,post_id) VALUES(2,1)');
-    cc_migration_check((int)$admin->query('SELECT COUNT(*) FROM creator_clicks_comments')->fetchColumn() === 1, 'Comment storage was not created');
+    cc_migration_check((int)$admin->query('SELECT COUNT(*) FROM creator_clicks_comments')->fetchColumn() === 2, 'Comment storage was not created');
     cc_migration_check((int)$admin->query('SELECT COUNT(*) FROM creator_clicks_comment_reports')->fetchColumn() === 1, 'Comment report storage was not created');
     cc_migration_check((int)$admin->query('SELECT COUNT(*) FROM creator_clicks_saved_posts')->fetchColumn() === 1, 'Private Saved storage was not created');
 
@@ -77,7 +81,7 @@ try {
     cc_migration_check($duplicateRejected, 'Database did not reject a second active pending follow request');
     cc_migration_check((int)$admin->query('SELECT COUNT(*) FROM chats')->fetchColumn() === $chatCountBefore, 'Creator Clicks migrations changed Chat records');
 
-    echo "Creator Clicks migrations 033-038 passed on isolated MySQL 8 database.\n";
+    echo "Creator Clicks migrations 033-039 passed on isolated MySQL 8 database.\n";
 } finally {
     $admin->exec("DROP DATABASE IF EXISTS `$database`");
 }
