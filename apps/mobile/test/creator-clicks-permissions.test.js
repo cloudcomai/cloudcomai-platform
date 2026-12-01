@@ -76,3 +76,12 @@ test('Saved broadcasts can be loaded when the current user has no channel profil
   assert.match(controls,/getCreatorClicksProfile\(Number\(userId\)\)\.catch\(\(\)=>null\)/);
   assert.match(controls,/savedOnly/);
 });
+
+test('Creator Clicks mobile images download through the authenticated file API before native rendering',()=>{
+  const platform=read('../src/services/platform.js');
+  assert.match(screen,/downloadCreatorClicksMedia\(postId, item\.filename/);
+  assert.match(screen,/<Image source=\{\{ uri: localUri \}\}/);
+  assert.doesNotMatch(screen,/<Image source=\{\{ uri, headers: token/);
+  assert.match(platform,/File\.downloadFileAsync\([\s\S]*v1\/creator-clicks\/media[\s\S]*Authorization/);
+  assert.match(platform,/cloudcomai-creator-clicks-media/);
+});
