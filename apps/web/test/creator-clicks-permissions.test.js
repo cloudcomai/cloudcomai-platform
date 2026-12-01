@@ -117,4 +117,5 @@ test('Web Creator Clicks does not expose public account identifiers in channel o
   const panel=read('../src/components/CreatorClicksPanel.jsx');
   assert.doesNotMatch(panel,/profile\.cloudcomai_id|@\{profile\.user_id/);
   assert.doesNotMatch(community,/cloudcomai_id/);
+  assert.doesNotMatch(controls,/cloudcomai_id/);
 });
