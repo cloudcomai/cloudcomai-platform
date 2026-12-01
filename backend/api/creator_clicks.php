@@ -151,7 +151,7 @@ if ($method === 'GET') {
     }
     if ($action === 'comments') {
         $postId=(int)($_GET['post_id'] ?? 0);$post=cc_authorized_post($pdo,$postId,$userId);
-        $stmt=$pdo->prepare('SELECT c.id,c.post_id,c.parent_comment_id,c.author_id,c.body,c.edited_at,c.created_at,u.name FROM creator_clicks_comments c INNER JOIN users u ON u.id=c.author_id WHERE c.post_id=? AND c.deleted_at IS NULL ORDER BY c.id ASC LIMIT 200');
+        $stmt=$pdo->prepare('SELECT c.id,c.post_id,c.parent_comment_id,c.author_id,c.body,c.edited_at,c.created_at,u.name FROM creator_clicks_comments c INNER JOIN users u ON u.id=c.author_id WHERE c.post_id=? AND c.deleted_at IS NULL ORDER BY COALESCE(c.parent_comment_id,c.id) ASC,(c.parent_comment_id IS NOT NULL) ASC,c.id ASC LIMIT 200');
         $stmt->execute([$postId]);out(['comments'=>$stmt->fetchAll(),'can_comment'=>cc_interaction_allowed($post,'comment'),'is_owner'=>!empty($post['_owner'])]);
     }
     if ($action === 'directory') {
