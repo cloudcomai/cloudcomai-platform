@@ -12,7 +12,7 @@ function CreatorClicksMemberAvatar({userId,name,size=38}) {
   useEffect(()=>{setFailed(false);},[uri]);
   const initial=Array.from(String(name||'Creator').trim())[0]?.toUpperCase()||'C';
   if(!Number(userId)||failed)return <View style={{width:size,height:size,borderRadius:size/2,backgroundColor:'#e8edf5',alignItems:'center',justifyContent:'center'}}><Text style={{color:'#475569',fontWeight:'800'}}>{initial}</Text></View>;
-  return <Image source={{uri}} onError={()=>setFailed(true)} style={{width:size,height:size,borderRadius:size/2,backgroundColor:'#e8edf5'}}/>;
+  return <Image source={{uri,cache:'reload'}} onError={()=>setFailed(true)} style={{width:size,height:size,borderRadius:size/2,backgroundColor:'#e8edf5'}}/>;
 }
 
 export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUpdated}) {
