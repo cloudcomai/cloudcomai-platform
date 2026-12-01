@@ -89,8 +89,8 @@ export function CreatorClicksCommunityManager({userId,colors,onOpenPost,initialS
   const tabs=savedOnly?[['saved','Saved ('+saved.length+')']]:[['followers','Followers ('+followers.length+')'],['requests','Requests ('+requests.length+')'],['saved','Saved ('+saved.length+')']];
   const row={padding:10,borderBottomWidth:0.5,borderBottomColor:colors.border};
   return <View style={{padding:12,borderWidth:1,borderColor:colors.border,borderRadius:12,marginBottom:12}}>
-    <Text style={{fontSize:16,fontWeight:'900',color:colors.text}}>Community management</Text>
-    <Text style={{color:colors.muted,marginTop:4}}>Manage followers, requests and private saved posts.</Text>
+    <Text style={{fontSize:16,fontWeight:'900',color:colors.text}}>{savedOnly?'Saved broadcasts':'Community management'}</Text>
+    <Text style={{color:colors.muted,marginTop:4}}>{savedOnly?'Your saved broadcasts are private to your account.':'Manage followers, requests and private saved posts.'}</Text>
     {!savedOnly?<Pressable disabled={busy} onPress={()=>{const next=policy==='instant'?'approval':'instant';setPolicy(next);platformApi.updateCreatorClicksFollowPolicy(next).catch(e=>{setPolicy(policy);setError(e.message||'Unable to update follow policy.');});}} style={row}><Text style={{color:colors.text,fontWeight:'700'}}>Follow policy: {policy==='instant'?'Instant follow':'Approval required'} · Change</Text></Pressable>:null}
     {!savedOnly?<View style={{flexDirection:'row',flexWrap:'wrap',marginVertical:8}}>{tabs.map(([id,title])=><Pressable key={id} onPress={()=>setSection(id)} style={{padding:8,marginRight:6,borderRadius:8,backgroundColor:section===id?'#0878ED':colors.panel}}><Text style={{color:section===id?'#fff':colors.text,fontWeight:'700',fontSize:12}}>{title}</Text></Pressable>)}</View>:null}
     {error?<Text style={{color:'#b91c1c',marginBottom:6}}>{error}</Text>:null}
