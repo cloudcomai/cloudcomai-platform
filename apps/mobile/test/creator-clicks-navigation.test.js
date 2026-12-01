@@ -208,7 +208,7 @@ test('Discover creator directory uses paged results and keeps request ordering s
   assert.match(screen,/offset: nextPage \* 100/);
   assert.match(screen,/discoverRequestRef\.current/);
   assert.match(screen,/loadMoreDiscoverCreators/);
-  assert.match(api,/p\\.user_id DESC LIMIT 100 OFFSET/);
+  assert.match(api,/p\.user_id DESC LIMIT 100 OFFSET/);
   assert.doesNotMatch(screen,/creators\.find\(/);
 });
 
@@ -217,6 +217,6 @@ test('Creator Clicks comments support permission-checked one-level replies witho
   assert.match(api,/parent_comment_id/);
   assert.match(api,/parent_comment_id IS NULL AND deleted_at IS NULL/);
   assert.match(api,/INSERT INTO creator_clicks_comments\(post_id,parent_comment_id,author_id,body\)/);
-  assert.match(client,/createCreatorClickComment\\(postId, body, parentCommentId = null/);
+  assert.match(client,/createCreatorClickComment\(postId, body, parentCommentId = null/);
   assert.match(screen,/Replying to/);
 });
