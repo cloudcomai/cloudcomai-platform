@@ -20,7 +20,7 @@ export default function CreatorClicksPostControls({ post, userId, onReact, onPos
     share_policy: post.share_policy || 'everyone',
     save_policy: post.save_policy || 'everyone',
   };
-  const canReact = policies.reaction_policy !== 'disabled' && (owner || post.can_react !== false);
+  const canReact = policies.reaction_policy !== 'disabled' && (owner || post.can_reaction !== false);
   const canSave = policies.save_policy !== 'disabled' && (owner || post.can_save !== false);
   const canShare = policies.share_policy !== 'disabled' && (owner || post.can_share !== false);
 
