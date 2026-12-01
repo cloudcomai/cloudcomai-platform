@@ -180,3 +180,22 @@ test('Publishing refreshes the channel and returns to the previous page instead 
   assert.match(publishBody,/goBack\(\)/);
   assert.doesNotMatch(publishBody,/switchRootTab\('profile'\)|openProfile\(Number\(user\?\.id\)\)/);
 });
+
+
+test('Following creator rail is isolated from Discover search results',()=>{
+  assert.match(screen,/const \[followingCreators, setFollowingCreators\] = useState\(\[\]\)/);
+  assert.match(screen,/const \[discoverCreators, setDiscoverCreators\] = useState\(\[\]\)/);
+  assert.match(screen,/setDiscoverCreators\(result\?\.data\?\.creators \|\| \[\]\)/);
+  assert.match(screen,/\(followingCreators \|\| \[\]\)\.filter\(item => item\.is_following\)/);
+});
+
+test('Header search preserves nested Creator Clicks navigation history',()=>{
+  assert.match(screen,/onPress=\{\(\) => \{ navigateTo\('discover'\); searchCreators\(discoverSearch\); \}\}/);
+});
+
+test('iOS edge swipe returns one Creator Clicks page while Android hardware Back remains supported',()=>{
+  assert.match(screen,/PanResponder\.create/);
+  assert.match(screen,/event\.nativeEvent\.pageX <= 28/);
+  assert.match(screen,/gesture\.dx > 80/);
+  assert.match(screen,/BackHandler\.addEventListener\('hardwareBackPress'/);
+});
