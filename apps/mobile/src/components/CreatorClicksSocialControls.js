@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Image, Pressable, Share, Text, TextInput, View } from 'react-native';
-import { API_BASE_URL, platformApi } from '../services/platform';
+import { mediaUrl, platformApi } from '../services/platform';
 
 const reactions=['👍','❤️','😂','🔥','👏','😮','😢'];
 const cycle={audience:['public','followers','private'],policy:['everyone','followers','disabled']};
@@ -8,11 +8,11 @@ const label=value=>value==='public'?'Public':value==='followers'?'Followers only
 
 function CreatorClicksMemberAvatar({userId,name,token,size=38}) {
   const [failed,setFailed]=useState(false);
-  const uri=API_BASE_URL+'/v1/creator-clicks/profile-media?kind=creator&user_id='+Number(userId);
+  const uri=mediaUrl('user',Number(userId));
   useEffect(()=>{setFailed(false);},[uri,token]);
   const initial=Array.from(String(name||'Creator').trim())[0]?.toUpperCase()||'C';
-  if(!token||!Number(userId)||failed)return <View style={{width:size,height:size,borderRadius:size/2,backgroundColor:'#e8edf5',alignItems:'center',justifyContent:'center'}}><Text style={{color:'#475569',fontWeight:'800'}}>{initial}</Text></View>;
-  return <Image source={{uri,headers:{Authorization:'Bearer '+token}}} onError={()=>setFailed(true)} style={{width:size,height:size,borderRadius:size/2,backgroundColor:'#e8edf5'}}/>;
+  if(!Number(userId)||failed)return <View style={{width:size,height:size,borderRadius:size/2,backgroundColor:'#e8edf5',alignItems:'center',justifyContent:'center'}}><Text style={{color:'#475569',fontWeight:'800'}}>{initial}</Text></View>;
+  return <Image source={{uri}} onError={()=>setFailed(true)} style={{width:size,height:size,borderRadius:size/2,backgroundColor:'#e8edf5'}}/>;
 }
 
 export function CreatorClicksSocialControls({post,userId,token,colors,onReact,onPostUpdated}) {
