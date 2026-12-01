@@ -18,8 +18,15 @@ function formatCreatorTimestamp(value) {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
 }
 
-function CreatorClickVideo({ uri, token, preview = false }) {
+function CreatorClickVideo({ uri, token, preview = false, attempt = 0, onError, onReady }) {
   const player = useVideoPlayer({ uri, headers: token ? { Authorization: 'Bearer ' + token } : {} }, instance => { instance.loop = false; });
+  useEffect(() => {
+    const subscription = player.addListener('statusChange', ({ status, error }) => {
+      if (status === 'error') onError?.(error);
+      else if (status === 'readyToPlay') onReady?.();
+    });
+    return () => subscription.remove();
+  }, [player, attempt, onError, onReady]);
   return <VideoView player={player} style={{ width: preview ? 160 : '100%', height: preview ? 100 : 240, borderRadius: 10, marginVertical: 8 }} nativeControls contentFit="contain" />;
 }
 
@@ -41,9 +48,11 @@ function CreatorClickMedia({ item, postId, token }) {
     return () => { active = false; };
   }, [postId, item.filename, item.type, token, attempt]);
   if (!token) return <View style={{ width: '100%', minHeight: 180, justifyContent: 'center' }}><ActivityIndicator color="#3157d5" /></View>;
+  const handleVideoError = useCallback(() => { setLoading(false); setFailed(true); }, []);
+  const handleVideoReady = useCallback(() => { setLoading(false); setFailed(false); }, []);
   if (item.type === 'video') return failed
-    ? <View style={{ padding: 12, backgroundColor: '#fff7ed', borderRadius: 10 }}><Text style={{ color: '#9a3412' }}>This video could not be loaded.</Text><Pressable onPress={() => { setFailed(false); setLoading(true); setAttempt(value => value + 1); }}><Text style={{ color: '#3157d5', fontWeight: '700', marginTop: 6 }}>Retry</Text></Pressable></View>
-    : <CreatorClickVideo uri={uri} token={token} />;
+    ? <View style={{ padding: 12, marginVertical: 8, backgroundColor: '#fff7ed', borderRadius: 10 }}><Text style={{ color: '#9a3412' }}>This video could not be loaded. Check your connection or access permissions and try again.</Text><Pressable onPress={() => { setFailed(false); setLoading(true); setAttempt(value => value + 1); }}><Text style={{ color: '#3157d5', fontWeight: '700', marginTop: 6 }}>Retry</Text></Pressable></View>
+    : <View style={{ width: '100%', minHeight: 180, justifyContent: 'center' }}><CreatorClickVideo key={attempt} uri={uri} token={token} attempt={attempt} onError={handleVideoError} onReady={handleVideoReady} />{loading ? <ActivityIndicator color="#3157d5" style={{ position: 'absolute', alignSelf: 'center' }} /> : null}</View>;
   return failed
     ? <View style={{ padding: 12, marginVertical: 8, backgroundColor: '#fff7ed', borderRadius: 10 }}><Text style={{ color: '#9a3412' }}>This image could not be loaded. Check your connection or access permissions and try again.</Text><Pressable onPress={() => { setFailed(false); setAttempt(value => value + 1); }}><Text style={{ color: '#3157d5', fontWeight: '700', marginTop: 6 }}>Retry</Text></Pressable></View>
     : <View style={{ width: '100%', minHeight: 180, justifyContent: 'center', alignItems: 'center' }}>{localUri ? <Image source={{ uri: localUri }} onLoad={() => setLoading(false)} onError={() => { setLoading(false); setFailed(true); }} resizeMode="contain" style={{ width: '100%', height: 260, borderRadius: 10, marginVertical: 8 }} /> : null}{loading ? <ActivityIndicator color="#3157d5" style={{ position: 'absolute' }} /> : null}</View>;
