@@ -534,7 +534,7 @@ if ($method === 'POST' && $action === 'publish') {
     } elseif ($contentType === 'image') {
         if (count($mediaInput) < 1 || count($mediaInput) > 5) fail('Image posts must contain between 1 and 5 images', 422);
     } elseif ($contentType === 'video') {
-        if (count($mediaInput) !== 1) fail('Video posts must contain exactly one video', 422);
+        if (count($mediaInput) < 1 || count($mediaInput) > 3) fail('Video posts must contain between 1 and 3 videos', 422);
     }
     foreach ($mediaInput as $item) {
         if (!is_array($item)) fail('Invalid media item', 422);
@@ -548,8 +548,9 @@ if ($method === 'POST' && $action === 'publish') {
             if (!in_array($mime, ['image/jpeg','image/png','image/webp'], true) || filesize($path) > 10 * 1024 * 1024) fail('Images must be valid JPG, PNG or WebP files no larger than 10 MB', 422);
         } elseif ($kind === 'video') {
             if (!in_array($mime, ['video/mp4','video/quicktime','video/webm'], true)) fail('Invalid video media type', 422);
-            $duration = (float)($item['duration_seconds'] ?? 0);
-            if ($duration <= 0 || $duration > 160) fail('Videos must be 160 seconds or shorter', 422);
+            $duration = cloudcomai_video_duration_seconds($path, $mime);
+            if ($duration === null) fail('The server could not verify one of the video files. Please re-upload it as a standard MP4 or MOV.', 422);
+            if ($duration > 60) fail('Each Creator Clicks video must be 60 seconds or shorter', 422);
         } else {
             fail('Invalid media type', 422);
         }
