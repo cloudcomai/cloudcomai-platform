@@ -77,6 +77,15 @@ Platform reporting remains available for posts and comments regardless of the cr
 
 Opening another creator's profile must never replace the identity or data of My Channel.
 
+## Media publishing limits
+
+- Text captions remain limited to 300 characters.
+- Image posts support up to 5 images, each no larger than 10 MB.
+- Video posts support 1–3 videos per post, with a maximum duration of 60 seconds for each video.
+- Web and Mobile validate selected video metadata before upload; the server independently verifies duration from the uploaded file bytes.
+- MP4 and MOV duration verification uses the ISO-BMFF movie header and does not require the server's PHP `shell_exec` or an installed `ffprobe` binary. WebM remains supported when server-side `ffprobe` is available.
+- The publishing endpoint rechecks the stored file's actual duration and enforces the same 60-second limit; client-supplied duration metadata is not trusted.
+
 ## Owner controls
 
 The channel owner can edit channel details, set the following policy, and choose each post's audience and four independent interaction settings (reactions, comments, sharing, saving) when publishing. The owner can edit these settings later, manage pending follow requests and remove followers. Post deletion and channel deletion remain separate operations. Deleting a post must not delete its channel; deleting a channel must not delete the CloudComAI account, chats, contacts or Moments.
