@@ -6,6 +6,7 @@ $api = file_get_contents($root . '/backend/api/creator_clicks.php');
 $media = file_get_contents($root . '/backend/api/creator_clicks_media.php');
 $worker = file_get_contents($root . '/backend/cron/creator_clicks_cleanup.php');
 $migration = file_get_contents($root . '/backend/database/migrations/038_creator_clicks_integrity.sql');
+require_once $root . '/backend/lib/media_upload.php';
 
 function require_contains(string $source, string $needle, string $message): void {
     if (!str_contains($source, $needle)) {
@@ -27,6 +28,10 @@ require_contains($media, 'isFollower', 'Protected media must check approved foll
 require_contains($migration, 'uq_creator_clicks_one_pending_request', 'Pending follow requests must be unique');
 require_contains($worker, 'DELETE FROM creator_clicks_saved_posts', 'Retention worker must clean saved references');
 require_contains($worker, 'DELETE FROM creator_clicks_comments', 'Retention worker must clean comments');
+require_contains($api, 'count($mediaInput) > 3', 'Video posts must accept up to three videos');
+require_contains($api, 'cloudcomai_video_duration_seconds($path, $mime)', 'Publishing must re-verify duration from stored file bytes');
+require_contains($api, '$duration > 60', 'Publishing must enforce the 60-second video limit');
+require_contains(file_get_contents($root . '/backend/api/creator_clicks_media_upload.php'), 'cloudcomai_video_duration_seconds($tmp, $mime)', 'Upload must validate duration without requiring ffprobe for MP4/MOV');
 
 if (preg_match('/(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+)?(?:messages|chats|stories|notifications)\b/i', $api . $worker)) {
     fwrite(STDERR, "FAIL: Creator Clicks implementation must not mutate Chat, Moments or notification storage\n");
