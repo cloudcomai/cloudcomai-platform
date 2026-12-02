@@ -101,3 +101,11 @@ test('WORKSPACE My Channel navigation always hydrates the signed-in creator prof
   assert.match(panel, /item\.id === 'profile' && tab === 'edit'/);
   assert.match(panel, /tab === item\.id/);
 });
+
+test('Web Creator Clicks accepts up to three videos and validates each at 60 seconds', () => {
+  assert.match(panel, /files\.length > 3/);
+  assert.match(panel, /duration > 60/);
+  assert.match(panel, /multiple=\{mediaType==='image'\|\|mediaType==='video'\}/);
+  assert.match(panel, /Up to 3 videos · maximum 60 seconds each/);
+  assert.match(panel, /selectedMedia\.length > 3/);
+});
