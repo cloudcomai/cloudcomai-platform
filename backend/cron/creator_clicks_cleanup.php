@@ -44,9 +44,13 @@ foreach ($expiredChannels->fetchAll(PDO::FETCH_COLUMN) as $expiredUserId) {
                 foreach (['creator_clicks_reactions','creator_clicks_post_views','creator_clicks_reports'] as $table) {
                     $pdo->prepare('DELETE FROM ' . $table . ' WHERE post_id=?')->execute([(int)$post['id']]);
                 }
+                $pdo->prepare('DELETE FROM creator_clicks_comment_reports WHERE comment_id IN (SELECT id FROM creator_clicks_comments WHERE post_id=?)')->execute([(int)$post['id']]);
+                $pdo->prepare('DELETE FROM creator_clicks_comments WHERE post_id=?')->execute([(int)$post['id']]);
+                $pdo->prepare('DELETE FROM creator_clicks_saved_posts WHERE post_id=?')->execute([(int)$post['id']]);
             }
             $pdo->prepare('DELETE FROM creator_clicks_posts WHERE creator_id=?')->execute([$ownerId]);
             $pdo->prepare('DELETE FROM creator_clicks_follows WHERE creator_id=? OR follower_id=?')->execute([$ownerId, $ownerId]);
+            $pdo->prepare('DELETE FROM creator_clicks_follow_requests WHERE creator_id=? OR follower_id=?')->execute([$ownerId,$ownerId]);
             $pdo->prepare('UPDATE creator_clicks_profiles SET channel_name="",bio="",category="Creator",avatar_path=NULL,channel_avatar_path=NULL,background_path=NULL,channel_purged_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE user_id=? AND channel_deleted_at IS NOT NULL')->execute([$ownerId]);
             $channelsPurged++;
         }
@@ -73,6 +77,9 @@ foreach ($expiredRows as $post) {
             foreach (['creator_clicks_reactions','creator_clicks_post_views','creator_clicks_reports'] as $table) {
                 $pdo->prepare('DELETE FROM ' . $table . ' WHERE post_id=?')->execute([(int)$post['id']]);
             }
+            $pdo->prepare('DELETE FROM creator_clicks_comment_reports WHERE comment_id IN (SELECT id FROM creator_clicks_comments WHERE post_id=?)')->execute([(int)$post['id']]);
+            $pdo->prepare('DELETE FROM creator_clicks_comments WHERE post_id=?')->execute([(int)$post['id']]);
+            $pdo->prepare('DELETE FROM creator_clicks_saved_posts WHERE post_id=?')->execute([(int)$post['id']]);
             $pdo->prepare('DELETE FROM creator_clicks_posts WHERE id=?')->execute([(int)$post['id']]);
         }
         $pdo->commit();

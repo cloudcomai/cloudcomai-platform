@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory(prefix="cloudcomai-apache-test-") as directory:
         "storage/attachments/fixture.png", "storage/uploads/fixture.json", "storage/backups/fixture.backup",
         "config/config.php", "database/fresh-install.sql", "sql/schema.sql",
         "lib/bootstrap.php", "tests/fixture.txt", "cron/send_notifications.php",
-        "cron_cleanup.php", "error_log", "cron_debug.log",
+        "cron_cleanup.php", "error_log", "cron_debug.log", "uploads/creator-clicks/fixture.jpg",
     ]
     public_paths = ["api/health.txt", "uploads/users/1.png", "uploads/groups/1.png"]
     for prefix in ["", "apiapp/"]:

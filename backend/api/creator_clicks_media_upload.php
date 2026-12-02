@@ -40,12 +40,9 @@ if ($kind === 'image') {
     }
     $duration = null;
 } else {
-    if (!function_exists('shell_exec')) fail('Server-side video duration validation is unavailable; contact support', 503);
-    $command = 'ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 ' . escapeshellarg($tmp) . ' 2>/dev/null';
-    $rawDuration = @shell_exec($command);
-    if (!is_string($rawDuration) || !is_numeric(trim($rawDuration))) fail('The server could not verify the video duration', 422);
-    $duration = (float)trim($rawDuration);
-    if ($duration <= 0 || $duration > 160) fail('Creator Clicks videos must be 160 seconds or shorter', 422);
+    $duration = cloudcomai_video_duration_seconds($tmp, $mime);
+    if ($duration === null) fail('The server could not read this video file. Please use a standard MP4 or MOV video and try again.', 422);
+    if ($duration > 60) fail('Each Creator Clicks video must be 60 seconds or shorter', 422);
 }
 
 $folder = dirname(__DIR__) . '/uploads/creator-clicks/' . $userId;

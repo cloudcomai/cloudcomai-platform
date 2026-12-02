@@ -18,13 +18,13 @@ test('Creator Clicks separates 24-hour feed expiry from 90-day history retention
   assert.match(api, /p\.expires_at>UTC_TIMESTAMP\(\)/);
 });
 
-test('Discover search includes active followed and unfollowed creators by name, channel and CloudComAI ID', () => {
+test('Discover search includes active followed and unfollowed creators by name and channel without exposing account-ID lookup', () => {
+  assert.match(api, /p\.display_name LIKE \?/);
   assert.match(api, /p\.channel_name LIKE \?/);
-  assert.match(api, /u\.user_id LIKE \?/);
-  assert.match(api, /ORDER BY CASE WHEN u\.user_id=\? THEN 0 ELSE 1 END/);
+  assert.doesNotMatch(api, /u\.user_id LIKE \?/);
+  assert.doesNotMatch(api, /ORDER BY CASE WHEN u\.user_id=\? THEN 0 ELSE 1 END/);
   assert.match(api, /EXISTS\(SELECT 1 FROM creator_clicks_follows f WHERE f\.creator_id=p\.creator_id AND f\.follower_id=\?\)/);
 });
-
 test('Post deletion is a separate owner-scoped transaction and never deletes the channel', () => {
   assert.match(api, /WHERE id=\? AND creator_id=\? AND deleted_at IS NULL FOR UPDATE/);
   assert.match(api, /'channel_preserved' => true/);
@@ -69,8 +69,14 @@ test('Creator Clicks validates and serves isolated images, videos, and profile p
   const profileMedia = read('../../../backend/api/creator_clicks_profile_media.php');
   const contract = JSON.parse(read('../../../backend/api-contract.json'));
   assert.match(upload, /10 \* 1024 \* 1024/);
-  assert.match(upload, /160/);
-  assert.match(upload, /ffprobe/);
+  assert.match(upload, /60/);
+  assert.match(upload, /cloudcomai_video_duration_seconds/);
+  const mediaHelper = read('../../../backend/lib/media_upload.php');
+  assert.match(mediaHelper, /cloudcomai_iso_bmff_duration_seconds/);
+  assert.match(mediaHelper, /ffprobe/);
+  const publishApi = read('../../../backend/api/creator_clicks.php');
+  assert.match(publishApi, /count\(\$mediaInput\) > 3/);
+  assert.match(publishApi, /\$duration > 60/);
   assert.match(serve, /HTTP_RANGE/);
   assert.match(serve, /p\.feed_expires_at/);
   assert.match(serve, /p\.expires_at>UTC_TIMESTAMP\(\)/);
@@ -112,9 +118,12 @@ test('Creator Clicks channel pages are publicly viewable with 90-day history whi
   const profileStart = api.indexOf("if ($action === 'profile')");
   const profileEnd = api.indexOf("\n    }\n    $stmt = $pdo->prepare('SELECT p.id", profileStart);
   const profileRoute = api.slice(profileStart, profileEnd);
-  assert.doesNotMatch(profileRoute, /Follow this creator to view their broadcasts|creator_clicks_follows/);
+  assert.doesNotMatch(profileRoute, /Follow this creator to view their broadcasts/);
+  assert.match(profileRoute, /p\.audience/);
+  assert.match(profileRoute, /creator_clicks_follows/);
   assert.match(profileRoute, /p\.expires_at>UTC_TIMESTAMP\(\)/);
   assert.match(media, /cc_media_blocked\(\$userId, \$creatorId\)/);
+  assert.match(media, /p\.audience/);
   assert.doesNotMatch(media, /Follow this creator to view this media/);
 });
 

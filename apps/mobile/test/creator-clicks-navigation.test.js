@@ -4,6 +4,9 @@ import test from 'node:test';
 
 const app = fs.readFileSync(new URL('../App.js', import.meta.url), 'utf8');
 const screen = fs.readFileSync(new URL('../src/components/CreatorClicksScreen.js', import.meta.url), 'utf8');
+const api = fs.readFileSync(new URL('../../../backend/api/creator_clicks.php', import.meta.url), 'utf8');
+const client = fs.readFileSync(new URL('../../../packages/api-client/src/cloudcomai-api.js', import.meta.url), 'utf8');
+const controls = fs.readFileSync(new URL('../src/components/CreatorClicksSocialControls.js', import.meta.url), 'utf8');
 
 test('Creator Clicks is placed between Settings and Polls in the mobile Home quick actions', () => {
   const settings = app.indexOf('accessibilityLabel="Open settings"');
@@ -104,7 +107,7 @@ test('Creator Dashboard never fabricates unavailable analytics', () => {
 test('Broadcast composer only exposes implemented text, image and video publishing', () => {
   assert.match(screen, /tab === 'composer'/);
   assert.match(screen, /Add images/);
-  assert.match(screen, /Add video/);
+  assert.match(screen, /Add videos/);
   assert.match(screen, /Draft saving and link attachments are not available yet/);
 });
 
@@ -140,7 +143,7 @@ test('Creator Clicks waits for the stored session token before loading protected
   assert.match(screen, /if \(authReady\) load\(\)/);
   assert.match(screen, /if \(!token\) return <View/);
   assert.match(screen, /headers:\{Authorization:'Bearer '\+authToken\}/);
-  assert.match(screen, /setFailed\(false\); \}, \[uri, token\]/);
+  assert.match(screen, /setImageKind\('channel'\); setFailed\(false\); \}, \[userId, token\]/);
 });
 
 test('Creator Clicks cover media is requested only with an authenticated session and can recover on load', () => {
@@ -153,4 +156,76 @@ test('Creator Clicks broadcast image requests retain authenticated access and re
   assert.match(screen, /headers: token \? \{ Authorization: 'Bearer ' \+ token \} : \{\}/);
   assert.match(screen, /setAttempt\(value => value \+ 1\)/);
   assert.match(screen, /This image could not be loaded\. Check your connection or access permissions and try again\./);
+});
+
+test('Creator Clicks keeps a local page history and handles Android hardware Back one level at a time',()=>{
+  assert.match(screen,/pageHistoryRef/);
+  assert.match(screen,/const navigateTo = useCallback/);
+  assert.match(screen,/const goBack = useCallback/);
+  assert.match(screen,/BackHandler\.addEventListener\('hardwareBackPress'/);
+  assert.match(screen,/accessibilityLabel="Back"/);
+});
+
+
+test('Saved broadcasts are reachable without owning a Creator Clicks channel and open a dedicated detail route',()=>{
+  assert.match(screen,/tab === 'saved'/);
+  assert.match(screen,/initialSection="saved" savedOnly/);
+  assert.match(screen,/openSavedBroadcast/);
+  assert.match(screen,/tab === 'broadcastDetails'/);
+  assert.match(screen,/navigateTo\('broadcastDetails'\)/);
+});
+
+test('Publishing refreshes the channel and returns to the previous page instead of resetting navigation',()=>{
+  const publishStart=screen.indexOf('const publish = async');
+  const publishEnd=screen.indexOf('const follow = async',publishStart);
+  const publishBody=screen.slice(publishStart,publishEnd);
+  assert.match(publishBody,/getCreatorClicksProfile\(Number\(user\?\.id\)\)/);
+  assert.match(publishBody,/goBack\(\)/);
+  assert.doesNotMatch(publishBody,/switchRootTab\('profile'\)|openProfile\(Number\(user\?\.id\)\)/);
+});
+
+
+test('Following creator rail is isolated from Discover search results',()=>{
+  assert.match(screen,/const \[followingCreators, setFollowingCreators\] = useState\(\[\]\)/);
+  assert.match(screen,/const \[discoverCreators, setDiscoverCreators\] = useState\(\[\]\)/);
+  assert.match(screen,/setDiscoverCreators\(items\)/);
+  assert.match(screen,/\(followingCreators \|\| \[\]\)\.filter\(item => item\.is_following\)/);
+});
+
+test('Header search preserves nested Creator Clicks navigation history',()=>{
+  assert.match(screen,/onPress=\{\(\) => \{ navigateTo\('discover'\); searchCreators\(discoverSearch\); \}\}/);
+});
+
+test('iOS edge swipe returns one Creator Clicks page while Android hardware Back remains supported',()=>{
+  assert.match(screen,/PanResponder\.create/);
+  assert.match(screen,/event\.nativeEvent\.pageX <= 28/);
+  assert.match(screen,/gesture\.dx > 80/);
+  assert.match(screen,/BackHandler\.addEventListener\('hardwareBackPress'/);
+});
+
+
+test('Discover creator directory uses paged results and keeps request ordering stable',()=>{
+  assert.match(screen,/discoverPage/);
+  assert.match(screen,/offset: nextPage \* 100/);
+  assert.match(screen,/discoverRequestRef\.current/);
+  assert.match(screen,/loadMoreDiscoverCreators/);
+  assert.match(api,/p\.user_id DESC LIMIT 100 OFFSET/);
+  assert.doesNotMatch(screen,/creators\.find\(/);
+});
+
+
+test('Creator Clicks comments support permission-checked one-level replies without Chat message APIs',()=>{
+  assert.match(api,/parent_comment_id/);
+  assert.match(api,/parent_comment_id IS NULL AND deleted_at IS NULL/);
+  assert.match(api,/INSERT INTO creator_clicks_comments\(post_id,parent_comment_id,author_id,body\)/);
+  assert.match(client,/createCreatorClickComment\(postId, body, parentCommentId = null/);
+  assert.match(controls,/Replying to/);
+});
+
+
+test('Creator Clicks Back restores the previous screen resource context, not only its tab name',()=>{
+  assert.match(screen,/pageHistoryRef\.current\.push\(\{ tab: tabRef\.current, snapshot: navigationSnapshotRef\.current \}\)/);
+  assert.match(screen,/setProfile\(snapshot\.profile\)/);
+  assert.match(screen,/setPosts\(snapshot\.posts\)/);
+  assert.match(screen,/setSelectedBroadcast\(snapshot\.selectedBroadcast\)/);
 });
