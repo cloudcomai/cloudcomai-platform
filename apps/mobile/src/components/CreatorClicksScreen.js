@@ -288,8 +288,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: nextType === 'image' ? ['images'] : ['videos'],
-        allowsMultipleSelection: nextType === 'image',
-        selectionLimit: nextType === 'image' ? 5 : 1,
+        allowsMultipleSelection: true,
+        selectionLimit: nextType === 'image' ? 5 : 3,
         allowsEditing: false,
         quality: 0.9,
       });
@@ -298,8 +298,12 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         if (result.assets.length > 5) throw new Error('Choose no more than 5 images per post.');
         if (result.assets.some(item => Number(item.fileSize || item.size || 0) > 10 * 1024 * 1024)) throw new Error('Each image must be 10 MB or smaller.');
       } else {
-        const duration = Number(result.assets[0].duration || 0) / 1000;
-        if (!duration || duration > 160) throw new Error('Videos must be 160 seconds or shorter.');
+        if (result.assets.length > 3) throw new Error('Choose no more than 3 videos per post.');
+        for (const asset of result.assets) {
+          const duration = Number(asset.duration || 0) / 1000;
+          if (!Number.isFinite(duration) || duration <= 0) throw new Error('The selected video duration could not be verified. Please choose another video.');
+          if (duration > 60) throw new Error('Each video must be 60 seconds or shorter.');
+        }
       }
       setMediaType(nextType);
       setAssets(result.assets);
@@ -731,9 +735,9 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           <View style={styles.subHeader}><Pressable onPress={goBack}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Create Broadcast</Text><View style={{width:34}}/></View>
           <TextInput multiline value={body} onChangeText={setBody} maxLength={300} placeholder="What would you like to share with your audience?" placeholderTextColor={mutedColor} style={[styles.input,{color:textColor,borderColor:theme.colors.border,minHeight:120}]}/>
           <Text style={{color:mutedColor,textAlign:'right',fontSize:11}}>{Array.from(body).length}/300 characters</Text>
-          <View style={styles.reactions}>{['text','image','video'].map(type=><Pressable key={type} onPress={()=>{setMediaType(type);setAssets([]);if(type!=='text')pickMedia(type);}} style={[styles.reaction,{borderColor:mediaType===type?CREATOR_PRIMARY:theme.colors.border}]}><Text style={{color:textColor}}>{type==='text'?'Text':type==='image'?'Add images':'Add video'}</Text></Pressable>)}</View>
+          <View style={styles.reactions}>{['text','image','video'].map(type=><Pressable key={type} onPress={()=>{setMediaType(type);setAssets([]);if(type!=='text')pickMedia(type);}} style={[styles.reaction,{borderColor:mediaType===type?CREATOR_PRIMARY:theme.colors.border}]}><Text style={{color:textColor}}>{type==='text'?'Text':type==='image'?'Add images':'Add videos'}</Text></Pressable>)}</View>
           {assets.map((asset,index)=><View key={asset.uri || index} style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:10}}>{mediaType==='image'?<Image source={{uri:asset.uri}} style={{width:76,height:76,borderRadius:10}} resizeMode="cover"/>:<CreatorClickVideo uri={asset.uri} token="" preview/>}<Text numberOfLines={1} style={{color:mutedColor,flex:1}}>{asset.fileName || 'Selected media'}</Text><Pressable onPress={()=>setAssets(current=>current.filter((_,i)=>i!==index))}><Text style={{color:'#dc2626'}}>Remove</Text></Pressable></View>)}
-          <Text style={{color:mutedColor,fontSize:11,marginTop:10}}>{mediaType==='image'?'Up to 5 images · 10 MB each':mediaType==='video'?'One video · maximum 160 seconds':'Text broadcast'} · 24-hour feed visibility</Text>
+          <Text style={{color:mutedColor,fontSize:11,marginTop:10}}>{mediaType==='image'?'Up to 5 images · 10 MB each':mediaType==='video'?'Up to 3 videos · maximum 60 seconds each':'Text broadcast'} · 24-hour feed visibility</Text>
           <View style={{marginTop:12,padding:12,borderRadius:12,backgroundColor:theme.colors.panel,borderWidth:1,borderColor:theme.colors.border}}>
             <Text style={{color:textColor,fontWeight:'800',marginBottom:8}}>Post audience and interaction permissions</Text>
             <Pressable disabled={busy} onPress={()=>setPublishAudience(value=>value==='public'?'followers':value==='followers'?'private':'public')} style={{paddingVertical:9,borderBottomWidth:0.5,borderBottomColor:theme.colors.border}}><Text style={{color:textColor}}>Audience: {publishAudience==='public'?'Public':publishAudience==='followers'?'Followers':'Private · only me'} · Change</Text></Pressable>
