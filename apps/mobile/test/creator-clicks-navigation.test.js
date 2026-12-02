@@ -107,7 +107,7 @@ test('Creator Dashboard never fabricates unavailable analytics', () => {
 test('Broadcast composer only exposes implemented text, image and video publishing', () => {
   assert.match(screen, /tab === 'composer'/);
   assert.match(screen, /Add images/);
-  assert.match(screen, /Add video/);
+  assert.match(screen, /Add videos/);
   assert.match(screen, /Draft saving and link attachments are not available yet/);
 });
 
