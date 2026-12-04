@@ -400,3 +400,12 @@
   .cc-theme-picker:not(.cc-theme-picker-mobile) .cc-theme-picker-label { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
   .cc-theme-picker:not(.cc-theme-picker-mobile) select { min-width:116px; max-width:132px; padding-left:7px; padding-right:22px; font-size:10px; }
 }
+
+/* Keep filled active controls high-contrast when Aurora uses light accent tokens. */
+.cc-workspace[data-theme="aurora"] .cc-category-row button.active,
+.cc-workspace[data-theme="aurora"] .cc-studio-range button.active,
+.cc-workspace[data-theme="aurora"] .cc-community-tabs button.active {
+  color:#fff;
+  border-color:#4338ca;
+  background:#4338ca;
+}
