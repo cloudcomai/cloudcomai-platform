@@ -6,6 +6,7 @@ const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const sidebar = read('../src/components/Sidebar.jsx');
 const app = read('../src/App.jsx');
 const panel = read('../src/components/CreatorClicksPanel.jsx');
+const css = read('../src/components/CreatorClicksWorkspace.css');
 const routes = read('../../../packages/api-client/src/endpoints.js');
 const client = read('../../../packages/api-client/src/cloudcomai-api.js');
 const contract = JSON.parse(read('../../../backend/api-contract.json'));
