@@ -19,7 +19,7 @@
 .cc-workspace *, .cc-workspace *::before, .cc-workspace *::after { box-sizing:border-box; }
 .cc-workspace button, .cc-workspace input, .cc-workspace textarea { font:inherit; }
 .cc-workspace button { cursor:pointer; }
-.cc-workspace button:focus-visible, .cc-workspace input:focus-visible, .cc-workspace textarea:focus-visible { outline:3px solid color-mix(in srgb, var(--cc-indigo) 55%, transparent); outline-offset:2px; }
+.cc-workspace button:focus-visible, .cc-workspace input:focus-visible, .cc-workspace textarea:focus-visible, .cc-workspace select:focus-visible { outline:3px solid color-mix(in srgb, var(--cc-indigo) 55%, transparent); outline-offset:2px; }
 .cc-topbar { height:72px; flex:0 0 72px; display:flex; align-items:center; gap:28px; padding:0 28px; border-bottom:1px solid var(--cc-border); background:var(--cc-surface); z-index:5; }
 .cc-brand-lockup { display:flex; align-items:center; gap:11px; min-width:220px; color:var(--cc-text); }
 .cc-brand-lockup > span:last-child { display:flex; flex-direction:column; line-height:1.12; }
@@ -367,3 +367,45 @@
 .cc-comment-compose-row{display:flex;gap:8px;min-width:0}
 .cc-comment-compose-row input{flex:1;min-width:0}
 @media(max-width:850px){.cc-workspace-back span{display:none}.cc-workspace-back{padding:8px}.cc-discover-pagination{align-items:flex-start;flex-direction:column}.cc-comment-row.cc-comment-reply{margin-left:16px}}
+
+
+/* Creator Clicks theme selector and accessible workspace palettes */
+.cc-workspace { --cc-muted:#56637a; }
+.cc-workspace[data-theme="aurora"] {
+  --cc-bg:#0b1020;
+  --cc-surface:#151b32;
+  --cc-surface-muted:#1d2542;
+  --cc-text:#f8fafc;
+  --cc-muted:#cbd5e1;
+  --cc-border:#3d4968;
+  --cc-indigo:#a5b4fc;
+  --cc-purple:#d8b4fe;
+  --cc-teal:#5eead4;
+  --cc-shadow:0 12px 34px rgba(0,0,0,.28);
+  color-scheme:dark;
+}
+.cc-theme-picker { display:inline-flex; align-items:center; gap:7px; min-width:0; }
+.cc-theme-picker-label { color:var(--cc-muted); font-size:10px; font-weight:750; white-space:nowrap; }
+.cc-theme-picker select {
+  min-width:142px; max-width:190px; min-height:36px; padding:7px 30px 7px 10px;
+  border:1px solid var(--cc-border); border-radius:9px;
+  background:var(--cc-surface); color:var(--cc-text);
+  font:inherit; font-size:11px; font-weight:700; cursor:pointer;
+}
+.cc-theme-picker select:focus-visible { outline:3px solid color-mix(in srgb,var(--cc-indigo) 65%,transparent); outline-offset:2px; }
+.cc-theme-picker-mobile { display:flex; flex-direction:column; align-items:stretch; gap:6px; margin:8px 0; padding:9px 10px; }
+.cc-theme-picker-mobile select { width:100%; max-width:none; }
+@media(max-width:600px) {
+  .cc-theme-picker:not(.cc-theme-picker-mobile) { gap:0; }
+  .cc-theme-picker:not(.cc-theme-picker-mobile) .cc-theme-picker-label { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+  .cc-theme-picker:not(.cc-theme-picker-mobile) select { min-width:116px; max-width:132px; padding-left:7px; padding-right:22px; font-size:10px; }
+}
+
+/* Keep filled active controls high-contrast when Aurora uses light accent tokens. */
+.cc-workspace[data-theme="aurora"] .cc-category-row button.active,
+.cc-workspace[data-theme="aurora"] .cc-studio-range button.active,
+.cc-workspace[data-theme="aurora"] .cc-community-tabs button.active {
+  color:#fff;
+  border-color:#4338ca;
+  background:#4338ca;
+}

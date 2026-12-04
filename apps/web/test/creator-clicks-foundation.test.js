@@ -6,6 +6,7 @@ const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const sidebar = read('../src/components/Sidebar.jsx');
 const app = read('../src/App.jsx');
 const panel = read('../src/components/CreatorClicksPanel.jsx');
+const css = read('../src/components/CreatorClicksWorkspace.css');
 const routes = read('../../../packages/api-client/src/endpoints.js');
 const client = read('../../../packages/api-client/src/cloudcomai-api.js');
 const contract = JSON.parse(read('../../../backend/api-contract.json'));
@@ -108,4 +109,17 @@ test('Web Creator Clicks accepts up to three videos and validates each at 60 sec
   assert.match(panel, /multiple=\{mediaType==='image'\|\|mediaType==='video'\}/);
   assert.match(panel, /Up to 3 videos · maximum 60 seconds each/);
   assert.match(panel, /selectedMedia\.length > 3/);
+});
+
+
+test('Creator Clicks supports Cloud Light, Midnight Creator and Aurora themes with legacy preference compatibility', () => {
+  assert.match(panel, /savedTheme === 'dark'.*return 'midnight'/s);
+  assert.match(panel, /savedTheme === 'light'.*return 'cloud-light'/s);
+  assert.match(panel, /\['cloud-light', 'midnight', 'aurora'\]/);
+  assert.match(panel, /value="cloud-light">Cloud Light/);
+  assert.match(panel, /value="midnight">Midnight Creator/);
+  assert.match(panel, /value="aurora">Aurora/);
+  assert.match(css, /\.cc-workspace\[data-theme="aurora"\]/);
+  assert.match(css, /--cc-muted:#56637a/i);
+  assert.match(css, /\.cc-theme-picker/);
 });

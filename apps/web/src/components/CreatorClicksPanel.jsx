@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BarChart3, Bell, Camera, ChevronRight, Compass, Eye, Home, Image as ImageIcon, Menu, Moon, Plus, Radio, RefreshCw, Search, Settings, Share2, Sparkles, Sun, UserRound, Users, Video, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, Bell, Camera, ChevronRight, Compass, Eye, Home, Image as ImageIcon, Menu, Plus, Radio, RefreshCw, Search, Settings, Share2, Sparkles, UserRound, Users, Video, X } from 'lucide-react';
 import './CreatorClicksWorkspace.css';
 import { platformApi, fetchApiBlob } from '../services/platform';
 import CreatorClicksPostControls from './CreatorClicksPostControls';
@@ -99,7 +99,14 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
   const [busy, setBusy] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [error, setError] = useState('');
-  const [workspaceTheme, setWorkspaceTheme] = useState(() => { try { return window.localStorage.getItem('cloudcomai.creatorClicks.theme') || 'light'; } catch { return 'light'; } });
+  const [workspaceTheme, setWorkspaceTheme] = useState(() => {
+    try {
+      const savedTheme = window.localStorage.getItem('cloudcomai.creatorClicks.theme');
+      if (savedTheme === 'dark') return 'midnight';
+      if (savedTheme === 'light') return 'cloud-light';
+      return ['cloud-light', 'midnight', 'aurora'].includes(savedTheme) ? savedTheme : 'midnight';
+    } catch { return 'midnight'; }
+  });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -504,12 +511,12 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
   const creatorInitial = (user?.name || 'C').trim().charAt(0).toUpperCase();
 
   return (
-    <div className={'cc-workspace ' + (workspaceTheme === 'dark' ? 'cc-dark' : '')} data-theme={workspaceTheme}>
+    <div className={'cc-workspace ' + (workspaceTheme !== 'cloud-light' ? 'cc-dark' : '')} data-theme={workspaceTheme}>
       <header className="cc-topbar">
         <button type="button" className="cc-workspace-back" onClick={goBack} aria-label="Go back"><ArrowLeft size={17}/><span>Back</span></button><div className="cc-brand-lockup"><span className="cc-brand-mark"><Sparkles size={19}/></span><span><strong>CloudComAI</strong><small>CREATOR CLICKS</small></span></div>
         <label className="cc-global-search"><Search size={18}/><input value={discoverSearch} onFocus={() => { if (tab !== 'discover') navigate('discover'); }} onChange={event => searchCreators(event.target.value)} placeholder="Search creators..." aria-label="Search creators"/></label>
         <div className="cc-top-actions">
-          <button type="button" className="cc-icon-button" onClick={() => setWorkspaceTheme(value => value === 'dark' ? 'light' : 'dark')} aria-label={workspaceTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>{workspaceTheme === 'dark' ? <Sun size={18}/> : <Moon size={18}/>}</button>
+          <label className="cc-theme-picker"><span className="cc-theme-picker-label">Theme</span><select value={workspaceTheme} onChange={event => setWorkspaceTheme(event.target.value)} aria-label="Choose Creator Clicks theme"><option value="cloud-light">Cloud Light</option><option value="midnight">Midnight Creator</option><option value="aurora">Aurora</option></select></label>
           <button type="button" className="cc-icon-button cc-notification-button" onClick={onNotifications} aria-label={notificationUnreadCount ? 'Notifications, ' + notificationUnreadCount + ' unread' : 'Notifications'}><Bell size={18}/>{notificationUnreadCount > 0 ? <span>{notificationUnreadCount > 99 ? '99+' : notificationUnreadCount}</span> : null}</button>
           <div className="cc-account-wrap"><button type="button" className="cc-account-button" onClick={() => setAccountMenuOpen(value => !value)} aria-expanded={accountMenuOpen}><span className="cc-account-avatar">{creatorInitial}</span><span className="cc-account-name">{user?.name || 'Account'}</span><ChevronRight size={15}/></button>
             {accountMenuOpen ? <div className="cc-account-menu"><button type="button" onClick={() => { setAccountMenuOpen(false); close(); }}>Return to Messenger</button><button type="button" onClick={() => { setAccountMenuOpen(false); setTab('settings'); }}>Creator settings</button></div> : null}</div>
@@ -522,7 +529,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
           {navItems.map(item => { const Icon = item.icon; return <button type="button" key={item.id} className={'cc-nav-item ' + (tab === item.id || (item.id === 'profile' && tab === 'edit') ? 'active' : '')} onClick={() => navigate(item.id)}><Icon size={18}/><span>{item.label}</span></button>; })}
           <div className="cc-sidebar-bottom"><div className="cc-sidebar-tip"><Sparkles size={17}/><strong>Build your audience</strong><p>Publish consistently and connect with your community.</p><button type="button" onClick={() => { setComposerOpen(true); setTab('profile'); }}>Create a post <Plus size={14}/></button></div><button type="button" className="cc-sidebar-messenger" onClick={close}><ArrowLeft size={16}/> Back to Messenger</button></div>
         </aside>
-        {mobileMenuOpen ? <div className="cc-mobile-drawer"><div className="cc-mobile-drawer-head"><strong>Creator workspace</strong><button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="Close navigation"><X size={18}/></button></div>{navItems.map(item => { const Icon = item.icon; return <button type="button" key={item.id} className={'cc-nav-item ' + (tab === item.id ? 'active' : '')} onClick={() => navigate(item.id)}><Icon size={18}/>{item.label}</button>; })}<button type="button" className="cc-nav-item" onClick={() => setWorkspaceTheme(value => value === 'dark' ? 'light' : 'dark')}>{workspaceTheme === 'dark' ? <Sun size={18}/> : <Moon size={18}/>}Switch to {workspaceTheme === 'dark' ? 'light' : 'dark'} theme</button><button type="button" className="cc-nav-item" onClick={close}><ArrowLeft size={18}/>Return to Messenger</button></div> : null}
+        {mobileMenuOpen ? <div className="cc-mobile-drawer"><div className="cc-mobile-drawer-head"><strong>Creator workspace</strong><button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="Close navigation"><X size={18}/></button></div>{navItems.map(item => { const Icon = item.icon; return <button type="button" key={item.id} className={'cc-nav-item ' + (tab === item.id ? 'active' : '')} onClick={() => navigate(item.id)}><Icon size={18}/>{item.label}</button>; })}<label className="cc-theme-picker cc-theme-picker-mobile"><span className="cc-theme-picker-label">Creator Clicks theme</span><select value={workspaceTheme} onChange={event => setWorkspaceTheme(event.target.value)} aria-label="Choose Creator Clicks theme"><option value="cloud-light">Cloud Light</option><option value="midnight">Midnight Creator</option><option value="aurora">Aurora</option></select></label><button type="button" className="cc-nav-item" onClick={close}><ArrowLeft size={18}/>Return to Messenger</button></div> : null}
         <main className="cc-main-scroll">
           <div className="cc-page-heading"><div><p className="cc-eyebrow">YOUR CREATOR SPACE</p><h1>{({feed:'Home Feed',discover:'Discover creators',following:'Following',profile:'My Channel',edit:'Edit Channel',studio:'Creator Studio',live:'Live Streaming',settings:'Channel Settings'})[tab] || 'Creator Clicks'}</h1><p>{({feed:'Fresh broadcasts from the creators you follow.',discover:'Find voices, communities and channels worth following.',following:'Stay close to the creators you care about.',profile:'Your channel, your community, your content.',edit:'Update your channel identity and visual presence.',studio:'Understand your channel performance and manage content.',live:'A new way to connect with your audience is on the horizon.',settings:'Manage your channel and its account-level actions.'})[tab]}</p></div>
             <div className="cc-heading-actions"><button type="button" className="cc-secondary-button" onClick={() => { load(); if (tab === 'studio') loadAnalytics(analyticsRange); }} disabled={busy}><RefreshCw size={16}/> Refresh</button>{profile && Number(profile.user_id) === Number(user?.id) && ['feed','profile','studio'].includes(tab) ? <button type="button" className="cc-primary-button" onClick={() => { setTab('profile'); setComposerOpen(true); }}><Plus size={16}/> Create Post</button> : null}</div>
