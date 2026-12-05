@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/../lib/bootstrap.php';
+require_once __DIR__ . '/../lib/media_moderation.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Method not allowed', 405);
 
@@ -38,6 +39,7 @@ $extensions = [
     'image/webp' => 'webp'
 ];
 if (!isset($extensions[$mime])) fail('Only JPG, PNG and WebP images are supported');
+cloudcomai_moderate_visual_upload((string)$file['tmp_name'], $mime, (int)$user['id'], 'profile_or_group_image');
 
 $imageInfo = @getimagesize($file['tmp_name']);
 if (!$imageInfo || empty($imageInfo[0]) || empty($imageInfo[1])) {
