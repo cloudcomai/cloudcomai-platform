@@ -57,19 +57,6 @@ function cloudcomai_moderate_visual_upload(string $tmpPath, string $mime, int $u
     // a durable review/audit queue for deployments that enable database review.
     try {
         $pdo = db();
-        $pdo->exec("CREATE TABLE IF NOT EXISTS media_moderation_events (
-            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-            user_id BIGINT UNSIGNED NOT NULL,
-            surface VARCHAR(40) NOT NULL,
-            mime_type VARCHAR(120) NOT NULL,
-            decision ENUM('approved','rejected','review','error') NOT NULL,
-            confidence DECIMAL(7,5) NULL,
-            frames_checked INT UNSIGNED NOT NULL DEFAULT 0,
-            model VARCHAR(80) NULL,
-            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            INDEX idx_media_moderation_user_created (user_id, created_at),
-            INDEX idx_media_moderation_decision_created (decision, created_at)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         $insert = $pdo->prepare('INSERT INTO media_moderation_events (user_id,surface,mime_type,decision,confidence,frames_checked,model) VALUES (?,?,?,?,?,?,?)');
         $insert->execute([$userId, substr($surface,0,40), substr($mime,0,120), $decision, (float)($result['score'] ?? 0), (int)($result['frames_checked'] ?? 0), substr((string)($result['model'] ?? 'NudeNet'),0,80)]);
     } catch (Throwable $exception) {
