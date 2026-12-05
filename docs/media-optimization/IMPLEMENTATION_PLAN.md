@@ -45,3 +45,21 @@ Do not refactor or redesign chat composition, message persistence, routing, WebS
 - Server-side MIME, authorization, size, duration and storage validation remain enforced.
 - Web and Mobile uploads continue to use the existing storage and API routes.
 - No merge or deployment without explicit owner approval.
+
+## Implemented on `feat/shared-media-optimization`
+
+- Added `apps/web/src/utils/mediaOptimization.js`: browser-side static JPEG/PNG optimization to WebP, bounded to 1920 px, with a quality ladder and strict original-file fallback whenever the browser encoder fails or the output is not smaller.
+- Wired the optimizer into Web Chat attachment uploads (the shared attachment control used by private/group/public chat flows), Web Moments photo uploads, Creator Clicks post images, and Creator Clicks channel profile/background images. Existing endpoints, multipart field names, authorization and storage remain unchanged.
+- Mobile Chat's existing Expo ImagePicker image path already uses quality 0.82; this setting is retained. Mobile Moments and Creator Clicks image pickers now use quality 0.82 before the existing upload calls. Video picker behavior is unchanged.
+- Added Node tests for unsupported-file passthrough, small-file passthrough and batch order preservation.
+
+## Deliberately not enabled yet
+
+- Video transcoding is not enabled on Web or Mobile. The repository does not currently include a verified cross-platform encoder integration. Browser MediaRecorder is capture-oriented and cannot safely transcode arbitrary selected video files; adding a native encoder would require an Expo native dependency, lockfile update, EAS rebuild and device validation. Original videos therefore continue through the existing upload path.
+- Resumable/chunked uploads and upload telemetry are not enabled because no compatible server-side resumable protocol or telemetry contract was verified. Existing upload progress/cancellation remains unchanged where already supported.
+- Mobile uses the existing Expo ImagePicker compression quality setting rather than introducing an unverified image-manipulation native module. This reduces picker-produced image sizes, but does not guarantee a specific output size or max-dimension resize.
+
+## Validation status
+
+- Source edits are committed to the isolated feature branch.
+- Automated tests and web/mobile builds have not been executed in this environment. The PR must remain unmerged until CI and device/browser validation pass.
