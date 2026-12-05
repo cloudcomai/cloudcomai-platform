@@ -555,7 +555,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: nextType === 'photo' ? ['images'] : ['videos'],
         allowsEditing: false,
-        quality: 0.9,
+        quality: 0.82,
         videoMaxDuration: VIDEO_MAX_SECONDS,
         ...(Platform.OS === 'ios' && ImagePicker.UIImagePickerPreferredAssetRepresentationMode
           ? { preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible }
