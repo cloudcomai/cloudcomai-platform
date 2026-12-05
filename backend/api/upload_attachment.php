@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../lib/bootstrap.php';
 require_once __DIR__ . '/../lib/media_upload.php';
+require_once __DIR__ . '/../lib/media_moderation.php';
 $user = auth_user();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Method not allowed', 405);
@@ -44,6 +45,7 @@ $allowed = [
 $finfo = new finfo(FILEINFO_MIME_TYPE);
 $mime = $finfo->file($file['tmp_name']);
 if (!isset($allowed[$mime])) fail("File type is not allowed. Detected MIME type: {$mime}", 415);
+if (str_starts_with($mime, 'image/') || str_starts_with($mime, 'video/')) cloudcomai_moderate_visual_upload($file['tmp_name'], $mime, (int)$user['id'], 'chat');
 $messageType = 'attachment';
 if ($requestedType === 'voice') {
  $originalExtension = strtolower((string)pathinfo((string)$file['name'], PATHINFO_EXTENSION));
