@@ -39,6 +39,12 @@ return [
         'backup_max_bytes' => 25 * 1024 * 1024,
         'backup_dir' => __DIR__ . '/../storage/backups',
         'upload_dir' => __DIR__ . '/../storage/uploads',
+        // Self-hosted NSFW moderation service. Set production values only in server-side config.php.
+        'media_moderation' => [
+            'endpoint' => 'https://YOUR_PRIVATE_MODERATION_HOST',
+            'api_key' => 'SET_THE_SAME_LONG_RANDOM_SECRET_AS_MODERATION_API_KEY',
+            'timeout_seconds' => 240,
+        ],
         'retention' => [
             // Values are seconds. Missing/invalid values use 30 days for private/group and 4 hours for public chats.
             'private' => 2592000,
