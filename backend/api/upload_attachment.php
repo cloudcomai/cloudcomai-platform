@@ -82,6 +82,7 @@ if ($messageType === 'video') {
     if (is_array($thumbnailFile) && ($thumbnailFile['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK && (int)$thumbnailFile['size'] > 0 && (int)$thumbnailFile['size'] <= 2 * 1024 * 1024) {
         $thumbnailMime = (new finfo(FILEINFO_MIME_TYPE))->file($thumbnailFile['tmp_name']);
         if (in_array($thumbnailMime, ['image/jpeg','image/png','image/webp'], true)) {
+            cloudcomai_moderate_visual_upload((string)$thumbnailFile['tmp_name'], $thumbnailMime, (int)$user['id'], 'chat_video_thumbnail');
             $thumbnailFilename = bin2hex(random_bytes(24)) . '.jpg';
             $thumbnailPath = $root . '/' . $thumbnailFilename;
             if (!move_uploaded_file($thumbnailFile['tmp_name'], $thumbnailPath)) { $thumbnailFilename = null; $thumbnailPath = null; }
