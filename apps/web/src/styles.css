@@ -1330,6 +1330,27 @@ select {
   border-radius: 50%;
 }
 
+.away-indicator-dot {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 12px;
+  height: 12px;
+  background-color: #f59e0b;
+  border: 2px solid var(--bg-sidebar);
+  border-radius: 50%;
+}
+
+.presence-label {
+  margin-left: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.presence-label-online { color: #16a34a; }
+.presence-label-away { color: #d97706; }
+
 .user-info h4 {
   font-size: 14px;
   font-weight: 600;
