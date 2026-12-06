@@ -62,7 +62,13 @@ export async function downloadCreatorClicksMedia(postId, filename, { refresh = f
   directory.create({ intermediates: true, idempotent: true });
   const file = new File(directory, id + '-' + name);
   if (refresh && file.exists) file.delete();
-  if (file.exists && Number(file.size || 0) > 0) return file;
+  if (file.exists && Number(file.size || 0) > 0) {
+    try {
+      const cachedMime = /\\.png$/i.test(name) ? 'image/png' : /\\.webp$/i.test(name) ? 'image/webp' : 'image/jpeg';
+      if (isSupportedCreatorImage(await file.bytes(), cachedMime)) return file;
+    } catch { /* A corrupt or legacy error-response cache entry must be downloaded again. */ }
+    try { file.delete(); } catch {}
+  }
 
   let lastError;
   for (let attempt = 0; attempt < CREATOR_MEDIA_MAX_ATTEMPTS; attempt += 1) {
