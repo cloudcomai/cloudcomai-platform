@@ -57,7 +57,7 @@ function CreatorClickMedia({ item, postId, token, isActive = true }) {
       .catch(() => { if (active) { setLoading(false); setFailed(true); } });
     return () => { active = false; };
   }, [postId, item.filename, item.type, token, attempt]);
-  if (!token) return <View style={{ width: '100%', minHeight: 180, justifyContent: 'center' }}><ActivityIndicator color="#3157d5" /></View>;
+  if (!token) return <View accessibilityRole="alert" style={{ width: '100%', minHeight: 180, justifyContent: 'center', alignItems: 'center', padding: 16 }}><Text style={{ color: '#9a3412', textAlign: 'center' }}>Sign in again to view this broadcast image.</Text></View>;
   const handleVideoError = useCallback(() => { setLoading(false); setFailed(true); }, []);
   const handleVideoReady = useCallback(() => { setLoading(false); setFailed(false); }, []);
   if (item.type === 'video') return failed
