@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../lib/bootstrap.php';
 require_once __DIR__ . '/../lib/media_upload.php';
+require_once __DIR__ . '/../lib/media_moderation.php';
 $user = auth_user();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Method not allowed', 405);
@@ -44,6 +45,7 @@ $allowed = [
 $finfo = new finfo(FILEINFO_MIME_TYPE);
 $mime = $finfo->file($file['tmp_name']);
 if (!isset($allowed[$mime])) fail("File type is not allowed. Detected MIME type: {$mime}", 415);
+if (str_starts_with($mime, 'image/') || str_starts_with($mime, 'video/')) cloudcomai_moderate_visual_upload($file['tmp_name'], $mime, (int)$user['id'], 'chat');
 $messageType = 'attachment';
 if ($requestedType === 'voice') {
  $originalExtension = strtolower((string)pathinfo((string)$file['name'], PATHINFO_EXTENSION));
@@ -80,6 +82,7 @@ if ($messageType === 'video') {
     if (is_array($thumbnailFile) && ($thumbnailFile['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK && (int)$thumbnailFile['size'] > 0 && (int)$thumbnailFile['size'] <= 2 * 1024 * 1024) {
         $thumbnailMime = (new finfo(FILEINFO_MIME_TYPE))->file($thumbnailFile['tmp_name']);
         if (in_array($thumbnailMime, ['image/jpeg','image/png','image/webp'], true)) {
+            cloudcomai_moderate_visual_upload((string)$thumbnailFile['tmp_name'], $thumbnailMime, (int)$user['id'], 'chat_video_thumbnail');
             $thumbnailFilename = bin2hex(random_bytes(24)) . '.jpg';
             $thumbnailPath = $root . '/' . $thumbnailFilename;
             if (!move_uploaded_file($thumbnailFile['tmp_name'], $thumbnailPath)) { $thumbnailFilename = null; $thumbnailPath = null; }

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/../lib/bootstrap.php';
 require_once __DIR__ . '/../lib/media_upload.php';
+require_once __DIR__ . '/../lib/media_moderation.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('Method not allowed', 405);
 $user = auth_user();
@@ -23,6 +24,7 @@ if ($size <= 0 || $size > 5 * 1024 * 1024) fail('Creator Clicks images must be 5
 $mime = cloudcomai_detect_mime_type($tmp);
 $extensions = ['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];
 if (!isset($extensions[$mime])) fail('Only JPG, PNG and WebP images are supported', 422);
+cloudcomai_moderate_visual_upload($tmp, $mime, $userId, 'creator_clicks_profile');
 $dimensions = @getimagesize($tmp);
 if (!$dimensions || (int)$dimensions[0] > 6000 || (int)$dimensions[1] > 6000) fail('The selected picture is invalid or exceeds 6000 x 6000 pixels', 422);
 $folder = dirname(__DIR__) . '/uploads/creator-clicks/' . $userId;

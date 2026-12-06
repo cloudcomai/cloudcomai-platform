@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/../lib/bootstrap.php';
 require_once __DIR__ . '/../lib/media_upload.php';
+require_once __DIR__ . '/../lib/media_moderation.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('Method not allowed', 405);
 $user = auth_user();
@@ -31,6 +32,7 @@ $types = [
     'video/webm' => ['webm', 'video'],
 ];
 if (!isset($types[$mime])) fail('Creator Clicks supports JPG, PNG, WebP, MP4, MOV and WebM files', 422);
+cloudcomai_moderate_visual_upload($tmp, $mime, $userId, 'creator_clicks');
 [$extension, $kind] = $types[$mime];
 if ($kind === 'image') {
     if ($size > 10 * 1024 * 1024) fail('Each Creator Clicks image must be 10 MB or smaller', 422);

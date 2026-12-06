@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/../lib/bootstrap.php';
 require_once __DIR__ . '/../lib/media_upload.php';
+require_once __DIR__ . '/../lib/media_moderation.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('Method not allowed', 405);
 $user = auth_user();
@@ -36,6 +37,7 @@ $extensions = [
 if (!isset($extensions[$mime])) {
     fail('Ring Bells supports JPG, PNG, WebP, MP4, MOV and WebM files.', 422);
 }
+cloudcomai_moderate_visual_upload($tmpName, $mime, (int)$user['id'], 'moments');
 
 [$extension, $kind] = $extensions[$mime];
 if ($kind === 'photo' && $size > 12 * 1024 * 1024) fail('Moment photos must be 12 MB or smaller.', 422);
