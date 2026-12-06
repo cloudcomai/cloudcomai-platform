@@ -1192,9 +1192,18 @@ function ChatsScreen({ session, privacySettings, onLogout, onSettings, initialCh
               renderItem={({ item }) => {
                 const imageId = item.isGroup ? item.id : (item.other_user_id || item.id);
                 const title = item.name || 'Conversation';
+                const presenceStatus = !item.isGroup && !item.isPublic && item.other_user_id ? (item.presence_status || (item.online ? 'ONLINE' : 'OFFLINE')) : 'OFFLINE';
                 return <Pressable onPress={() => setSelectedChat(item)} style={[styles.mobileChatRow,{backgroundColor:appTheme.colors.surface || appTheme.colors.background,borderColor:appTheme.colors.border}]}>
-                  <View style={styles.mobileAvatar}>{failedAvatarIds.has(`${item.isGroup ? 'group' : 'user'}:${imageId}`) ? <View style={styles.mobileAvatarFallback}><Text style={styles.mobileAvatarText}>{title[0]?.toUpperCase() || 'C'}</Text></View> : <Image source={{ uri: mediaUrl(item.isGroup ? 'group' : 'user', imageId, item.image_version) }} style={styles.mobileAvatarImage} onError={() => setFailedAvatarIds(current => { const next = new Set(current); next.add(`${item.isGroup ? 'group' : 'user'}:${imageId}`); return next; })} />}</View>
-                  <View style={styles.mobileChatMeta}><Text numberOfLines={1} style={[styles.mobileChatName,{color:appTheme.colors.text}]}>{title}</Text><Text numberOfLines={1} style={[styles.mobilePreview,{color:appTheme.colors.secondary}]}>{localMessages?.drafts?.[String(item.id)] ? `Draft: ${localMessages.drafts[String(item.id)]}` : item.preview || (item.isGroup ? 'Group conversation' : 'Private conversation')}</Text></View>
+                  <View style={[styles.mobileAvatar,{position:'relative'}]}>{failedAvatarIds.has(`${item.isGroup ? 'group' : 'user'}:${imageId}`) ? <View style={styles.mobileAvatarFallback}><Text style={styles.mobileAvatarText}>{title[0]?.toUpperCase() || 'C'}</Text></View> : <Image source={{ uri: mediaUrl(item.isGroup ? 'group' : 'user', imageId, item.image_version) }} style={styles.mobileAvatarImage} onError={() => setFailedAvatarIds(current => { const next = new Set(current); next.add(`${item.isGroup ? 'group' : 'user'}:${imageId}`); return next; })} />}
+                    {presenceStatus === 'ONLINE' ? <View style={{position:'absolute',right:0,bottom:0,width:13,height:13,borderRadius:7,borderWidth:2,borderColor:'#fff',backgroundColor:'#22c55e',zIndex:4}} accessibilityLabel="Online" /> : presenceStatus === 'AWAY' ? <View style={{position:'absolute',right:0,bottom:0,width:13,height:13,borderRadius:7,borderWidth:2,borderColor:'#fff',backgroundColor:'#f59e0b',zIndex:4}} accessibilityLabel="Away" /> : null}
+                  </View>
+                  <View style={styles.mobileChatMeta}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
+                      <Text numberOfLines={1} style={[styles.mobileChatName,{color:appTheme.colors.text}]}>{title}</Text>
+                      {presenceStatus !== 'OFFLINE' ? <Text style={{ marginLeft: 7, color: presenceStatus === 'ONLINE' ? '#16a34a' : '#d97706', fontSize: 10, fontWeight: '800' }}>{presenceStatus === 'ONLINE' ? 'Online' : 'Away'}</Text> : null}
+                    </View>
+                    <Text numberOfLines={1} style={[styles.mobilePreview,{color:appTheme.colors.secondary}]}>{localMessages?.drafts?.[String(item.id)] ? `Draft: ${localMessages.drafts[String(item.id)]}` : item.preview || (item.isGroup ? 'Group conversation' : 'Private conversation')}</Text>
+                  </View>
                   <View style={styles.mobileChatRight}><Text style={[styles.mobileTime,{color:appTheme.colors.secondary}]}>{compactTime(item.last_message_at || item.created_at)}</Text>{Number(item.unread || 0) > 0 ? <View style={[styles.mobileUnread,{backgroundColor:appTheme.colors.accent}]}><Text style={styles.mobileUnreadText}>{Number(item.unread) > 99 ? '99+' : item.unread}</Text></View> : null}</View>
                 </Pressable>;
               }}

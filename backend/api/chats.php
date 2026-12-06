@@ -34,6 +34,23 @@ if ($method === 'GET') {
                               AND blocked_me.user_id IS NULL
                            THEN 1 ELSE 0 END
                  ELSE 0 END AS online,
+            CASE WHEN c.type = "private"
+                 THEN CASE
+                    WHEN other_user.updated_at IS NOT NULL
+                     AND other_user.updated_at >= UTC_TIMESTAMP() - INTERVAL 90 SECOND
+                     AND COALESCE(other_privacy.hide_online_status,0)=0
+                     AND blocked_by_me.user_id IS NULL
+                     AND blocked_me.user_id IS NULL
+                    THEN "ONLINE"
+                    WHEN other_user.updated_at IS NOT NULL
+                     AND other_user.updated_at >= UTC_TIMESTAMP() - INTERVAL 300 SECOND
+                     AND COALESCE(other_privacy.hide_online_status,0)=0
+                     AND blocked_by_me.user_id IS NULL
+                     AND blocked_me.user_id IS NULL
+                    THEN "AWAY"
+                    ELSE "OFFLINE"
+                 END
+                 ELSE "OFFLINE" END AS presence_status,
             CASE WHEN c.type = "private" AND blocked_by_me.user_id IS NULL THEN 0 ELSE CASE WHEN c.type = "private" THEN 1 ELSE 0 END END AS blocked_by_me,
             CASE WHEN c.type = "private" AND blocked_me.user_id IS NULL THEN 0 ELSE CASE WHEN c.type = "private" THEN 1 ELSE 0 END END AS blocked_me,
             (
@@ -129,6 +146,7 @@ if ($method === 'GET') {
                 $chat['name'] = $chat['other_user_name'] ?: $chat['name'];
                 $chat['online'] = (bool)$chat['online'];
                 $chat['other_user_online'] = (bool)$chat['online'];
+                $chat['presence_status'] = (string)($chat['presence_status'] ?? 'OFFLINE');
                 $chat['blocked_by_me'] = (bool)$chat['blocked_by_me'];
                 $chat['blocked_me'] = (bool)$chat['blocked_me'];
                 $chat['blocked'] = $chat['blocked_by_me'] || $chat['blocked_me'];
@@ -166,7 +184,7 @@ if ($method === 'POST') {
 
     try {
         if (users_block_state((int)$user['id'], $targetUserId)['blocked']) fail('This contact is blocked', 403);
-        $target = $pdo->prepare('SELECT u.id,u.name,u.user_id,u.account_status,u.updated_at,CASE WHEN u.updated_at IS NOT NULL AND u.updated_at>=UTC_TIMESTAMP()-INTERVAL 90 SECOND AND COALESCE(ups.hide_online_status,0)=0 THEN 1 ELSE 0 END AS online FROM users u LEFT JOIN user_privacy_settings ups ON ups.user_id=u.id WHERE u.id=? LIMIT 1');
+        $target = $pdo->prepare('SELECT u.id,u.name,u.user_id,u.account_status,u.updated_at,CASE WHEN u.updated_at IS NOT NULL AND u.updated_at>=UTC_TIMESTAMP()-INTERVAL 90 SECOND AND COALESCE(ups.hide_online_status,0)=0 THEN 1 ELSE 0 END AS online,CASE WHEN u.updated_at IS NOT NULL AND u.updated_at>=UTC_TIMESTAMP()-INTERVAL 90 SECOND AND COALESCE(ups.hide_online_status,0)=0 THEN "ONLINE" WHEN u.updated_at IS NOT NULL AND u.updated_at>=UTC_TIMESTAMP()-INTERVAL 300 SECOND AND COALESCE(ups.hide_online_status,0)=0 THEN "AWAY" ELSE "OFFLINE" END AS presence_status FROM users u LEFT JOIN user_privacy_settings ups ON ups.user_id=u.id WHERE u.id=? LIMIT 1');
         $target->execute([$targetUserId]);
         $targetUser = $target->fetch();
         if (!$targetUser || $targetUser['account_status'] !== 'active') fail('Target user is unavailable', 404);
@@ -212,6 +230,7 @@ if ($method === 'POST') {
             'other_user_id_text' => $targetUser['user_id'],
             'online' => (bool)$targetUser['online'],
             'other_user_online' => (bool)$targetUser['online'],
+            'presence_status' => (string)($targetUser['presence_status'] ?? 'OFFLINE'),
             'image_version' => null
         ]], $chat ? 200 : 201);
     } catch (Throwable $e) {
