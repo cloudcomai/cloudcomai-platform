@@ -186,6 +186,30 @@ function AttachmentApproval({ attachment, message, showActions = false, onForwar
       setStatuses(current => ({ ...current, [requestType]: nextStatus }));
     } catch (e) { Alert.alert('Approval request', e.message || 'Unable to request approval.'); }
   };
+  // Re-check pending recipient requests while this message remains mounted. The
+  // API returns APPROVED immediately when the sender adds this recipient as a
+  // Trusted User; explicit group revocations continue to be enforced server-side.
+  useEffect(() => {
+    const pendingTypes = Object.entries(statuses).filter(([, value]) => value === 'PENDING').map(([type]) => type);
+    if (!pendingTypes.length) return undefined;
+    let active = true;
+    const refreshPending = async () => {
+      await Promise.all(pendingTypes.map(async requestType => {
+        try {
+          const result = await apiClient.post('v1/attachment-requests/request', { attachment_id: attachment.id, request_type: requestType });
+          if (active && result.data?.status === 'APPROVED') {
+            setStatuses(current => ({ ...current, [requestType]: null }));
+          }
+        } catch (e) {
+          // Retain the pending indicator after transient errors and retry later.
+        }
+      }));
+    };
+    refreshPending();
+    const timer = setInterval(refreshPending, 10000);
+    return () => { active = false; clearInterval(timer); };
+  }, [attachment.id, statuses]);
+
   const respond = async (requestId, status) => {
     try { await apiClient.post('v1/attachment-requests/respond', { request_id: requestId, status }); setSenderRequests(items => items.filter(item => Number(item.request_id) !== Number(requestId))); }
     catch (e) { Alert.alert('Approval response', e.message || 'Unable to update request.'); }
