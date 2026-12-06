@@ -81,6 +81,7 @@ function cc_post_row(array $row): array {
     $canInteractAsFollower = $row['is_owner'] || $row['is_following'];
     foreach (['reaction','comment','share','save'] as $feature) { $policy=$row[$feature.'_policy']; $row['can_'.$feature] = $policy !== 'disabled' && ($policy !== 'followers' || $canInteractAsFollower); }
     $row['my_reaction'] = $row['my_reaction'] ?? null;
+    $row['is_edited'] = !empty($row['updated_at']) && strtotime((string)$row['updated_at']) > strtotime((string)$row['created_at']);
     $row['creator_avatar_url'] = 'v1/creator-clicks/profile-media?kind=creator&user_id=' . $row['creator_id'];
     $row['channel_avatar_url'] = 'v1/creator-clicks/profile-media?kind=channel&user_id=' . $row['creator_id'];
     $manifest = json_decode((string)($row['media_manifest'] ?? ''), true);
@@ -110,7 +111,7 @@ if ($method === 'GET') {
         $postId=(int)($_GET['post_id'] ?? 0);
         if($postId<=0)fail('Post is required',422);
         cc_authorized_post($pdo,$postId,$userId);
-        $stmt=$pdo->prepare('SELECT p.id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.expires_at,c.display_name,u.name,
+        $stmt=$pdo->prepare('SELECT p.id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.updated_at,p.expires_at,c.display_name,u.name,
             (SELECT COUNT(*) FROM creator_clicks_reactions r WHERE r.post_id=p.id) AS reaction_count,
             (SELECT COUNT(*) FROM creator_clicks_post_views v WHERE v.post_id=p.id) AS view_count,
             (SELECT r.reaction FROM creator_clicks_reactions r WHERE r.post_id=p.id AND r.user_id=? LIMIT 1) AS my_reaction,
@@ -157,7 +158,7 @@ if ($method === 'GET') {
         $stmt->execute([$userId]);out(['requests'=>$stmt->fetchAll()]);
     }
     if ($action === 'saved') {
-        $stmt=$pdo->prepare('SELECT s.post_id AS id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.expires_at,p.deleted_at,c.display_name,c.channel_deleted_at,u.name,CASE WHEN p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() AND c.channel_deleted_at IS NULL THEN 1 ELSE 0 END AS post_active FROM creator_clicks_saved_posts s LEFT JOIN creator_clicks_posts p ON p.id=s.post_id LEFT JOIN creator_clicks_profiles c ON c.user_id=p.creator_id LEFT JOIN users u ON u.id=p.creator_id WHERE s.user_id=? ORDER BY s.saved_at DESC LIMIT 100');
+        $stmt=$pdo->prepare('SELECT s.post_id AS id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.updated_at,p.expires_at,p.deleted_at,c.display_name,c.channel_deleted_at,u.name,CASE WHEN p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() AND c.channel_deleted_at IS NULL THEN 1 ELSE 0 END AS post_active FROM creator_clicks_saved_posts s LEFT JOIN creator_clicks_posts p ON p.id=s.post_id LEFT JOIN creator_clicks_profiles c ON c.user_id=p.creator_id LEFT JOIN users u ON u.id=p.creator_id WHERE s.user_id=? ORDER BY s.saved_at DESC LIMIT 100');
         $stmt->execute([$userId]);$items=[];
         foreach($stmt->fetchAll() as $row){
             $creatorId=(int)($row['creator_id'] ?? 0);$owner=$creatorId===$userId;$follower=$owner;
@@ -257,7 +258,7 @@ if ($method === 'GET') {
         ]);
     }
     if ($action === 'discover') {
-        $stmt = $pdo->prepare('SELECT p.id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.expires_at,
+        $stmt = $pdo->prepare('SELECT p.id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.updated_at,p.expires_at,
             c.display_name,u.name,
             (SELECT COUNT(*) FROM creator_clicks_reactions r WHERE r.post_id=p.id) AS reaction_count,
             (SELECT COUNT(*) FROM creator_clicks_post_views v WHERE v.post_id=p.id) AS view_count,
@@ -291,7 +292,7 @@ if ($method === 'GET') {
             }
         }
         $profile = cc_profile($pdo, $ownerId, $userId);
-        $stmt = $pdo->prepare('SELECT p.id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.expires_at,
+        $stmt = $pdo->prepare('SELECT p.id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.updated_at,p.expires_at,
             (SELECT COUNT(*) FROM creator_clicks_reactions r WHERE r.post_id=p.id) AS reaction_count,
             (SELECT COUNT(*) FROM creator_clicks_post_views v WHERE v.post_id=p.id) AS view_count,
             EXISTS(SELECT 1 FROM creator_clicks_post_views v WHERE v.post_id=p.id AND v.viewer_id=?) AS viewed,
@@ -306,7 +307,7 @@ if ($method === 'GET') {
         $posts = array_map('cc_post_row', $stmt->fetchAll());
         out(['profile' => $profile, 'posts' => $posts]);
     }
-    $stmt = $pdo->prepare('SELECT p.id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.expires_at,
+    $stmt = $pdo->prepare('SELECT p.id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.updated_at,p.expires_at,
         c.display_name,u.name,
         (SELECT COUNT(*) FROM creator_clicks_reactions r WHERE r.post_id=p.id) AS reaction_count,
         (SELECT COUNT(*) FROM creator_clicks_post_views v WHERE v.post_id=p.id) AS view_count,
@@ -414,6 +415,74 @@ if ($method === 'POST' && $action === 'update_follow_policy') {
     $stmt->execute([$policy,$userId]);
     if(!$stmt->rowCount()){ $check=$pdo->prepare('SELECT 1 FROM creator_clicks_profiles WHERE user_id=? AND channel_deleted_at IS NULL');$check->execute([$userId]);if(!$check->fetchColumn())fail('Create your channel first',409); }
     out(['follow_policy'=>$policy]);
+}
+
+
+if ($method === 'POST' && $action === 'update_post') {
+    $postId = (int)($data['post_id'] ?? 0);
+    $body = trim((string)($data['body'] ?? ''));
+    $contentType = strtolower(trim((string)($data['content_type'] ?? 'text')));
+    $mediaInput = $data['media'] ?? [];
+    $audience = (string)($data['audience'] ?? 'public');
+    if ($postId <= 0) fail('Post is required', 422);
+    if (cc_length($body) > 300) fail('Captions must be 300 characters or fewer', 422);
+    if (!in_array($contentType, ['text','image','video','mixed'], true)) fail('Unsupported Creator Clicks content type', 422);
+    if (!is_array($mediaInput)) fail('Media manifest must be a list', 422);
+    if (!in_array($audience, ['public','followers','private'], true)) fail('Choose a valid post audience', 422);
+    $policies = [];
+    foreach (['reaction','comment','share','save'] as $feature) {
+        $value = (string)($data[$feature.'_policy'] ?? 'everyone');
+        if (!in_array($value, ['everyone','followers','disabled'], true)) fail('Choose valid interaction permissions', 422);
+        $policies[$feature] = $value;
+    }
+    $imageCount = 0; $videoCount = 0; $files = [];
+    foreach ($mediaInput as $item) {
+        if (!is_array($item)) fail('Invalid media item', 422);
+        $filename = basename((string)($item['filename'] ?? ''));
+        if ($filename === '' || $filename !== (string)($item['filename'] ?? '') || !preg_match('/^[a-f0-9]{32}\\.(jpg|png|webp|mp4|mov|webm)$/i', $filename)) fail('Invalid media filename', 422);
+        $path = dirname(__DIR__) . '/uploads/creator-clicks/' . $userId . '/' . $filename;
+        if (!is_file($path)) fail('One or more uploaded media files are unavailable', 422);
+        $mime = cloudcomai_detect_mime_type($path);
+        if (in_array($mime, ['image/jpeg','image/png','image/webp'], true)) {
+            if (filesize($path) > 10 * 1024 * 1024) fail('Images must be no larger than 10 MB', 422);
+            $kind = 'image'; $imageCount++;
+        } elseif (in_array($mime, ['video/mp4','video/quicktime','video/webm'], true)) {
+            $duration = cloudcomai_video_duration_seconds($path, $mime);
+            if ($duration === null || $duration > 60) fail('Each video must be verifiable and 60 seconds or shorter', 422);
+            $kind = 'video'; $videoCount++;
+        } else fail('Unsupported media type', 422);
+        $files[] = ['filename'=>$filename,'type'=>$kind,'mime_type'=>$mime,'duration_seconds'=>$kind === 'video' ? $duration : null];
+    }
+    if ($contentType === 'text' && ($body === '' || $files)) fail('Text posts require text and no media', 422);
+    if ($contentType === 'image' && ($imageCount < 1 || $imageCount > 5 || $videoCount > 0)) fail('Image posts require 1 to 5 images', 422);
+    if ($contentType === 'video' && ($videoCount < 1 || $videoCount > 3 || $imageCount > 0)) fail('Video posts require 1 to 3 videos', 422);
+    if ($contentType === 'mixed' && ($imageCount < 1 || $imageCount > 5 || $videoCount > 3 || $imageCount + $videoCount > 8)) fail('Mixed posts support up to 5 images and 3 videos', 422);
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare('SELECT creator_id,media_manifest FROM creator_clicks_posts WHERE id=? AND deleted_at IS NULL AND expires_at>UTC_TIMESTAMP() FOR UPDATE');
+        $stmt->execute([$postId]); $existing = $stmt->fetch();
+        if (!$existing || (int)$existing['creator_id'] !== $userId) fail('Post not found or not owned by you', 404);
+        $oldManifest = $existing['media_manifest'];
+        $newManifest = $files ? json_encode(['files'=>$files], JSON_UNESCAPED_SLASHES) : null;
+        $update = $pdo->prepare('UPDATE creator_clicks_posts SET content_type=?,body=?,media_manifest=?,audience=?,reaction_policy=?,comment_policy=?,share_policy=?,save_policy=?,updated_at=UTC_TIMESTAMP() WHERE id=? AND creator_id=? AND deleted_at IS NULL');
+        $update->execute([$contentType,$body,$newManifest,$audience,$policies['reaction'],$policies['comment'],$policies['share'],$policies['save'],$postId,$userId]);
+        if ($oldManifest) {
+            $old = json_decode((string)$oldManifest, true); $oldFiles = is_array($old) ? ($old['files'] ?? []) : [];
+            $keep = array_fill_keys(array_map(static fn($f) => (string)($f['filename'] ?? ''), $files), true);
+            foreach (is_array($oldFiles) ? $oldFiles : [] as $oldFile) {
+                $oldName = (string)($oldFile['filename'] ?? '');
+                if ($oldName !== '' && !isset($keep[$oldName])) {
+                    $queue = $pdo->prepare('INSERT IGNORE INTO creator_clicks_media_cleanup(creator_id,filename,status,created_at) VALUES(?,?,"pending",UTC_TIMESTAMP())');
+                    $queue->execute([$userId,$oldName]);
+                }
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $error;
+    }
+    out(['post_id'=>$postId,'content_type'=>$contentType,'updated_at'=>gmdate('Y-m-d H:i:s'),'is_edited'=>true]);
 }
 
 if ($method === 'POST' && $action === 'update_post_settings') {

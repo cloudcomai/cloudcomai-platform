@@ -367,3 +367,18 @@
 .cc-comment-compose-row{display:flex;gap:8px;min-width:0}
 .cc-comment-compose-row input{flex:1;min-width:0}
 @media(max-width:850px){.cc-workspace-back span{display:none}.cc-workspace-back{padding:8px}.cc-discover-pagination{align-items:flex-start;flex-direction:column}.cc-comment-row.cc-comment-reply{margin-left:16px}}
+
+.cc-media-carousel{width:100%;position:relative;touch-action:pan-y}
+.cc-media-carousel-controls{display:flex;align-items:center;justify-content:center;gap:18px;padding:6px 0;color:var(--cc-muted,#64748b);font-size:12px}
+.cc-media-carousel-controls button{border:1px solid var(--cc-border);border-radius:50%;width:30px;height:30px;background:var(--cc-surface);color:var(--cc-text);font-size:20px;line-height:1;cursor:pointer}
+.cc-media-carousel-controls button:disabled{opacity:.35;cursor:not-allowed}
+.cc-media-carousel-dots{display:flex;justify-content:center;gap:6px;padding-bottom:8px}
+.cc-media-carousel-dots button{width:7px;height:7px;padding:0;border:0;border-radius:50%;background:#cbd5e1;cursor:pointer}
+.cc-media-carousel-dots button[aria-current=true]{background:var(--cc-accent,#4f46e5);transform:scale(1.2)}
+.cc-media-image-trigger{display:block;width:100%;padding:0;border:0;background:transparent;cursor:zoom-in;text-align:left}
+.cc-image-viewer{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.96);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.cc-image-viewer>img{user-select:none}
+.cc-image-viewer-close{position:absolute;top:18px;right:22px;z-index:2;border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:50%;width:42px;height:42px;font-size:30px;cursor:pointer}
+.cc-image-viewer-tools{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:12px;color:#fff;background:rgba(30,30,30,.8);padding:8px 12px;border-radius:24px}
+.cc-image-viewer-tools button{border:0;background:transparent;color:#fff;font-weight:700;padding:5px 8px;cursor:pointer}
+.cc-post-owner-actions{display:inline-flex;align-items:center;gap:12px}
