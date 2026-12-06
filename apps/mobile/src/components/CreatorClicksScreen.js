@@ -18,15 +18,16 @@ function formatCreatorTimestamp(value) {
   if (Number.isNaN(date.getTime())) return '';
   const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
   if (seconds < 60) return 'Just now';
-  if (seconds < 3600) return Math.floor(seconds / 60) + ' minutes ago';
-  if (seconds < 86400) return Math.floor(seconds / 3600) + ' hours ago';
+  if (seconds < 3600) { const minutes = Math.floor(seconds / 60); return minutes === 1 ? '1 minute ago' : minutes + ' minutes ago'; }
+  if (seconds < 86400) { const hours = Math.floor(seconds / 3600); return hours === 1 ? '1 hour ago' : hours + ' hours ago'; }
   if (seconds < 172800) return 'Yesterday';
-  if (seconds < 604800) return Math.floor(seconds / 86400) + ' days ago';
+  if (seconds < 604800) { const days = Math.floor(seconds / 86400); return days === 1 ? '1 day ago' : days + ' days ago'; }
   return date.toLocaleDateString();
 }
 
-function CreatorClickVideo({ uri, token, preview = false, attempt = 0, onError, onReady }) {
+function CreatorClickVideo({ uri, token, preview = false, attempt = 0, onError, onReady, isActive = true }) {
   const player = useVideoPlayer({ uri, headers: token ? { Authorization: 'Bearer ' + token } : {} }, instance => { instance.loop = false; });
+  useEffect(() => { if (!isActive) { try { player.pause(); } catch {} } }, [player, isActive]);
   useEffect(() => {
     const subscription = player.addListener('statusChange', ({ status, error }) => {
       if (status === 'error') onError?.(error);
@@ -37,7 +38,7 @@ function CreatorClickVideo({ uri, token, preview = false, attempt = 0, onError, 
   return <VideoView player={player} style={{ width: preview ? 160 : '100%', height: preview ? 100 : 240, borderRadius: 10, marginVertical: 8 }} nativeControls contentFit="contain" />;
 }
 
-function CreatorClickMedia({ item, postId, token }) {
+function CreatorClickMedia({ item, postId, token, isActive = true }) {
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(item.type !== 'video');
   const [attempt, setAttempt] = useState(0);
@@ -61,7 +62,7 @@ function CreatorClickMedia({ item, postId, token }) {
   const handleVideoReady = useCallback(() => { setLoading(false); setFailed(false); }, []);
   if (item.type === 'video') return failed
     ? <View style={{ padding: 12, marginVertical: 8, backgroundColor: '#fff7ed', borderRadius: 10 }}><Text style={{ color: '#9a3412' }}>This video could not be loaded. Check your connection or access permissions and try again.</Text><Pressable onPress={() => { setFailed(false); setLoading(true); setAttempt(value => value + 1); }}><Text style={{ color: '#3157d5', fontWeight: '700', marginTop: 6 }}>Retry</Text></Pressable></View>
-    : <View style={{ width: '100%', minHeight: 180, justifyContent: 'center' }}><CreatorClickVideo key={attempt} uri={uri} token={token} attempt={attempt} onError={handleVideoError} onReady={handleVideoReady} />{loading ? <ActivityIndicator color="#3157d5" style={{ position: 'absolute', alignSelf: 'center' }} /> : null}</View>;
+    : <View style={{ width: '100%', minHeight: 180, justifyContent: 'center' }}><CreatorClickVideo key={attempt} uri={uri} token={token} attempt={attempt} onError={handleVideoError} onReady={handleVideoReady} isActive={isActive} />{loading ? <ActivityIndicator color="#3157d5" style={{ position: 'absolute', alignSelf: 'center' }} /> : null}</View>;
   return failed
     ? <View style={{ padding: 12, marginVertical: 8, backgroundColor: '#fff7ed', borderRadius: 10 }}><Text style={{ color: '#9a3412' }}>This image could not be loaded. Check your connection or access permissions and try again.</Text><Pressable onPress={() => { setFailed(false); setAttempt(value => value + 1); }}><Text style={{ color: '#3157d5', fontWeight: '700', marginTop: 6 }}>Retry</Text></Pressable></View>
     : <View style={{ width: '100%', minHeight: 180, justifyContent: 'center', alignItems: 'center' }}>{localUri ? <Pressable onPress={()=>{setViewerZoom(1);setViewerOpen(true);}} accessibilityRole="button" accessibilityLabel="Open image fullscreen"><Image source={{ uri: localUri }} onLoad={() => setLoading(false)} onError={() => { setLoading(false); setFailed(true); }} resizeMode="contain" style={{ width: '100%', height: 260, borderRadius: 10, marginVertical: 8 }} /></Pressable> : null}{loading ? <ActivityIndicator color="#3157d5" style={{ position: 'absolute' }} /> : null}<Modal visible={viewerOpen} transparent animationType="fade" onRequestClose={()=>setViewerOpen(false)}><View style={{flex:1,backgroundColor:'#000',justifyContent:'center',alignItems:'center'}}><Pressable onPress={()=>setViewerOpen(false)} style={{position:'absolute',top:48,right:20,zIndex:3,padding:10}}><Text style={{color:'#fff',fontSize:30}}>×</Text></Pressable>{localUri ? <Pressable onPress={()=>setViewerZoom(value=>value>1?1:2)}><Image source={{uri:localUri}} resizeMode="contain" style={{width:'100%',height:'82%',transform:[{scale:viewerZoom}]}} /></Pressable> : null}<View style={{position:'absolute',bottom:32,flexDirection:'row',alignItems:'center',gap:22,backgroundColor:'rgba(35,35,35,0.9)',borderRadius:24,paddingHorizontal:18,paddingVertical:9}}><Pressable onPress={()=>setViewerZoom(value=>Math.max(1,value/1.5))}><Text style={{color:'#fff',fontSize:22}}>−</Text></Pressable><Text style={{color:'#fff',fontSize:12}}>{Math.round(viewerZoom*100)}%</Text><Pressable onPress={()=>setViewerZoom(value=>Math.min(4,value*1.5))}><Text style={{color:'#fff',fontSize:22}}>+</Text></Pressable><Pressable onPress={()=>setViewerZoom(1)}><Text style={{color:'#fff',fontWeight:'700'}}>Reset</Text></Pressable></View></View></Modal></View>;
@@ -97,7 +98,7 @@ function CreatorClickMediaCarousel({ items = [], postId, token }) {
   return <View style={{width:'100%'}}>
     <ScrollView ref={scrollRef} horizontal pagingEnabled nestedScrollEnabled showsHorizontalScrollIndicator={false}
       onMomentumScrollEnd={event=>setIndex(Math.max(0,Math.min(safeItems.length-1,Math.round(event.nativeEvent.contentOffset.x/width))))}>
-      {safeItems.map(item=><View key={item.filename} style={{width,paddingHorizontal:2}}><CreatorClickMedia item={item} postId={postId} token={token}/></View>)}
+      {safeItems.map((item,i)=><View key={item.filename} style={{width,paddingHorizontal:2}}><CreatorClickMedia item={item} postId={postId} token={token} isActive={i===current}/></View>)}
     </ScrollView>
     {safeItems.length > 1 ? <View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:18,marginVertical:6}}><Pressable accessibilityRole="button" accessibilityLabel="Previous media" disabled={current===0} onPress={()=>goTo(current-1)} style={{paddingHorizontal:12,paddingVertical:4,opacity:current===0?0.35:1}}><Text style={{fontSize:22,color:CREATOR_PRIMARY}}>‹</Text></Pressable><Text style={{fontSize:12,color:'#64748b'}}>{current+1} / {safeItems.length}</Text><Pressable accessibilityRole="button" accessibilityLabel="Next media" disabled={current===safeItems.length-1} onPress={()=>goTo(current+1)} style={{paddingHorizontal:12,paddingVertical:4,opacity:current===safeItems.length-1?0.35:1}}><Text style={{fontSize:22,color:CREATOR_PRIMARY}}>›</Text></Pressable></View> : null}
     {safeItems.length > 1 ? <View style={{flexDirection:'row',justifyContent:'center',gap:5,marginBottom:6}}>{safeItems.map((item,i)=><Pressable key={item.filename} accessibilityRole="button" accessibilityLabel={`Show media ${i+1}`} onPress={()=>goTo(i)} style={{width:6,height:6,borderRadius:3,backgroundColor:i===current?CREATOR_PRIMARY:'#cbd5e1'}}/>)}</View> : null}
@@ -106,6 +107,8 @@ function CreatorClickMediaCarousel({ items = [], postId, token }) {
 
 export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const theme = resolveChatTheme(themeSettings);
+  const [, setTimestampTick] = useState(0);
+  useEffect(() => { const timer = setInterval(() => setTimestampTick(value => value + 1), 60000); return () => clearInterval(timer); }, []);
   const [tab, setTabState] = useState('feed');
   const tabRef = useRef('feed');
   const pageHistoryRef = useRef([]);

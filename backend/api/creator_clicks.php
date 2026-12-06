@@ -634,7 +634,7 @@ if ($method === 'POST' && $action === 'publish') {
     $policies=[];
     foreach(['reaction','comment','share','save'] as $feature){$value=(string)($data[$feature.'_policy'] ?? 'everyone');if(!in_array($value,['everyone','followers','disabled'],true))fail('Choose valid interaction permissions',422);$policies[$feature]=$value;}
     $manifest = $files ? json_encode(['files' => $files], JSON_UNESCAPED_SLASHES) : null;
-    $stmt = $pdo->prepare('INSERT INTO creator_clicks_posts(creator_id,content_type,body,media_manifest,audience,reaction_policy,comment_policy,share_policy,save_policy,created_at,feed_expires_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP()+INTERVAL 24 HOUR,UTC_TIMESTAMP()+INTERVAL 90 DAY)');
+    $stmt = $pdo->prepare('INSERT INTO creator_clicks_posts(creator_id,content_type,body,media_manifest,audience,reaction_policy,comment_policy,share_policy,save_policy,created_at,updated_at,feed_expires_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP(),UTC_TIMESTAMP()+INTERVAL 24 HOUR,UTC_TIMESTAMP()+INTERVAL 90 DAY)');
     $stmt->execute([$userId,$contentType,$body,$manifest,$audience,$policies['reaction'],$policies['comment'],$policies['share'],$policies['save']]);
     out(['post_id'=>(int)$pdo->lastInsertId(),'content_type'=>$contentType,'audience'=>$audience,'reaction_policy'=>$policies['reaction'],'comment_policy'=>$policies['comment'],'share_policy'=>$policies['share'],'save_policy'=>$policies['save'],'expires_in_days'=>90,'feed_visibility_hours'=>24],201);
 }

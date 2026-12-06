@@ -14,10 +14,10 @@ function formatCreatorTimestamp(value) {
   if (Number.isNaN(date.getTime())) return '';
   const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
   if (seconds < 60) return 'Just now';
-  if (seconds < 3600) return Math.floor(seconds / 60) + ' minutes ago';
-  if (seconds < 86400) return Math.floor(seconds / 3600) + ' hours ago';
+  if (seconds < 3600) { const minutes = Math.floor(seconds / 60); return minutes === 1 ? '1 minute ago' : minutes + ' minutes ago'; }
+  if (seconds < 86400) { const hours = Math.floor(seconds / 3600); return hours === 1 ? '1 hour ago' : hours + ' hours ago'; }
   if (seconds < 172800) return 'Yesterday';
-  if (seconds < 604800) return Math.floor(seconds / 86400) + ' days ago';
+  if (seconds < 604800) { const days = Math.floor(seconds / 86400); return days === 1 ? '1 day ago' : days + ' days ago'; }
   return date.toLocaleDateString();
 }
 const buttonStyle = { border: '1px solid var(--cc-border)', borderRadius: 10, padding: '9px 13px', background: 'var(--cc-surface)', color: 'var(--cc-text)', cursor: 'pointer', fontWeight: 650 };
@@ -94,6 +94,8 @@ function CreatorClickMediaCarousel({ items = [], postId }) {
 }
 
 export default function CreatorClicksPanel({ user, close, onNotifications, notificationUnreadCount = 0 }) {
+  const [, setTimestampTick] = useState(0);
+  useEffect(() => { const timer = window.setInterval(() => setTimestampTick(value => value + 1), 60000); return () => window.clearInterval(timer); }, []);
   const [tab, setTab] = useState('feed');
   const [posts, setPosts] = useState([]);
   const [channelPosts, setChannelPosts] = useState([]);
