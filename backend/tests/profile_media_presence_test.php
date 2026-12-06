@@ -12,6 +12,10 @@ expect_contract(str_contains($mediaUpload,'12 * 1024 * 1024'),'Profile and group
 expect_contract(str_contains($mediaUpload,"Image must be 12 MB or smaller"),'Profile and group image size errors must use the 12 MB limit');
 expect_contract(str_contains($profile,"'image_version'=>\$imageVersion"),'Profile updates must preserve the image version');
 expect_contract(str_contains($userProfile,"'online' => \$online"),'User profile responses must expose presence state');
+expect_contract(str_contains($chats,'AS presence_status'),'Chat list API must expose an explicit presence state');
+expect_contract(str_contains($chats,'THEN "ONLINE"') && str_contains($chats,'THEN "AWAY"'),'Chat list API must distinguish online and away windows');
+expect_contract(str_contains($chats,'COALESCE(other_privacy.hide_online_status,0)=0'),'Chat list presence must respect hide-online privacy');
+expect_contract(str_contains($chats,"'presence_status' => (string)(\$chat['presence_status'] ?? 'OFFLINE')"),'Chat list responses must preserve presence state for both clients');
 expect_contract(str_contains($heartbeat,'UPDATE users SET updated_at=UTC_TIMESTAMP()'),'Heartbeat must refresh presence timestamp');
 expect_contract(str_contains($chats,"'image_version'] ="),'Chat responses must expose avatar versions');
 expect_contract(str_contains($groups,"'image_version'] ="),'Group responses must expose avatar versions');
