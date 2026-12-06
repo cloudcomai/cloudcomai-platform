@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Image, PanResponder, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Dimensions, Image, Modal, PanResponder, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import * as ImagePicker from 'expo-image-picker';
@@ -15,11 +15,19 @@ function formatCreatorTimestamp(value) {
   if (!value) return '';
   const raw = String(value);
   const date = new Date(raw.includes('T') ? raw : raw.replace(' ', 'T') + 'Z');
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+  if (Number.isNaN(date.getTime())) return '';
+  const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+  if (seconds < 60) return 'Just now';
+  if (seconds < 3600) { const minutes = Math.floor(seconds / 60); return minutes === 1 ? '1 minute ago' : minutes + ' minutes ago'; }
+  if (seconds < 86400) { const hours = Math.floor(seconds / 3600); return hours === 1 ? '1 hour ago' : hours + ' hours ago'; }
+  if (seconds < 172800) return 'Yesterday';
+  if (seconds < 604800) { const days = Math.floor(seconds / 86400); return days === 1 ? '1 day ago' : days + ' days ago'; }
+  return date.toLocaleDateString();
 }
 
-function CreatorClickVideo({ uri, token, preview = false, attempt = 0, onError, onReady }) {
+function CreatorClickVideo({ uri, token, preview = false, attempt = 0, onError, onReady, isActive = true }) {
   const player = useVideoPlayer({ uri, headers: token ? { Authorization: 'Bearer ' + token } : {} }, instance => { instance.loop = false; });
+  useEffect(() => { if (!isActive) { try { player.pause(); } catch {} } }, [player, isActive]);
   useEffect(() => {
     const subscription = player.addListener('statusChange', ({ status, error }) => {
       if (status === 'error') onError?.(error);
@@ -30,11 +38,13 @@ function CreatorClickVideo({ uri, token, preview = false, attempt = 0, onError, 
   return <VideoView player={player} style={{ width: preview ? 160 : '100%', height: preview ? 100 : 240, borderRadius: 10, marginVertical: 8 }} nativeControls contentFit="contain" />;
 }
 
-function CreatorClickMedia({ item, postId, token }) {
+function CreatorClickMedia({ item, postId, token, isActive = true }) {
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(item.type !== 'video');
   const [attempt, setAttempt] = useState(0);
   const [localUri, setLocalUri] = useState('');
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerZoom, setViewerZoom] = useState(1);
   const uri = API_BASE_URL + '/v1/creator-clicks/media?post_id=' + Number(postId) + '&file=' + encodeURIComponent(item.filename);
   useEffect(() => {
     if (item.type === 'video' || !token) return undefined;
@@ -52,10 +62,10 @@ function CreatorClickMedia({ item, postId, token }) {
   const handleVideoReady = useCallback(() => { setLoading(false); setFailed(false); }, []);
   if (item.type === 'video') return failed
     ? <View style={{ padding: 12, marginVertical: 8, backgroundColor: '#fff7ed', borderRadius: 10 }}><Text style={{ color: '#9a3412' }}>This video could not be loaded. Check your connection or access permissions and try again.</Text><Pressable onPress={() => { setFailed(false); setLoading(true); setAttempt(value => value + 1); }}><Text style={{ color: '#3157d5', fontWeight: '700', marginTop: 6 }}>Retry</Text></Pressable></View>
-    : <View style={{ width: '100%', minHeight: 180, justifyContent: 'center' }}><CreatorClickVideo key={attempt} uri={uri} token={token} attempt={attempt} onError={handleVideoError} onReady={handleVideoReady} />{loading ? <ActivityIndicator color="#3157d5" style={{ position: 'absolute', alignSelf: 'center' }} /> : null}</View>;
+    : <View style={{ width: '100%', minHeight: 180, justifyContent: 'center' }}><CreatorClickVideo key={attempt} uri={uri} token={token} attempt={attempt} onError={handleVideoError} onReady={handleVideoReady} isActive={isActive} />{loading ? <ActivityIndicator color="#3157d5" style={{ position: 'absolute', alignSelf: 'center' }} /> : null}</View>;
   return failed
     ? <View style={{ padding: 12, marginVertical: 8, backgroundColor: '#fff7ed', borderRadius: 10 }}><Text style={{ color: '#9a3412' }}>This image could not be loaded. Check your connection or access permissions and try again.</Text><Pressable onPress={() => { setFailed(false); setAttempt(value => value + 1); }}><Text style={{ color: '#3157d5', fontWeight: '700', marginTop: 6 }}>Retry</Text></Pressable></View>
-    : <View style={{ width: '100%', minHeight: 180, justifyContent: 'center', alignItems: 'center' }}>{localUri ? <Image source={{ uri: localUri }} onLoad={() => setLoading(false)} onError={() => { setLoading(false); setFailed(true); }} resizeMode="contain" style={{ width: '100%', height: 260, borderRadius: 10, marginVertical: 8 }} /> : null}{loading ? <ActivityIndicator color="#3157d5" style={{ position: 'absolute' }} /> : null}</View>;
+    : <View style={{ width: '100%', minHeight: 180, justifyContent: 'center', alignItems: 'center' }}>{localUri ? <Pressable onPress={()=>{setViewerZoom(1);setViewerOpen(true);}} accessibilityRole="button" accessibilityLabel="Open image fullscreen"><Image source={{ uri: localUri }} onLoad={() => setLoading(false)} onError={() => { setLoading(false); setFailed(true); }} resizeMode="contain" style={{ width: '100%', height: 260, borderRadius: 10, marginVertical: 8 }} /></Pressable> : null}{loading ? <ActivityIndicator color="#3157d5" style={{ position: 'absolute' }} /> : null}<Modal visible={viewerOpen} transparent animationType="fade" onRequestClose={()=>setViewerOpen(false)}><View style={{flex:1,backgroundColor:'#000',justifyContent:'center',alignItems:'center'}}><Pressable onPress={()=>setViewerOpen(false)} style={{position:'absolute',top:48,right:20,zIndex:3,padding:10}}><Text style={{color:'#fff',fontSize:30}}>×</Text></Pressable>{localUri ? <Pressable onPress={()=>setViewerZoom(value=>value>1?1:2)}><Image source={{uri:localUri}} resizeMode="contain" style={{width:'100%',height:'82%',transform:[{scale:viewerZoom}]}} /></Pressable> : null}<View style={{position:'absolute',bottom:32,flexDirection:'row',alignItems:'center',gap:22,backgroundColor:'rgba(35,35,35,0.9)',borderRadius:24,paddingHorizontal:18,paddingVertical:9}}><Pressable onPress={()=>setViewerZoom(value=>Math.max(1,value/1.5))}><Text style={{color:'#fff',fontSize:22}}>−</Text></Pressable><Text style={{color:'#fff',fontSize:12}}>{Math.round(viewerZoom*100)}%</Text><Pressable onPress={()=>setViewerZoom(value=>Math.min(4,value*1.5))}><Text style={{color:'#fff',fontSize:22}}>+</Text></Pressable><Pressable onPress={()=>setViewerZoom(1)}><Text style={{color:'#fff',fontWeight:'700'}}>Reset</Text></Pressable></View></View></Modal></View>;
 }
 
 function CreatorClickProfileAvatar({ userId, token, size = 42, name = 'Creator' }) {
@@ -76,8 +86,29 @@ function CreatorClickProfileAvatar({ userId, token, size = 42, name = 'Creator' 
   }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#e8edf5' }} />;
 }
 
+
+function CreatorClickMediaCarousel({ items = [], postId, token }) {
+  const [index, setIndex] = useState(0);
+  const scrollRef = useRef(null);
+  const width = Math.max(260, Dimensions.get('window').width - 52);
+  const safeItems = Array.isArray(items) ? items : [];
+  if (!safeItems.length) return null;
+  const current = Math.min(index, safeItems.length - 1);
+  const goTo = next => { const target = Math.max(0, Math.min(safeItems.length - 1, next)); setIndex(target); scrollRef.current?.scrollTo({x:target*width,animated:true}); };
+  return <View style={{width:'100%'}}>
+    <ScrollView ref={scrollRef} horizontal pagingEnabled nestedScrollEnabled showsHorizontalScrollIndicator={false}
+      onMomentumScrollEnd={event=>setIndex(Math.max(0,Math.min(safeItems.length-1,Math.round(event.nativeEvent.contentOffset.x/width))))}>
+      {safeItems.map((item,i)=><View key={item.filename} style={{width,paddingHorizontal:2}}><CreatorClickMedia item={item} postId={postId} token={token} isActive={i===current}/></View>)}
+    </ScrollView>
+    {safeItems.length > 1 ? <View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:18,marginVertical:6}}><Pressable accessibilityRole="button" accessibilityLabel="Previous media" disabled={current===0} onPress={()=>goTo(current-1)} style={{paddingHorizontal:12,paddingVertical:4,opacity:current===0?0.35:1}}><Text style={{fontSize:22,color:CREATOR_PRIMARY}}>‹</Text></Pressable><Text style={{fontSize:12,color:'#64748b'}}>{current+1} / {safeItems.length}</Text><Pressable accessibilityRole="button" accessibilityLabel="Next media" disabled={current===safeItems.length-1} onPress={()=>goTo(current+1)} style={{paddingHorizontal:12,paddingVertical:4,opacity:current===safeItems.length-1?0.35:1}}><Text style={{fontSize:22,color:CREATOR_PRIMARY}}>›</Text></Pressable></View> : null}
+    {safeItems.length > 1 ? <View style={{flexDirection:'row',justifyContent:'center',gap:5,marginBottom:6}}>{safeItems.map((item,i)=><Pressable key={item.filename} accessibilityRole="button" accessibilityLabel={`Show media ${i+1}`} onPress={()=>goTo(i)} style={{width:6,height:6,borderRadius:3,backgroundColor:i===current?CREATOR_PRIMARY:'#cbd5e1'}}/>)}</View> : null}
+  </View>;
+}
+
 export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const theme = resolveChatTheme(themeSettings);
+  const [, setTimestampTick] = useState(0);
+  useEffect(() => { const timer = setInterval(() => setTimestampTick(value => value + 1), 60000); return () => clearInterval(timer); }, []);
   const [tab, setTabState] = useState('feed');
   const tabRef = useRef('feed');
   const pageHistoryRef = useRef([]);
@@ -148,6 +179,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [discoverHasMore, setDiscoverHasMore] = useState(false);
   const discoverRequestRef = useRef(0);
   const [body, setBody] = useState('');
+  const [editingPost, setEditingPost] = useState(null);
+  const [editBody, setEditBody] = useState('');
   const [channelName, setChannelName] = useState('');
   const channelNameInputRef = useRef(null);
   const [channelBio, setChannelBio] = useState('');
@@ -213,7 +246,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
 
   const chooseProfilePicture = async kind => {
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: kind === 'channel', quality: 0.9 });
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: kind === 'channel', quality: 0.82 });
       if (result.canceled || !result.assets?.[0]) return;
       const asset = result.assets[0];
       if (Number(asset.fileSize || asset.size || 0) > 5 * 1024 * 1024) throw new Error('Images must be 5 MB or smaller.');
@@ -291,7 +324,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         allowsMultipleSelection: true,
         selectionLimit: nextType === 'image' ? 5 : 3,
         allowsEditing: false,
-        quality: 0.9,
+        quality: 0.82,
       });
       if (result.canceled || !result.assets?.length) return;
       if (nextType === 'image') {
@@ -441,11 +474,23 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     ]);
   };
 
+  const startEditPost = post => { if (Number(post.creator_id) !== Number(user?.id)) return; setEditingPost(post); setEditBody(post.body || ''); };
+  const saveEditedPost = async () => {
+    if (!editingPost || busy) return;
+    setBusy(true); setError('');
+    try {
+      await platformApi.updateCreatorClickPost(editingPost.id, { body: editBody.trim(), content_type: editingPost.content_type || 'text', media: editingPost.media || [], audience: editingPost.audience || 'public', reaction_policy: editingPost.reaction_policy || 'everyone', comment_policy: editingPost.comment_policy || 'everyone', share_policy: editingPost.share_policy || 'everyone', save_policy: editingPost.save_policy || 'everyone' });
+      setEditingPost(null); await load();
+      if (Number(profile?.user_id) === Number(user?.id)) await openProfile(Number(user.id));
+    } catch (e) { setError(e.message || 'Unable to edit this broadcast.'); }
+    finally { setBusy(false); }
+  };
+
   const openPostMenu = post => {
     const owner = Number(post.creator_id) === Number(user?.id);
     Alert.alert('Broadcast options', owner ? 'Manage this broadcast.' : 'Report this broadcast if it violates the community rules.', [
       { text: 'Cancel', style: 'cancel' },
-      ...(owner ? [{ text: 'Delete broadcast', style: 'destructive', onPress: () => deletePost(post) }] : [
+      ...(owner ? [{ text: 'Edit broadcast', onPress: () => startEditPost(post) }, { text: 'Delete broadcast', style: 'destructive', onPress: () => deletePost(post) }] : [
         { text: 'Report as spam', onPress: async () => {
           try { await platformApi.reportCreatorClick(post.id, 'Spam'); setError('Broadcast reported.'); }
           catch (e) { setError(e.message || 'Unable to report this broadcast.'); }
@@ -583,12 +628,12 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             <Pressable onPress={() => openProfile(post.creator_id)}><CreatorClickProfileAvatar userId={post.creator_id} token={authToken} size={44} name={post.display_name || post.name}/></Pressable>
             <Pressable onPress={() => openProfile(post.creator_id)} style={{flex:1,minWidth:0}}>
               <Text numberOfLines={1} style={[styles.cardTitle,{color:textColor}]}>{post.display_name || post.name || 'Creator'}</Text>
-              <Text style={{color:mutedColor,fontSize:11,marginTop:2}}>{formatCreatorTimestamp(post.created_at)}</Text>
+              <Text style={{color:mutedColor,fontSize:11,marginTop:2}}>{formatCreatorTimestamp(post.created_at) + (post.is_edited ? ' · Edited' : '')}</Text>
             </Pressable>
             <Pressable onPress={()=>openPostMenu(post)} accessibilityRole="button" accessibilityLabel="Broadcast options" hitSlop={8}><Text style={{color:mutedColor,fontSize:20}}>•••</Text></Pressable>
           </View>
           {post.body ? <Text style={[styles.postBody,{color:textColor}]}>{post.body}</Text> : null}
-          {(post.media || []).map(item => <CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken}/>)}
+          <CreatorClickMediaCarousel items={post.media || []} postId={post.id} token={authToken}/>
 
           <CreatorClicksSocialControls post={post} userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={react} onPostUpdated={updated=>{setPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item));setDiscoverPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item));}} />
         </View>)}
@@ -613,9 +658,9 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       {tab === 'broadcastDetails' && selectedBroadcast ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <View style={styles.subHeader}><Pressable onPress={goBack}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Broadcast</Text><View style={{width:34}}/></View>
         <View style={[card,styles.broadcastCard]}>
-          <View style={{flexDirection:'row',alignItems:'center',gap:10}}><CreatorClickProfileAvatar userId={selectedBroadcast.creator_id} token={authToken} size={42} name={selectedBroadcast.display_name || selectedBroadcast.name}/><View style={{flex:1}}><Text style={[styles.cardTitle,{color:textColor}]}>{selectedBroadcast.display_name || selectedBroadcast.name || 'Creator'}</Text><Text style={{color:mutedColor,fontSize:11}}>{formatCreatorTimestamp(selectedBroadcast.created_at)}</Text></View></View>
+          <View style={{flexDirection:'row',alignItems:'center',gap:10}}><CreatorClickProfileAvatar userId={selectedBroadcast.creator_id} token={authToken} size={42} name={selectedBroadcast.display_name || selectedBroadcast.name}/><View style={{flex:1}}><Text style={[styles.cardTitle,{color:textColor}]}>{selectedBroadcast.display_name || selectedBroadcast.name || 'Creator'}</Text><Text style={{color:mutedColor,fontSize:11}}>{formatCreatorTimestamp(selectedBroadcast.created_at) + (selectedBroadcast.is_edited ? ' · Edited' : '')}</Text></View></View>
           {selectedBroadcast.body ? <Text style={[styles.postBody,{color:textColor}]}>{selectedBroadcast.body}</Text> : null}
-          {(selectedBroadcast.media || []).map(item=><CreatorClickMedia key={item.filename} item={item} postId={selectedBroadcast.id} token={authToken}/>)}
+          <CreatorClickMediaCarousel items={selectedBroadcast.media || []} postId={selectedBroadcast.id} token={authToken}/>
           <CreatorClicksSocialControls post={selectedBroadcast} userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={(post,reaction)=>{react(post,reaction);setSelectedBroadcast(current=>current&&Number(current.id)===Number(post.id)?{...current,my_reaction:reaction}:current);}} onPostUpdated={updated=>setSelectedBroadcast(updated)}/>
         </View>
       </ScrollView> : null}
@@ -677,7 +722,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           </View>
           {profileSection==='about' ? <View style={[card,{marginTop:12}]}><Text style={[styles.cardTitle,{color:textColor}]}>About this channel</Text><Text style={{color:mutedColor,marginTop:8,lineHeight:21}}>{profile.bio || 'No channel description has been added.'}</Text><Text style={{color:mutedColor,fontSize:12,marginTop:12}}>Category · {profile.category || 'Creator'}</Text></View> : null}
           {(profileSection==='broadcasts' ? posts : posts.filter(post=>(post.media || []).length>0)).map(post=><View key={post.id} style={[card,styles.broadcastCard]}>
-            <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{color:mutedColor,fontSize:11}}>{formatCreatorTimestamp(post.created_at)}</Text>{Number(post.creator_id)===Number(user?.id)?<Pressable disabled={busy} onPress={()=>deletePost(post)}><Text style={{color:'#dc2626',fontWeight:'700'}}>Delete</Text></Pressable>:null}</View>
+            <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{color:mutedColor,fontSize:11}}>{formatCreatorTimestamp(post.created_at) + (post.is_edited ? ' · Edited' : '')}</Text>{Number(post.creator_id)===Number(user?.id)?<Pressable disabled={busy} onPress={()=>deletePost(post)}><Text style={{color:'#dc2626',fontWeight:'700'}}>Delete</Text></Pressable>:null}</View>
             {post.body ? <Text style={[styles.postBody,{color:textColor}]}>{post.body}</Text>:null}
             {(post.media || []).map(item=><CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken}/>)}
 
@@ -748,6 +793,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         </View>
       </ScrollView> : null}
       <Text style={[styles.footer, { color: mutedColor }]}>Creator Clicks is separate from Chats and Moments. Live Streaming is not available yet.</Text>
+      <Modal visible={!!editingPost} transparent animationType="fade" onRequestClose={()=>setEditingPost(null)}><View style={{flex:1,backgroundColor:'rgba(0,0,0,0.55)',justifyContent:'center',padding:22}}><View style={{backgroundColor:theme.colors.panel,borderRadius:16,padding:18}}><Text style={{fontSize:18,fontWeight:'800',color:textColor,marginBottom:12}}>Edit broadcast</Text><TextInput value={editBody} onChangeText={setEditBody} multiline maxLength={300} placeholder="Write a caption" placeholderTextColor={mutedColor} style={{minHeight:110,textAlignVertical:'top',borderWidth:1,borderColor:theme.colors.border,borderRadius:10,padding:12,color:textColor}}/><Text style={{fontSize:11,color:mutedColor,textAlign:'right',marginTop:5}}>{editBody.length}/300</Text><View style={{flexDirection:'row',justifyContent:'flex-end',gap:10,marginTop:16}}><Pressable onPress={()=>setEditingPost(null)} style={{padding:11}}><Text style={{color:textColor,fontWeight:'700'}}>Cancel</Text></Pressable><Pressable disabled={busy} onPress={saveEditedPost} style={{backgroundColor:CREATOR_PRIMARY,borderRadius:9,paddingHorizontal:16,paddingVertical:11,opacity:busy?0.6:1}}><Text style={{color:'#fff',fontWeight:'800'}}>{busy?'Saving…':'Save changes'}</Text></Pressable></View></View></View></Modal>
     </KeyboardAvoidingView>
     </SafeAreaView>
   );
