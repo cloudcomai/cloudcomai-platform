@@ -59,16 +59,21 @@ function CreatorClickMedia({ item, postId }) {
   useEffect(() => {
     let active = true;
     let objectUrl = '';
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
     setUrl('');
     setFailed(false);
-    fetchApiBlob('v1/creator-clicks/media', { post_id: postId, file: item.filename })
+    fetchApiBlob('v1/creator-clicks/media', { post_id: postId, file: item.filename }, { signal: controller.signal })
       .then(blob => {
-        if (!active || !blob) throw new Error('The media response was empty.');
+        if (!active || !blob || !blob.size || !String(blob.type || '').toLowerCase().startsWith('image/')) {
+          throw new Error('The media response was empty or was not an image.');
+        }
         objectUrl = URL.createObjectURL(blob);
         setUrl(objectUrl);
       })
-      .catch(() => { if (active) setFailed(true); });
-    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+      .catch(() => { if (active) setFailed(true); })
+      .finally(() => { clearTimeout(timeout); });
+    return () => { active = false; controller.abort(); clearTimeout(timeout); if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [postId, item.filename, attempt]);
   if (failed) return <div role="alert" style={{ padding: 14, margin: '8px 0', borderRadius: 10, background: '#fff7ed', color: '#9a3412' }}>This media could not be loaded. Check your connection or access permissions and try again. <button type="button" style={buttonStyle} onClick={() => setAttempt(value => value + 1)}>Retry</button></div>;
   if (!url) return <p role="status" style={{ color: '#64748b', padding: 12 }}>Loading media…</p>;
