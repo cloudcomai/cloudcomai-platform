@@ -187,6 +187,7 @@ export default function ChatDirectory({ onLoadMore, onJoinPublicChat, onLeavePub
           const isPublicRoom = activeTab === 'public' || chat.type === 'public' || chat.isPublic;
           const isJoined = Boolean(chat.joined || chat.is_member);
           const roomBusy = busyPublicRoomId === Number(chat.id);
+          const presenceStatus = isPublicRoom || chat.isGroup ? 'OFFLINE' : (chat.presence_status || (chat.online ? 'ONLINE' : 'OFFLINE'));
           const runPublicRoomAction = async (event, action) => {
             event.stopPropagation();
             if (busyPublicRoomId !== null) return;
@@ -205,10 +206,11 @@ export default function ChatDirectory({ onLoadMore, onJoinPublicChat, onLeavePub
                 ) : (
                   <div className="avatar-placeholder" style={(() => { const palette = getAvatarPalette(chat.id || chat.name); return { backgroundColor: palette.backgroundColor, color: palette.textColor }; })()}>{getAvatarInitial(chat.name, chat.username)}</div>
                 )}
-                {chat.online && <span className="online-indicator-dot"></span>}
+                {presenceStatus === 'ONLINE' && <span className="online-indicator-dot" aria-label="Online" title="Online"></span>}
+                {presenceStatus === 'AWAY' && <span className="away-indicator-dot" aria-label="Away" title="Away"></span>}
               </div>
               <div className="conversation-meta-summary">
-                <div className="top-row"><h5 title={chat.name || ''} className={chat.isGroup ? 'conversation-name-group' : ''}>{chat.name}</h5><span className="timestamp">{chat.time || 'Active'}</span></div>
+                <div className="top-row"><h5 title={chat.name || ''} className={chat.isGroup ? 'conversation-name-group' : ''}>{chat.name}</h5>{presenceStatus !== 'OFFLINE' && <span className={`presence-label presence-label-${presenceStatus.toLowerCase()}`}>{presenceStatus === 'ONLINE' ? 'Online' : 'Away'}</span>}<span className="timestamp">{chat.time || 'Active'}</span></div>
                 <div className="bottom-row"><p className="message-snippet">{chat.preview || ''}</p>{chat.unread > 0 && <span className="unread-counter-bubble">{chat.unread}</span>}</div>
                 {isPublicRoom && <div className="public-room-directory-meta"><span>👥 {Number(chat.joined_count || 0)} Joined</span>{Number.isFinite(Number(chat.online_count)) && <span>🟢 {Number(chat.online_count)} Online</span>}</div>}
               </div>
