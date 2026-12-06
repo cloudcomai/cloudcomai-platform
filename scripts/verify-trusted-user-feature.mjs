@@ -37,6 +37,11 @@ assert.doesNotMatch(payload, /is_trusted_user\(\(int\)\$viewer\['id'\], \(int\)\
 const bypassIndex = requestApi.indexOf("out(['status'=>'APPROVED'");
 const insertIndex = requestApi.indexOf('INSERT INTO attachment_download_requests');
 assert.ok(bypassIndex > -1 && bypassIndex < insertIndex, 'trusted bypass must happen before approval request creation');
+const groupDenyIndex = requestApi.indexOf("if ($groupPermission === false)");
+const trustedCheckIndex = requestApi.indexOf("$trustedSender = is_trusted_user");
+assert.ok(groupDenyIndex > -1 && groupDenyIndex < trustedCheckIndex, 'explicit group revocation must override trusted-user bypass');
+assert.match(attachmentApi, /if \(\$groupPermission !== null\) \$authorizedPreview = \$groupPermission/);
+assert.match(read('backend/api/forward_message.php'), /if \(\$groupPermission === false\) fail/);
 const notificationIndex = requestApi.indexOf('queue_user_notification');
 assert.ok(notificationIndex > insertIndex, 'approval notification must only be queued after a real request is created');
 
