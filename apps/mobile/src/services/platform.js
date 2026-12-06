@@ -61,63 +61,48 @@ export async function downloadCreatorClicksMedia(postId, filename, { refresh = f
   const directory = new Directory(Paths.cache, 'cloudcomai-creator-clicks-media');
   directory.create({ intermediates: true, idempotent: true });
   const file = new File(directory, id + '-' + name);
+  const mimeForName = /\\.png$/i.test(name) ? 'image/png' : /\\.webp$/i.test(name) ? 'image/webp' : 'image/jpeg';
   if (refresh && file.exists) file.delete();
   if (file.exists && Number(file.size || 0) > 0) {
     try {
-      const cachedMime = /\\.png$/i.test(name) ? 'image/png' : /\\.webp$/i.test(name) ? 'image/webp' : 'image/jpeg';
-      if (isSupportedCreatorImage(await file.bytes(), cachedMime)) return file;
-    } catch { /* A corrupt or legacy error-response cache entry must be downloaded again. */ }
+      if (isSupportedCreatorImage(await file.bytes(), mimeForName)) return file;
+    } catch { /* Discard corrupt cache entries and re-fetch from the authorized endpoint. */ }
     try { file.delete(); } catch {}
   }
 
   let lastError;
   for (let attempt = 0; attempt < CREATOR_MEDIA_MAX_ATTEMPTS; attempt += 1) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), CREATOR_MEDIA_DOWNLOAD_TIMEOUT_MS);
+    let timeoutId;
     try {
-      const response = await fetch(
+      const download = File.downloadFileAsync(
         buildApiUrl(API_BASE_URL, 'v1/creator-clicks/media', { post_id: id, file: name }),
-        { method: 'GET', headers: { Authorization: `Bearer ${token}`, Accept: 'image/jpeg,image/png,image/webp' }, signal: controller.signal }
+        file,
+        { headers: { Authorization: `Bearer ${token}` }, idempotent: true }
       );
-      if (!response.ok) {
-        const status = response.status;
-        const message = status === 401 ? 'Your session has expired. Sign in again to view this image.'
-          : status === 403 || status === 404 ? 'This broadcast image is unavailable or you do not have permission to view it.'
-          : status === 429 ? 'The media server is temporarily busy.'
-          : status >= 500 ? 'The media server is temporarily unavailable.'
-          : `Unable to load this image (HTTP ${status}).`;
-        const error = new ApiError(message, { status });
-        if (status !== 429 && status < 500) throw error;
-        lastError = error;
-      } else {
-        const mimeType = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-        if (!['image/jpeg', 'image/png', 'image/webp'].includes(mimeType)) {
-          throw new ApiError('The media server returned an unsupported image format.', { status: response.status });
-        }
-        const bytes = new Uint8Array(await response.arrayBuffer());
-        if (!isSupportedCreatorImage(bytes, mimeType)) {
-          throw new ApiError('The downloaded broadcast file is not a valid image.', { status: response.status });
-        }
-        file.write(bytes);
-        if (!file.exists || Number(file.size || 0) !== bytes.byteLength) {
-          throw new ApiError('The downloaded broadcast image could not be saved to the device cache.');
-        }
-        return file;
+      const timeout = new Promise((_, reject) => {
+        timeoutId = setTimeout(() => reject(new ApiError('Image download timed out. Please check your connection and retry.')), CREATOR_MEDIA_DOWNLOAD_TIMEOUT_MS);
+      });
+      const downloaded = await Promise.race([download, timeout]);
+      const bytes = await downloaded.bytes();
+      if (!isSupportedCreatorImage(bytes, mimeForName)) {
+        throw new ApiError('The media server did not return a valid image. The image may be unavailable or access may have expired.');
       }
+      if (!downloaded.exists || Number(downloaded.size || 0) <= 0) {
+        throw new ApiError('The downloaded broadcast image could not be saved to the device cache.');
+      }
+      return downloaded;
     } catch (error) {
-      lastError = error?.name === 'AbortError'
-        ? new ApiError('Image download timed out. Please check your connection and retry.')
-        : error;
-      const status = Number(lastError?.status || 0);
+      lastError = error;
+      try { if (file.exists) file.delete(); } catch {}
+      const status = Number(error?.status || 0);
       if (status && status !== 429 && status < 500) break;
     } finally {
-      clearTimeout(timeout);
+      if (timeoutId) clearTimeout(timeoutId);
     }
     if (attempt < CREATOR_MEDIA_MAX_ATTEMPTS - 1) {
       await new Promise(resolve => setTimeout(resolve, 400 * (2 ** attempt)));
     }
   }
-  if (file.exists) { try { file.delete(); } catch {} }
   throw lastError || new ApiError('Unable to download this broadcast image.');
 }
 export async function downloadAttachmentPreview(attachment,{download=false}={}){if(!attachment?.id)throw new ApiError('Attachment preview is unavailable.');const token=await sessionManager.getToken();if(!token)throw new ApiError('Authentication is required to access this attachment.',{status:401});const directory=new Directory(Paths.cache,download?'cloudcomai-attachment-downloads':'cloudcomai-attachment-previews');directory.create({intermediates:true,idempotent:true});const version=String(attachment.updated_at||attachment.created_at||attachment.file_size||'1').replace(/[^a-z0-9._-]/gi,'_');const extension=attachmentPreviewExtension(attachment);const file=new File(directory,`${Number(attachment.id)}-${version}.${extension}`);if(file.exists&&Number(file.size||0)>0)return file;try{return await File.downloadFileAsync(buildApiUrl(API_BASE_URL,ApiRoute.ATTACHMENT,{id:attachment.id,...(!download?{preview:1}:{})}),file,{headers:{Authorization:`Bearer ${token}`}});}catch(error){if(file.exists){try{file.delete();}catch{}}throw error;}}
