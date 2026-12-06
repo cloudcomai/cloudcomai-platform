@@ -4,7 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import * as ImagePicker from 'expo-image-picker';
 import { ApiRoute } from '@cloudcomai/api-client';
-import { API_BASE_URL, downloadCreatorClicksMedia, mediaUrl, platformApi, sessionManager, uploadMobileFile } from '../services/platform';
+import { API_BASE_URL, mediaUrl, platformApi, sessionManager, uploadMobileFile } from '../services/platform';
+import { downloadCreatorClicksMedia } from '../services/creatorClicksMedia';
 import { resolveChatTheme } from '../services/chatTheme';
 import { CreatorClicksSocialControls, CreatorClicksCommunityManager } from './CreatorClicksSocialControls';
 
