@@ -1194,7 +1194,9 @@ function ChatsScreen({ session, privacySettings, onLogout, onSettings, initialCh
                 const title = item.name || 'Conversation';
                 const presenceStatus = !item.isGroup && !item.isPublic && item.other_user_id ? (item.presence_status || (item.online ? 'ONLINE' : 'OFFLINE')) : 'OFFLINE';
                 return <Pressable onPress={() => setSelectedChat(item)} style={[styles.mobileChatRow,{backgroundColor:appTheme.colors.surface || appTheme.colors.background,borderColor:appTheme.colors.border}]}>
-                  <ContactAvatar userId={imageId} name={title} imageUri={mediaUrl(item.isGroup ? 'group' : 'user', imageId, item.image_version)} size={50} presenceStatus={presenceStatus} />
+                  <View style={[styles.mobileAvatar,{position:'relative'}]}>{failedAvatarIds.has(`${item.isGroup ? 'group' : 'user'}:${imageId}`) ? <View style={styles.mobileAvatarFallback}><Text style={styles.mobileAvatarText}>{title[0]?.toUpperCase() || 'C'}</Text></View> : <Image source={{ uri: mediaUrl(item.isGroup ? 'group' : 'user', imageId, item.image_version) }} style={styles.mobileAvatarImage} onError={() => setFailedAvatarIds(current => { const next = new Set(current); next.add(`${item.isGroup ? 'group' : 'user'}:${imageId}`); return next; })} />}
+                    {presenceStatus === 'ONLINE' ? <View style={{position:'absolute',right:0,bottom:0,width:13,height:13,borderRadius:7,borderWidth:2,borderColor:'#fff',backgroundColor:'#22c55e',zIndex:4}} accessibilityLabel="Online" /> : presenceStatus === 'AWAY' ? <View style={{position:'absolute',right:0,bottom:0,width:13,height:13,borderRadius:7,borderWidth:2,borderColor:'#fff',backgroundColor:'#f59e0b',zIndex:4}} accessibilityLabel="Away" /> : null}
+                  </View>
                   <View style={styles.mobileChatMeta}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
                       <Text numberOfLines={1} style={[styles.mobileChatName,{color:appTheme.colors.text}]}>{title}</Text>
