@@ -5,6 +5,7 @@ import { fetchApiBlob } from '../services/platform';
 export default function AttachmentActions({ attachment, message, user, apiBridge, onForward }) {
   const [status, setStatus] = useState(attachment?.download_status || '');
   const [requestId, setRequestId] = useState(attachment?.download_request_id || null);
+  const [requestType, setRequestType] = useState(attachment?.download_request_type || 'DOWNLOAD');
   const [busy, setBusy] = useState(false);
 
   const isSender = Number(message?.sender_id) === Number(user?.id) || Number(message?.user_id) === Number(user?.id) || message?.mine === true;
@@ -15,7 +16,8 @@ export default function AttachmentActions({ attachment, message, user, apiBridge
   useEffect(() => {
     setStatus(attachment?.download_status || '');
     setRequestId(attachment?.download_request_id || null);
-  }, [attachment?.download_status, attachment?.download_request_id, attachment?.id]);
+    setRequestType(attachment?.download_request_type || 'DOWNLOAD');
+  }, [attachment?.download_status, attachment?.download_request_id, attachment?.download_request_type, attachment?.id]);
 
   useEffect(() => {
     if (!isSender || !attachment?.id || !apiBridge) return;
@@ -56,6 +58,7 @@ export default function AttachmentActions({ attachment, message, user, apiBridge
   };
 
   const requestAccess = async requestType => {
+    setRequestType(requestType);
     setBusy(true);
     try {
       const result = await apiBridge(ApiRoute.REQUEST_ATTACHMENT_DOWNLOAD, { method: 'POST', body: JSON.stringify({ attachment_id: Number(attachment.id), request_type: requestType }) });
@@ -73,6 +76,31 @@ export default function AttachmentActions({ attachment, message, user, apiBridge
     }
   };
 
+  // A pending request is revalidated against the server. This lets an already-open
+  // recipient chat recover as soon as the sender enables Trusted User, without
+  // changing chat transport, message state, or the sender's approval controls.
+  useEffect(() => {
+    if (isSender || status !== 'PENDING' || !attachment?.id || !apiBridge) return undefined;
+    let cancelled = false;
+    const refreshAccess = async () => {
+      try {
+        const result = await apiBridge(ApiRoute.REQUEST_ATTACHMENT_DOWNLOAD, {
+          method: 'POST',
+          body: JSON.stringify({ attachment_id: Number(attachment.id), request_type: requestType || 'DOWNLOAD' })
+        });
+        if (!cancelled && result?.status === 'APPROVED') {
+          setStatus('APPROVED');
+          setRequestId(null);
+        }
+      } catch (err) {
+        // Keep the pending state on transient failures; the next refresh can retry.
+      }
+    };
+    refreshAccess();
+    const timer = window.setInterval(refreshAccess, 10000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [apiBridge, attachment?.id, isSender, requestType, status]);
+
   const respond = async nextStatus => {
     if (!requestId) return;
     setBusy(true);
@@ -89,9 +117,11 @@ export default function AttachmentActions({ attachment, message, user, apiBridge
 
   if (!attachment?.id) return null;
   if (isSender && requestId && status === 'PENDING') return <span style={{ display: 'inline-flex', gap: '5px' }}><button type="button" className="composer-addon-btn" onClick={() => respond('APPROVED')} disabled={busy}>Approve</button><button type="button" className="composer-addon-btn" onClick={() => respond('DENIED')} disabled={busy}>Deny</button></span>;
-  if (isSender || policy === 'ALLOW') return groupDownloadBlocked ? null : <button type="button" className="composer-addon-btn" onClick={download} disabled={busy}>Download</button>;
+  if (isSender) return groupDownloadBlocked ? null : <button type="button" className="composer-addon-btn" onClick={download} disabled={busy}>Download</button>;
+  // Re-check every recipient action with the API so revoked trust cannot be
+  // mistaken for a cached local approval. Server-side group denials still win.
+  if (status === 'APPROVED' || policy === 'ALLOW' || attachment?.sender_trusted === true || Number(attachment?.sender_trusted) === 1) return <span style={{ display: 'inline-flex', gap: '5px' }}>{!groupDownloadBlocked ? <button type="button" className="composer-addon-btn" onClick={() => requestAccess('DOWNLOAD')} disabled={busy}>Download</button> : null}{!groupForwardBlocked ? <button type="button" className="composer-addon-btn" onClick={() => requestAccess('FORWARD')} disabled={busy || !onForward}>Forward</button> : null}</span>;
   if (policy === 'VIEW_ONLY') return <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>View only</span>;
-  if (status === 'APPROVED') return <span style={{ display: 'inline-flex', gap: '5px' }}>{!groupDownloadBlocked ? <button type="button" className="composer-addon-btn" onClick={download} disabled={busy}>Download</button> : null}{!groupForwardBlocked ? <button type="button" className="composer-addon-btn" onClick={onForward} disabled={busy || !onForward}>Forward</button> : null}</span>;
   if (status === 'PENDING') return <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Access request pending</span>;
   return <span style={{ display: 'inline-flex', gap: '5px' }}>{!groupDownloadBlocked ? <button type="button" className="composer-addon-btn" onClick={() => requestAccess('DOWNLOAD')} disabled={busy}>Download</button> : null}{!groupForwardBlocked ? <button type="button" className="composer-addon-btn" onClick={() => requestAccess('FORWARD')} disabled={busy || !onForward}>Forward</button> : null}</span>;
 }
