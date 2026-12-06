@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ApiRoute } from '@cloudcomai/api-client';
 import { API_BASE_URL, platformApi, sessionManager } from '../services/platform';
+import { optimizeImageForUpload } from '../utils/mediaOptimization';
 
 const MAX_TEXT = 500;
 const MAX_PHOTO = 12 * 1024 * 1024;
@@ -95,7 +96,8 @@ export default function MomentsPanel({ close, onOpenChat }) {
       if (kind !== 'text') {
         const token = await sessionManager.getToken();
         const form = new FormData();
-        form.append('file', asset);
+        const uploadAsset = kind === 'photo' ? await optimizeImageForUpload(asset) : asset;
+        form.append('file', uploadAsset);
         if (kind === 'video') {
           const duration = await new Promise(resolve => {
             const video = document.createElement('video');
@@ -107,7 +109,7 @@ export default function MomentsPanel({ close, onOpenChat }) {
           if (!duration || duration > MAX_VIDEO_SECONDS) throw new Error('Videos must be 90 seconds or shorter.');
           form.append('duration_seconds', String(duration));
         }
-        form.append('original_filename', asset.name);
+        form.append('original_filename', uploadAsset.name || asset.name);
         const response = await fetch(new URL(ApiRoute.STORY_MEDIA_UPLOAD, `${API_BASE_URL}/`), {
           method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body: form,
         });

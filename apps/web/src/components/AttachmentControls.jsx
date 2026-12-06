@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { ApiRoute } from '@cloudcomai/api-client';
+import { optimizeImageForUpload } from '../utils/mediaOptimization';
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/quicktime', 'video/webm', 'video/3gpp', 'application/pdf', 'text/plain', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation']);
@@ -59,7 +60,8 @@ export default function AttachmentControls({ selectedChat, apiBridge, onUploaded
     try {
       const form = new FormData();
       form.append('chat_id', String(selectedChat.id));
-      form.append('file', file);
+      const uploadFile = file.type.startsWith('image/') ? await optimizeImageForUpload(file) : file;
+      form.append('file', uploadFile);
       // Attachments are protected by sender approval by default. The approval
       // action is handled inside the message bubble, not in the composer.
       form.append('download_policy', 'APPROVAL_REQUIRED');

@@ -246,7 +246,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
 
   const chooseProfilePicture = async kind => {
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: kind === 'channel', quality: 0.9 });
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: kind === 'channel', quality: 0.82 });
       if (result.canceled || !result.assets?.[0]) return;
       const asset = result.assets[0];
       if (Number(asset.fileSize || asset.size || 0) > 5 * 1024 * 1024) throw new Error('Images must be 5 MB or smaller.');
@@ -324,7 +324,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         allowsMultipleSelection: true,
         selectionLimit: nextType === 'image' ? 5 : 3,
         allowsEditing: false,
-        quality: 0.9,
+        quality: 0.82,
       });
       if (result.canceled || !result.assets?.length) return;
       if (nextType === 'image') {

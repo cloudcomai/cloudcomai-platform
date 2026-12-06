@@ -4,6 +4,7 @@ import './CreatorClicksWorkspace.css';
 import { platformApi, fetchApiBlob } from '../services/platform';
 import CreatorClicksPostControls from './CreatorClicksPostControls';
 import CreatorClicksCommunityManager from './CreatorClicksCommunityManager';
+import { optimizeImageForUpload } from '../utils/mediaOptimization';
 
 const reactions = ['👍','❤️','😂','🔥','👏','😮','😢'];
 
@@ -238,7 +239,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
     try {
       const form = new FormData();
       form.append('kind', kind);
-      form.append('file', pending.file);
+      form.append('file', await optimizeImageForUpload(pending.file));
       const uploaded = await platformApi.uploadCreatorClicksProfilePicture(form);
       cancelProfilePicture(kind);
       const field = kind === 'channel' ? 'channel_avatar_path' : 'background_path';
@@ -342,7 +343,8 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
         const uploaded = [];
         for (const file of selectedMedia) {
           const form = new FormData();
-          form.append('file', file);
+          const uploadFile = mediaType === 'image' ? await optimizeImageForUpload(file) : file;
+          form.append('file', uploadFile);
           const response = await platformApi.uploadCreatorClicksMedia(form);
           const media = response?.data || {};
           if (!media.filename || !media.type) throw new Error('The media upload did not return a valid file.');
