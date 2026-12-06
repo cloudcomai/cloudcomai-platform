@@ -143,7 +143,8 @@ export default function ChatDirectory({ onLoadMore, onJoinPublicChat, onLeavePub
                   ) : (
                     <div className="avatar-placeholder" style={{ backgroundColor: avatarPalette.backgroundColor, color: avatarPalette.textColor }}>{avatarInitial}</div>
                   )}
-                  {contact.online && <span className="online-indicator-dot"></span>}
+                  {(contact.presence_status || (contact.online ? 'ONLINE' : 'OFFLINE')) === 'ONLINE' && <span className="online-indicator-dot" aria-label="Online" title="Online"></span>}
+                  {contact.presence_status === 'AWAY' && <span className="away-indicator-dot" aria-label="Away" title="Away"></span>}
                 </div>
                 <div className="conversation-meta-summary" style={{ minWidth: 0 }}>
                   <div className="top-row"><h5 title={name}>{name}</h5></div>
