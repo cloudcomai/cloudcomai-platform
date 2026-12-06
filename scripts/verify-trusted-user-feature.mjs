@@ -12,6 +12,8 @@ const profileUi = read('apps/mobile/src/components/UserProfileModal.js');
 const contract = JSON.parse(read('backend/api-contract.json'));
 const clientApi = read('packages/api-client/src/cloudcomai-api.js');
 const endpoints = read('packages/api-client/src/endpoints.js');
+const webAttachmentActions = read('apps/web/src/components/AttachmentActions.jsx');
+const mobileMediaMessage = read('apps/mobile/src/components/MediaMessage.js');
 
 assert.match(migration, /PRIMARY KEY \(owner_user_id, trusted_user_id\)/);
 assert.match(migration, /owner_user_id <> trusted_user_id/);
@@ -56,5 +58,16 @@ assert.match(profileUi, /platformApi\.untrustUser\(profile\.id\)/);
 assert.doesNotMatch(profileUi, /platformApi\.(post|delete)\(/);
 assert.match(payload, /sender_trusted/);
 assert.match(payload, /download_policy' => \$trustedSender \? 'ALLOW'/);
+
+// Web and Mobile must revalidate pending requests after trust changes instead
+// of leaving recipients stuck in a stale local PENDING state.
+assert.match(webAttachmentActions, /status !== 'PENDING'/);
+assert.match(webAttachmentActions, /setInterval\(refreshAccess, 10000\)/);
+assert.match(webAttachmentActions, /status === 'APPROVED' \|\| policy === 'ALLOW'/);
+assert.match(webAttachmentActions, /requestAccess\('DOWNLOAD'\)/);
+assert.match(webAttachmentActions, /requestAccess\('FORWARD'\)/);
+assert.match(mobileMediaMessage, /pendingTypes = Object\.entries\(statuses\)/);
+assert.match(mobileMediaMessage, /setInterval\(refreshPending, 10000\)/);
+assert.match(mobileMediaMessage, /result\.data\?\.status === 'APPROVED'/);
 
 console.log('Trusted User feature checks: PASS');
