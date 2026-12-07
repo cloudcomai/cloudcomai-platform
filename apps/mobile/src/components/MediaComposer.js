@@ -3,6 +3,7 @@ import { Alert, AppState, Image, Modal, Platform, Pressable, StyleSheet, Text, V
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
+import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { platformApi, uploadAttachmentAsset, uploadAttachmentAssets, cancelActiveAttachmentUpload } from '../services/platform';
 import { withAppLockExternalActivity } from '../utils/appLockActivity';
@@ -41,13 +42,13 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll }) {
     finally { if (active.current) setBusy(''); }
   };
 
-  const chooseMedia = async () => {
+  const chooseMedia = async (mediaKind = 'images') => {
     if (disabled) return;
     setBusy('media');
     setUploadError('');
     try {
       const result = await withAppLockExternalActivity(() => ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images', 'videos'],
+        mediaTypes: mediaKind === 'images' ? ['images'] : ['videos'],
         allowsMultipleSelection: true,
         selectionLimit: 10,
         videoMaxDuration: 60,
@@ -72,7 +73,7 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll }) {
       });
       for (const asset of selected) {
         if (!asset.fileSize || asset.fileSize <= 0) throw new Error('A selected media file has an unknown or empty size.');
-        if (!/^(image\/(jpeg|png|webp|gif)|video\/(mp4|quicktime|webm|3gpp))$/i.test(asset.mimeType)) throw new Error('Only images and videos can be attached.');
+        if (!/^(image\/(jpeg|png|webp|gif)|video\/(mp4|quicktime|webm|3gpp)|application\/(pdf|msword|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation)|vnd\.ms-(excel|powerpoint))|text\/(plain|csv))$/i.test(asset.mimeType)) throw new Error('This file type is not supported for chat attachments.');
       }
       const batch = validateAttachmentBatch(selected);
       if (!batch.accepted.length) throw new Error('No selected attachments fit the permitted file size, count and total batch limits.');
@@ -86,6 +87,36 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll }) {
     } finally {
       if (active.current) setBusy('');
     }
+  };
+
+  const chooseDocuments = async () => {
+    if (disabled) return;
+    setBusy('documents');
+    setUploadError('');
+    try {
+      const result = await DocumentPicker.getDocumentAsync({ type: ['application/pdf','text/plain','text/csv','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation'], multiple: true, copyToCacheDirectory: true });
+      if (!active.current || result.canceled || !result.assets?.length) return;
+      const selected = result.assets.slice(0, CHAT_ATTACHMENT_POLICY.maxFiles).map(asset => ({ uri: asset.uri, name: asset.name || `document-${Date.now()}`, mimeType: asset.mimeType || 'application/octet-stream', type: 'document', fileSize: Number(asset.size || 0) }));
+      if (selected.some(asset => !asset.fileSize)) throw new Error('A selected document has an unknown or empty size.');
+      const batch = validateAttachmentBatch(selected);
+      if (!batch.accepted.length) throw new Error('No selected files fit the permitted file size, count and total batch limits.');
+      if (batch.excluded.length) Alert.alert('Attachment limit exceeded', `${batch.accepted.length} accepted, ${batch.excluded.length} excluded. Send the accepted files first, then select the excluded files in your next message.`);
+      setDraft(batch.accepted);
+    } catch (error) { if (active.current) Alert.alert('Documents unavailable', error.message || 'Unable to select documents.'); }
+    finally { if (active.current) setBusy(''); }
+  };
+
+  const openAttachmentMenu = () => {
+    if (disabled) return;
+    Alert.alert('Add attachment', 'Choose what you want to share', [
+      { text: 'Voice', onPress: recordVoice },
+      { text: 'Photos', onPress: () => chooseMedia('images') },
+      { text: 'Videos', onPress: () => chooseMedia('videos') },
+      { text: 'Record Video', onPress: () => chooseVideo(true) },
+      { text: 'Documents/Files', onPress: chooseDocuments },
+      { text: 'Location', onPress: shareLocation },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   };
 
   const chooseVideo = async camera => {
@@ -163,15 +194,13 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll }) {
 
   return <View>
     <View style={styles.row}>
-      <Pressable disabled={disabled && !state.isRecording} onPress={state.isRecording ? stop : recordVoice} style={styles.button}><Text style={styles.link}>{state.isRecording ? `Stop · ${Math.floor(state.durationMillis / 1000)}s` : 'Voice'}</Text></Pressable>
-      <Pressable disabled={disabled} onPress={chooseMedia} style={styles.button}><Text style={styles.link}>Photos/Videos</Text></Pressable>
-      <Pressable disabled={disabled} onPress={() => Alert.alert('Video message', 'Record a video (up to 25 MB).', [{ text: 'Record', onPress: () => chooseVideo(true) }, { text: 'Cancel', style: 'cancel' }])} style={styles.button}><Text style={styles.link}>Record video</Text></Pressable>
-      <Pressable disabled={disabled} onPress={shareLocation} style={styles.button}><Text style={styles.link}>{busy === 'location' ? 'Locating…' : 'Location'}</Text></Pressable>
+      <Pressable disabled={disabled} onPress={openAttachmentMenu} style={styles.button} accessibilityRole="button" accessibilityLabel="Add attachment"><Text style={styles.link}>＋ Attach</Text></Pressable>
+      {state.isRecording ? <Pressable onPress={stop} style={styles.button}><Text style={styles.link}>Stop · {Math.floor(state.durationMillis / 1000)}s</Text></Pressable> : null}
       {chat.isGroup && onCreatePoll ? <Pressable disabled={disabled} onPress={onCreatePoll} style={styles.button}><Text style={styles.link}>Poll</Text></Pressable> : null}
     </View>
     <Modal visible={Boolean(draft)} transparent animationType="slide" onRequestClose={() => { if (!busy) { setDraft(null); setUploadError(''); removeRecording(); } }}>
       <View style={styles.overlay}><View style={styles.card}><Text style={styles.title}>Preview your message</Text>
-        {Array.isArray(draft) ? <View style={styles.mediaGrid}>{draft.map((asset, index) => <View key={asset.uri || index} style={styles.mediaTile}>{asset.type === 'video' ? <VideoPreview source={asset.uri} local /> : <Image source={{ uri: asset.uri }} style={styles.mediaImage} resizeMode="cover" />}<Text style={styles.mediaName} numberOfLines={1}>{asset.name}</Text></View>)}</View> : draft && (draft.type === 'voice' ? <AudioPreview source={draft.uri} /> : <VideoPreview source={draft.uri} local />)}
+        {Array.isArray(draft) ? <View style={styles.mediaGrid}>{draft.map((asset, index) => <View key={asset.uri || index} style={styles.mediaTile}>{asset.type === 'video' ? <VideoPreview source={asset.uri} local /> : asset.type === 'image' ? <Image source={{ uri: asset.uri }} style={styles.mediaImage} resizeMode="cover" /> : <View style={styles.documentTile}><Text style={styles.documentGlyph}>📄</Text><Text numberOfLines={2} style={styles.documentName}>{asset.name}</Text></View>}<Text style={styles.mediaName} numberOfLines={1}>{asset.name}</Text></View>)}</View> : draft && (draft.type === 'voice' ? <AudioPreview source={draft.uri} /> : <VideoPreview source={draft.uri} local />)}
         {busy === 'upload' ? <View style={styles.progressBox}><View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${Math.round(uploadProgress * 100)}%` }]} /></View><Text style={styles.progressText}>Sending media… {Math.round(uploadProgress * 100)}%</Text></View> : null}
         {uploadError ? <View style={styles.errorBox}><Text style={styles.errorText}>{uploadError}</Text><Pressable onPress={send} disabled={Boolean(busy)} style={styles.retryButton}><Text style={styles.retryText}>Retry</Text></Pressable></View> : null}
         <View style={styles.row}><Pressable disabled={Boolean(busy)} onPress={send} style={styles.button}><Text style={styles.link}>{busy === 'upload' ? 'Sending…' : 'Send'}</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={busy === 'upload' ? 'Cancel media upload' : 'Cancel media'} accessibilityState={{ disabled: false }} hitSlop={8} onPress={() => { if (busy === 'upload') { cancelRequested.current = true; cancelActiveAttachmentUpload(); } else { setDraft(null); setUploadError(''); removeRecording(); } }} style={styles.button}><Text style={[styles.link, busy === 'upload' && styles.cancelActive]}>Cancel</Text></Pressable></View>
@@ -179,4 +208,4 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll }) {
     </Modal>
   </View>;
 }
-const styles = StyleSheet.create({ mediaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, maxHeight: 260, overflow: 'hidden' }, mediaTile: { width: 112, gap: 4 }, mediaImage: { width: 112, height: 100, borderRadius: 10, backgroundColor: '#e5e7eb' }, mediaName: { color: '#475569', fontSize: 10 }, row: { flexDirection: 'row', gap: 10, justifyContent: 'center', backgroundColor: '#fff' }, button: { padding: 12 }, link: { color: '#3157d5', fontWeight: '700' }, overlay: { flex: 1, backgroundColor: '#0008', alignItems: 'center', justifyContent: 'center' }, card: { backgroundColor: '#fff', padding: 24, borderRadius: 18, maxWidth: '95%' }, title: { fontSize: 18, fontWeight: '700', color: '#172033', marginBottom: 12 }, progressBox: { marginTop: 12, width: '100%' }, progressTrack: { height: 7, borderRadius: 4, backgroundColor: '#e5e7eb', overflow: 'hidden' }, progressFill: { height: 7, borderRadius: 4, backgroundColor: '#3157d5' }, progressText: { marginTop: 6, color: '#68748a', fontSize: 12 }, errorBox: { marginTop: 12, padding: 10, borderRadius: 10, backgroundColor: '#fff1f2' }, errorText: { color: '#9f1239', fontSize: 13 }, retryButton: { marginTop: 8, alignSelf: 'flex-start', paddingVertical: 6, paddingHorizontal: 12 }, retryText: { color: '#3157d5', fontWeight: '700' }, cancelActive: { fontWeight: '900' } });
+const styles = StyleSheet.create({ mediaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, maxHeight: 260, overflow: 'hidden' }, mediaTile: { width: 112, gap: 4 }, documentTile: { width: 112, height: 100, borderRadius: 10, backgroundColor: '#eef2ff', alignItems: 'center', justifyContent: 'center', padding: 8 }, documentGlyph: { fontSize: 28 }, documentName: { color: '#334155', fontSize: 10, textAlign: 'center' }, mediaImage: { width: 112, height: 100, borderRadius: 10, backgroundColor: '#e5e7eb' }, mediaName: { color: '#475569', fontSize: 10 }, row: { flexDirection: 'row', gap: 10, justifyContent: 'center', backgroundColor: '#fff' }, button: { padding: 12 }, link: { color: '#3157d5', fontWeight: '700' }, overlay: { flex: 1, backgroundColor: '#0008', alignItems: 'center', justifyContent: 'center' }, card: { backgroundColor: '#fff', padding: 24, borderRadius: 18, maxWidth: '95%' }, title: { fontSize: 18, fontWeight: '700', color: '#172033', marginBottom: 12 }, progressBox: { marginTop: 12, width: '100%' }, progressTrack: { height: 7, borderRadius: 4, backgroundColor: '#e5e7eb', overflow: 'hidden' }, progressFill: { height: 7, borderRadius: 4, backgroundColor: '#3157d5' }, progressText: { marginTop: 6, color: '#68748a', fontSize: 12 }, errorBox: { marginTop: 12, padding: 10, borderRadius: 10, backgroundColor: '#fff1f2' }, errorText: { color: '#9f1239', fontSize: 13 }, retryButton: { marginTop: 8, alignSelf: 'flex-start', paddingVertical: 6, paddingHorizontal: 12 }, retryText: { color: '#3157d5', fontWeight: '700' }, cancelActive: { fontWeight: '900' } });
