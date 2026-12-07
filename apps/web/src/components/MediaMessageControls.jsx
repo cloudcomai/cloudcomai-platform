@@ -3,7 +3,7 @@ import { MapPin, Mic, Square, Video } from 'lucide-react';
 import { ApiRoute } from '@cloudcomai/api-client';
 import { makeVoiceFile } from '../utils/voiceAudio';
 
-export default function MediaMessageControls({ selectedChat, apiBridge, onUploaded }) {
+export default function MediaMessageControls({ selectedChat, apiBridge, onUploaded, onActionsReady }) {
   const [recording, setRecording] = useState('');
   const [seconds, setSeconds] = useState(0);
   const [draft, setDraft] = useState(null);
@@ -103,6 +103,8 @@ export default function MediaMessageControls({ selectedChat, apiBridge, onUpload
     } catch (error) { if (active.current) alert(error.message || 'Unable to send media.'); }
     finally { if (active.current) setBusy(''); }
   };
+  useEffect(() => { onActionsReady?.({ onVoice: () => record('voice'), onRecordVideo: () => record('video'), onLocation: shareLocation }); });
+
   const shareLocation = () => {
     if (disabled) return;
     if (!navigator.geolocation) { alert('Location is unavailable in this browser.'); return; }
@@ -118,11 +120,6 @@ export default function MediaMessageControls({ selectedChat, apiBridge, onUpload
   };
 
   return <div className="media-message-controls">
-    <button className="composer-addon-btn" disabled={disabled} onClick={() => record('voice')} title="Record voice message (up to 30 seconds)" aria-label="Record voice message"><Mic size={18} /></button>
-    <button className="composer-addon-btn" disabled={disabled} onClick={() => record('video')} title="Record video message (up to 60 seconds)" aria-label="Record video message"><Video size={18} /></button>
-    <button className="composer-addon-btn media-file-button" disabled={disabled} onClick={() => inputRef.current?.click()} title="Choose video file" aria-label="Choose video file">＋</button>
-    <button className="composer-addon-btn" disabled={disabled} onClick={shareLocation} title="Share current location" aria-label="Share current location">{busy === 'location' ? '…' : <MapPin size={18} />}</button>
-    <input ref={inputRef} type="file" accept="video/mp4,video/webm,video/quicktime,video/3gpp" hidden onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) setDraft({ type: 'video', file }); }} />
     {(recording || draft) && <div className="modal-overlay"><div className="modal-content-card media-recording-dialog" role="dialog" aria-modal="true" aria-label="Media message">
       <h3>{recording ? `Recording ${recording === 'voice' ? 'voice' : 'video'} · ${seconds}s` : 'Preview your message'}</h3>
       {recording === 'video' && <video ref={videoRef} autoPlay muted playsInline />}
