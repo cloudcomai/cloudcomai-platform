@@ -20,6 +20,7 @@ import AccountToolsPanel from './components/AccountToolsPanel';
 import GoogleContactsPanel from './components/GoogleContactsPanel';
 import InterestsScreen from './components/InterestsScreen';
 import { useMessagingStore } from './hooks/useMessagingStore';
+import { getPublicChatContentViolation } from '@cloudcomai/chat-core';
 import NotificationPanel from './components/NotificationPanel';
 import PollModal from './components/PollModal';
 import InvitationPage from './components/InvitationPage';
@@ -501,6 +502,10 @@ function App() {
 
     const handleSendMessage = async (mentionUserIds = []) => {
         if (!composer.trim() || !selectedChat || selectedChat.blocked || sendInProgress.current) return false;
+        if ((selectedChat.type === 'public' || selectedChat.isPublic) && !editing) {
+            const violation = getPublicChatContentViolation(composer);
+            if (violation) { alert(violation); return false; }
+        }
         if ((selectedChat.type === 'public' || selectedChat.isPublic) && !(selectedChat.joined || selectedChat.is_member || selectedChat.is_joined)) {
             setSelectedChat(null);
             setMessages([]);
