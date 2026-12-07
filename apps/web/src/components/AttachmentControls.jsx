@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { ApiRoute } from '@cloudcomai/api-client';
 import { optimizeImageForUpload } from '../utils/mediaOptimization';
+import { CHAT_ATTACHMENT_POLICY, validateAttachmentBatch } from '../utils/attachmentPolicy';
 
-const MAX_FILE_SIZE = 25 * 1024 * 1024;
+const MAX_FILE_SIZE = CHAT_ATTACHMENT_POLICY.maxFileBytes;
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/quicktime', 'video/webm', 'video/3gpp']);
 const ALLOWED_EXTENSIONS = new Set(['jpg','jpeg','png','webp','gif','mp4','mov','webm','3gp']);
 const ACCEPT = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm,video/3gpp';
@@ -21,8 +22,17 @@ export default function AttachmentControls({ selectedChat, apiBridge, onUploaded
     event.target.value = '';
 
     if (!files.length || !selectedChat || !apiBridge) return;
-    if (files.length > 10) { alert('Select up to 10 images or videos per message.'); return; }
-    for (const file of files) {
+    const batch = validateAttachmentBatch(files);
+    if (!batch.accepted.length) {
+      alert('No attachments fit the permitted file size, count and total batch limits. Select smaller files or fewer attachments.');
+      return;
+    }
+    if (batch.excluded.length) {
+      const excludedSize = batch.excluded.reduce((sum, item) => sum + Number(item.file?.size || 0), 0);
+      alert('Attachment size/count limit exceeded. ' + batch.accepted.length + ' accepted; ' + batch.excluded.length + ' excluded (' + (excludedSize / 1048576).toFixed(2) + ' MB). The accepted files will be sent now. Select the excluded files in your next message.');
+    }
+    const acceptedFiles = batch.accepted;
+    for (const file of acceptedFiles) {
       if (file.size <= 0) { alert(`${file.name || 'A selected file'} is empty.`); return; }
       if (file.size > MAX_FILE_SIZE) { alert('Each image or video must be 25 MB or smaller.'); return; }
       const extension = String(file.name || '').split('.').pop().toLowerCase();
@@ -37,7 +47,7 @@ export default function AttachmentControls({ selectedChat, apiBridge, onUploaded
     try {
       const form = new FormData();
       form.append('chat_id', String(selectedChat.id));
-      for (const file of files) {
+      for (const file of acceptedFiles) {
         const uploadFile = file.type.startsWith('image/') ? await optimizeImageForUpload(file) : file;
         form.append('files[]', uploadFile, uploadFile.name || file.name);
       }
