@@ -3,26 +3,9 @@ import { ApiRoute } from '@cloudcomai/api-client';
 import { optimizeImageForUpload } from '../utils/mediaOptimization';
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
-const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/quicktime', 'video/webm', 'video/3gpp', 'application/pdf', 'text/plain', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation']);
-const ALLOWED_EXTENSIONS = new Set(['jpg','jpeg','png','webp','gif','mp4','mov','webm','3gp','pdf','txt','doc','docx','xls','xlsx','ppt','pptx']);
-const ACCEPT = [
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif',
-  'video/mp4',
-  'video/quicktime',
-  'video/webm',
-  'video/3gpp',
-  'application/pdf',
-  'text/plain',
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.ms-excel',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.ms-powerpoint',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation'
-].join(',');
+const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/quicktime', 'video/webm', 'video/3gpp']);
+const ALLOWED_EXTENSIONS = new Set(['jpg','jpeg','png','webp','gif','mp4','mov','webm','3gp']);
+const ACCEPT = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm,video/3gpp';
 
 export default function AttachmentControls({ selectedChat, apiBridge, onUploaded }) {
   const inputRef = useRef(null);
@@ -34,25 +17,19 @@ export default function AttachmentControls({ selectedChat, apiBridge, onUploaded
   };
 
   const upload = async event => {
-    const file = event.target.files?.[0];
+    const files = Array.from(event.target.files || []);
     event.target.value = '';
 
-    if (!file || !selectedChat || !apiBridge) return;
-
-    if (file.size <= 0) {
-      alert('The selected file is empty.');
-      return;
-    }
-
-    if (file.size > MAX_FILE_SIZE) {
-      alert('File size cannot exceed 25 MB.');
-      return;
-    }
-
-    const extension = String(file.name || '').split('.').pop().toLowerCase();
-    if (!ALLOWED_TYPES.has(file.type) && !(file.type === '' && ALLOWED_EXTENSIONS.has(extension))) {
-      alert('Unsupported file type. Choose an image, supported video, PDF, TXT, Word, Excel or PowerPoint file.');
-      return;
+    if (!files.length || !selectedChat || !apiBridge) return;
+    if (files.length > 10) { alert('Select up to 10 images or videos per message.'); return; }
+    for (const file of files) {
+      if (file.size <= 0) { alert(`${file.name || 'A selected file'} is empty.`); return; }
+      if (file.size > MAX_FILE_SIZE) { alert('Each image or video must be 25 MB or smaller.'); return; }
+      const extension = String(file.name || '').split('.').pop().toLowerCase();
+      if (!ALLOWED_TYPES.has(file.type) && !(file.type === '' && ALLOWED_EXTENSIONS.has(extension))) {
+        alert('Only images and videos can be attached to a media message.');
+        return;
+      }
     }
 
     setBusy(true);
@@ -60,8 +37,10 @@ export default function AttachmentControls({ selectedChat, apiBridge, onUploaded
     try {
       const form = new FormData();
       form.append('chat_id', String(selectedChat.id));
-      const uploadFile = file.type.startsWith('image/') ? await optimizeImageForUpload(file) : file;
-      form.append('file', uploadFile);
+      for (const file of files) {
+        const uploadFile = file.type.startsWith('image/') ? await optimizeImageForUpload(file) : file;
+        form.append('files[]', uploadFile, uploadFile.name || file.name);
+      }
       // Attachments are protected by sender approval by default. The approval
       // action is handled inside the message bubble, not in the composer.
       form.append('download_policy', 'APPROVAL_REQUIRED');
@@ -90,8 +69,8 @@ export default function AttachmentControls({ selectedChat, apiBridge, onUploaded
         className="composer-addon-btn attachment-picker-btn"
         onClick={openPicker}
         disabled={!selectedChat || selectedChat.blocked || busy}
-        title={busy ? 'Uploading attachment...' : 'Attach image, video or document'}
-        aria-label={busy ? 'Uploading attachment' : 'Attach image, video or document'}
+        title={busy ? 'Uploading media...' : 'Attach images or videos'}
+        aria-label={busy ? 'Uploading media' : 'Attach images or videos'}
       >
         {busy ? '…' : '📎'}
       </button>
@@ -99,6 +78,7 @@ export default function AttachmentControls({ selectedChat, apiBridge, onUploaded
       <input
         ref={inputRef}
         type="file"
+        multiple
         accept={ACCEPT}
         onChange={upload}
         disabled={!selectedChat || selectedChat.blocked || busy}
