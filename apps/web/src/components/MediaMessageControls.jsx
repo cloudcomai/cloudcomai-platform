@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { MapPin, Mic, Square, Video } from 'lucide-react';
+import { Square } from 'lucide-react';
 import { ApiRoute } from '@cloudcomai/api-client';
 import { makeVoiceFile } from '../utils/voiceAudio';
 
@@ -9,7 +9,6 @@ export default function MediaMessageControls({ selectedChat, apiBridge, onUpload
   const [draft, setDraft] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [busy, setBusy] = useState('');
-  const inputRef = useRef(null);
   const videoRef = useRef(null);
   const recorderRef = useRef(null);
   const streamRef = useRef(null);
