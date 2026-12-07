@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { optimizeImageForUpload, optimizeImagesForUpload } from '../src/utils/mediaOptimization.js';
+import { IMAGE_UPLOAD_QUALITY, optimizeImageForUpload, optimizeImagesForUpload } from '../src/utils/mediaOptimization.js';
+
+test('image upload quality target stays in the agreed 80–85% range', () => {
+  assert.equal(IMAGE_UPLOAD_QUALITY, 0.82);
+});
 
 test('unsupported and non-image assets pass through unchanged', async () => {
   const assets = [
