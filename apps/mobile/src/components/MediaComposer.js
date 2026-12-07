@@ -7,6 +7,7 @@ import { File } from 'expo-file-system';
 import { platformApi, uploadAttachmentAsset, uploadAttachmentAssets, cancelActiveAttachmentUpload } from '../services/platform';
 import { withAppLockExternalActivity } from '../utils/appLockActivity';
 import { AudioPreview, VideoPreview } from './MediaMessage';
+import { CHAT_ATTACHMENT_POLICY, validateAttachmentBatch } from '../utils/attachmentPolicy';
 
 export default function MediaComposer({ chat, onMessage, onCreatePoll }) {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -100,7 +101,7 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll }) {
       });
       if (!active.current || result.canceled || !result.assets?.[0]) return;
       const asset = result.assets[0];
-      if (asset.fileSize > 25 * 1024 * 1024) throw new Error('Videos must be 25 MB or smaller. Choose a shorter or lower-quality video.');
+      if (asset.fileSize > CHAT_ATTACHMENT_POLICY.maxFileBytes) throw new Error(`Videos must be ${(CHAT_ATTACHMENT_POLICY.maxFileBytes / 1048576).toFixed(0)} MB or smaller. Choose a shorter or lower-quality video.`);
       const extension = asset.uri.split('.').pop()?.split('?')[0] || 'mp4';
       setDraft({ uri: asset.uri, name: asset.fileName || `video-${Date.now()}.${extension}`, mimeType: asset.mimeType || (extension === 'mov' ? 'video/quicktime' : 'video/mp4'), type: 'video', width: Number(asset.width || 0), height: Number(asset.height || 0), durationSeconds: Number(asset.duration || 0) > 0 ? Number(asset.duration) / 1000 : 0, fileSize: Number(asset.fileSize || 0) });
     } catch (error) { if (active.current) Alert.alert('Video unavailable', error.message); }
