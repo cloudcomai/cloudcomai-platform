@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, Image, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { File } from 'expo-file-system';
-import { platformApi, uploadAttachmentAsset, cancelActiveAttachmentUpload } from '../services/platform';
+import { platformApi, uploadAttachmentAsset, uploadAttachmentAssets, cancelActiveAttachmentUpload } from '../services/platform';
 import { withAppLockExternalActivity } from '../utils/appLockActivity';
 import { AudioPreview, VideoPreview } from './MediaMessage';
 
@@ -40,6 +40,48 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll }) {
     finally { if (active.current) setBusy(''); }
   };
 
+  const chooseMedia = async () => {
+    if (disabled) return;
+    setBusy('media');
+    setUploadError('');
+    try {
+      const result = await withAppLockExternalActivity(() => ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images', 'videos'],
+        allowsMultipleSelection: true,
+        selectionLimit: 10,
+        videoMaxDuration: 60,
+        quality: 0.9,
+      }));
+      if (!active.current || result.canceled || !result.assets?.length) return;
+      const selected = result.assets.slice(0, 10).map((asset, index) => {
+        const uri = String(asset.uri || '');
+        const extension = uri.split('.').pop()?.split('?')[0] || (asset.type === 'video' ? 'mp4' : 'jpg');
+        const isVideo = asset.type === 'video' || String(asset.mimeType || '').startsWith('video/');
+        const mimeType = asset.mimeType || (isVideo ? (extension === 'mov' ? 'video/quicktime' : 'video/mp4') : (extension === 'png' ? 'image/png' : 'image/jpeg'));
+        return {
+          uri,
+          name: asset.fileName || `media-${Date.now()}-${index + 1}.${extension}`,
+          mimeType,
+          type: isVideo ? 'video' : 'image',
+          fileSize: Number(asset.fileSize || 0),
+          width: Number(asset.width || 0),
+          height: Number(asset.height || 0),
+          durationSeconds: Number(asset.duration || 0) > 0 ? Number(asset.duration) / 1000 : 0,
+        };
+      });
+      for (const asset of selected) {
+        if (!asset.fileSize || asset.fileSize <= 0) throw new Error('A selected media file has an unknown or empty size.');
+        if (asset.fileSize > 25 * 1024 * 1024) throw new Error('Each image or video must be 25 MB or smaller.');
+        if (!/^(image\\/(jpeg|png|webp|gif)|video\\/(mp4|quicktime|webm|3gpp))$/i.test(asset.mimeType)) throw new Error('Only images and videos can be attached.');
+      }
+      setDraft(selected);
+    } catch (error) {
+      if (active.current) Alert.alert('Media unavailable', error.message || 'Unable to select media.');
+    } finally {
+      if (active.current) setBusy('');
+    }
+  };
+
   const chooseVideo = async camera => {
     if (disabled) return;
     setBusy('video');
@@ -72,19 +114,24 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll }) {
     setUploadError('');
     setUploadProgress(0);
     try {
-      const { data } = await uploadAttachmentAsset(draft, {
+      const uploadOptions = {
         chat_id: chat.id,
-        message_type: draft.type,
         download_policy: 'APPROVAL_REQUIRED',
-        video_width: draft.width || undefined,
-        video_height: draft.height || undefined,
-        video_duration_seconds: draft.durationSeconds || undefined,
         onProgress: setUploadProgress,
         onCancelAvailable: cancel => {
           if (cancelRequested.current && cancel) cancel();
         },
         multipartPartMode: 'native',
-      });
+      };
+      const { data } = Array.isArray(draft)
+        ? await uploadAttachmentAssets(draft, uploadOptions)
+        : await uploadAttachmentAsset(draft, {
+            ...uploadOptions,
+            message_type: draft.type,
+            video_width: draft.width || undefined,
+            video_height: draft.height || undefined,
+            video_duration_seconds: draft.durationSeconds || undefined,
+          });
       if (active.current) { setUploadProgress(1); onMessage(data.message); setDraft(null); removeRecording(); }
     } catch (error) {
       if (active.current) {
@@ -111,13 +158,14 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll }) {
   return <View>
     <View style={styles.row}>
       <Pressable disabled={disabled && !state.isRecording} onPress={state.isRecording ? stop : recordVoice} style={styles.button}><Text style={styles.link}>{state.isRecording ? `Stop · ${Math.floor(state.durationMillis / 1000)}s` : 'Voice'}</Text></Pressable>
-      <Pressable disabled={disabled} onPress={() => Alert.alert('Video message', 'Record or choose a video (up to 25 MB).', [{ text: 'Record', onPress: () => chooseVideo(true) }, { text: 'Choose video', onPress: () => chooseVideo(false) }, { text: 'Cancel', style: 'cancel' }])} style={styles.button}><Text style={styles.link}>Video</Text></Pressable>
+      <Pressable disabled={disabled} onPress={chooseMedia} style={styles.button}><Text style={styles.link}>Photos/Videos</Text></Pressable>
+      <Pressable disabled={disabled} onPress={() => Alert.alert('Video message', 'Record a video (up to 25 MB).', [{ text: 'Record', onPress: () => chooseVideo(true) }, { text: 'Cancel', style: 'cancel' }])} style={styles.button}><Text style={styles.link}>Record video</Text></Pressable>
       <Pressable disabled={disabled} onPress={shareLocation} style={styles.button}><Text style={styles.link}>{busy === 'location' ? 'Locating…' : 'Location'}</Text></Pressable>
       {chat.isGroup && onCreatePoll ? <Pressable disabled={disabled} onPress={onCreatePoll} style={styles.button}><Text style={styles.link}>Poll</Text></Pressable> : null}
     </View>
     <Modal visible={Boolean(draft)} transparent animationType="slide" onRequestClose={() => { if (!busy) { setDraft(null); setUploadError(''); removeRecording(); } }}>
       <View style={styles.overlay}><View style={styles.card}><Text style={styles.title}>Preview your message</Text>
-        {draft && (draft.type === 'voice' ? <AudioPreview source={draft.uri} /> : <VideoPreview source={draft.uri} local />)}
+        {Array.isArray(draft) ? <View style={styles.mediaGrid}>{draft.map((asset, index) => <View key={asset.uri || index} style={styles.mediaTile}>{asset.type === 'video' ? <VideoPreview source={asset.uri} local /> : <Image source={{ uri: asset.uri }} style={styles.mediaImage} resizeMode="cover" />}<Text style={styles.mediaName} numberOfLines={1}>{asset.name}</Text></View>)}</View> : draft && (draft.type === 'voice' ? <AudioPreview source={draft.uri} /> : <VideoPreview source={draft.uri} local />)}
         {busy === 'upload' ? <View style={styles.progressBox}><View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${Math.round(uploadProgress * 100)}%` }]} /></View><Text style={styles.progressText}>Sending media… {Math.round(uploadProgress * 100)}%</Text></View> : null}
         {uploadError ? <View style={styles.errorBox}><Text style={styles.errorText}>{uploadError}</Text><Pressable onPress={send} disabled={Boolean(busy)} style={styles.retryButton}><Text style={styles.retryText}>Retry</Text></Pressable></View> : null}
         <View style={styles.row}><Pressable disabled={Boolean(busy)} onPress={send} style={styles.button}><Text style={styles.link}>{busy === 'upload' ? 'Sending…' : 'Send'}</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={busy === 'upload' ? 'Cancel media upload' : 'Cancel media'} accessibilityState={{ disabled: false }} hitSlop={8} onPress={() => { if (busy === 'upload') { cancelRequested.current = true; cancelActiveAttachmentUpload(); } else { setDraft(null); setUploadError(''); removeRecording(); } }} style={styles.button}><Text style={[styles.link, busy === 'upload' && styles.cancelActive]}>Cancel</Text></Pressable></View>
@@ -125,4 +173,4 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll }) {
     </Modal>
   </View>;
 }
-const styles = StyleSheet.create({ row: { flexDirection: 'row', gap: 10, justifyContent: 'center', backgroundColor: '#fff' }, button: { padding: 12 }, link: { color: '#3157d5', fontWeight: '700' }, overlay: { flex: 1, backgroundColor: '#0008', alignItems: 'center', justifyContent: 'center' }, card: { backgroundColor: '#fff', padding: 24, borderRadius: 18, maxWidth: '95%' }, title: { fontSize: 18, fontWeight: '700', color: '#172033', marginBottom: 12 }, progressBox: { marginTop: 12, width: '100%' }, progressTrack: { height: 7, borderRadius: 4, backgroundColor: '#e5e7eb', overflow: 'hidden' }, progressFill: { height: 7, borderRadius: 4, backgroundColor: '#3157d5' }, progressText: { marginTop: 6, color: '#68748a', fontSize: 12 }, errorBox: { marginTop: 12, padding: 10, borderRadius: 10, backgroundColor: '#fff1f2' }, errorText: { color: '#9f1239', fontSize: 13 }, retryButton: { marginTop: 8, alignSelf: 'flex-start', paddingVertical: 6, paddingHorizontal: 12 }, retryText: { color: '#3157d5', fontWeight: '700' }, cancelActive: { fontWeight: '900' } });
+const styles = StyleSheet.create({ mediaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, maxHeight: 260, overflow: 'hidden' }, mediaTile: { width: 112, gap: 4 }, mediaImage: { width: 112, height: 100, borderRadius: 10, backgroundColor: '#e5e7eb' }, mediaName: { color: '#475569', fontSize: 10 }, row: { flexDirection: 'row', gap: 10, justifyContent: 'center', backgroundColor: '#fff' }, button: { padding: 12 }, link: { color: '#3157d5', fontWeight: '700' }, overlay: { flex: 1, backgroundColor: '#0008', alignItems: 'center', justifyContent: 'center' }, card: { backgroundColor: '#fff', padding: 24, borderRadius: 18, maxWidth: '95%' }, title: { fontSize: 18, fontWeight: '700', color: '#172033', marginBottom: 12 }, progressBox: { marginTop: 12, width: '100%' }, progressTrack: { height: 7, borderRadius: 4, backgroundColor: '#e5e7eb', overflow: 'hidden' }, progressFill: { height: 7, borderRadius: 4, backgroundColor: '#3157d5' }, progressText: { marginTop: 6, color: '#68748a', fontSize: 12 }, errorBox: { marginTop: 12, padding: 10, borderRadius: 10, backgroundColor: '#fff1f2' }, errorText: { color: '#9f1239', fontSize: 13 }, retryButton: { marginTop: 8, alignSelf: 'flex-start', paddingVertical: 6, paddingHorizontal: 12 }, retryText: { color: '#3157d5', fontWeight: '700' }, cancelActive: { fontWeight: '900' } });
