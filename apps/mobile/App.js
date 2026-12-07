@@ -64,6 +64,7 @@ import { isAppLockResumeSuppressed, withAppLockExternalActivity } from './src/ut
 import { getLastNotificationResponse, getNotificationPreferences, rememberDeviceToken, forgetDeviceToken, setApplicationBadge, requestNotificationPermission, setNotificationPreferences, subscribeToNotificationResponses } from './src/services/notifications';
 import { useMessagingStore } from './src/hooks/useMessagingStore';
 import MobileMenu from './src/components/MobileMenu';
+import SmartGuidanceCenter from './src/components/SmartGuidanceCenter';
 import { ContactsList, NotificationsList } from './src/components/MobileDashboardLists';
 import PublicChatsList from './src/components/PublicChatsList';
 import GroupManagement from './src/components/GroupManagement';
@@ -1232,6 +1233,7 @@ function ChatsScreen({ session, privacySettings, onLogout, onSettings, initialCh
         onChatCreated={chat => { setMenuVisible(false); setSection('private'); setChats(current => [chat, ...current.filter(item => Number(item.id) !== Number(chat.id) || item.isGroup)]); setSelectedChat(chat); }}
         onGroupCreated={group => { setMenuVisible(false); setSection('groups'); setChats(current => [group, ...current.filter(item => Number(item.id) !== Number(group.id) || !item.isGroup)]); setSelectedChat(group); }}
       />
+      <SmartGuidanceCenter theme={themeSettings ? resolveChatTheme(themeSettings) : undefined} />
       {creatorClicksOpen ? <View style={[StyleSheet.absoluteFill, { zIndex: 1100, elevation: 1100 }]}><CreatorClicksScreen user={session.user} themeSettings={themeSettings} onBack={() => setCreatorClicksOpen(false)} /></View> : null}
       {momentsOpen ? (
         <View style={[StyleSheet.absoluteFill, { zIndex: 1000, elevation: 1000 }]}>
