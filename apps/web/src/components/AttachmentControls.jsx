@@ -43,7 +43,7 @@ export default function AttachmentControls({
       const ext = String(file.name || '').split('.').pop().toLowerCase();
       const mediaMatch = selectionKind === 'photos' ? file.type.startsWith('image/') : selectionKind === 'videos' ? file.type.startsWith('video/') : true;
       const allowed = mediaMatch && (ALLOWED_TYPES.has(file.type) ||
-        (!file.type && ['jpg','jpeg','png','webp','gif','mp4','mov','webm','3gp','pdf','txt','csv','doc','docx','xls','xlsx','ppt','pptx'].includes(ext));
+        (!file.type && ['jpg','jpeg','png','webp','gif','mp4','mov','webm','3gp','pdf','txt','csv','doc','docx','xls','xlsx','ppt','pptx'].includes(ext)));
       return allowed && file.size > 0;
     });
     const rejected = files.length - valid.length;
