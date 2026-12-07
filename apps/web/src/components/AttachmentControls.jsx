@@ -31,7 +31,7 @@ export default function AttachmentControls({
     if (kind === 'voice') { onVoice?.(); return; }
     if (kind === 'record') { onRecordVideo?.(); return; }
     if (kind === 'location') { onLocation?.(); return; }
-    if (kind === 'documents') documentInputRef.current?.click();
+    if (kind === 'documents') { setSelectionKind('documents'); documentInputRef.current?.click(); }
     else { setSelectionKind(kind); mediaInputRef.current?.click(); }
   };
 
@@ -42,7 +42,9 @@ export default function AttachmentControls({
     const batch = validateAttachmentBatch(files);
     const valid = batch.accepted.filter(file => {
       const ext = String(file.name || '').split('.').pop().toLowerCase();
-      const mediaMatch = selectionKind === 'photos' ? file.type.startsWith('image/') : selectionKind === 'videos' ? file.type.startsWith('video/') : true;
+      const imageFile = file.type.startsWith('image/') || ['jpg','jpeg','png','webp','gif'].includes(ext);
+      const videoFile = file.type.startsWith('video/') || ['mp4','mov','webm','3gp'].includes(ext);
+      const mediaMatch = selectionKind === 'photos' ? imageFile : selectionKind === 'videos' ? videoFile : true;
       const allowed = mediaMatch && (ALLOWED_TYPES.has(file.type) ||
         (!file.type && ALLOWED_EXTENSIONS.has(ext)));
       return allowed && file.size > 0;
@@ -52,8 +54,8 @@ export default function AttachmentControls({
       alert('No selected files are supported or within the attachment limits.');
       return;
     }
-    if (batch.excluded.length || rejected) {
-      alert(valid.length + ' accepted; ' + (batch.excluded.length + rejected) + ' excluded. Send this batch first, then select the remaining files.');
+    if (rejected) {
+      alert(valid.length + ' accepted; ' + rejected + ' excluded. Send this batch first, then select the remaining files.');
     }
     setDraft(valid);
   };
