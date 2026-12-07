@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../lib/bootstrap.php';
 require_once __DIR__ . '/../lib/mentions.php';
+require_once __DIR__ . '/../lib/public_chat_content.php';
 
 $user = auth_user();
 if ($_SERVER['REQUEST_METHOD'] !== 'PATCH' && $_SERVER['REQUEST_METHOD'] !== 'POST') fail('Method not allowed', 405);
@@ -16,6 +17,11 @@ $chatQuery->execute([$id, $user['id']]);
 $chat = $chatQuery->fetch();
 $chatId = (int)($chat['chat_id'] ?? 0);
 if ($chatId <= 0) fail('Message cannot be edited', 404);
+
+if (($chat['chat_type'] ?? '') === 'public') {
+    $violation = public_chat_content_violation($body);
+    if ($violation !== null) fail($violation, 422);
+}
 
 assert_chat_allows_messages($chatId, (int)$user['id']);
 assert_visible_message($id, (int)$user['id']);

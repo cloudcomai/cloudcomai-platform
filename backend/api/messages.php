@@ -6,6 +6,7 @@ $user = auth_user();
 $method = $_SERVER['REQUEST_METHOD'];
 
 require_once __DIR__ . '/../lib/message_payload.php';
+require_once __DIR__ . '/../lib/public_chat_content.php';
 require_once __DIR__ . '/../lib/mentions.php';
 
 if ($method === 'GET') {
@@ -171,6 +172,10 @@ if ($method === 'POST') {
     $membershipQuery->execute([$chatId, $user['id']]);
     $membership = $membershipQuery->fetch();
     if (!$membership) fail('Not a member', 403);
+    if ($membership['chat_type'] === 'public' && $type === 'text') {
+        $violation = public_chat_content_violation($body);
+        if ($violation !== null) fail($violation, 422);
+    }
     if ($mentionIds && !in_array($membership['chat_type'], ['group', 'public'], true)) fail('@Mentions are available only in group chats and public rooms', 422);
     assert_chat_allows_messages($chatId, (int)$user['id']);
     if ($reply) {

@@ -24,7 +24,7 @@ import {
   ToastAndroid,
   View,
 } from 'react-native';
-import { createPollingMessageTransport, createReadTracker, formatMessageTimestamp, mergeMessageBatch } from '@cloudcomai/chat-core';
+import { createPollingMessageTransport, createReadTracker, formatMessageTimestamp, mergeMessageBatch, getPublicChatContentViolation } from '@cloudcomai/chat-core';
 import MomentsScreen from './src/components/MomentsScreen';
 import CreatorClicksScreen from './src/components/CreatorClicksScreen';
 import { extractFirstEmojiGrapheme } from './src/utils/momentReaction';
@@ -64,6 +64,7 @@ import { isAppLockResumeSuppressed, withAppLockExternalActivity } from './src/ut
 import { getLastNotificationResponse, getNotificationPreferences, rememberDeviceToken, forgetDeviceToken, setApplicationBadge, requestNotificationPermission, setNotificationPreferences, subscribeToNotificationResponses } from './src/services/notifications';
 import { useMessagingStore } from './src/hooks/useMessagingStore';
 import MobileMenu from './src/components/MobileMenu';
+import SmartGuidanceCenter from './src/components/SmartGuidanceCenter';
 import { ContactsList, NotificationsList } from './src/components/MobileDashboardLists';
 import PublicChatsList from './src/components/PublicChatsList';
 import GroupManagement from './src/components/GroupManagement';
@@ -674,6 +675,10 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
   const sendMessage = async () => {
     const body = composer.trim();
     if (!body || sendInProgress.current || chat.blocked || (editing && mentionChatEnabled && mentionRecipientsLoading)) return;
+    if (chat.type === 'public' || chat.isPublic) {
+      const violation = getPublicChatContentViolation(body);
+      if (violation) { Alert.alert('Public Chat restriction', violation); return; }
+    }
     sendInProgress.current = true; setSending(true);
     setError('');
     try {
@@ -1232,6 +1237,7 @@ function ChatsScreen({ session, privacySettings, onLogout, onSettings, initialCh
         onChatCreated={chat => { setMenuVisible(false); setSection('private'); setChats(current => [chat, ...current.filter(item => Number(item.id) !== Number(chat.id) || item.isGroup)]); setSelectedChat(chat); }}
         onGroupCreated={group => { setMenuVisible(false); setSection('groups'); setChats(current => [group, ...current.filter(item => Number(item.id) !== Number(group.id) || !item.isGroup)]); setSelectedChat(group); }}
       />
+      <SmartGuidanceCenter />
       {creatorClicksOpen ? <View style={[StyleSheet.absoluteFill, { zIndex: 1100, elevation: 1100 }]}><CreatorClicksScreen user={session.user} themeSettings={themeSettings} onBack={() => setCreatorClicksOpen(false)} /></View> : null}
       {momentsOpen ? (
         <View style={[StyleSheet.absoluteFill, { zIndex: 1000, elevation: 1000 }]}>
