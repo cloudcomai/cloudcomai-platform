@@ -11,7 +11,7 @@ const normalizePublicChatText = value => String(value ?? '')
 export const getPublicChatContentViolation = value => {
   const text = normalizePublicChatText(value).trim();
   if (!text) return null;
-  if (/(?:^|[\s<])(?:mailto:)?[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+/i.test(text)) {
+  if (/\b[a-z0-9._%+-]+\s+at\s+[a-z0-9.-]+\.[a-z]{2,}\b/i.test(text) || /(?:^|[\s<])(?:mailto:)?[a-z0-9._%+-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+/i.test(text)) {
     return 'Email addresses are not allowed in Public Chats.';
   }
   if (/(?:https?:\/\/|ftp:\/\/|www\.)/i.test(text) || /\[[^\]]+\]\(\s*[^)]+\)/.test(text) || /<a\b[^>]*\bhref\s*=/i.test(text)) {
