@@ -72,7 +72,7 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll }) {
       for (const asset of selected) {
         if (!asset.fileSize || asset.fileSize <= 0) throw new Error('A selected media file has an unknown or empty size.');
         if (asset.fileSize > 25 * 1024 * 1024) throw new Error('Each image or video must be 25 MB or smaller.');
-        if (!/^(image\\/(jpeg|png|webp|gif)|video\\/(mp4|quicktime|webm|3gpp))$/i.test(asset.mimeType)) throw new Error('Only images and videos can be attached.');
+        if (!/^(image\/(jpeg|png|webp|gif)|video\/(mp4|quicktime|webm|3gpp))$/i.test(asset.mimeType)) throw new Error('Only images and videos can be attached.');
       }
       setDraft(selected);
     } catch (error) {
