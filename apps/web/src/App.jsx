@@ -502,7 +502,7 @@ function App() {
 
     const handleSendMessage = async (mentionUserIds = []) => {
         if (!composer.trim() || !selectedChat || selectedChat.blocked || sendInProgress.current) return false;
-        if ((selectedChat.type === 'public' || selectedChat.isPublic) && !editing) {
+        if ((selectedChat.type === 'public' || selectedChat.isPublic)  ) {
             const violation = getPublicChatContentViolation(composer);
             if (violation) { alert(violation); return false; }
         }
