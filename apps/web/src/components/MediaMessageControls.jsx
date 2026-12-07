@@ -51,12 +51,12 @@ export default function MediaMessageControls({ selectedChat, apiBridge, onUpload
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorderCtor !== 'function') { alert('Recording requires a supported browser and HTTPS. You can also choose a video file.'); return; }
     setBusy('permission');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' ? { width: { ideal: 640 }, height: { ideal: 480 } } : false });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' ? { width: { ideal: 1280, max: 1920 }, height: { ideal: 720, max: 1080 }, frameRate: { ideal: 30, max: 30 } } : false });
       if (!active.current) { stream.getTracks().forEach(track => track.stop()); return; }
       streamRef.current = stream;
-      const candidates = type === 'voice' ? ['audio/webm;codecs=opus', 'audio/mp4'] : ['video/webm;codecs=vp8,opus', 'video/mp4', 'video/webm'];
+      const candidates = type === 'voice' ? ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus'] : ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
       const mimeType = candidates.find(value => typeof MediaRecorderCtor.isTypeSupported === 'function' && MediaRecorderCtor.isTypeSupported(value));
-      const recorderOptions = { ...(mimeType ? { mimeType } : {}), ...(type === 'video' ? { videoBitsPerSecond: 1500000 } : {}) };
+      const recorderOptions = { ...(mimeType ? { mimeType } : {}), ...(type === 'video' ? { videoBitsPerSecond: 2800000, audioBitsPerSecond: 128000 } : {}) };
       const recorder = mimeType ? new MediaRecorderCtor(stream, recorderOptions) : new MediaRecorderCtor(stream);
       recorderRef.current = recorder;
       const chunks = [];
