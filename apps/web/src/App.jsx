@@ -20,6 +20,7 @@ import AccountToolsPanel from './components/AccountToolsPanel';
 import GoogleContactsPanel from './components/GoogleContactsPanel';
 import InterestsScreen from './components/InterestsScreen';
 import { useMessagingStore } from './hooks/useMessagingStore';
+import { getPublicChatContentViolation } from '@cloudcomai/chat-core';
 import NotificationPanel from './components/NotificationPanel';
 import PollModal from './components/PollModal';
 import InvitationPage from './components/InvitationPage';
@@ -28,6 +29,7 @@ import WebAppLockGate from './components/WebAppLockGate';
 import { PublicChatsPanel, PublicChatManagementPanel } from './components/WebCommunityPanels';
 import MomentsPanel from './components/MomentsPanel';
 import CreatorClicksPanel from './components/CreatorClicksPanel';
+import SmartGuidanceCenter from './components/SmartGuidanceCenter';
 import { inviteUrlFromResponse } from './utils/shareLink';
 import { passwordResetLink, privatePasswordResetUrl } from './utils/passwordRecovery';
 import {
@@ -501,6 +503,10 @@ function App() {
 
     const handleSendMessage = async (mentionUserIds = []) => {
         if (!composer.trim() || !selectedChat || selectedChat.blocked || sendInProgress.current) return false;
+        if ((selectedChat.type === 'public' || selectedChat.isPublic)  ) {
+            const violation = getPublicChatContentViolation(composer);
+            if (violation) { alert(violation); return false; }
+        }
         if ((selectedChat.type === 'public' || selectedChat.isPublic) && !(selectedChat.joined || selectedChat.is_member || selectedChat.is_joined)) {
             setSelectedChat(null);
             setMessages([]);
@@ -817,6 +823,7 @@ function App() {
     return (
         <div className={`app-container ${isSidebarOpen ? 'sidebar-expanded' : 'sidebar-collapsed'} ${modal === 'manage_members' ? 'group-management-active' : ''}`}>
             <WebAppLockGate userId={user?.id} />
+            <SmartGuidanceCenter />
             <Sidebar user={user} setModal={setModal} notificationUnreadCount={notificationUnreadCount} onLogout={logout} isSidebarOpen={isSidebarOpen} setIsSidebarOpen={setIsSidebarOpen} activeTab={activeTab} onTabChange={handleTabChange} setScreen={setScreen} />
 
             <ChatDirectory onLoadMore={() => refreshConversationList({ page: chatPageRef.current + 1, append: true })} onJoinPublicChat={handleJoinPublicRoomFromDirectory} onLeavePublicChat={handleLeavePublicRoomFromDirectory} searchQuery={searchQuery} setSearchQuery={setSearchQuery} chatFilter={chatFilter} setChatFilter={setChatFilter} filteredChats={filteredChats} selectedChat={selectedChat} setSelectedChat={handleSelectConversationRow} isSidebarOpen={isSidebarOpen} setIsSidebarOpen={setIsSidebarOpen} setModal={setModal} activeTab={activeTab} topInterests={topInterests} onEditPreferences={() => setScreen('interests')} />

@@ -160,3 +160,5 @@ export { createReadTracker, pollDateExpiry } from './read-tracker.js';
 export { createMessagingStore } from './messaging-store.js';
 
 export { EMOJI_CATEGORIES, searchEmojiItems, appendEmoji } from './emoji.js';
+
+export { getPublicChatContentViolation } from './public-chat-content.js';
