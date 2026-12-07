@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 function public_chat_content_violation(string $value): ?string
 {
-    $text = mb_strtolower($value, 'UTF-8');
+    $text = strtolower($value);
     $text = preg_replace('/[\x{200B}-\x{200D}\x{FEFF}\x{00AD}]/u', '', $text) ?? $text;
     $text = preg_replace('/hxxps?/i', 'https', $text) ?? $text;
     $text = preg_replace('/\s*(?:\[dot\]|\(dot\)|\{dot\}|\bdot\b)\s*/i', '.', $text) ?? $text;
