@@ -3,70 +3,75 @@ import { ApiRoute } from '@cloudcomai/api-client';
 import { optimizeImageForUpload } from '../utils/mediaOptimization';
 import { CHAT_ATTACHMENT_POLICY, validateAttachmentBatch } from '../utils/attachmentPolicy';
 
-const MAX_FILE_SIZE = CHAT_ATTACHMENT_POLICY.maxFileBytes;
-const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/quicktime', 'video/webm', 'video/3gpp']);
-const ALLOWED_EXTENSIONS = new Set(['jpg','jpeg','png','webp','gif','mp4','mov','webm','3gp']);
-const ACCEPT = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm,video/3gpp';
+const ALLOWED_TYPES = new Set([
+  'image/jpeg','image/png','image/webp','image/gif',
+  'video/mp4','video/quicktime','video/webm','video/3gpp',
+  'application/pdf','text/plain','text/csv','application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation'
+]);
+const ACCEPT_MEDIA = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm,video/3gpp';
+const ACCEPT_DOCUMENTS = '.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx';
 
-export default function AttachmentControls({ selectedChat, apiBridge, onUploaded }) {
-  const inputRef = useRef(null);
+export default function AttachmentControls({
+  selectedChat, apiBridge, onUploaded, onVoice, onRecordVideo, onLocation
+}) {
+  const mediaInputRef = useRef(null);
+  const documentInputRef = useRef(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [draft, setDraft] = useState([]);
   const [busy, setBusy] = useState(false);
 
-  const openPicker = () => {
+  const choose = kind => {
     if (!selectedChat || busy) return;
-    inputRef.current?.click();
+    setMenuOpen(false);
+    if (kind === 'voice') { onVoice?.(); return; }
+    if (kind === 'record') { onRecordVideo?.(); return; }
+    if (kind === 'location') { onLocation?.(); return; }
+    if (kind === 'documents') documentInputRef.current?.click();
+    else mediaInputRef.current?.click();
   };
 
-  const upload = async event => {
+  const selectFiles = event => {
     const files = Array.from(event.target.files || []);
     event.target.value = '';
-
-    if (!files.length || !selectedChat || !apiBridge) return;
+    if (!files.length) return;
     const batch = validateAttachmentBatch(files);
-    if (!batch.accepted.length) {
-      alert('No attachments fit the permitted file size, count and total batch limits. Select smaller files or fewer attachments.');
+    const valid = batch.accepted.filter(file => {
+      const ext = String(file.name || '').split('.').pop().toLowerCase();
+      const allowed = ALLOWED_TYPES.has(file.type) ||
+        (!file.type && ['jpg','jpeg','png','webp','gif','mp4','mov','webm','3gp','pdf','txt','csv','doc','docx','xls','xlsx','ppt','pptx'].includes(ext));
+      return allowed && file.size > 0;
+    });
+    const rejected = files.length - valid.length;
+    if (!valid.length) {
+      alert('No selected files are supported or within the attachment limits.');
       return;
     }
-    if (batch.excluded.length) {
-      const excludedSize = batch.excluded.reduce((sum, item) => sum + Number(item.file?.size || 0), 0);
-      alert('Attachment size/count limit exceeded. ' + batch.accepted.length + ' accepted; ' + batch.excluded.length + ' excluded (' + (excludedSize / 1048576).toFixed(2) + ' MB). The accepted files will be sent now. Select the excluded files in your next message.');
+    if (batch.excluded.length || rejected) {
+      alert(valid.length + ' accepted; ' + (batch.excluded.length + rejected) + ' excluded. Send this batch first, then select the remaining files.');
     }
-    const acceptedFiles = batch.accepted;
-    for (const file of acceptedFiles) {
-      if (file.size <= 0) { alert(`${file.name || 'A selected file'} is empty.`); return; }
-      if (file.size > MAX_FILE_SIZE) { alert('Each image or video must be 25 MB or smaller.'); return; }
-      const extension = String(file.name || '').split('.').pop().toLowerCase();
-      if (!ALLOWED_TYPES.has(file.type) && !(file.type === '' && ALLOWED_EXTENSIONS.has(extension))) {
-        alert('Only images and videos can be attached to a media message.');
-        return;
-      }
-    }
+    setDraft(valid);
+  };
 
+  const send = async () => {
+    if (!draft.length || !selectedChat || !apiBridge || busy) return;
     setBusy(true);
-
     try {
       const form = new FormData();
       form.append('chat_id', String(selectedChat.id));
-      for (const file of acceptedFiles) {
+      for (const file of draft) {
         const uploadFile = file.type.startsWith('image/') ? await optimizeImageForUpload(file) : file;
         form.append('files[]', uploadFile, uploadFile.name || file.name);
       }
-      // Attachments are protected by sender approval by default. The approval
-      // action is handled inside the message bubble, not in the composer.
       form.append('download_policy', 'APPROVAL_REQUIRED');
-
-      const result = await apiBridge(ApiRoute.UPLOAD_ATTACHMENT, {
-        method: 'POST',
-        body: form
-      });
-
-      if (!result?.message) {
-        throw new Error('Attachment upload completed without a message response.');
-      }
-
+      const result = await apiBridge(ApiRoute.UPLOAD_ATTACHMENT, { method: 'POST', body: form });
+      if (!result?.message) throw new Error('Attachment upload completed without a message response.');
       onUploaded?.(result.message);
-    } catch (err) {
-      alert(err?.message || 'Unable to upload attachment.');
+      setDraft([]);
+    } catch (error) {
+      alert(error?.message || 'Unable to upload attachments. Please retry.');
     } finally {
       setBusy(false);
     }
@@ -74,26 +79,27 @@ export default function AttachmentControls({ selectedChat, apiBridge, onUploaded
 
   return (
     <div className="attachment-control-group">
-      <button
-        type="button"
-        className="composer-addon-btn attachment-picker-btn"
-        onClick={openPicker}
-        disabled={!selectedChat || selectedChat.blocked || busy}
-        title={busy ? 'Uploading media...' : 'Attach images or videos'}
-        aria-label={busy ? 'Uploading media' : 'Attach images or videos'}
-      >
-        {busy ? '…' : '📎'}
-      </button>
-
-      <input
-        ref={inputRef}
-        type="file"
-        multiple
-        accept={ACCEPT}
-        onChange={upload}
-        disabled={!selectedChat || selectedChat.blocked || busy}
-        style={{ display: 'none' }}
-      />
+      <button type="button" className="composer-addon-btn attachment-picker-btn"
+        onClick={() => setMenuOpen(value => !value)} disabled={!selectedChat || selectedChat.blocked || busy}
+        title="Add attachment" aria-label="Add attachment">＋</button>
+      {menuOpen && <div className="attachment-menu" role="menu" aria-label="Add attachment">
+        <button type="button" role="menuitem" onClick={() => choose('voice')}>Voice</button>
+        <button type="button" role="menuitem" onClick={() => choose('photos')}>Photos</button>
+        <button type="button" role="menuitem" onClick={() => choose('videos')}>Videos</button>
+        <button type="button" role="menuitem" onClick={() => choose('record')}>Record Video</button>
+        <button type="button" role="menuitem" onClick={() => choose('documents')}>Documents/Files</button>
+        <button type="button" role="menuitem" onClick={() => choose('location')}>Location</button>
+      </div>}
+      <input ref={mediaInputRef} type="file" multiple accept={ACCEPT_MEDIA}
+        onChange={selectFiles} disabled={!selectedChat || selectedChat.blocked || busy} style={{ display: 'none' }} />
+      <input ref={documentInputRef} type="file" multiple accept={ACCEPT_DOCUMENTS}
+        onChange={selectFiles} disabled={!selectedChat || selectedChat.blocked || busy} style={{ display: 'none' }} />
+      {draft.length > 0 && <div className="attachment-preview" role="dialog" aria-label="Review attachments">
+        <strong>Review attachments ({draft.length})</strong>
+        <ul>{draft.map((file, index) => <li key={file.name + file.size + index}>{file.name} · {(file.size / 1048576).toFixed(2)} MB</li>)}</ul>
+        <button type="button" onClick={() => setDraft([])} disabled={busy}>Cancel</button>
+        <button type="button" onClick={send} disabled={busy}>{busy ? 'Sending…' : 'Send'}</button>
+      </div>}
     </div>
   );
 }
