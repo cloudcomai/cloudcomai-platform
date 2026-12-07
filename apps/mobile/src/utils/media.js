@@ -1,3 +1,5 @@
+export const IMAGE_UPLOAD_QUALITY = 0.82;
+
 const MIME_BY_EXTENSION = Object.freeze({
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
