@@ -3,6 +3,7 @@ import ThemePicker from './ThemePicker';
 import DesktopAppearancePicker from './DesktopAppearancePicker';
 import { User, Shield, SlidersHorizontal, LogOut, X, ChevronRight, Contact } from 'lucide-react';
 import { mediaUrl } from '../services/platform';
+import SmartGuidanceCenter from './SmartGuidanceCenter';
 
 export default function SettingsPanel({ user, setModal, onLogout, close, setScreen, appTheme, onThemeChange, desktopTheme, onDesktopThemeChange }) {
   const displayName = user?.name || 'Authorized User';
@@ -13,6 +14,7 @@ export default function SettingsPanel({ user, setModal, onLogout, close, setScre
   const gender = user?.gender || '';
   const imageUrl = user?.image_url || mediaUrl('user', user?.id);
   const [imageFailed, setImageFailed] = useState(false);
+  const [showGuidance, setShowGuidance] = useState(false);
 
   const detailValue = value => value !== '' && value !== null && value !== undefined ? String(value) : 'Not set';
 
@@ -54,6 +56,13 @@ export default function SettingsPanel({ user, setModal, onLogout, close, setScre
         <div className="legacy-theme-picker"><ThemePicker value={appTheme} onChange={onThemeChange} /></div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <button type="button" onClick={() => setShowGuidance(value => !value)} style={rowStyle} aria-expanded={showGuidance}>
+            <span style={iconWrapStyle}><Shield size={17} /></span>
+            <span style={textWrapStyle}><strong>Help & Restrictions</strong><small>Understand feature limits, permissions and availability</small></span>
+            <ChevronRight size={16} />
+          </button>
+          {showGuidance && <SmartGuidanceCenter embedded />}
+
           <button type="button" onClick={() => setModal('profile')} style={rowStyle}>
             <span style={iconWrapStyle}><User size={17} /></span>
             <span style={textWrapStyle}><strong>Edit Profile</strong><small>Update your name, profile image and personal details</small></span>
