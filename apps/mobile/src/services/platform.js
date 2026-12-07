@@ -38,10 +38,22 @@ export async function createMobileMultipartBody(asset,{fieldName='file',paramete
 export async function uploadMobileFile(route,asset,{fieldName='file',parameters={},extraFiles={},fallbackName='upload',fallbackMime='application/octet-stream',maxBytes=25*1024*1024,multipartPartMode='native',onProgress,onCancelAvailable}={}){const normalized=normalizeUploadAsset(asset,{fallbackName,fallbackMime});let file=null;try{file=new File(normalized.uri);}catch{}if(file&&!file.exists&&!isNativeFileUri(normalized.uri))throw new ApiError('The selected file is no longer available.');const size=Number(file?.size??normalized.size??0);if(Number.isFinite(size)&&size>maxBytes)throw new ApiError(`The selected file must be ${Math.floor(maxBytes/1024/1024)} MB or smaller.`);if(!Number.isFinite(size)||size<=0){if(!normalized.size||normalized.size<=0)throw new ApiError('The selected file is empty or its size could not be determined.');}const token=await sessionManager.getToken();const formData=await createMobileMultipartBody(normalized,{fieldName,parameters:{...parameters,original_filename:parameters.original_filename||normalized.name},extraFiles,multipartPartMode});if(typeof onProgress!=='function'){const response=await fetch(buildApiUrl(API_BASE_URL,route),{method:'POST',headers:token?{Authorization:`Bearer ${token}`}:{},body:formData});const body=await response.text();return parseUploadResult({status:response.status,body,headers:Object.fromEntries(response.headers.entries())},token);}let result;try{result=await new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();let cancelled=false;const cancel=()=>{if(cancelled)return;cancelled=true;xhr.abort();};xhr.open('POST',buildApiUrl(API_BASE_URL,route));if(token)xhr.setRequestHeader('Authorization',`Bearer ${token}`);xhr.upload.onprogress=event=>{if(!cancelled&&event.lengthComputable)onProgress(Math.min(1,event.loaded/event.total));};xhr.onload=()=>{if(!cancelled)resolve({status:xhr.status,body:xhr.responseText,headers:{}});};xhr.onerror=()=>{if(cancelled)return;reject(new ApiError('Unable to reach the media upload server. Check your internet connection and API address.'));};xhr.ontimeout=()=>{if(cancelled)return;reject(new ApiError('The media upload timed out. Please try again.'));};xhr.onabort=()=>{if(cancelled)reject(new ApiError('The media upload was cancelled.',{code:'UPLOAD_CANCELLED'}));else reject(new ApiError('The media upload was cancelled.'));};xhr.timeout=120000;activeAttachmentUploadCancel=cancel;onCancelAvailable?.(cancel);xhr.send(formData);});}finally{activeAttachmentUploadCancel=null;onCancelAvailable?.(null);}return parseUploadResult(result,token);}
 export const uploadAttachmentAsset=(asset,parameters={})=>{const{onProgress,onCancelAvailable,extraFiles,multipartPartMode='expo-file',...formParameters}=parameters;return uploadMobileFile(ApiRoute.UPLOAD_ATTACHMENT,asset,{fieldName:'file',fallbackName:'attachment',parameters:{...formParameters,original_filename:normalizeUploadAsset(asset,{fallbackName:'attachment'}).name},multipartPartMode,onProgress,onCancelAvailable,extraFiles});};
 export const uploadMediaAsset=(asset,parameters={})=>uploadMobileFile(ApiRoute.MEDIA_UPLOAD,asset,{fieldName:'image',fallbackName:'profile.jpg',fallbackMime:'image/jpeg',maxBytes:12*1024*1024,multipartPartMode:'expo-file',parameters});
+const CREATOR_MEDIA_DOWNLOAD_TIMEOUT_MS = 20000;
+const CREATOR_MEDIA_MAX_ATTEMPTS = 3;
+
+function isSupportedCreatorImage(bytes, mimeType) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 12) return false;
+  const starts = (...values) => values.every((value, index) => bytes[index] === value);
+  if (mimeType === 'image/jpeg') return starts(0xff, 0xd8, 0xff);
+  if (mimeType === 'image/png') return starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+  if (mimeType === 'image/webp') return starts(0x52, 0x49, 0x46, 0x46) && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+  return false;
+}
+
 export async function downloadCreatorClicksMedia(postId, filename, { refresh = false } = {}) {
   const id = Number(postId);
   const name = String(filename || '');
-  if (!Number.isSafeInteger(id) || id <= 0 || !/^[a-f0-9]{32}\.(jpg|png|webp)$/i.test(name)) {
+  if (!Number.isSafeInteger(id) || id <= 0 || !/^[a-f0-9]{32}\\.(jpg|png|webp)$/i.test(name)) {
     throw new ApiError('Creator Clicks image reference is invalid.');
   }
   const token = await sessionManager.getToken();
@@ -49,18 +61,49 @@ export async function downloadCreatorClicksMedia(postId, filename, { refresh = f
   const directory = new Directory(Paths.cache, 'cloudcomai-creator-clicks-media');
   directory.create({ intermediates: true, idempotent: true });
   const file = new File(directory, id + '-' + name);
+  const mimeForName = /\\.png$/i.test(name) ? 'image/png' : /\\.webp$/i.test(name) ? 'image/webp' : 'image/jpeg';
   if (refresh && file.exists) file.delete();
-  if (file.exists && Number(file.size || 0) > 0) return file;
-  try {
-    return await File.downloadFileAsync(
-      buildApiUrl(API_BASE_URL, 'v1/creator-clicks/media', { post_id: id, file: name }),
-      file,
-      { headers: { Authorization: `Bearer ${token}` }, idempotent: true }
-    );
-  } catch (error) {
-    if (file.exists) { try { file.delete(); } catch {} }
-    throw error;
+  if (file.exists && Number(file.size || 0) > 0) {
+    try {
+      if (isSupportedCreatorImage(await file.bytes(), mimeForName)) return file;
+    } catch { /* Discard corrupt cache entries and re-fetch from the authorized endpoint. */ }
+    try { file.delete(); } catch {}
   }
+
+  let lastError;
+  for (let attempt = 0; attempt < CREATOR_MEDIA_MAX_ATTEMPTS; attempt += 1) {
+    let timeoutId;
+    try {
+      const download = File.downloadFileAsync(
+        buildApiUrl(API_BASE_URL, 'v1/creator-clicks/media', { post_id: id, file: name }),
+        file,
+        { headers: { Authorization: `Bearer ${token}` }, idempotent: true }
+      );
+      const timeout = new Promise((_, reject) => {
+        timeoutId = setTimeout(() => reject(new ApiError('Image download timed out. Please check your connection and retry.')), CREATOR_MEDIA_DOWNLOAD_TIMEOUT_MS);
+      });
+      const downloaded = await Promise.race([download, timeout]);
+      const bytes = await downloaded.bytes();
+      if (!isSupportedCreatorImage(bytes, mimeForName)) {
+        throw new ApiError('The media server did not return a valid image. The image may be unavailable or access may have expired.');
+      }
+      if (!downloaded.exists || Number(downloaded.size || 0) <= 0) {
+        throw new ApiError('The downloaded broadcast image could not be saved to the device cache.');
+      }
+      return downloaded;
+    } catch (error) {
+      lastError = error;
+      try { if (file.exists) file.delete(); } catch {}
+      const status = Number(error?.status || 0);
+      if (status && status !== 429 && status < 500) break;
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
+    if (attempt < CREATOR_MEDIA_MAX_ATTEMPTS - 1) {
+      await new Promise(resolve => setTimeout(resolve, 400 * (2 ** attempt)));
+    }
+  }
+  throw lastError || new ApiError('Unable to download this broadcast image.');
 }
 export async function downloadAttachmentPreview(attachment,{download=false}={}){if(!attachment?.id)throw new ApiError('Attachment preview is unavailable.');const token=await sessionManager.getToken();if(!token)throw new ApiError('Authentication is required to access this attachment.',{status:401});const directory=new Directory(Paths.cache,download?'cloudcomai-attachment-downloads':'cloudcomai-attachment-previews');directory.create({intermediates:true,idempotent:true});const version=String(attachment.updated_at||attachment.created_at||attachment.file_size||'1').replace(/[^a-z0-9._-]/gi,'_');const extension=attachmentPreviewExtension(attachment);const file=new File(directory,`${Number(attachment.id)}-${version}.${extension}`);if(file.exists&&Number(file.size||0)>0)return file;try{return await File.downloadFileAsync(buildApiUrl(API_BASE_URL,ApiRoute.ATTACHMENT,{id:attachment.id,...(!download?{preview:1}:{})}),file,{headers:{Authorization:`Bearer ${token}`}});}catch(error){if(file.exists){try{file.delete();}catch{}}throw error;}}
 export async function downloadVideoThumbnail(attachment){if(!attachment?.id)throw new ApiError('Video thumbnail is unavailable.');const token=await sessionManager.getToken();if(!token)throw new ApiError('Authentication is required to preview this video.',{status:401});const directory=new Directory(Paths.cache,'cloudcomai-video-thumbnails');directory.create({intermediates:true,idempotent:true});const file=new File(directory,`${Number(attachment.id)}.jpg`);try{return await File.downloadFileAsync(buildApiUrl(API_BASE_URL,ApiRoute.ATTACHMENT,{id:attachment.id,thumbnail:1}),file,{headers:{Authorization:`Bearer ${token}`}});}catch(error){if(file.exists){try{file.delete();}catch{}}throw error;}}
