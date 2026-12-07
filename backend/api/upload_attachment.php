@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../lib/bootstrap.php';
 require_once __DIR__ . '/../lib/media_upload.php';
+require_once __DIR__ . '/../lib/chat_attachment_policy.php';
 require_once __DIR__ . '/../lib/public_chat_content.php';
 $user = auth_user();
 
@@ -33,8 +34,9 @@ if (isset($_FILES['files'])) {
         || !is_array($batch['name']) || !is_array($batch['tmp_name']) || !is_array($batch['error']) || !is_array($batch['size'])) {
         fail('Invalid media selection.', 400);
     }
+    $limits = cloudcomai_chat_attachment_limits();
     $count = count($batch['name']);
-    if ($count < 1 || $count > 10) fail('Select between 1 and 10 images or videos.', 422);
+    if ($count < 1 || $count > $limits['max_count']) fail('Attachment count exceeds the configured per-message limit of ' . $limits['max_count'] . '.', 422);
     foreach (['tmp_name', 'error', 'size'] as $key) {
         if (count($batch[$key]) !== $count) fail('Invalid media selection.', 400);
     }
@@ -55,6 +57,7 @@ if (isset($_FILES['files'])) {
     }
 
     $prepared = [];
+    $batchBytes = 0;
     $storedPaths = [];
     $finfo = new finfo(FILEINFO_MIME_TYPE);
     try {
@@ -67,7 +70,9 @@ if (isset($_FILES['files'])) {
             $tmp = $batch['tmp_name'][$i] ?? '';
             $size = (int)$batch['size'][$i];
             if (!is_string($tmp) || !is_uploaded_file($tmp)) fail('The server did not receive a valid media file.', 400);
-            if ($size <= 0 || $size > 25 * 1024 * 1024) fail('Each image or video must be between 1 byte and 25 MB.', 413);
+            if ($size <= 0 || $size > $limits['max_file_bytes']) fail('An attachment exceeds the configured individual file size limit.', 413);
+            $batchBytes += $size;
+            if ($batchBytes > $limits['max_batch_bytes']) fail('The selected attachments exceed the configured total batch size limit.', 413);
             $mime = $finfo->file($tmp);
             if (!isset($allowedBatch[$mime])) fail('Only images and videos are allowed in a multi-media message.', 415);
             $name = basename(str_replace('\\', '/', (string)($batch['name'][$i] ?? 'media')));
