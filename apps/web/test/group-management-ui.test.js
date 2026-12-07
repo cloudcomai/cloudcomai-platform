@@ -55,6 +55,10 @@ test('web group composer keeps attachment and recording controls available with 
   assert.match(composer, /<MediaMessageControls key=\{selectedChat\?\.id\}/);
   assert.match(attachments, /ApiRoute\.UPLOAD_ATTACHMENT/);
   assert.match(attachments, /ALLOWED_EXTENSIONS/);
+  assert.match(attachments, /Review attachments/);
+  assert.match(attachments, /onVoice/);
+  assert.match(attachments, /onRecordVideo/);
+  assert.match(attachments, /onLocation/);
   assert.match(media, /window\.MediaRecorder/);
   assert.match(media, /getUserMedia/);
   assert.match(media, /message_type/);
