@@ -12,6 +12,7 @@ const ALLOWED_TYPES = new Set([
   'application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation'
 ]);
 const ACCEPT_MEDIA = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm,video/3gpp';
+const ALLOWED_EXTENSIONS = new Set(['jpg','jpeg','png','webp','gif','mp4','mov','webm','3gp','pdf','txt','csv','doc','docx','xls','xlsx','ppt','pptx']);
 const ACCEPT_DOCUMENTS = '.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx';
 
 export default function AttachmentControls({
@@ -43,7 +44,7 @@ export default function AttachmentControls({
       const ext = String(file.name || '').split('.').pop().toLowerCase();
       const mediaMatch = selectionKind === 'photos' ? file.type.startsWith('image/') : selectionKind === 'videos' ? file.type.startsWith('video/') : true;
       const allowed = mediaMatch && (ALLOWED_TYPES.has(file.type) ||
-        (!file.type && ['jpg','jpeg','png','webp','gif','mp4','mov','webm','3gp','pdf','txt','csv','doc','docx','xls','xlsx','ppt','pptx'].includes(ext)));
+        (!file.type && ALLOWED_EXTENSIONS.has(ext)));
       return allowed && file.size > 0;
     });
     const rejected = files.length - valid.length;
