@@ -24,7 +24,7 @@ import {
   ToastAndroid,
   View,
 } from 'react-native';
-import { createPollingMessageTransport, createReadTracker, formatMessageTimestamp, mergeMessageBatch } from '@cloudcomai/chat-core';
+import { createPollingMessageTransport, createReadTracker, formatMessageTimestamp, mergeMessageBatch, getPublicChatContentViolation } from '@cloudcomai/chat-core';
 import MomentsScreen from './src/components/MomentsScreen';
 import CreatorClicksScreen from './src/components/CreatorClicksScreen';
 import { extractFirstEmojiGrapheme } from './src/utils/momentReaction';
@@ -674,6 +674,10 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
   const sendMessage = async () => {
     const body = composer.trim();
     if (!body || sendInProgress.current || chat.blocked || (editing && mentionChatEnabled && mentionRecipientsLoading)) return;
+    if (chat.type === 'public' || chat.isPublic) {
+      const violation = getPublicChatContentViolation(body);
+      if (violation) { Alert.alert('Public Chat restriction', violation); return; }
+    }
     sendInProgress.current = true; setSending(true);
     setError('');
     try {
