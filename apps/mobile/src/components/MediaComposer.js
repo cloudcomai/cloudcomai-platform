@@ -10,7 +10,7 @@ import { withAppLockExternalActivity } from '../utils/appLockActivity';
 import { AudioPreview, VideoPreview } from './MediaMessage';
 import { CHAT_ATTACHMENT_POLICY, validateAttachmentBatch } from '../utils/attachmentPolicy';
 
-export default function MediaComposer({ chat, onMessage, onCreatePoll }) {
+export default function MediaComposer({ chat, onMessage, onCreatePoll, onActionsReady }) {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const state = useAudioRecorderState(recorder, 200);
   const [busy, setBusy] = useState('');
@@ -106,19 +106,6 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll }) {
     finally { if (active.current) setBusy(''); }
   };
 
-  const openAttachmentMenu = () => {
-    if (disabled) return;
-    Alert.alert('Add attachment', 'Choose what you want to share', [
-      { text: 'Voice', onPress: recordVoice },
-      { text: 'Photos', onPress: () => chooseMedia('images') },
-      { text: 'Videos', onPress: () => chooseMedia('videos') },
-      { text: 'Record Video', onPress: () => chooseVideo(true) },
-      { text: 'Documents/Files', onPress: chooseDocuments },
-      { text: 'Location', onPress: shareLocation },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
-  };
-
   const chooseVideo = async camera => {
     if (disabled) return;
     setBusy('video');
@@ -192,9 +179,10 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll }) {
     finally { if (active.current) setBusy(''); }
   };
 
+  useEffect(() => { onActionsReady?.({ onVoice: recordVoice, onPhotos: () => chooseMedia('images'), onVideos: () => chooseMedia('videos'), onRecordVideo: () => chooseVideo(true), onDocuments: chooseDocuments, onLocation: shareLocation }); });
+
   return <View>
     <View style={styles.row}>
-      <Pressable disabled={disabled} onPress={openAttachmentMenu} style={styles.button} accessibilityRole="button" accessibilityLabel="Add attachment"><Text style={styles.link}>＋ Attach</Text></Pressable>
       {state.isRecording ? <Pressable onPress={stop} style={styles.button}><Text style={styles.link}>Stop · {Math.floor(state.durationMillis / 1000)}s</Text></Pressable> : null}
       {chat.isGroup && onCreatePoll ? <Pressable disabled={disabled} onPress={onCreatePoll} style={styles.button}><Text style={styles.link}>Poll</Text></Pressable> : null}
     </View>
