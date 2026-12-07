@@ -3,7 +3,7 @@ const normalizePublicChatText = value => String(value ?? '')
   .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
   .replace(/hxxps?/gi, 'https')
   .replace(/\s*(?:\[dot\]|\(dot\)|\{dot\}|\bdot\b)\s*/gi, '.')
-  .replace(/\s*(?:\[at\]|\(at\)|\{at\}|\bat\b)\s*/gi, '@')
+  .replace(/\s*(?:\[at\]|\(at\)|\{at\})\s*/gi, '@')
   .replace(/\s*\.\s*/g, '.')
   .replace(/\s*@\s*/g, '@')
   .replace(/\s*:\s*\/\s*\/\s*/g, '://');
