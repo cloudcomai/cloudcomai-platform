@@ -9,6 +9,7 @@ import { platformApi, uploadAttachmentAsset, uploadAttachmentAssets, cancelActiv
 import { withAppLockExternalActivity } from '../utils/appLockActivity';
 import { AudioPreview, VideoPreview } from './MediaMessage';
 import { CHAT_ATTACHMENT_POLICY, validateAttachmentBatch } from '../utils/attachmentPolicy';
+import { IMAGE_UPLOAD_QUALITY } from '../utils/media';
 
 export default function MediaComposer({ chat, onMessage, onCreatePoll, onActionsReady }) {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -52,7 +53,7 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll, onActions
         allowsMultipleSelection: true,
         selectionLimit: 10,
         videoMaxDuration: 60,
-        quality: 0.9,
+        quality: IMAGE_UPLOAD_QUALITY,
       }));
       if (!active.current || result.canceled || !result.assets?.length) return;
       const selected = result.assets.slice(0, 10).map((asset, index) => {
@@ -117,7 +118,7 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll, onActions
           mediaTypes: ['videos'],
           videoMaxDuration: 60,
           ...(Platform.OS === 'ios' && ImagePicker.UIImagePickerControllerQualityType
-            ? { videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium }
+            ? { videoQuality: ImagePicker.UIImagePickerControllerQualityType.High }
             : {}),
         };
         return camera ? ImagePicker.launchCameraAsync(options) : ImagePicker.launchImageLibraryAsync(options);
