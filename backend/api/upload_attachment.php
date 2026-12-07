@@ -47,10 +47,18 @@ if (isset($_FILES['files'])) {
     if (!is_dir($root) && !mkdir($root, 0750, true)) fail('Unable to prepare attachment storage.', 500);
     if (!is_writable($root)) fail('Attachment storage is not writable.', 500);
 
+    if ($reply) {
+        if ($reply <= (int)$row['cleared_through_message_id']) fail('Invalid reply target');
+        $replyCheck = db()->prepare('SELECT m.id FROM messages m LEFT JOIN message_user_states mus ON mus.message_id=m.id AND mus.user_id=? WHERE m.id=? AND m.chat_id=? AND m.deleted_for_everyone=0 AND COALESCE(mus.hidden,0)=0 AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP())');
+        $replyCheck->execute([$user['id'], $reply, $chat]);
+        if (!$replyCheck->fetch()) fail('Invalid reply target');
+    }
+
     $prepared = [];
     $storedPaths = [];
     $finfo = new finfo(FILEINFO_MIME_TYPE);
     try {
+        // Validate every selected file before moving any file into permanent storage.
         for ($i = 0; $i < $count; $i++) {
             $errorCode = (int)$batch['error'][$i];
             if ($errorCode !== UPLOAD_ERR_OK) {
@@ -62,22 +70,19 @@ if (isset($_FILES['files'])) {
             if ($size <= 0 || $size > 25 * 1024 * 1024) fail('Each image or video must be between 1 byte and 25 MB.', 413);
             $mime = $finfo->file($tmp);
             if (!isset($allowedBatch[$mime])) fail('Only images and videos are allowed in a multi-media message.', 415);
-
             $name = basename(str_replace('\\', '/', (string)($batch['name'][$i] ?? 'media')));
             $name = preg_replace('/[\x00-\x1F\x7F]/u', '', $name) ?: 'media';
             $name = preg_replace('/^(.{0,255}).*$/us', '$1', $name) ?: 'media';
-            $stored = bin2hex(random_bytes(24)) . '.' . $allowedBatch[$mime];
-            $destination = $root . '/' . $stored;
-            if (!move_uploaded_file($tmp, $destination)) fail('Unable to store one of the selected media files.', 500);
-            $storedPaths[] = $destination;
-            $prepared[] = [
-                'name' => $name,
-                'stored' => $stored,
-                'mime' => $mime,
-                'size' => $size,
-                'path' => 'storage/attachments/' . $stored
-            ];
+            $prepared[] = ['tmp' => $tmp, 'name' => $name, 'mime' => $mime, 'size' => $size];
         }
+        foreach ($prepared as &$item) {
+            $item['stored'] = bin2hex(random_bytes(24)) . '.' . $allowedBatch[$item['mime']];
+            $destination = $root . '/' . $item['stored'];
+            if (!move_uploaded_file($item['tmp'], $destination)) throw new RuntimeException('Unable to store one of the selected media files.');
+            $storedPaths[] = $destination;
+            $item['path'] = 'storage/attachments/' . $item['stored'];
+        }
+        unset($item);
 
         $expires = $row['retention_seconds'] ? gmdate('Y-m-d H:i:s', time() + (int)$row['retention_seconds']) : null;
         $createdAt = gmdate('Y-m-d H:i:s');
