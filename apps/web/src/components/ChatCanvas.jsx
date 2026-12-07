@@ -336,14 +336,15 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
         {visibleMessages.map(msg => {
           const isMine = msg.sender_id == user?.id || msg.user_id == user?.id || msg.mine === true;
           const isPoll = msg.type === 'poll';
-          const isAttachment = Boolean(msg.attachment);
+          const attachmentItems = Array.isArray(msg.attachments) && msg.attachments.length ? msg.attachments : (msg.attachment ? [msg.attachment] : []);
+          const isAttachment = attachmentItems.length > 0;
           const location = msg.type === 'location' ? parseSharedLocation(msg.body) : null;
           const messageContent = msg.body || msg.text || ''; const senderColor = fontColorOptions.find(option => option.key === msg.sender_font_color) || fontColorOptions[0]; const renderedMessageContent = String(messageContent).split(/(@[a-zA-Z0-9_.-]+)/g).map((part, index) => /^@[a-zA-Z0-9_.-]+$/.test(part) ? <span key={index} className="message-mention-token">{part}</span> : part);
           const poll = msg.poll;
           const visibleOptions = resolvePollOptions(poll?.options, pollVoteState[msg.poll_id || poll?.id]);
           const messageTime = formatMessageTime(msg.created_at || msg.timestamp || msg.time);
           const senderLabel = isGroup ? (isMine ? 'You' : (msg.sender_name || 'Member')) : null;
-          const attachmentIsImage = isAttachment && String(msg.attachment.mime_type || '').startsWith('image/');
+          const attachmentIsImage = isAttachment && attachmentItems.every(item => String(item.mime_type || '').startsWith('image/'));
 
           const selected = Number(selectedMessageId) === Number(msg.id);
           return <div id={`message-${msg.id}`} key={msg.id} className={`message-bubble-wrapper ${isMine ? 'outgoing-align' : 'incoming-align'} ${selected ? 'message-selected' : ''}`} onClick={() => setSelectedMessageId(current => Number(current) === Number(msg.id) ? null : msg.id)}>
@@ -364,21 +365,21 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
                 <div>{msg.reply_to_text}</div>
               </div>}
               {isAttachment ? <div style={attachmentMessageStyle}>
-                <div style={attachmentActionRowStyle}>
-                  <AttachmentActions attachment={msg.attachment} message={msg} user={user} apiBridge={apiBridge} onForward={() => setForwardTarget(msg)} />
-                </div>
-
-                <AttachmentPreview attachment={msg.attachment} messageType={msg.type} autoDownload={mediaAutoDownload} />
-
-                <div style={attachmentMetaStyle}>
-                  {!attachmentIsImage && <span style={attachmentIconStyle}>📎</span>}
-                  <div style={{ minWidth: 0 }}>
-                    <div style={attachmentNameStyle}>{msg.attachment.name}</div>
-                    <div style={attachmentDetailsStyle}>
-                      {Math.ceil(Number(msg.attachment.file_size || 0) / 1024)} KB · {msg.attachment.download_policy === 'VIEW_ONLY' ? 'View only' : msg.attachment.download_policy === 'ALLOW' ? 'Download allowed' : 'Approval required'}
+                {attachmentItems.map((attachment, index) => <div key={attachment.id || index} style={attachmentMessageStyle}>
+                  <div style={attachmentActionRowStyle}>
+                    <AttachmentActions attachment={attachment} message={msg} user={user} apiBridge={apiBridge} onForward={() => setForwardTarget(msg)} />
+                  </div>
+                  <AttachmentPreview attachment={attachment} messageType={msg.type} autoDownload={mediaAutoDownload} />
+                  <div style={attachmentMetaStyle}>
+                    {!String(attachment.mime_type || '').startsWith('image/') && <span style={attachmentIconStyle}>📎</span>}
+                    <div style={{ minWidth: 0 }}>
+                      <div style={attachmentNameStyle}>{attachment.name}</div>
+                      <div style={attachmentDetailsStyle}>
+                        {Math.ceil(Number(attachment.file_size || 0) / 1024)} KB · {attachment.download_policy === 'VIEW_ONLY' ? 'View only' : attachment.download_policy === 'ALLOW' ? 'Download allowed' : 'Approval required'}
+                      </div>
                     </div>
                   </div>
-                </div>
+                </div>)}
               </div> : location ? <a className="shared-location-card" href={location.url} target="_blank" rel="noopener noreferrer"><strong>📍 {location.label}</strong><span>{location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}</span><span>Open in maps ↗</span></a> : <p className="bubble-text-content" style={{ color: senderColor.key === 'default' ? undefined : (isDarkTheme || isMine ? senderColor.dark : senderColor.light) }}>{msg.type === 'location' ? 'Location unavailable' : renderedMessageContent}</p>}
               <div className="bubble-meta-footer"><span className="bubble-time">{messageTime}</span>{msg.edited && <span className="edited-flag">· Edited</span>}</div>
               {selected && <div className="bubble-action-triggers selected-actions" onClick={event => event.stopPropagation()}><button onClick={() => onToggleSaved(msg).catch(e => alert(e.message))}>{msg.saved ? 'Unsave' : 'Save'}</button><button onClick={() => { onBeginReply(msg); setSelectedMessageId(null); }} title="Reply" aria-label="Reply"><Reply size={12} /> Reply</button><button onClick={() => { setForwardTarget(msg); setSelectedMessageId(null); }} title="Forward" aria-label="Forward message">Forward</button>{isMine && <button onClick={() => { setReadStatusTarget(msg); setSelectedMessageId(null); }} title="Message info" aria-label="Message info">Info</button>}{isMine && msg.type === 'text' && Number(msg.edit_count || 0) < 2 && (() => { const createdAt = Date.parse(msg.created_at || msg.timestamp || msg.time || ''); return Number.isFinite(createdAt) && createdAt <= Date.now() && (Date.now() - createdAt) <= 3 * 60 * 60 * 1000; })() && <button onClick={() => { onBeginEdit(msg); setSelectedMessageId(null); }} title="Edit" aria-label="Edit message"><Edit3 size={12} /> Edit</button>}<button onClick={() => { setDeleteTarget(msg); setSelectedMessageId(null); }} title="Delete" aria-label="Delete message"><Trash2 size={12} /> Delete</button></div>}
