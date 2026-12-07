@@ -14,6 +14,10 @@ Backend environment overrides:
 
 The deployed values must be checked against PHP `upload_max_filesize`, `post_max_size`, web-server request-body limits, storage limits and the actual deployment topology before release. A PHP endpoint cannot return a JSON popup when PHP/proxy rejects the request before executing the endpoint.
 
+## Unified menu and confirmation
+
+The web and mobile composer should expose one attachment entry point with exactly these actions: Voice, Photos, Videos, Record Video, Documents/Files, and Location. Web selections must be reviewed before Send; mobile selections must remain in the existing preview modal until Send. Documents are supported in batch upload for PDF, TXT, CSV, DOC/DOCX, XLS/XLSX and PPT/PPTX. Verify received documents render through the existing generic attachment preview and approval/download flow.
+
 ## Automated/manual acceptance cases
 
 | Case | Input | Expected result |
@@ -32,6 +36,11 @@ The deployed values must be checked against PHP `upload_max_filesize`, `post_max
 | ATT-POL-012 | Upload while text messaging | Text messaging and realtime transport regression checks pass |
 | ATT-POL-013 | API/proxy request body below PHP limit but above app batch cap | App returns actionable batch-size error |
 | ATT-POL-014 | Request exceeds proxy/PHP body cap | Infrastructure-level response is documented and mapped by client |
+| ATT-POL-015 | Batch-only multipart request with no legacy `file` field | Server enters batch handler; it must not fail the legacy single-file guard |
+| ATT-POL-016 | Mixed image, video and supported document batch | One message is created with ordered attachment rows |
+| ATT-POL-017 | Unsupported MIME or spoofed extension | Entire batch rejected before permanent storage |
+| ATT-POL-018 | Web attachment picker selection | Preview appears; no network upload occurs until Send is pressed |
+| ATT-POL-019 | Voice, recording, and location actions | Existing recorder/location handlers open from the unified menu |
 
 ## Required release checks
 
@@ -45,4 +54,4 @@ The deployed values must be checked against PHP `upload_max_filesize`, `post_max
 
 ## Scope and known gaps in this change
 
-This policy change adds a consistent batch cap and server-side enforcement to the existing image/video batch endpoint. It does not by itself implement the full six-action attachment menu, document batch storage/rendering, universal video/audio/document compression, resumable uploads, background workers, smart retained-next-batch UI, or production API diagnostics. Those require separate integration work and platform/server validation; do not mark them complete based on this policy change.
+The current branch now includes the six-action menu, supported document batch storage, and web pre-send confirmation in addition to the batch policy. It does not yet implement universal video/audio/document compression, resumable/chunked uploads, background workers, adaptive concurrency, idempotent retry recovery, or production API diagnostics. These require additional implementation and platform/server validation; do not mark them complete based on the current branch.
