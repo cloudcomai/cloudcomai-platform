@@ -188,8 +188,11 @@ test('attachment chooser matches the native dialog format while retaining PR 121
   assert.match(appSource, /attachmentMenuActions: \{ flexDirection: 'row'/);
   assert.match(appSource, />CAMERA<\/Text>/);
   assert.match(appSource, />PHOTO LIBRARY<\/Text>/);
-  assert.match(appSource, />DOCUMENT<\/Text>/);
+  assert.doesNotMatch(appSource, />DOCUMENT<\/Text>/);
   assert.match(appSource, /attachmentMenuCard: \{ width: '100%', maxWidth: 420/);
+  assert.match(composerSource, /Photos\/Videos/);
+  assert.match(composerSource, /allowsMultipleSelection: true/);
+  assert.match(composerSource, /selectionLimit: 10/);
   assert.doesNotMatch(appSource, /Supported documents: PDF, TXT, Word, Excel and PowerPoint/);
 });
 
