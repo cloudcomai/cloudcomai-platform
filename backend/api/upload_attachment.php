@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../lib/bootstrap.php';
 require_once __DIR__ . '/../lib/media_upload.php';
+require_once __DIR__ . '/../lib/public_chat_content.php';
 $user = auth_user();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Method not allowed', 405);
@@ -14,10 +15,14 @@ if (!in_array($policy, ['ALLOW','APPROVAL_REQUIRED','VIEW_ONLY'], true)) fail('I
 if ($chat <= 0) fail('Invalid chat');
 if (!isset($_FILES['file']) || !is_array($_FILES['file'])) fail('No media file was received. Check the server post_max_size/upload_max_filesize settings.', 413);
 
-$m = db()->prepare('SELECT c.retention_seconds,COALESCE(cus.cleared_through_message_id,0) AS cleared_through_message_id FROM chats c JOIN chat_members cm ON cm.chat_id=c.id LEFT JOIN chat_user_states cus ON cus.chat_id=c.id AND cus.user_id=cm.user_id WHERE c.id=? AND cm.user_id=? AND cm.status="active"');
+$m = db()->prepare('SELECT c.type AS chat_type,c.retention_seconds,COALESCE(cus.cleared_through_message_id,0) AS cleared_through_message_id FROM chats c JOIN chat_members cm ON cm.chat_id=c.id LEFT JOIN chat_user_states cus ON cus.chat_id=c.id AND cus.user_id=cm.user_id WHERE c.id=? AND cm.user_id=? AND cm.status="active"');
 $m->execute([$chat, $user['id']]);
 $row = $m->fetch();
 if (!$row) fail('Not a member', 403);
+if (($row['chat_type'] ?? '') === 'public' && $body !== '') {
+    $violation = public_chat_content_violation($body);
+    if ($violation !== null) fail($violation, 422);
+}
 assert_chat_allows_messages($chat, (int)$user['id']);
 
 $file = $_FILES['file'];
