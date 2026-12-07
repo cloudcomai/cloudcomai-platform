@@ -14,7 +14,7 @@ $requestedType = strtolower(trim((string)($_POST['message_type'] ?? 'attachment'
 $policy = strtoupper((string)($_POST['download_policy'] ?? 'APPROVAL_REQUIRED'));
 if (!in_array($policy, ['ALLOW','APPROVAL_REQUIRED','VIEW_ONLY'], true)) fail('Invalid download policy');
 if ($chat <= 0) fail('Invalid chat');
-if (!isset($_FILES['file']) || !is_array($_FILES['file'])) fail('No media file was received. Check the server post_max_size/upload_max_filesize settings.', 413);
+if ((!isset($_FILES['files']) || !is_array($_FILES['files'])) && (!isset($_FILES['file']) || !is_array($_FILES['file']))) fail('No attachment was received. Check the server post_max_size/upload_max_filesize settings.', 413);
 
 $m = db()->prepare('SELECT c.type AS chat_type,c.retention_seconds,COALESCE(cus.cleared_through_message_id,0) AS cleared_through_message_id FROM chats c JOIN chat_members cm ON cm.chat_id=c.id LEFT JOIN chat_user_states cus ON cus.chat_id=c.id AND cus.user_id=cm.user_id WHERE c.id=? AND cm.user_id=? AND cm.status="active"');
 $m->execute([$chat, $user['id']]);
@@ -43,7 +43,11 @@ if (isset($_FILES['files'])) {
 
     $allowedBatch = [
         'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif',
-        'video/mp4' => 'mp4', 'video/quicktime' => 'mov', 'video/webm' => 'webm', 'video/3gpp' => '3gp'
+        'video/mp4' => 'mp4', 'video/quicktime' => 'mov', 'video/webm' => 'webm', 'video/3gpp' => '3gp',
+        'application/pdf' => 'pdf', 'text/plain' => 'txt', 'text/csv' => 'csv',
+        'application/msword' => 'doc', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+        'application/vnd.ms-excel' => 'xls', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+        'application/vnd.ms-powerpoint' => 'ppt', 'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx'
     ];
     $root = dirname(__DIR__) . '/storage/attachments';
     if (!is_dir($root) && !mkdir($root, 0750, true)) fail('Unable to prepare attachment storage.', 500);
@@ -74,7 +78,7 @@ if (isset($_FILES['files'])) {
             $batchBytes += $size;
             if ($batchBytes > $limits['max_batch_bytes']) fail('The selected attachments exceed the configured total batch size limit.', 413);
             $mime = $finfo->file($tmp);
-            if (!isset($allowedBatch[$mime])) fail('Only images and videos are allowed in a multi-media message.', 415);
+            if (!isset($allowedBatch[$mime])) fail('This file type is not supported for chat attachments.', 415);
             $name = basename(str_replace('\\', '/', (string)($batch['name'][$i] ?? 'media')));
             $name = preg_replace('/[\x00-\x1F\x7F]/u', '', $name) ?: 'media';
             $name = preg_replace('/^(.{0,255}).*$/us', '$1', $name) ?: 'media';
@@ -147,6 +151,7 @@ if (isset($_FILES['files'])) {
     }
 }
 
+if (!isset($_FILES['file']) || !is_array($_FILES['file'])) fail('No media file was received.', 413);
 $file = $_FILES['file'];
 $fileError = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
 if ($fileError !== UPLOAD_ERR_OK) fail(cloudcomai_upload_error_message($fileError), $fileError === UPLOAD_ERR_INI_SIZE || $fileError === UPLOAD_ERR_FORM_SIZE ? 413 : 400);
