@@ -72,10 +72,15 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll }) {
       });
       for (const asset of selected) {
         if (!asset.fileSize || asset.fileSize <= 0) throw new Error('A selected media file has an unknown or empty size.');
-        if (asset.fileSize > 25 * 1024 * 1024) throw new Error('Each image or video must be 25 MB or smaller.');
         if (!/^(image\/(jpeg|png|webp|gif)|video\/(mp4|quicktime|webm|3gpp))$/i.test(asset.mimeType)) throw new Error('Only images and videos can be attached.');
       }
-      setDraft(selected);
+      const batch = validateAttachmentBatch(selected);
+      if (!batch.accepted.length) throw new Error('No selected attachments fit the permitted file size, count and total batch limits.');
+      if (batch.excluded.length) {
+        const excludedSize = batch.excluded.reduce((sum, item) => sum + Number(item.asset?.fileSize || 0), 0);
+        Alert.alert('Attachment limit exceeded', `${batch.accepted.length} accepted, ${batch.excluded.length} excluded (${(excludedSize / 1048576).toFixed(2)} MB). Send the accepted files first, then select the excluded files in your next message.`);
+      }
+      setDraft(batch.accepted);
     } catch (error) {
       if (active.current) Alert.alert('Media unavailable', error.message || 'Unable to select media.');
     } finally {
