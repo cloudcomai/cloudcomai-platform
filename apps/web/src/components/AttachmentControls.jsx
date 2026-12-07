@@ -22,6 +22,7 @@ export default function AttachmentControls({
   const [menuOpen, setMenuOpen] = useState(false);
   const [draft, setDraft] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [selectionKind, setSelectionKind] = useState('media');
 
   const choose = kind => {
     if (!selectedChat || busy) return;
@@ -30,7 +31,7 @@ export default function AttachmentControls({
     if (kind === 'record') { onRecordVideo?.(); return; }
     if (kind === 'location') { onLocation?.(); return; }
     if (kind === 'documents') documentInputRef.current?.click();
-    else mediaInputRef.current?.click();
+    else { setSelectionKind(kind); mediaInputRef.current?.click(); }
   };
 
   const selectFiles = event => {
@@ -40,7 +41,8 @@ export default function AttachmentControls({
     const batch = validateAttachmentBatch(files);
     const valid = batch.accepted.filter(file => {
       const ext = String(file.name || '').split('.').pop().toLowerCase();
-      const allowed = ALLOWED_TYPES.has(file.type) ||
+      const mediaMatch = selectionKind === 'photos' ? file.type.startsWith('image/') : selectionKind === 'videos' ? file.type.startsWith('video/') : true;
+      const allowed = mediaMatch && (ALLOWED_TYPES.has(file.type) ||
         (!file.type && ['jpg','jpeg','png','webp','gif','mp4','mov','webm','3gp','pdf','txt','csv','doc','docx','xls','xlsx','ppt','pptx'].includes(ext));
       return allowed && file.size > 0;
     });
