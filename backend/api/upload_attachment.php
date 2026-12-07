@@ -25,6 +25,118 @@ if (($row['chat_type'] ?? '') === 'public' && $body !== '') {
 }
 assert_chat_allows_messages($chat, (int)$user['id']);
 
+// Batch image/video upload: all selected media is persisted against one chat message.
+// Legacy single-file uploads continue through the handler below unchanged.
+if (isset($_FILES['files'])) {
+    $batch = $_FILES['files'];
+    if (!is_array($batch) || !isset($batch['name'], $batch['tmp_name'], $batch['error'], $batch['size'], $batch['type'])
+        || !is_array($batch['name']) || !is_array($batch['tmp_name']) || !is_array($batch['error']) || !is_array($batch['size'])) {
+        fail('Invalid media selection.', 400);
+    }
+    $count = count($batch['name']);
+    if ($count < 1 || $count > 10) fail('Select between 1 and 10 images or videos.', 422);
+    foreach (['tmp_name', 'error', 'size'] as $key) {
+        if (count($batch[$key]) !== $count) fail('Invalid media selection.', 400);
+    }
+
+    $allowedBatch = [
+        'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif',
+        'video/mp4' => 'mp4', 'video/quicktime' => 'mov', 'video/webm' => 'webm', 'video/3gpp' => '3gp'
+    ];
+    $root = dirname(__DIR__) . '/storage/attachments';
+    if (!is_dir($root) && !mkdir($root, 0750, true)) fail('Unable to prepare attachment storage.', 500);
+    if (!is_writable($root)) fail('Attachment storage is not writable.', 500);
+
+    $prepared = [];
+    $storedPaths = [];
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    try {
+        for ($i = 0; $i < $count; $i++) {
+            $errorCode = (int)$batch['error'][$i];
+            if ($errorCode !== UPLOAD_ERR_OK) {
+                fail(cloudcomai_upload_error_message($errorCode), $errorCode === UPLOAD_ERR_INI_SIZE || $errorCode === UPLOAD_ERR_FORM_SIZE ? 413 : 400);
+            }
+            $tmp = $batch['tmp_name'][$i] ?? '';
+            $size = (int)$batch['size'][$i];
+            if (!is_string($tmp) || !is_uploaded_file($tmp)) fail('The server did not receive a valid media file.', 400);
+            if ($size <= 0 || $size > 25 * 1024 * 1024) fail('Each image or video must be between 1 byte and 25 MB.', 413);
+            $mime = $finfo->file($tmp);
+            if (!isset($allowedBatch[$mime])) fail('Only images and videos are allowed in a multi-media message.', 415);
+
+            $name = basename(str_replace('\\', '/', (string)($batch['name'][$i] ?? 'media')));
+            $name = preg_replace('/[\x00-\x1F\x7F]/u', '', $name) ?: 'media';
+            $name = preg_replace('/^(.{0,255}).*$/us', '$1', $name) ?: 'media';
+            $stored = bin2hex(random_bytes(24)) . '.' . $allowedBatch[$mime];
+            $destination = $root . '/' . $stored;
+            if (!move_uploaded_file($tmp, $destination)) fail('Unable to store one of the selected media files.', 500);
+            $storedPaths[] = $destination;
+            $prepared[] = [
+                'name' => $name,
+                'stored' => $stored,
+                'mime' => $mime,
+                'size' => $size,
+                'path' => 'storage/attachments/' . $stored
+            ];
+        }
+
+        $expires = $row['retention_seconds'] ? gmdate('Y-m-d H:i:s', time() + (int)$row['retention_seconds']) : null;
+        $createdAt = gmdate('Y-m-d H:i:s');
+        $messageBody = $body !== '' ? $body : 'Media message';
+        $pdo = db();
+        $pdo->beginTransaction();
+        $st = $pdo->prepare('INSERT INTO messages(chat_id,sender_id,type,body,reply_to_message_id,expires_at,created_at) VALUES(?,?,?,?,?,?,?)');
+        $st->execute([$chat, $user['id'], 'attachment', $messageBody, $reply ?: null, $expires, $createdAt]);
+        $messageId = (int)$pdo->lastInsertId();
+        $attachmentInsert = $pdo->prepare('INSERT INTO message_attachments(message_id,original_filename,stored_filename,storage_path,thumbnail_filename,thumbnail_path,mime_type,file_size,width,height,duration_seconds,download_policy,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $attachmentIds = [];
+        foreach ($prepared as $item) {
+            $attachmentInsert->execute([$messageId, $item['name'], $item['stored'], $item['path'], null, null, $item['mime'], $item['size'], null, null, null, $policy, $createdAt]);
+            $attachmentIds[] = (int)$pdo->lastInsertId();
+        }
+        $pdo->prepare('UPDATE chat_user_states SET hidden=0,updated_at=UTC_TIMESTAMP() WHERE chat_id=? AND user_id=?')->execute([$chat, $user['id']]);
+        $pdo->commit();
+
+        try {
+            create_chat_notifications($chat, (int)$user['id'], (string)$user['name'], $body !== '' ? $body : 'Sent you media', $messageId);
+        } catch (Throwable $e) {
+            error_log('Batch media notification creation failed for message ' . $messageId . ': ' . $e->getMessage());
+        }
+
+        $attachments = [];
+        foreach ($prepared as $index => $item) {
+            $attachments[] = [
+                'id' => $attachmentIds[$index],
+                'name' => $item['name'],
+                'mime_type' => $item['mime'],
+                'file_size' => $item['size'],
+                'thumbnail_available' => false,
+                'width' => null,
+                'height' => null,
+                'duration_seconds' => null,
+                'download_policy' => $policy
+            ];
+        }
+        out(['message' => [
+            'id' => $messageId,
+            'chat_id' => $chat,
+            'sender_id' => (int)$user['id'],
+            'sender_name' => $user['name'],
+            'type' => 'attachment',
+            'body' => $messageBody,
+            'reply_to_message_id' => $reply ?: null,
+            'created_at' => $createdAt,
+            'attachments' => $attachments,
+            'attachment' => $attachments[0] ?? null
+        ]], 201);
+    } catch (Throwable $e) {
+        if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();
+        foreach ($storedPaths as $storedPath) @unlink($storedPath);
+        if ($e instanceof RuntimeException) throw $e;
+        error_log('Batch media message creation failed: ' . $e->getMessage());
+        fail('Unable to send media. Please retry.', 500);
+    }
+}
+
 $file = $_FILES['file'];
 $fileError = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
 if ($fileError !== UPLOAD_ERR_OK) fail(cloudcomai_upload_error_message($fileError), $fileError === UPLOAD_ERR_INI_SIZE || $fileError === UPLOAD_ERR_FORM_SIZE ? 413 : 400);
