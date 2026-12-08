@@ -395,10 +395,10 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     finally { setBusy(false); }
   };
 
-  const loadBlockedCreators = async () => {
+  const loadBlockedCreators = useCallback(async () => {
     try { const result = await platformApi.listBlockedCreatorClicksUsers(); setBlockedCreators(result?.data?.creators || []); }
     catch (e) { setError(e.message || 'Unable to load blocked creators.'); }
-  };
+  }, []);
 
   const blockCreator = creatorId => {
     const id = Number(creatorId);
@@ -430,7 +430,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     finally { setBusy(false); }
   };
 
-  useEffect(() => { if (tab === 'settings') loadBlockedCreators(); }, [tab]);
+  useEffect(() => { if (tab === 'settings') loadBlockedCreators(); }, [tab, loadBlockedCreators]);
 
   const follow = async creator => {
     setBusy(true); setError('');
