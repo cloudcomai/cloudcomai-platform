@@ -5,6 +5,18 @@ require_once __DIR__ . '/../lib/chat_attachment_policy.php';
 require_once __DIR__ . '/../lib/public_chat_content.php';
 $user = auth_user();
 
+// PHP clears $_POST/$_FILES when post_max_size is exceeded. Detect this
+// before reading chat_id so clients receive a useful 413 instead of a
+// misleading "no attachment" or network error.
+$contentLength = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
+$postMax = trim((string)ini_get('post_max_size'));
+if ($contentLength > 0 && preg_match('/^(\\d+(?:\\.\\d+)?)\\s*([KMG])?$/i', $postMax, $postMatch)) {
+    $postLimit = (int)((float)$postMatch[1] * (strtoupper($postMatch[2] ?? '') === 'G' ? 1073741824 : (strtoupper($postMatch[2] ?? '') === 'M' ? 1048576 : (strtoupper($postMatch[2] ?? '') === 'K' ? 1024 : 1))));
+    if ($postLimit > 0 && $contentLength > $postLimit) {
+        fail('The upload is larger than the server request limit. Select no more than 50 MB total across all attachments.', 413);
+    }
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Method not allowed', 405);
 
 $chat = (int)($_POST['chat_id'] ?? 0);
