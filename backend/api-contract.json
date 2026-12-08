@@ -399,7 +399,7 @@
       ],
       "auth": true
     },
-    "v1/creator-clicks/media/upload": {
+    "v1/creator-clicks/messages": {\n      "handler": "creator_clicks_messages.php",\n      "methods": [\n        "GET",\n        "POST"\n      ],\n      "auth": true\n    },\n    "v1/creator-clicks/media/upload": {
       "handler": "creator_clicks_media_upload.php",
       "methods": [
         "POST"
