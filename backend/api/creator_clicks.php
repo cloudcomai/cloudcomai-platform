@@ -122,6 +122,19 @@ if ($method === 'GET') {
         if(!$row)fail('Creator Clicks post is unavailable',404);
         out(['post'=>cc_post_row($row)]);
     }
+    if ($action === 'blocked_creators') {
+        $stmt = $pdo->prepare('SELECT b.blocked_id AS user_id, u.name, p.display_name, p.channel_name, p.channel_avatar_path, b.created_at
+            FROM creator_clicks_blocks b
+            INNER JOIN users u ON u.id=b.blocked_id
+            LEFT JOIN creator_clicks_profiles p ON p.user_id=b.blocked_id
+            WHERE b.blocker_id=? AND u.account_status="active"
+            ORDER BY b.created_at DESC,b.blocked_id DESC LIMIT 500');
+        $stmt->execute([$userId]);
+        $items = $stmt->fetchAll();
+        foreach ($items as &$item) $item['user_id'] = (int)$item['user_id'];
+        unset($item);
+        out(['creators'=>$items]);
+    }
     if ($action === 'following_creators') {
         $stmt = $pdo->prepare('SELECT p.user_id,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.platform_verified_at,u.name,
             (SELECT COUNT(*) FROM creator_clicks_follows f2 WHERE f2.creator_id=p.user_id) AS follower_count,
