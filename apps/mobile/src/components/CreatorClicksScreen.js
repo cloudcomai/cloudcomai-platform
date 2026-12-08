@@ -174,6 +174,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [discoverPosts, setDiscoverPosts] = useState([]);
   const [selectedBroadcast, setSelectedBroadcast] = useState(null);
   const [profile, setProfile] = useState(null);
+  const [blockedCreators, setBlockedCreators] = useState([]);
   const [recovery, setRecovery] = useState(null);
   const [discoverSearch, setDiscoverSearch] = useState('');
   const [discoverSearchBusy, setDiscoverSearchBusy] = useState(false);
@@ -391,6 +392,41 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       setProfileHasMore((refreshedChannel?.data?.posts || []).length >= 20);
       goBack();
     } catch (e) { setError(e.message || 'Unable to publish this broadcast.'); }
+    finally { setBusy(false); }
+  };
+
+  const loadBlockedCreators = async () => {
+    try { const result = await platformApi.listBlockedCreatorClicksUsers(); setBlockedCreators(result?.data?.creators || []); }
+    catch (e) { setError(e.message || 'Unable to load blocked creators.'); }
+  };
+
+  const blockCreator = creatorId => {
+    const id = Number(creatorId);
+    if (!id || id === Number(user?.id)) return;
+    Alert.alert('Block creator?', 'This person will no longer be able to view your Creator Clicks channel, broadcasts or channel media. Your follow relationship will be removed.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Block', style: 'destructive', onPress: async () => {
+        setBusy(true); setError('');
+        try {
+          await platformApi.blockCreatorClicksUser(id);
+          setPosts(items => items.filter(item => Number(item.creator_id) !== id));
+          setDiscoverPosts(items => items.filter(item => Number(item.creator_id) !== id));
+          setFollowingCreators(items => items.filter(item => Number(item.user_id) !== id));
+          setDiscoverCreators(items => items.filter(item => Number(item.user_id) !== id));
+          if (Number(profile?.user_id) === id) { setProfile(null); setTab('feed'); setPosts([]); }
+          await loadBlockedCreators();
+          await load();
+        } catch (e) { setError(e.message || 'Unable to block this creator.'); }
+        finally { setBusy(false); }
+      } },
+    ]);
+  };
+
+  const unblockCreator = async creator => {
+    const id = Number(creator?.user_id || creator);
+    setBusy(true); setError('');
+    try { await platformApi.unblockCreatorClicksUser(id); await loadBlockedCreators(); await load(); }
+    catch (e) { setError(e.message || 'Unable to unblock this creator.'); }
     finally { setBusy(false); }
   };
 
@@ -710,7 +746,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
               <View style={{flexDirection:'row',alignItems:'flex-end',marginTop:-48,marginBottom:12}}>
                 <View style={{padding:3,borderRadius:42,backgroundColor:theme.colors.surface || theme.colors.background,borderWidth:1,borderColor:theme.colors.border}}><CreatorClickProfileAvatar key={profile.channel_avatar_path || 'channel-avatar'} userId={profile.user_id} token={authToken} size={76} name={profile.channel_name || profile.display_name}/></View>
                 <View style={{flex:1,alignItems:'flex-end',paddingBottom:5}}>
-                  {Number(profile.user_id)===Number(user?.id) ? <Pressable onPress={()=>{setChannelName(profile.channel_name || '');setChannelBio(profile.bio || '');navigateTo('edit');}} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,paddingHorizontal:16}]}><Text style={styles.primaryText}>Edit Profile</Text></Pressable> : <Pressable disabled={busy} onPress={()=>follow({user_id:profile.user_id,is_following:profile.is_following,follow_request_pending:profile.follow_request_pending})} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,paddingHorizontal:16}]}><Text style={styles.primaryText}>{profile.is_following?'Following':profile.follow_request_pending?'Requested · Cancel':'Follow'}</Text></Pressable>}
+                  {Number(profile.user_id)===Number(user?.id) ? <Pressable onPress={()=>{setChannelName(profile.channel_name || '');setChannelBio(profile.bio || '');navigateTo('edit');}} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,paddingHorizontal:16}]}><Text style={styles.primaryText}>Edit Profile</Text></Pressable> : <View style={{flexDirection:'row',gap:8}}><Pressable disabled={busy} onPress={()=>follow({user_id:profile.user_id,is_following:profile.is_following,follow_request_pending:profile.follow_request_pending})} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,paddingHorizontal:16}]}><Text style={styles.primaryText}>{profile.is_following?'Following':profile.follow_request_pending?'Requested · Cancel':'Follow'}</Text></Pressable><Pressable disabled={busy} onPress={()=>blockCreator(profile.user_id)} style={[styles.secondaryAction,{borderColor:'#dc2626',paddingHorizontal:14}]}><Text style={{color:'#dc2626',fontWeight:'800'}}>Block</Text></Pressable></View>}
                 </View>
               </View>
               <Text style={[styles.channelName,{color:textColor}]}>{profile.channel_name || profile.display_name}</Text>
@@ -787,6 +823,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       {tab === 'settings' && profile ? <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.subHeader}><Pressable onPress={goBack}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Channel Settings</Text><View style={{width:34}}/></View>
         <View style={card}><Text style={[styles.cardTitle,{color:textColor}]}>Channel preferences</Text><Text style={{color:mutedColor,marginTop:6}}>Manage your Creator Clicks channel profile and content.</Text><Pressable onPress={()=>{setChannelName(profile.channel_name || '');setChannelBio(profile.bio || '');navigateTo('edit');}} style={[styles.secondaryAction,{borderColor:theme.colors.border,marginTop:14}]}><Text style={{color:textColor,fontWeight:'700'}}>Edit Profile</Text></Pressable></View>
+        <View style={card}><View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={[styles.cardTitle,{color:textColor}]}>Blocked creators</Text><Pressable onPress={loadBlockedCreators}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>Refresh</Text></Pressable></View><Text style={{color:mutedColor,fontSize:12,marginTop:5}}>Blocked accounts cannot view your channel or broadcasts.</Text>{blockedCreators.length ? blockedCreators.map(item=><View key={item.user_id} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:12,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:theme.colors.border}}><View style={{flex:1}}><Text style={{color:textColor,fontWeight:'700'}}>{item.channel_name || item.display_name || item.name || 'Creator'}</Text><Text style={{color:mutedColor,fontSize:11}}>Blocked {formatCreatorTimestamp(item.created_at)}</Text></View><Pressable disabled={busy} onPress={()=>unblockCreator(item)} style={[styles.secondaryAction,{borderColor:theme.colors.border,paddingVertical:7,paddingHorizontal:12}]}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>Unblock</Text></Pressable></View>) : <Text style={{color:mutedColor,marginTop:12}}>You have not blocked any creators.</Text>}</View>
         <View style={[card,{borderColor:'#ef4444'}]}><Text style={{color:'#dc2626',fontWeight:'800'}}>Danger Zone</Text><Text style={{color:mutedColor,marginVertical:8}}>Deleting your channel hides it immediately. It can be restored for 30 days before permanent cleanup.</Text><Pressable disabled={busy} onPress={deleteChannel} style={[styles.secondaryAction,{borderColor:'#ef4444'}]}><Text style={{color:'#dc2626',fontWeight:'800'}}>Delete Channel</Text></Pressable></View>
       </ScrollView> : null}
       {tab === 'composer' && profile ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
