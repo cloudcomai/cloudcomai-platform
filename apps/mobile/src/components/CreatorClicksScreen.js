@@ -600,7 +600,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     setCreatorMenuOpen(false);
     if (value === 'home') { switchRootTab('feed'); await load(); return; }
     if (value === 'followers') { switchRootTab('followers'); return; }
-    if (value === 'broadcasts') { switchRootTab('profile'); setProfileSection('broadcasts'); await openProfile(Number(user?.id)); return; }
+    if (value === 'broadcasts') { switchRootTab('profile'); setProfileSection('broadcasts'); await openProfile(Number(user?.id)); setTab('broadcasts'); return; }
     if (value === 'channels') { switchRootTab('profile'); await openProfile(Number(user?.id)); return; }
     if (value === 'live') { switchRootTab('live'); return; }
     if (value === 'users') { switchRootTab('discover'); await searchCreators(''); }
@@ -698,7 +698,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           <CreatorClicksSocialControls post={post} userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={react} onPostUpdated={updated=>setDiscoverPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item))} />
         </View>)}
       </ScrollView> : null}
-      {tab === 'profile' ? <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={CREATOR_PRIMARY}/>} contentContainerStyle={styles.content}>
+      {(tab === 'profile' || tab === 'broadcasts') ? <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={CREATOR_PRIMARY}/>} contentContainerStyle={styles.content}>
         {profile ? <>
           <View style={[card,{padding:0,overflow:'hidden',borderRadius:18}]}>
             <View style={{height:156,backgroundColor:theme.colors.panel,justifyContent:'flex-end'}}>
