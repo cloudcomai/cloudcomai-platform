@@ -1,18 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { ApiRoute } from '@cloudcomai/api-client';
 import { optimizeImageForUpload } from '../utils/mediaOptimization';
-import { CHAT_ATTACHMENT_POLICY, isSupportedAttachmentFile, validateAttachmentBatch } from '../utils/attachmentPolicy';
+import { isSupportedAttachmentFile, validateAttachmentBatch } from '../utils/attachmentPolicy';
 
-const ALLOWED_TYPES = new Set([
-  'image/jpeg','image/png','image/webp','image/gif',
-  'video/mp4','video/quicktime','video/webm','video/3gpp',
-  'application/pdf','text/plain','text/csv','application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation'
-]);
 const ACCEPT_MEDIA = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm,video/3gpp';
-const ALLOWED_EXTENSIONS = new Set(['jpg','jpeg','png','webp','gif','mp4','mov','webm','3gp','pdf','txt','csv','doc','docx','xls','xlsx','ppt','pptx']);
 const ACCEPT_DOCUMENTS = '.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx';
 
 export default function AttachmentControls({
