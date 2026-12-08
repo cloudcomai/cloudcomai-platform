@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { ApiRoute } from '@cloudcomai/api-client';
+import { Mic, Images, Clapperboard, Video, FileText, MapPin, X } from 'lucide-react';
 import { optimizeImageForUpload } from '../utils/mediaOptimization';
 import { isSupportedAttachmentFile, validateAttachmentBatch } from '../utils/attachmentPolicy';
 
@@ -30,19 +31,22 @@ export default function AttachmentControls({
     const files = Array.from(event.target.files || []);
     event.target.value = '';
     if (!files.length) return;
-    const batch = validateAttachmentBatch(files);
-    const valid = batch.accepted.filter(file =>
-      isSupportedAttachmentFile(file, selectionKind) && file.size > 0
-    );
-    const rejected = files.length - valid.length;
-    if (!valid.length) {
-      alert('No selected files are supported or within the attachment limits.');
+    const unsupported = files.filter(file => !isSupportedAttachmentFile(file, selectionKind) || file.size <= 0);
+    if (unsupported.length) {
+      alert('One or more selected files are not supported. Choose supported photos, videos or documents.');
       return;
     }
-    if (rejected) {
-      alert(valid.length + ' accepted; ' + rejected + ' excluded. Send this batch first, then select the remaining files.');
+    const totalBytes = files.reduce((sum, file) => sum + Number(file.size || 0), 0);
+    if (files.length > 10 || files.some(file => file.size > 25 * 1024 * 1024) || totalBytes > 50 * 1024 * 1024) {
+      alert('Attachment size limit: choose up to 10 files, no more than 25 MB per file and 50 MB total across all files at a time.');
+      return;
     }
-    setDraft(valid);
+    const batch = validateAttachmentBatch(files);
+    if (batch.excluded.length || batch.accepted.length !== files.length) {
+      alert('The selected files exceed the attachment limits. Choose no more than 50 MB total.');
+      return;
+    }
+    setDraft(batch.accepted);
   };
 
   const send = async () => {
@@ -72,13 +76,16 @@ export default function AttachmentControls({
       <button type="button" className="composer-addon-btn attachment-picker-btn"
         onClick={() => setMenuOpen(value => !value)} disabled={!selectedChat || selectedChat.blocked || busy}
         title="Add attachment" aria-label="Add attachment">＋</button>
-      {menuOpen && <div className="attachment-menu" role="menu" aria-label="Add attachment">
-        <button type="button" role="menuitem" onClick={() => choose('voice')}>Voice</button>
-        <button type="button" role="menuitem" onClick={() => choose('photos')}>Photos</button>
-        <button type="button" role="menuitem" onClick={() => choose('videos')}>Videos</button>
-        <button type="button" role="menuitem" onClick={() => choose('record')}>Record Video</button>
-        <button type="button" role="menuitem" onClick={() => choose('documents')}>Documents/Files</button>
-        <button type="button" role="menuitem" onClick={() => choose('location')}>Location</button>
+      {menuOpen && <div onClick={() => setMenuOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'grid', placeItems: 'center', padding: 20, background: 'rgba(15,23,42,.38)' }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="attachment-dialog-title" onClick={event => event.stopPropagation()} style={{ width: 'min(100%, 420px)', padding: 22, borderRadius: 18, background: '#fff', boxShadow: '0 20px 60px rgba(15,23,42,.18)' }}>
+          <header style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+            <div><h2 id="attachment-dialog-title" style={{ margin: 0, color: '#172033', fontSize: 19, fontWeight: 750 }}>Add attachment</h2><p style={{ margin: '7px 0 20px', color: '#68748a', fontSize: 13 }}>Choose where the attachment should come from.</p></div>
+            <button type="button" aria-label="Close attachment menu" onClick={() => setMenuOpen(false)} style={{ width: 34, height: 34, display: 'grid', placeItems: 'center', border: 0, borderRadius: 10, background: '#f5f7fb', color: '#475569', cursor: 'pointer' }}><X size={19} strokeWidth={1.8} /></button>
+          </header>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
+            {[[Mic,'Voice','voice'],[Images,'Photo gallery','photos'],[Clapperboard,'Video clip','videos'],[Video,'Record video','record'],[FileText,'Document or file','documents'],[MapPin,'Location','location']].map(([Icon,label,kind]) => <button key={kind} type="button" aria-label={label} title={label} onClick={() => choose(kind)} style={{ minHeight: 82, display: 'grid', placeItems: 'center', border: '1px solid #edf0f5', borderRadius: 14, background: '#fff', color: '#3157d5', cursor: 'pointer' }}><span style={{ width: 46, height: 46, display: 'grid', placeItems: 'center', borderRadius: 24, background: '#f3f6ff' }}><Icon size={23} strokeWidth={1.7} /></span></button>)}
+          </div>
+        </section>
       </div>}
       <input ref={mediaInputRef} type="file" multiple accept={ACCEPT_MEDIA}
         onChange={selectFiles} disabled={!selectedChat || selectedChat.blocked || busy} style={{ display: 'none' }} />

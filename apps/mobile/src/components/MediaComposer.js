@@ -11,6 +11,17 @@ import { AudioPreview, VideoPreview } from './MediaMessage';
 import { CHAT_ATTACHMENT_POLICY, validateAttachmentBatch } from '../utils/attachmentPolicy';
 import { IMAGE_UPLOAD_QUALITY } from '../utils/media';
 
+const getLocalAssetSize = asset => {
+  const reported = Number(asset?.fileSize ?? asset?.size ?? 0);
+  if (Number.isFinite(reported) && reported > 0) return reported;
+  try {
+    const localFile = new File(String(asset?.uri || ''));
+    return Number(localFile.size || 0);
+  } catch {
+    return 0;
+  }
+};
+
 export default function MediaComposer({ chat, onMessage, onCreatePoll, onActionsReady }) {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const state = useAudioRecorderState(recorder, 200);
@@ -66,7 +77,7 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll, onActions
           name: asset.fileName || `media-${Date.now()}-${index + 1}.${extension}`,
           mimeType,
           type: isVideo ? 'video' : 'image',
-          fileSize: Number(asset.fileSize || 0),
+          fileSize: getLocalAssetSize(asset),
           width: Number(asset.width || 0),
           height: Number(asset.height || 0),
           durationSeconds: Number(asset.duration || 0) > 0 ? Number(asset.duration) / 1000 : 0,
@@ -76,15 +87,15 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll, onActions
         if (!asset.fileSize || asset.fileSize <= 0) throw new Error('A selected media file has an unknown or empty size.');
         if (!/^(image\/(jpeg|png|webp|gif)|video\/(mp4|quicktime|webm|3gpp)|application\/(pdf|msword|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation)|vnd\.ms-(excel|powerpoint))|text\/(plain|csv))$/i.test(asset.mimeType)) throw new Error('This file type is not supported for chat attachments.');
       }
+      const totalBytes = selected.reduce((sum, asset) => sum + Number(asset.fileSize || 0), 0);
+      if (selected.some(asset => !asset.fileSize || asset.fileSize <= 0)) throw new Error('A selected media file has an unknown or empty size. Please choose it again.');
+      if (selected.some(asset => asset.fileSize > CHAT_ATTACHMENT_POLICY.maxFileBytes)) throw new Error('Each attachment must be 25 MB or smaller. Choose a smaller file.');
+      if (totalBytes > CHAT_ATTACHMENT_POLICY.maxBatchBytes) throw new Error(`You selected ${(totalBytes / 1048576).toFixed(2)} MB. Select no more than 50 MB total across all files at a time.`);
       const batch = validateAttachmentBatch(selected);
-      if (!batch.accepted.length) throw new Error('No selected attachments fit the permitted file size, count and total batch limits.');
-      if (batch.excluded.length) {
-        const excludedSize = batch.excluded.reduce((sum, item) => sum + Number(item.asset?.fileSize || 0), 0);
-        Alert.alert('Attachment limit exceeded', `${batch.accepted.length} accepted, ${batch.excluded.length} excluded (${(excludedSize / 1048576).toFixed(2)} MB). Send the accepted files first, then select the excluded files in your next message.`);
-      }
+      if (batch.excluded.length || batch.accepted.length !== selected.length) throw new Error('Select up to 10 supported files with a maximum of 25 MB per file and 50 MB total.');
       setDraft(batch.accepted);
     } catch (error) {
-      if (active.current) Alert.alert('Media unavailable', error.message || 'Unable to select media.');
+      if (active.current) Alert.alert(error.message?.includes('50 MB') || error.message?.includes('25 MB') ? 'Attachment size limit' : 'Media unavailable', error.message || 'Unable to select media.');
     } finally {
       if (active.current) setBusy('');
     }
@@ -98,12 +109,14 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll, onActions
       const result = await DocumentPicker.getDocumentAsync({ type: ['application/pdf','text/plain','text/csv','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation'], multiple: true, copyToCacheDirectory: true });
       if (!active.current || result.canceled || !result.assets?.length) return;
       const selected = result.assets.slice(0, CHAT_ATTACHMENT_POLICY.maxFiles).map(asset => { const extension = String(asset.name || '').split('.').pop().toLowerCase(); const mimeByExtension = { pdf: 'application/pdf', txt: 'text/plain', csv: 'text/csv', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }; return { uri: asset.uri, name: asset.name || `document-${Date.now()}`, mimeType: asset.mimeType && asset.mimeType !== 'application/octet-stream' ? asset.mimeType : (mimeByExtension[extension] || 'application/octet-stream'), type: 'document', fileSize: Number(asset.size || 0) }; });
-      if (selected.some(asset => !asset.fileSize)) throw new Error('A selected document has an unknown or empty size.');
+      if (selected.some(asset => !asset.fileSize || asset.fileSize <= 0)) throw new Error('A selected document has an unknown or empty size. Please choose it again.');
+      const totalBytes = selected.reduce((sum, asset) => sum + asset.fileSize, 0);
+      if (selected.some(asset => asset.fileSize > CHAT_ATTACHMENT_POLICY.maxFileBytes)) throw new Error('Each attachment must be 25 MB or smaller. Choose a smaller file.');
+      if (totalBytes > CHAT_ATTACHMENT_POLICY.maxBatchBytes) throw new Error(`You selected ${(totalBytes / 1048576).toFixed(2)} MB. Select no more than 50 MB total across all files at a time.`);
       const batch = validateAttachmentBatch(selected);
-      if (!batch.accepted.length) throw new Error('No selected files fit the permitted file size, count and total batch limits.');
-      if (batch.excluded.length) Alert.alert('Attachment limit exceeded', `${batch.accepted.length} accepted, ${batch.excluded.length} excluded. Send the accepted files first, then select the excluded files in your next message.`);
+      if (batch.excluded.length || batch.accepted.length !== selected.length) throw new Error('Select up to 10 supported files with a maximum of 25 MB per file and 50 MB total.');
       setDraft(batch.accepted);
-    } catch (error) { if (active.current) Alert.alert('Documents unavailable', error.message || 'Unable to select documents.'); }
+    } catch (error) { if (active.current) Alert.alert(error.message?.includes('50 MB') || error.message?.includes('25 MB') ? 'Attachment size limit' : 'Documents unavailable', error.message || 'Unable to select documents.'); }
     finally { if (active.current) setBusy(''); }
   };
 
@@ -125,9 +138,11 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll, onActions
       });
       if (!active.current || result.canceled || !result.assets?.[0]) return;
       const asset = result.assets[0];
-      if (asset.fileSize > CHAT_ATTACHMENT_POLICY.maxFileBytes) throw new Error(`Videos must be ${(CHAT_ATTACHMENT_POLICY.maxFileBytes / 1048576).toFixed(0)} MB or smaller. Choose a shorter or lower-quality video.`);
+      const fileSize = getLocalAssetSize(asset);
+      if (!fileSize) throw new Error('The recorded or selected video size could not be read. Please record it again or choose another video.');
+      if (fileSize > CHAT_ATTACHMENT_POLICY.maxFileBytes) throw new Error(`Videos must be ${(CHAT_ATTACHMENT_POLICY.maxFileBytes / 1048576).toFixed(0)} MB or smaller. Choose a shorter or lower-quality video.`);
       const extension = asset.uri.split('.').pop()?.split('?')[0] || 'mp4';
-      setDraft({ uri: asset.uri, name: asset.fileName || `video-${Date.now()}.${extension}`, mimeType: asset.mimeType || (extension === 'mov' ? 'video/quicktime' : 'video/mp4'), type: 'video', width: Number(asset.width || 0), height: Number(asset.height || 0), durationSeconds: Number(asset.duration || 0) > 0 ? Number(asset.duration) / 1000 : 0, fileSize: Number(asset.fileSize || 0) });
+      setDraft({ uri: asset.uri, name: asset.fileName || `video-${Date.now()}.${extension}`, mimeType: asset.mimeType || (extension === 'mov' ? 'video/quicktime' : 'video/mp4'), type: 'video', width: Number(asset.width || 0), height: Number(asset.height || 0), durationSeconds: Number(asset.duration || 0) > 0 ? Number(asset.duration) / 1000 : 0, fileSize });
     } catch (error) { if (active.current) Alert.alert('Video unavailable', error.message); }
     finally { if (active.current) setBusy(''); }
   };

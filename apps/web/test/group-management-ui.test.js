@@ -63,6 +63,10 @@ test('web group composer keeps attachment and recording controls available with 
   assert.match(attachmentPolicy, /selectionKind === 'photos'/);
   assert.match(attachmentPolicy, /selectionKind === 'videos'/);
   assert.match(attachments, /Review attachments/);
+  assert.match(attachments, /50 \* 1024 \* 1024/);
+  assert.match(attachments, /gridTemplateColumns: 'repeat\(2, minmax\(0, 1fr\)\)'/);
+  assert.match(attachments, /aria-modal="true"/);
+  assert.match(attachments, /Choose where the attachment should come from\./);
   assert.match(attachments, /onVoice/);
   assert.match(attachments, /onRecordVideo/);
   assert.match(attachments, /onLocation/);

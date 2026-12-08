@@ -186,7 +186,10 @@ test('attachment chooser matches the native dialog format while retaining PR 121
   assert.match(appSource, /accessibilityLabel="Close attachment menu backdrop"/);
   assert.match(appSource, /onPress=\{event => event\.stopPropagation\(\)\}/);
   assert.match(appSource, /attachmentMenuActions: \{ flexDirection: 'row'/);
-  for (const action of ['VOICE','PHOTOS','VIDEOS','RECORD VIDEO','DOCUMENTS/FILES','LOCATION']) assert.match(appSource, new RegExp('>' + action + '<\\/Text>'));
+  for (const action of ['Voice attachment','Photo gallery attachment','Video clip attachment','Record video attachment','Document or file attachment','Location attachment']) assert.match(appSource, new RegExp('accessibilityLabel="' + action + '"'));
+  assert.doesNotMatch(appSource, /attachmentMenuOptionText/);
+  assert.match(appSource, /attachmentMenuIconWrap/);
+  assert.match(appSource, /attachmentMenuActions: \{ flexDirection: 'row', flexWrap: 'wrap'/);
   assert.match(appSource, /attachmentActionsRef\.current\.onVoice/);
   assert.match(appSource, /attachmentActionsRef\.current\.onDocuments/);
   assert.match(appSource, /attachmentMenuCard: \{ width: '100%', maxWidth: 420/);
