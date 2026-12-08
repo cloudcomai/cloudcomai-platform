@@ -30,11 +30,11 @@ expect_media(str_contains($upload, 'is_uploaded_file'), 'Attachment upload must 
 expect_media(str_contains($upload, 'is_writable'), 'Attachment upload must validate storage permissions');
 expect_media(str_contains($upload, 'cloudcomai_upload_error_message'), 'Attachment upload must expose PHP upload error details');
 expect_media(str_contains($upload, 'Detected MIME type'), 'Attachment MIME validation errors must identify the detected type');
-expect_media(str_contains($upload, '25 * 1024 * 1024'), 'Attachment upload must retain the 25 MB limit');
+expect_media(str_contains($upload, '60 * 1024 * 1024'), 'Attachment upload must retain the 60 MB limit');
 expect_media(str_contains($upload, 'storage/attachments'), 'Attachment path must be stored relative to the protected backend storage directory');
-expect_media(str_contains($phpIni, 'upload_max_filesize = 25M'), 'PHP upload_max_filesize must allow 25 MB media');
-expect_media(str_contains($phpIni, 'post_max_size = 60M'), 'PHP post_max_size must allow a 50 MiB batch plus multipart overhead');
-expect_media(str_contains($htaccess, 'LimitRequestBody 62914560'), 'Apache request-body limit must allow a 50 MiB batch plus multipart overhead');
+expect_media(str_contains($phpIni, 'upload_max_filesize = 60M'), 'PHP upload_max_filesize must allow 25 MB media');
+expect_media(str_contains($phpIni, 'post_max_size = 70M'), 'PHP post_max_size must allow a 60 MiB batch plus multipart overhead');
+expect_media(str_contains($htaccess, 'LimitRequestBody 73400320'), 'Apache request-body limit must allow a 60 MiB batch plus multipart overhead');
 expect_media(str_contains($upload, 'CONTENT_LENGTH') && str_contains($upload, 'post_max_size'), 'Oversized PHP request bodies must return an actionable 413 response');
 expect_media(str_contains($phpIni, 'max_file_uploads = 10'), 'PHP must accept up to ten attachment files per batch');
 expect_media(str_contains($phpIni, 'max_execution_time = 300'), 'PHP max_execution_time must allow media uploads to complete');
