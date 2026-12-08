@@ -537,7 +537,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
     { id: 'live', label: 'Live Streaming', icon: Video }, { id: 'discover', label: 'Users', icon: Compass },
   ];
   const navigate = next => {
-    if (next !== tab && next !== 'profile') tabHistoryRef.current.push(tab);
+    if (next !== tab && next !== 'profile' && next !== 'broadcasts') tabHistoryRef.current.push(tab);
     setTab(next); setMobileMenuOpen(false);
     if (next === 'feed') load();
     if (next === 'discover') searchCreators(discoverSearch);
