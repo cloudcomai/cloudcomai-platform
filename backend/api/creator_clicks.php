@@ -122,6 +122,19 @@ if ($method === 'GET') {
         if(!$row)fail('Creator Clicks post is unavailable',404);
         out(['post'=>cc_post_row($row)]);
     }
+    if ($action === 'blocked_creators') {
+        $stmt = $pdo->prepare('SELECT b.blocked_id AS user_id, u.name, p.display_name, p.channel_name, p.channel_avatar_path, b.created_at
+            FROM creator_clicks_blocks b
+            INNER JOIN users u ON u.id=b.blocked_id
+            LEFT JOIN creator_clicks_profiles p ON p.user_id=b.blocked_id
+            WHERE b.blocker_id=? AND u.account_status="active"
+            ORDER BY b.created_at DESC,b.blocked_id DESC LIMIT 500');
+        $stmt->execute([$userId]);
+        $items = $stmt->fetchAll();
+        foreach ($items as &$item) $item['user_id'] = (int)$item['user_id'];
+        unset($item);
+        out(['creators'=>$items]);
+    }
     if ($action === 'following_creators') {
         $stmt = $pdo->prepare('SELECT p.user_id,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.platform_verified_at,u.name,
             (SELECT COUNT(*) FROM creator_clicks_follows f2 WHERE f2.creator_id=p.user_id) AS follower_count,
@@ -329,6 +342,60 @@ if ($method === 'GET') {
 $data = input();
 $action = strtolower(trim((string)($data['action'] ?? '')));
 
+if ($method === 'POST' && in_array($action, ['block_creator','unblock_creator','mute_creator','unmute_creator','report_creator','report_post'], true)) {
+    $creatorId = (int)($data['creator_id'] ?? 0);
+    $postId = (int)($data['post_id'] ?? 0);
+    if ($action === 'report_post') {
+        if ($postId <= 0) fail('A broadcast is required', 422);
+        $target = $pdo->prepare('SELECT creator_id FROM creator_clicks_posts WHERE id=? AND deleted_at IS NULL LIMIT 1');
+        $target->execute([$postId]);
+        $creatorId = (int)$target->fetchColumn();
+        if ($creatorId <= 0) fail('Broadcast not found', 404);
+    }
+    if ($creatorId <= 0 || $creatorId === $userId) fail('Choose a valid creator', 422);
+    $exists = $pdo->prepare('SELECT 1 FROM creator_clicks_profiles p INNER JOIN users u ON u.id=p.user_id AND u.account_status="active" WHERE p.user_id=? AND p.channel_deleted_at IS NULL LIMIT 1');
+    $exists->execute([$creatorId]);
+    if (!$exists->fetchColumn()) fail('Creator not found', 404);
+
+    if ($action === 'block_creator') {
+        $pdo->beginTransaction();
+        try {
+            $pdo->prepare('INSERT IGNORE INTO creator_clicks_blocks(blocker_id,blocked_id,created_at) VALUES(?,?,UTC_TIMESTAMP())')->execute([$userId,$creatorId]);
+            $pdo->prepare('DELETE FROM creator_clicks_follows WHERE (follower_id=? AND creator_id=?) OR (follower_id=? AND creator_id=?)')->execute([$userId,$creatorId,$creatorId,$userId]);
+            $pdo->prepare('DELETE FROM creator_clicks_follow_requests WHERE (follower_id=? AND creator_id=?) OR (follower_id=? AND creator_id=?)')->execute([$userId,$creatorId,$creatorId,$userId]);
+            $pdo->prepare('DELETE FROM creator_clicks_saved_posts WHERE user_id=? AND post_id IN (SELECT id FROM creator_clicks_posts WHERE creator_id=?)')->execute([$userId,$creatorId]);
+            $pdo->commit();
+        } catch (Throwable $error) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $error; }
+        out(['creator_id'=>$creatorId,'blocked'=>true]);
+    }
+    if ($action === 'unblock_creator') {
+        $pdo->prepare('DELETE FROM creator_clicks_blocks WHERE blocker_id=? AND blocked_id=?')->execute([$userId,$creatorId]);
+        out(['creator_id'=>$creatorId,'blocked'=>false]);
+    }
+    if ($action === 'mute_creator') {
+        $pdo->prepare('INSERT IGNORE INTO creator_clicks_mutes(user_id,creator_id,created_at) VALUES(?,?,UTC_TIMESTAMP())')->execute([$userId,$creatorId]);
+        out(['creator_id'=>$creatorId,'muted'=>true]);
+    }
+    if ($action === 'unmute_creator') {
+        $pdo->prepare('DELETE FROM creator_clicks_mutes WHERE user_id=? AND creator_id=?')->execute([$userId,$creatorId]);
+        out(['creator_id'=>$creatorId,'muted'=>false]);
+    }
+
+    $reason = trim((string)($data['reason'] ?? ''));
+    $details = trim((string)($data['details'] ?? ''));
+    $allowedReasons = ['spam','harassment','hate','impersonation','nudity','violence','scam','other'];
+    if (!in_array($reason, $allowedReasons, true)) fail('Choose a valid report reason', 422);
+    if (cc_length($details) > 1000) fail('Report details must be 1000 characters or fewer', 422);
+    $rate = $pdo->prepare('SELECT COUNT(*) FROM creator_clicks_safety_reports WHERE reporter_id=? AND created_at>=UTC_TIMESTAMP()-INTERVAL 1 DAY');
+    $rate->execute([$userId]);
+    if ((int)$rate->fetchColumn() >= 10) fail('You have reached the daily report limit. Try again later.', 429);
+    $targetType = $action === 'report_post' ? 'post' : 'creator';
+    $stmt = $pdo->prepare('INSERT IGNORE INTO creator_clicks_safety_reports(reporter_id,creator_id,target_type,target_id,reason,details,status,created_at) VALUES(?,?,?,?,?,?,"pending",UTC_TIMESTAMP())');
+    $stmt->execute([$userId,$creatorId,$targetType,$targetType === 'post' ? $postId : $creatorId,$reason,$details !== '' ? $details : null]);
+    if ($stmt->rowCount() === 0) fail('You have already reported this item', 409);
+    out(['reported'=>true,'status'=>'pending']);
+}
+
 if ($method === 'POST' && $action === 'profile') {
     $displayName = trim((string)($data['display_name'] ?? $user['name'] ?? ''));
     $channelName = trim((string)($data['channel_name'] ?? $displayName));
@@ -527,12 +594,17 @@ if ($method === 'POST' && in_array($action, ['follow','unfollow'], true)) {
     $profile->execute([$creatorId]);
     if (!$profile->fetchColumn() || cc_blocked($pdo, $userId, $creatorId)) fail('Creator is unavailable', 404);
     if ($action === 'follow') {
-        if (cc_is_follower($pdo,$userId,$creatorId)) out(['creator_id'=>$creatorId,'is_following'=>true,'status'=>'approved']);
+        $followingCheck=$pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=? LIMIT 1');
+        $followingCheck->execute([$userId,$creatorId]);
+        if ($followingCheck->fetchColumn()) out(['creator_id'=>$creatorId,'is_following'=>true,'status'=>'approved']);
         $policyStmt=$pdo->prepare('SELECT follow_policy FROM creator_clicks_profiles WHERE user_id=? AND channel_deleted_at IS NULL');
         $policyStmt->execute([$creatorId]);$policy=(string)($policyStmt->fetchColumn() ?: 'instant');
         if($policy==='approval'){
-            try{$pdo->prepare("INSERT INTO creator_clicks_follow_requests(follower_id,creator_id,status) VALUES(?,?,'pending')")->execute([$userId,$creatorId]);}
-            catch(PDOException $error){if((string)$error->getCode()!=='23000')throw $error;}
+            // Re-following after an earlier approval/cancellation must reopen the
+            // existing relationship row instead of treating its unique-key
+            // conflict as an already-pending request.
+            $pdo->prepare("INSERT INTO creator_clicks_follow_requests(follower_id,creator_id,status,created_at,updated_at) VALUES(?,?,'pending',UTC_TIMESTAMP(),UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE status='pending',created_at=UTC_TIMESTAMP(),decided_at=NULL,updated_at=UTC_TIMESTAMP()")
+                ->execute([$userId,$creatorId]);
             out(['creator_id'=>$creatorId,'is_following'=>false,'status'=>'pending'],201);
         }
         $pdo->prepare('INSERT IGNORE INTO creator_clicks_follows(follower_id,creator_id,created_at) VALUES(?,?,UTC_TIMESTAMP())')->execute([$userId,$creatorId]);
