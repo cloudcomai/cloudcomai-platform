@@ -368,10 +368,10 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
     finally { setBusy(false); }
   };
 
-  const loadBlockedCreators = async () => {
+  const loadBlockedCreators = useCallback(async () => {
     try { const result = await platformApi.listBlockedCreatorClicksUsers(); setBlockedCreators(result?.data?.creators || []); }
     catch (e) { setError(e.message || 'Unable to load blocked creators.'); }
-  };
+  }, []);
 
   const blockCreator = async creator => {
     const creatorId = Number(creator?.user_id || creator);
@@ -398,7 +398,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
     finally { setBusy(false); }
   };
 
-  useEffect(() => { if (tab === 'settings') loadBlockedCreators(); }, [tab]);
+  useEffect(() => { if (tab === 'settings') loadBlockedCreators(); }, [tab, loadBlockedCreators]);
 
   const toggleFollow = async creator => {
     setBusy(true); setError('');
