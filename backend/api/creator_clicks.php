@@ -329,6 +329,60 @@ if ($method === 'GET') {
 $data = input();
 $action = strtolower(trim((string)($data['action'] ?? '')));
 
+if ($method === 'POST' && in_array($action, ['block_creator','unblock_creator','mute_creator','unmute_creator','report_creator','report_post'], true)) {
+    $creatorId = (int)($data['creator_id'] ?? 0);
+    $postId = (int)($data['post_id'] ?? 0);
+    if ($action === 'report_post') {
+        if ($postId <= 0) fail('A broadcast is required', 422);
+        $target = $pdo->prepare('SELECT creator_id FROM creator_clicks_posts WHERE id=? AND deleted_at IS NULL LIMIT 1');
+        $target->execute([$postId]);
+        $creatorId = (int)$target->fetchColumn();
+        if ($creatorId <= 0) fail('Broadcast not found', 404);
+    }
+    if ($creatorId <= 0 || $creatorId === $userId) fail('Choose a valid creator', 422);
+    $exists = $pdo->prepare('SELECT 1 FROM creator_clicks_profiles p INNER JOIN users u ON u.id=p.user_id AND u.account_status="active" WHERE p.user_id=? AND p.channel_deleted_at IS NULL LIMIT 1');
+    $exists->execute([$creatorId]);
+    if (!$exists->fetchColumn()) fail('Creator not found', 404);
+
+    if ($action === 'block_creator') {
+        $pdo->beginTransaction();
+        try {
+            $pdo->prepare('INSERT IGNORE INTO creator_clicks_blocks(blocker_id,blocked_id,created_at) VALUES(?,?,UTC_TIMESTAMP())')->execute([$userId,$creatorId]);
+            $pdo->prepare('DELETE FROM creator_clicks_follows WHERE (follower_id=? AND creator_id=?) OR (follower_id=? AND creator_id=?)')->execute([$userId,$creatorId,$creatorId,$userId]);
+            $pdo->prepare('DELETE FROM creator_clicks_follow_requests WHERE (follower_id=? AND creator_id=?) OR (follower_id=? AND creator_id=?)')->execute([$userId,$creatorId,$creatorId,$userId]);
+            $pdo->prepare('DELETE FROM creator_clicks_saved_posts WHERE user_id=? AND post_id IN (SELECT id FROM creator_clicks_posts WHERE creator_id=?)')->execute([$userId,$creatorId]);
+            $pdo->commit();
+        } catch (Throwable $error) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $error; }
+        out(['creator_id'=>$creatorId,'blocked'=>true]);
+    }
+    if ($action === 'unblock_creator') {
+        $pdo->prepare('DELETE FROM creator_clicks_blocks WHERE blocker_id=? AND blocked_id=?')->execute([$userId,$creatorId]);
+        out(['creator_id'=>$creatorId,'blocked'=>false]);
+    }
+    if ($action === 'mute_creator') {
+        $pdo->prepare('INSERT IGNORE INTO creator_clicks_mutes(user_id,creator_id,created_at) VALUES(?,?,UTC_TIMESTAMP())')->execute([$userId,$creatorId]);
+        out(['creator_id'=>$creatorId,'muted'=>true]);
+    }
+    if ($action === 'unmute_creator') {
+        $pdo->prepare('DELETE FROM creator_clicks_mutes WHERE user_id=? AND creator_id=?')->execute([$userId,$creatorId]);
+        out(['creator_id'=>$creatorId,'muted'=>false]);
+    }
+
+    $reason = trim((string)($data['reason'] ?? ''));
+    $details = trim((string)($data['details'] ?? ''));
+    $allowedReasons = ['spam','harassment','hate','impersonation','nudity','violence','scam','other'];
+    if (!in_array($reason, $allowedReasons, true)) fail('Choose a valid report reason', 422);
+    if (cc_length($details) > 1000) fail('Report details must be 1000 characters or fewer', 422);
+    $rate = $pdo->prepare('SELECT COUNT(*) FROM creator_clicks_safety_reports WHERE reporter_id=? AND created_at>=UTC_TIMESTAMP()-INTERVAL 1 DAY');
+    $rate->execute([$userId]);
+    if ((int)$rate->fetchColumn() >= 10) fail('You have reached the daily report limit. Try again later.', 429);
+    $targetType = $action === 'report_post' ? 'post' : 'creator';
+    $stmt = $pdo->prepare('INSERT IGNORE INTO creator_clicks_safety_reports(reporter_id,creator_id,target_type,target_id,reason,details,status,created_at) VALUES(?,?,?,?,?,?,"pending",UTC_TIMESTAMP())');
+    $stmt->execute([$userId,$creatorId,$targetType,$targetType === 'post' ? $postId : $creatorId,$reason,$details !== '' ? $details : null]);
+    if ($stmt->rowCount() === 0) fail('You have already reported this item', 409);
+    out(['reported'=>true,'status'=>'pending']);
+}
+
 if ($method === 'POST' && $action === 'profile') {
     $displayName = trim((string)($data['display_name'] ?? $user['name'] ?? ''));
     $channelName = trim((string)($data['channel_name'] ?? $displayName));
