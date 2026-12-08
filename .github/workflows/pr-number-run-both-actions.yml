@@ -107,7 +107,7 @@ jobs:
               '',
               'Production deployment uses release mode, automatic migrations, and database_ready=YES as explicitly configured.',
               'The deployment workflow itself creates and verifies its production backup before applying migrations or deploying.',
-            ].join('\\n');
+            ].join('\n');
 
             await core.summary
               .addRaw(summary)
