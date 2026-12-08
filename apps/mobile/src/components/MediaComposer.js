@@ -89,13 +89,13 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll, onActions
       }
       const totalBytes = selected.reduce((sum, asset) => sum + Number(asset.fileSize || 0), 0);
       if (selected.some(asset => !asset.fileSize || asset.fileSize <= 0)) throw new Error('A selected media file has an unknown or empty size. Please choose it again.');
-      if (selected.some(asset => asset.fileSize > CHAT_ATTACHMENT_POLICY.maxFileBytes)) throw new Error('Each attachment must be 25 MB or smaller. Choose a smaller file.');
-      if (totalBytes > CHAT_ATTACHMENT_POLICY.maxBatchBytes) throw new Error(`You selected ${(totalBytes / 1048576).toFixed(2)} MB. Select no more than 50 MB total across all files at a time.`);
+      if (selected.some(asset => asset.fileSize > CHAT_ATTACHMENT_POLICY.maxFileBytes)) throw new Error('An attachment cannot exceed 60 MB. Choose a smaller file.');
+      if (totalBytes > CHAT_ATTACHMENT_POLICY.maxBatchBytes) throw new Error(`You selected ${(totalBytes / 1048576).toFixed(2)} MB. Select no more than 60 MB total across all files at a time.`);
       const batch = validateAttachmentBatch(selected);
-      if (batch.excluded.length || batch.accepted.length !== selected.length) throw new Error('Select up to 10 supported files with a maximum of 25 MB per file and 50 MB total.');
+      if (batch.excluded.length || batch.accepted.length !== selected.length) throw new Error('Select up to 10 supported files with a maximum of 60 MB total.');
       setDraft(batch.accepted);
     } catch (error) {
-      if (active.current) Alert.alert(error.message?.includes('50 MB') || error.message?.includes('25 MB') ? 'Attachment size limit' : 'Media unavailable', error.message || 'Unable to select media.');
+      if (active.current) Alert.alert(error.message?.includes('60 MB') ? 'Attachment size limit' : 'Media unavailable', error.message || 'Unable to select media.');
     } finally {
       if (active.current) setBusy('');
     }
@@ -140,7 +140,7 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll, onActions
       const asset = result.assets[0];
       const fileSize = getLocalAssetSize(asset);
       if (!fileSize) throw new Error('The recorded or selected video size could not be read. Please record it again or choose another video.');
-      if (fileSize > CHAT_ATTACHMENT_POLICY.maxFileBytes) throw new Error(`Videos must be ${(CHAT_ATTACHMENT_POLICY.maxFileBytes / 1048576).toFixed(0)} MB or smaller. Choose a shorter or lower-quality video.`);
+      if (fileSize > CHAT_ATTACHMENT_POLICY.maxFileBytes) throw new Error('Videos cannot exceed 60 MB. Choose a shorter or lower-quality video.');
       const extension = asset.uri.split('.').pop()?.split('?')[0] || 'mp4';
       setDraft({ uri: asset.uri, name: asset.fileName || `video-${Date.now()}.${extension}`, mimeType: asset.mimeType || (extension === 'mov' ? 'video/quicktime' : 'video/mp4'), type: 'video', width: Number(asset.width || 0), height: Number(asset.height || 0), durationSeconds: Number(asset.duration || 0) > 0 ? Number(asset.duration) / 1000 : 0, fileSize });
     } catch (error) { if (active.current) Alert.alert('Video unavailable', error.message); }
@@ -204,7 +204,7 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll, onActions
     </View>
     <Modal visible={Boolean(draft)} transparent animationType="slide" onRequestClose={() => { if (!busy) { setDraft(null); setUploadError(''); removeRecording(); } }}>
       <View style={styles.overlay}><View style={styles.card}><Text style={styles.title}>Preview your message</Text>
-        {Array.isArray(draft) ? <View style={styles.mediaGrid}>{draft.map((asset, index) => <View key={asset.uri || index} style={styles.mediaTile}>{asset.type === 'video' ? <VideoPreview source={asset.uri} local /> : asset.type === 'image' ? <Image source={{ uri: asset.uri }} style={styles.mediaImage} resizeMode="cover" /> : <View style={styles.documentTile}><Text style={styles.documentGlyph}>📄</Text><Text numberOfLines={2} style={styles.documentName}>{asset.name}</Text></View>}<Text style={styles.mediaName} numberOfLines={1}>{asset.name}</Text></View>)}</View> : draft && (draft.type === 'voice' ? <AudioPreview source={draft.uri} /> : <VideoPreview source={draft.uri} local />)}
+        {Array.isArray(draft) ? <><Text style={styles.progressText}>Total selected: {(draft.reduce((sum, asset) => sum + Number(asset.fileSize || 0), 0) / 1048576).toFixed(2)} MB / 60 MB</Text><View style={styles.mediaGrid}>{draft.map((asset, index) => <View key={asset.uri || index} style={styles.mediaTile}>{asset.type === 'video' ? <VideoPreview source={asset.uri} local /> : asset.type === 'image' ? <Image source={{ uri: asset.uri }} style={styles.mediaImage} resizeMode="cover" /> : <View style={styles.documentTile}><Text style={styles.documentGlyph}>📄</Text><Text numberOfLines={2} style={styles.documentName}>{asset.name}</Text></View>}<Text style={styles.mediaName} numberOfLines={1}>{asset.name}</Text></View>)}</View></> : draft && (draft.type === 'voice' ? <AudioPreview source={draft.uri} /> : <VideoPreview source={draft.uri} local />)}
         {busy === 'upload' ? <View style={styles.progressBox}><View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${Math.round(uploadProgress * 100)}%` }]} /></View><Text style={styles.progressText}>Sending media… {Math.round(uploadProgress * 100)}%</Text></View> : null}
         {uploadError ? <View style={styles.errorBox}><Text style={styles.errorText}>{uploadError}</Text><Pressable onPress={send} disabled={Boolean(busy)} style={styles.retryButton}><Text style={styles.retryText}>Retry</Text></Pressable></View> : null}
         <View style={styles.row}><Pressable disabled={Boolean(busy)} onPress={send} style={styles.button}><Text style={styles.link}>{busy === 'upload' ? 'Sending…' : 'Send'}</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={busy === 'upload' ? 'Cancel media upload' : 'Cancel media'} accessibilityState={{ disabled: false }} hitSlop={8} onPress={() => { if (busy === 'upload') { cancelRequested.current = true; cancelActiveAttachmentUpload(); } else { setDraft(null); setUploadError(''); removeRecording(); } }} style={styles.button}><Text style={[styles.link, busy === 'upload' && styles.cancelActive]}>Cancel</Text></Pressable></View>
