@@ -81,6 +81,15 @@ test('mobile uploads preserve MIME metadata and filename for native and Blob par
   assert.match(platformSource, /form\.append\(fieldName,\s*typedBlob,\s*normalized\.name\)/);
 });
 
+test('mobile multi-attachment uploads enforce the 60 MB total request limit before building multipart data', () => {
+  assert.match(platformSource, /totalBytes > 60 \* 1024 \* 1024/);
+  assert.match(platformSource, /Select no more than 60 MB total across all files at a time/);
+  assert.match(platformSource, /xhr\.timeout=600000/);
+  assert.match(platformSource, /maxBatchBytes=60\*1024\*1024/);
+  assert.match(platformSource, /const allAssets=\[asset,/);
+  assert.match(platformSource, /Your internet may be working/);
+});
+
 test('media upload reports progress, server errors and retry without creating a message on client failure', () => {
   assert.match(platformSource, /xhr\.onload=\(\)=>\{/);
   assert.match(platformSource, /xhr\.ontimeout=\(\)=>/);
@@ -164,10 +173,10 @@ test('chat attachment chooser provides working camera, photo library and documen
   assert.match(appSource, /onRequestClose=\{\(\) => setAttachmentMenuOpen\(false\)\}/);
 });
 
-test('chat attachment chooser validates file availability and 25 MB limit before preview/upload', () => {
+test('chat attachment chooser validates file availability and 60 MB limit before preview/upload', () => {
   assert.match(appSource, /const validateAttachment = asset =>/);
-  assert.match(appSource, /size > 25 \* 1024 \* 1024/);
-  assert.match(appSource, /Attachments must be 25 MB or smaller/);
+  assert.match(appSource, /size > 60 \* 1024 \* 1024/);
+  assert.match(appSource, /Attachments cannot exceed 60 MB/);
   assert.match(appSource, /selected file is empty or its size could not be determined/);
 });
 
@@ -186,10 +195,17 @@ test('attachment chooser matches the native dialog format while retaining PR 121
   assert.match(appSource, /accessibilityLabel="Close attachment menu backdrop"/);
   assert.match(appSource, /onPress=\{event => event\.stopPropagation\(\)\}/);
   assert.match(appSource, /attachmentMenuActions: \{ flexDirection: 'row'/);
-  assert.match(appSource, />CAMERA<\/Text>/);
-  assert.match(appSource, />PHOTO LIBRARY<\/Text>/);
-  assert.match(appSource, />DOCUMENT<\/Text>/);
+  for (const action of ['Voice attachment','Photo gallery attachment','Video clip attachment','Record video attachment','Document or file attachment','Location attachment']) assert.match(appSource, new RegExp('accessibilityLabel="' + action + '"'));
+  assert.doesNotMatch(appSource, /attachmentMenuOptionText/);
+  assert.match(appSource, /attachmentMenuIconWrap/);
+  assert.match(appSource, /attachmentMenuActions: \{ flexDirection: 'row', flexWrap: 'wrap'/);
+  assert.match(appSource, /attachmentActionsRef\.current\.onVoice/);
+  assert.match(appSource, /attachmentActionsRef\.current\.onDocuments/);
   assert.match(appSource, /attachmentMenuCard: \{ width: '100%', maxWidth: 420/);
+  assert.match(composerSource, /mediaKind === 'images' \? \['images'\] : \['videos'\]/);
+  assert.match(composerSource, /onActionsReady/);
+  assert.match(composerSource, /allowsMultipleSelection: true/);
+  assert.match(composerSource, /selectionLimit: 10/);
   assert.doesNotMatch(appSource, /Supported documents: PDF, TXT, Word, Excel and PowerPoint/);
 });
 
@@ -198,15 +214,16 @@ test('chat composer remains a bottom footer while messages load', () => {
   assert.match(appSource, /messageArea: \{ flex: 1, minHeight: 0 \}/);
   assert.match(appSource, /<View style=\{styles\.messageArea\}>\s*\{loading \?/);
   const composer = appSource.match(/<View style=\{\[styles\.composer,[\s\S]*?<\/View>\s*<\/KeyboardAvoidingView>/)?.[0] || '';
-  assert.match(composer, /accessibilityLabel="Add photo or document"/);
+  assert.match(composer, /accessibilityLabel="Add attachment"/);
   assert.match(composer, /placeholder="Type a message\.\.\."/);
   assert.match(composer, />Send<\/Text>/);
   assert.match(composer, /styles\.emojiToggle/);
 });
 
 test('voice/video upload does not require expo-file-system File construction to succeed for Android content URIs', () => {
-  assert.match(platformSource, /try\{file=new File\(normalized\.uri\);\}catch\{\}/);
-  assert.match(platformSource, /file\?\.size\?\?normalized\.size/);
+  assert.match(platformSource, /try\{itemFile=new File\(item\.uri\);\}catch\{\}/);
+  assert.match(platformSource, /Math\.max\(reportedSize,localSize\)/);
+  assert.match(platformSource, /isNativeFileUri\(item\.uri\)/);
 });
 
 test('attachment picker passes the draft setter into the upload hook', () => {
@@ -233,4 +250,11 @@ test('attachment cancellation regression remains covered without changing the up
   assert.match(platformSource, /code:'UPLOAD_CANCELLED'/);
   assert.match(appSource, /cancelUpload\(\)/);
   assert.match(composerSource, /cancelActiveAttachmentUpload\(\)/);
+});
+
+test('mobile attachment actions use a two-column responsive layout with accessible touch targets', () => {
+  assert.match(appSource, /attachmentMenuActions: \{ flexDirection: 'row', flexWrap: 'wrap'/);
+  assert.match(appSource, /attachmentMenuOption: \{ width: '47%', minHeight: 82/);
+  assert.match(appSource, /attachmentMenuIconWrap/);
+  assert.doesNotMatch(appSource, /attachmentMenuOptionText/);
 });

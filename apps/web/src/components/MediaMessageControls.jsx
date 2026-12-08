@@ -1,15 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { MapPin, Mic, Square, Video } from 'lucide-react';
+import { Square } from 'lucide-react';
 import { ApiRoute } from '@cloudcomai/api-client';
 import { makeVoiceFile } from '../utils/voiceAudio';
 
-export default function MediaMessageControls({ selectedChat, apiBridge, onUploaded }) {
+export default function MediaMessageControls({ selectedChat, apiBridge, onUploaded, onActionsReady }) {
   const [recording, setRecording] = useState('');
   const [seconds, setSeconds] = useState(0);
   const [draft, setDraft] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [busy, setBusy] = useState('');
-  const inputRef = useRef(null);
   const videoRef = useRef(null);
   const recorderRef = useRef(null);
   const streamRef = useRef(null);
@@ -52,12 +51,12 @@ export default function MediaMessageControls({ selectedChat, apiBridge, onUpload
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorderCtor !== 'function') { alert('Recording requires a supported browser and HTTPS. You can also choose a video file.'); return; }
     setBusy('permission');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' ? { width: { ideal: 640 }, height: { ideal: 480 } } : false });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' ? { width: { ideal: 1280, max: 1920 }, height: { ideal: 720, max: 1080 }, frameRate: { ideal: 30, max: 30 } } : false });
       if (!active.current) { stream.getTracks().forEach(track => track.stop()); return; }
       streamRef.current = stream;
-      const candidates = type === 'voice' ? ['audio/webm;codecs=opus', 'audio/mp4'] : ['video/webm;codecs=vp8,opus', 'video/mp4', 'video/webm'];
+      const candidates = type === 'voice' ? ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus'] : ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
       const mimeType = candidates.find(value => typeof MediaRecorderCtor.isTypeSupported === 'function' && MediaRecorderCtor.isTypeSupported(value));
-      const recorderOptions = { ...(mimeType ? { mimeType } : {}), ...(type === 'video' ? { videoBitsPerSecond: 1500000 } : {}) };
+      const recorderOptions = { ...(mimeType ? { mimeType } : {}), ...(type === 'video' ? { videoBitsPerSecond: 2800000, audioBitsPerSecond: 128000 } : {}) };
       const recorder = mimeType ? new MediaRecorderCtor(stream, recorderOptions) : new MediaRecorderCtor(stream);
       recorderRef.current = recorder;
       const chunks = [];
@@ -92,7 +91,7 @@ export default function MediaMessageControls({ selectedChat, apiBridge, onUpload
   };
   const send = async () => {
     if (!draft || busy) return;
-    if (!draft.file.size || draft.file.size > 25 * 1024 * 1024) { alert('Media must be between 1 byte and 25 MB.'); return; }
+    if (!draft.file.size || draft.file.size > 60 * 1024 * 1024) { alert('Media must be between 1 byte and 60 MB.'); return; }
     setBusy('upload');
     try {
       const form = new FormData();
@@ -103,6 +102,8 @@ export default function MediaMessageControls({ selectedChat, apiBridge, onUpload
     } catch (error) { if (active.current) alert(error.message || 'Unable to send media.'); }
     finally { if (active.current) setBusy(''); }
   };
+  useEffect(() => { onActionsReady?.({ onVoice: () => record('voice'), onRecordVideo: () => record('video'), onLocation: shareLocation }); });
+
   const shareLocation = () => {
     if (disabled) return;
     if (!navigator.geolocation) { alert('Location is unavailable in this browser.'); return; }
@@ -118,11 +119,6 @@ export default function MediaMessageControls({ selectedChat, apiBridge, onUpload
   };
 
   return <div className="media-message-controls">
-    <button className="composer-addon-btn" disabled={disabled} onClick={() => record('voice')} title="Record voice message (up to 30 seconds)" aria-label="Record voice message"><Mic size={18} /></button>
-    <button className="composer-addon-btn" disabled={disabled} onClick={() => record('video')} title="Record video message (up to 60 seconds)" aria-label="Record video message"><Video size={18} /></button>
-    <button className="composer-addon-btn media-file-button" disabled={disabled} onClick={() => inputRef.current?.click()} title="Choose video file" aria-label="Choose video file">＋</button>
-    <button className="composer-addon-btn" disabled={disabled} onClick={shareLocation} title="Share current location" aria-label="Share current location">{busy === 'location' ? '…' : <MapPin size={18} />}</button>
-    <input ref={inputRef} type="file" accept="video/mp4,video/webm,video/quicktime,video/3gpp" hidden onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) setDraft({ type: 'video', file }); }} />
     {(recording || draft) && <div className="modal-overlay"><div className="modal-content-card media-recording-dialog" role="dialog" aria-modal="true" aria-label="Media message">
       <h3>{recording ? `Recording ${recording === 'voice' ? 'voice' : 'video'} · ${seconds}s` : 'Preview your message'}</h3>
       {recording === 'video' && <video ref={videoRef} autoPlay muted playsInline />}

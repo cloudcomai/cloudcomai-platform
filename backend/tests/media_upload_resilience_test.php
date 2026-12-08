@@ -6,7 +6,9 @@ $upload = file_get_contents(__DIR__ . '/../api/upload_attachment.php');
 $index = file_get_contents(__DIR__ . '/../api/index.php');
 $storyUpload = file_get_contents(__DIR__ . '/../api/story_media_upload.php');
 $mediaHelper = file_get_contents(__DIR__ . '/../lib/media_upload.php');
+$attachmentPolicy = file_get_contents(__DIR__ . '/../lib/chat_attachment_policy.php');
 $phpIni = file_get_contents(__DIR__ . '/../.user.ini');
+$htaccess = file_get_contents(__DIR__ . '/../.htaccess');
 
 function expect_media(bool $condition, string $message): void
 {
@@ -17,7 +19,9 @@ expect_media($upload !== false, 'Unable to read upload_attachment.php');
 expect_media($index !== false, 'Unable to read api/index.php');
 expect_media($storyUpload !== false, 'Unable to read story_media_upload.php');
 expect_media($mediaHelper !== false, 'Unable to read media_upload.php');
+expect_media($attachmentPolicy !== false, 'Unable to read chat_attachment_policy.php');
 expect_media($phpIni !== false, 'Unable to read backend/.user.ini');
+expect_media($htaccess !== false, 'Unable to read backend/.htaccess');
 
 $commitPos = strpos($upload, '$pdo->commit();');
 $notifyPos = strpos($upload, 'create_chat_notifications(');
@@ -28,11 +32,15 @@ expect_media(str_contains($upload, 'is_uploaded_file'), 'Attachment upload must 
 expect_media(str_contains($upload, 'is_writable'), 'Attachment upload must validate storage permissions');
 expect_media(str_contains($upload, 'cloudcomai_upload_error_message'), 'Attachment upload must expose PHP upload error details');
 expect_media(str_contains($upload, 'Detected MIME type'), 'Attachment MIME validation errors must identify the detected type');
-expect_media(str_contains($upload, '25 * 1024 * 1024'), 'Attachment upload must retain the 25 MB limit');
+expect_media(str_contains($upload, '60 * 1024 * 1024'), 'Attachment upload must retain the 60 MB limit');
+expect_media(str_contains($attachmentPolicy, '62914560'), 'Batch policy must default both individual and combined limits to 60 MiB');
 expect_media(str_contains($upload, 'storage/attachments'), 'Attachment path must be stored relative to the protected backend storage directory');
-expect_media(str_contains($phpIni, 'upload_max_filesize = 25M'), 'PHP upload_max_filesize must allow 25 MB media');
-expect_media(str_contains($phpIni, 'post_max_size = 32M'), 'PHP post_max_size must exceed the 25 MB media limit');
-expect_media(str_contains($phpIni, 'max_execution_time = 120'), 'PHP max_execution_time must allow media uploads to complete');
+expect_media(str_contains($phpIni, 'upload_max_filesize = 60M'), 'PHP upload_max_filesize must allow a 60 MiB attachment');
+expect_media(str_contains($phpIni, 'post_max_size = 70M'), 'PHP post_max_size must allow a 60 MiB batch plus multipart overhead');
+expect_media(str_contains($htaccess, 'LimitRequestBody 73400320'), 'Apache request-body limit must allow a 60 MiB batch plus multipart overhead');
+expect_media(str_contains($upload, 'CONTENT_LENGTH') && str_contains($upload, 'post_max_size'), 'Oversized PHP request bodies must return an actionable 413 response');
+expect_media(str_contains($phpIni, 'max_file_uploads = 10'), 'PHP must accept up to ten attachment files per batch');
+expect_media(str_contains($phpIni, 'max_execution_time = 300'), 'PHP max_execution_time must allow media uploads to complete');
 
 $routerCatchPos = strpos($index, "CloudComAiLogger::error('router', 'API router failure'");
 $handlerCatchPos = strpos($index, "CloudComAiLogger::error('router', 'API handler failure'");

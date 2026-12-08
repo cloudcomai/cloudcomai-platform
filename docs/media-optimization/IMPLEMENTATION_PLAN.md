@@ -48,16 +48,16 @@ Do not refactor or redesign chat composition, message persistence, routing, WebS
 
 ## Implemented on `feat/shared-media-optimization`
 
-- Added `apps/web/src/utils/mediaOptimization.js`: browser-side static JPEG/PNG optimization to WebP, bounded to 1920 px, with a quality ladder and strict original-file fallback whenever the browser encoder fails or the output is not smaller.
+- `apps/web/src/utils/mediaOptimization.js` optimizes supported static JPEG/PNG images to WebP, bounded to 1920 px, at 82% quality. It keeps the original if the encoder fails or the output is not smaller.
 - Wired the optimizer into Web Chat attachment uploads (the shared attachment control used by private/group/public chat flows), Web Moments photo uploads, Creator Clicks post images, and Creator Clicks channel profile/background images. Existing endpoints, multipart field names, authorization and storage remain unchanged.
-- Mobile Chat's existing Expo ImagePicker image path already uses quality 0.82; this setting is retained. Mobile Moments and Creator Clicks image pickers now use quality 0.82 before the existing upload calls. Video picker behavior is unchanged.
+- Mobile Chat's Expo ImagePicker uses the agreed 82% image quality target for selected photos. iOS camera video capture requests the High quality preset. Mobile Moments and Creator Clicks image pickers now use quality 0.82 before the existing upload calls. Video picker behavior is unchanged.
 - Added Node tests for unsupported-file passthrough, small-file passthrough and batch order preservation.
 
 ## Deliberately not enabled yet
 
-- Video transcoding is not enabled on Web or Mobile. The repository does not currently include a verified cross-platform encoder integration. Browser MediaRecorder is capture-oriented and cannot safely transcode arbitrary selected video files; adding a native encoder would require an Expo native dependency, lockfile update, EAS rebuild and device validation. Original videos therefore continue through the existing upload path.
+- Selected existing videos are not re-encoded on Web or Mobile: they retain their original quality because the repository has no verified cross-platform transcoder. Web video recording requests a 720p/30 fps baseline (up to 1080p where supported), prefers H.264/MP4 + AAC when the browser supports it, and falls back to a supported browser format. Recording uses a 2.8 Mbps video / 128 kbps audio target within the existing upload size cap. This is capture configuration, not a post-capture transcode. Mobile camera capture requests the platform High quality preset.
 - Resumable/chunked uploads and upload telemetry are not enabled because no compatible server-side resumable protocol or telemetry contract was verified. Existing upload progress/cancellation remains unchanged where already supported.
-- Mobile uses the existing Expo ImagePicker compression quality setting rather than introducing an unverified image-manipulation native module. This reduces picker-produced image sizes, but does not guarantee a specific output size or max-dimension resize.
+- Mobile uses Expo ImagePicker's 82% quality setting rather than introducing an unverified image-manipulation native module. The picker controls encoding; it does not guarantee a particular byte-size reduction or max-dimension resize.
 
 ## Validation status
 

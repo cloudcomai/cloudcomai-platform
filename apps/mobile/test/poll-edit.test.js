@@ -46,7 +46,7 @@ test('mobile poll editing exposes creator-only edit flow with two-edit eligibili
   assert.match(mobileMenu, /pollCalendarGrid: \{ flexDirection: 'row', flexWrap: 'wrap' \}/);
   assert.match(mobileMenu, /Choose expiry date/);
   assert.match(mobileMenu, /selectPollExpiryDate/);
-  assert.match(app, /<MediaComposer chat=\{chat\} onMessage=\{onMediaMessage\} onCreatePoll=\{openPollComposer\} \/>/);
+  assert.match(app, /<MediaComposer chat=\{chat\} onMessage=\{onMediaMessage\} onCreatePoll=\{openPollComposer\} onActionsReady=/);
   assert.match(app, /initialPollChatId=\{chat\.id\}/);
   assert.match(composer, /onCreatePoll/);
   assert.match(mobileMenu, /initialPollChatId = null/);

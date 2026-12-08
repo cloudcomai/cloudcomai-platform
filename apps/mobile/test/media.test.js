@@ -1,11 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  IMAGE_UPLOAD_QUALITY,
   attachmentKind,
   buildApiUrl,
   normalizeUploadAsset,
   safeUploadName,
 } from '../src/utils/media.js';
+
+test('mobile image picker quality target stays in the agreed 80–85% range', () => {
+  assert.equal(IMAGE_UPLOAD_QUALITY, 0.82);
+});
 
 test('normalizes Android picker assets without treating image as a MIME type', () => {
   assert.deepEqual(normalizeUploadAsset({

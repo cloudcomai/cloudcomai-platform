@@ -1,4 +1,6 @@
 Options -Indexes
+# Chat attachment batches allow up to 60 MiB plus multipart overhead.
+LimitRequestBody 73400320
 RewriteEngine On
 # Attachment bytes must only be served by the authenticated API. Keep this rule
 # here because deployments deliberately preserve/exclude the storage directory.

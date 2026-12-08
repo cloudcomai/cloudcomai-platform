@@ -1,6 +1,7 @@
 const MAX_DIMENSION = 1920;
 const MIN_SOURCE_BYTES = 512 * 1024;
-const QUALITY_STEPS = [0.84, 0.78, 0.72];
+export const IMAGE_UPLOAD_QUALITY = 0.82;
+const QUALITY_STEPS = [IMAGE_UPLOAD_QUALITY];
 
 const supportedTypes = new Set(['image/jpeg', 'image/png']);
 
@@ -13,7 +14,7 @@ function makeWebpFile(blob, source) {
 }
 
 /**
- * Compress a supported static raster image before upload.
+ * Compress a supported static raster image before upload at the 82% quality target.
  * Unsupported/animated formats and all failures return the original File.
  * The returned file is never larger than the original.
  */

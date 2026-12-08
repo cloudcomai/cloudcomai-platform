@@ -31,6 +31,7 @@ const attachmentDetailsStyle = { fontSize: '11px', color: 'var(--text-muted)' };
 
 export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMessages, setModal, replyTo, setReplyTo, editing, setEditing, composer, setComposer, onSendMessage, apiBridge, onDeleteChat, onDeleteGroup, onGroupInvite, onAttachmentUploaded, onDeleteMessage, mediaAutoDownload = false, onRead, pendingMessages = [], localMessageError, onRetryPending, onDiscardPending, onToggleSaved, sending = false, onComposerChange = setComposer, onCancelContext, onBeginEdit, onBeginReply, onEditPoll, active = true, focusMessageId = null, onFocusMessageHandled, onLoadMessageContext, fontColor = 'default', onFontColorChange }) {
   const historyRef = useRef(null);
+  const attachmentActionsRef = useRef({});
   const pendingOlderScrollHeightRef = useRef(0);
   const olderLoadThreshold = 450;
   const shouldAutoScrollRef = useRef(true);
@@ -336,14 +337,15 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
         {visibleMessages.map(msg => {
           const isMine = msg.sender_id == user?.id || msg.user_id == user?.id || msg.mine === true;
           const isPoll = msg.type === 'poll';
-          const isAttachment = Boolean(msg.attachment);
+          const attachmentItems = Array.isArray(msg.attachments) && msg.attachments.length ? msg.attachments : (msg.attachment ? [msg.attachment] : []);
+          const isAttachment = attachmentItems.length > 0;
           const location = msg.type === 'location' ? parseSharedLocation(msg.body) : null;
           const messageContent = msg.body || msg.text || ''; const senderColor = fontColorOptions.find(option => option.key === msg.sender_font_color) || fontColorOptions[0]; const renderedMessageContent = String(messageContent).split(/(@[a-zA-Z0-9_.-]+)/g).map((part, index) => /^@[a-zA-Z0-9_.-]+$/.test(part) ? <span key={index} className="message-mention-token">{part}</span> : part);
           const poll = msg.poll;
           const visibleOptions = resolvePollOptions(poll?.options, pollVoteState[msg.poll_id || poll?.id]);
           const messageTime = formatMessageTime(msg.created_at || msg.timestamp || msg.time);
           const senderLabel = isGroup ? (isMine ? 'You' : (msg.sender_name || 'Member')) : null;
-          const attachmentIsImage = isAttachment && String(msg.attachment.mime_type || '').startsWith('image/');
+          const attachmentIsImage = isAttachment && attachmentItems.every(item => String(item.mime_type || '').startsWith('image/'));
 
           const selected = Number(selectedMessageId) === Number(msg.id);
           return <div id={`message-${msg.id}`} key={msg.id} className={`message-bubble-wrapper ${isMine ? 'outgoing-align' : 'incoming-align'} ${selected ? 'message-selected' : ''}`} onClick={() => setSelectedMessageId(current => Number(current) === Number(msg.id) ? null : msg.id)}>
@@ -364,21 +366,21 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
                 <div>{msg.reply_to_text}</div>
               </div>}
               {isAttachment ? <div style={attachmentMessageStyle}>
-                <div style={attachmentActionRowStyle}>
-                  <AttachmentActions attachment={msg.attachment} message={msg} user={user} apiBridge={apiBridge} onForward={() => setForwardTarget(msg)} />
-                </div>
-
-                <AttachmentPreview attachment={msg.attachment} messageType={msg.type} autoDownload={mediaAutoDownload} />
-
-                <div style={attachmentMetaStyle}>
-                  {!attachmentIsImage && <span style={attachmentIconStyle}>📎</span>}
-                  <div style={{ minWidth: 0 }}>
-                    <div style={attachmentNameStyle}>{msg.attachment.name}</div>
-                    <div style={attachmentDetailsStyle}>
-                      {Math.ceil(Number(msg.attachment.file_size || 0) / 1024)} KB · {msg.attachment.download_policy === 'VIEW_ONLY' ? 'View only' : msg.attachment.download_policy === 'ALLOW' ? 'Download allowed' : 'Approval required'}
+                {attachmentItems.map((attachment, index) => <div key={attachment.id || index} style={attachmentMessageStyle}>
+                  <div style={attachmentActionRowStyle}>
+                    <AttachmentActions attachment={attachment} message={msg} user={user} apiBridge={apiBridge} onForward={() => setForwardTarget(msg)} />
+                  </div>
+                  <AttachmentPreview attachment={attachment} messageType={msg.type} autoDownload={mediaAutoDownload} />
+                  <div style={attachmentMetaStyle}>
+                    {!String(attachment.mime_type || '').startsWith('image/') && <span style={attachmentIconStyle}>📎</span>}
+                    <div style={{ minWidth: 0 }}>
+                      <div style={attachmentNameStyle}>{attachment.name}</div>
+                      <div style={attachmentDetailsStyle}>
+                        {Math.ceil(Number(attachment.file_size || 0) / 1024)} KB · {attachment.download_policy === 'VIEW_ONLY' ? 'View only' : attachment.download_policy === 'ALLOW' ? 'Download allowed' : 'Approval required'}
+                      </div>
                     </div>
                   </div>
-                </div>
+                </div>)}
               </div> : location ? <a className="shared-location-card" href={location.url} target="_blank" rel="noopener noreferrer"><strong>📍 {location.label}</strong><span>{location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}</span><span>Open in maps ↗</span></a> : <p className="bubble-text-content" style={{ color: senderColor.key === 'default' ? undefined : (isDarkTheme || isMine ? senderColor.dark : senderColor.light) }}>{msg.type === 'location' ? 'Location unavailable' : renderedMessageContent}</p>}
               <div className="bubble-meta-footer"><span className="bubble-time">{messageTime}</span>{msg.edited && <span className="edited-flag">· Edited</span>}</div>
               {selected && <div className="bubble-action-triggers selected-actions" onClick={event => event.stopPropagation()}><button onClick={() => onToggleSaved(msg).catch(e => alert(e.message))}>{msg.saved ? 'Unsave' : 'Save'}</button><button onClick={() => { onBeginReply(msg); setSelectedMessageId(null); }} title="Reply" aria-label="Reply"><Reply size={12} /> Reply</button><button onClick={() => { setForwardTarget(msg); setSelectedMessageId(null); }} title="Forward" aria-label="Forward message">Forward</button>{isMine && <button onClick={() => { setReadStatusTarget(msg); setSelectedMessageId(null); }} title="Message info" aria-label="Message info">Info</button>}{isMine && msg.type === 'text' && Number(msg.edit_count || 0) < 2 && (() => { const createdAt = Date.parse(msg.created_at || msg.timestamp || msg.time || ''); return Number.isFinite(createdAt) && createdAt <= Date.now() && (Date.now() - createdAt) <= 3 * 60 * 60 * 1000; })() && <button onClick={() => { onBeginEdit(msg); setSelectedMessageId(null); }} title="Edit" aria-label="Edit message"><Edit3 size={12} /> Edit</button>}<button onClick={() => { setDeleteTarget(msg); setSelectedMessageId(null); }} title="Delete" aria-label="Delete message"><Trash2 size={12} /> Delete</button></div>}
@@ -411,7 +413,7 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
             <button type="button" className="emoji-toggle-btn" onClick={() => setFontColorOpen(value => !value)} aria-label="Choose message font color" title={`Message color: ${selectedFontColor.label}`}><Palette size={17} /></button>
             {fontColorOpen && <div className="chat-font-color-menu" role="dialog" aria-label="Choose message font color" style={{ position: 'absolute', bottom: 'calc(100% + 8px)', left: 0, zIndex: 30, width: 220, padding: 12, borderRadius: 12, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', boxShadow: '0 8px 28px rgba(0,0,0,.18)' }}><strong style={{ display: 'block', fontSize: 12, marginBottom: 9 }}>Message font color</strong><div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>{fontColorOptions.map(option => <button key={option.key} type="button" disabled={fontColorSaving} title={option.label} aria-label={option.label} onClick={async () => { setFontColorSaving(true); try { await onFontColorChange?.(option.key); setFontColorOpen(false); } catch (error) { alert(error.message || 'Unable to save message color.'); } finally { setFontColorSaving(false); } }} style={{ width: 34, height: 34, borderRadius: '50%', border: fontColor === option.key ? '3px solid var(--primary-color)' : '1px solid var(--border-color)', background: option.key === 'default' ? 'var(--bg-directory)' : (isDarkTheme ? option.dark : option.light), color: option.key === 'default' ? 'var(--text-main)' : '#fff', cursor: 'pointer' }}><span aria-hidden="true">{fontColor === option.key ? '✓' : ''}</span></button>)}</div><small style={{ display: 'block', color: 'var(--text-muted)', marginTop: 8 }}>Your choice applies to all chats.</small></div>}
           </div>}
-          <AttachmentControls selectedChat={selectedChat} apiBridge={apiBridge} onUploaded={onAttachmentUploaded} /><MediaMessageControls key={selectedChat?.id} selectedChat={selectedChat} apiBridge={apiBridge} onUploaded={onAttachmentUploaded} />
+          <AttachmentControls selectedChat={selectedChat} apiBridge={apiBridge} onUploaded={onAttachmentUploaded} onVoice={() => attachmentActionsRef.current.onVoice?.()} onRecordVideo={() => attachmentActionsRef.current.onRecordVideo?.()} onLocation={() => attachmentActionsRef.current.onLocation?.()} /><MediaMessageControls key={selectedChat?.id} selectedChat={selectedChat} apiBridge={apiBridge} onUploaded={onAttachmentUploaded} onActionsReady={actions => { attachmentActionsRef.current = actions; }} />
           <input type="text" aria-label="Message" placeholder={selectedChat ? 'Type a message...' : 'Select a conversation to start messaging'} value={composer} onChange={e => handleComposerInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && !e.nativeEvent.isComposing && !e.repeat && !selectedChat?.blocked && submitWithMentions()} disabled={sending || !selectedChat || selectedChat.blocked || !publicRoomJoined} className="composer-text-input" style={{ color: fontColor === 'default' ? undefined : (isDarkTheme ? selectedFontColor.dark : selectedFontColor.light) }} />
           <button className="voice-mic-submit-btn" onClick={submitWithMentions} disabled={sending || !selectedChat || selectedChat.blocked || !publicRoomJoined || (Boolean(editing && mentionChatEnabled && mentionRecipientsLoading))} aria-label="Send message"><Send size={18} /></button>
         </div>
