@@ -3,8 +3,8 @@
 ## Configured policy
 
 The current client defaults and backend defaults are:
-- Maximum individual file size: 25 MiB.
-- Maximum total batch size: 50 MiB.
+- Maximum individual file size: 60 MiB (the combined cap is authoritative; a single file may use the full allowance).
+- Maximum total batch size: 60 MiB.
 - Maximum attachments per message: 10.
 
 Backend environment overrides:
@@ -22,12 +22,12 @@ The web and mobile composer should expose one attachment entry point with exactl
 
 | Case | Input | Expected result |
 |---|---|---|
-| ATT-POL-001 | One valid file below 25 MiB | Accepted |
-| ATT-POL-002 | File exactly 25 MiB | Accepted by client policy |
+| ATT-POL-001 | One valid file below 60 MiB | Accepted |
+| ATT-POL-002 | File exactly 60 MiB | Accepted by client policy |
 | ATT-POL-003 | File above individual cap | Excluded client-side; backend rejects |
-| ATT-POL-004 | Ten valid attachments within 50 MiB | Accepted |
+| ATT-POL-004 | Ten valid attachments within 60 MiB | Accepted |
 | ATT-POL-005 | Eleven attachments | Only first ten eligible files accepted; excess excluded |
-| ATT-POL-006 | Multiple files total above 50 MiB | Files that do not fit are excluded in selection order |
+| ATT-POL-006 | Multiple files total above 60 MiB | Files that do not fit are excluded in selection order |
 | ATT-POL-007 | Mixed files where a later smaller file fits | Later file is retained if it fits remaining capacity |
 | ATT-POL-008 | Backend receives batch above configured cap | HTTP 413; no permanent file move or message row |
 | ATT-POL-009 | Backend receives count above configured cap | HTTP 422; no permanent file move or message row |
