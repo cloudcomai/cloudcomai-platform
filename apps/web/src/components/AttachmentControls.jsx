@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { ApiRoute } from '@cloudcomai/api-client';
 import { optimizeImageForUpload } from '../utils/mediaOptimization';
-import { CHAT_ATTACHMENT_POLICY, validateAttachmentBatch } from '../utils/attachmentPolicy';
+import { CHAT_ATTACHMENT_POLICY, isSupportedAttachmentFile, validateAttachmentBatch } from '../utils/attachmentPolicy';
 
 const ALLOWED_TYPES = new Set([
   'image/jpeg','image/png','image/webp','image/gif',
@@ -40,15 +40,9 @@ export default function AttachmentControls({
     event.target.value = '';
     if (!files.length) return;
     const batch = validateAttachmentBatch(files);
-    const valid = batch.accepted.filter(file => {
-      const ext = String(file.name || '').split('.').pop().toLowerCase();
-      const imageFile = file.type.startsWith('image/') || ['jpg','jpeg','png','webp','gif'].includes(ext);
-      const videoFile = file.type.startsWith('video/') || ['mp4','mov','webm','3gp'].includes(ext);
-      const mediaMatch = selectionKind === 'photos' ? imageFile : selectionKind === 'videos' ? videoFile : true;
-      const allowed = mediaMatch && (ALLOWED_TYPES.has(file.type) ||
-        (!file.type && ALLOWED_EXTENSIONS.has(ext)));
-      return allowed && file.size > 0;
-    });
+    const valid = batch.accepted.filter(file =>
+      isSupportedAttachmentFile(file, selectionKind) && file.size > 0
+    );
     const rejected = files.length - valid.length;
     if (!valid.length) {
       alert('No selected files are supported or within the attachment limits.');
