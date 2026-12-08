@@ -4,8 +4,8 @@
  */
 export const CHAT_ATTACHMENT_POLICY = Object.freeze({
   maxFiles: 10,
-  maxFileBytes: 25 * 1024 * 1024,
-  maxBatchBytes: 50 * 1024 * 1024,
+  maxFileBytes: 60 * 1024 * 1024,
+  maxBatchBytes: 60 * 1024 * 1024,
 });
 
 export function validateAttachmentBatch(assets, policy = CHAT_ATTACHMENT_POLICY) {
