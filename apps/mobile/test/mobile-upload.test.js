@@ -175,7 +175,7 @@ test('chat attachment chooser provides working camera, photo library and documen
 
 test('chat attachment chooser validates file availability and 60 MB limit before preview/upload', () => {
   assert.match(appSource, /const validateAttachment = asset =>/);
-  assert.match(appSource, /size > 25 \* 1024 \* 1024/);
+  assert.match(appSource, /size > 60 \* 1024 \* 1024/);
   assert.match(appSource, /Attachments cannot exceed 60 MB/);
   assert.match(appSource, /selected file is empty or its size could not be determined/);
 });
