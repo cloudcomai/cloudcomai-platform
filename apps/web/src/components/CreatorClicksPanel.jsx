@@ -541,7 +541,8 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
     setTab(next); setMobileMenuOpen(false);
     if (next === 'feed') load();
     if (next === 'discover') searchCreators(discoverSearch);
-    if (next === 'profile' || next === 'broadcasts') openCreator(Number(user?.id));
+    if (next === 'profile') openCreator(Number(user?.id));
+    if (next === 'broadcasts') openCreator(Number(user?.id)).then(() => setTab('broadcasts'));
   };
   const goBack = () => {
     const previous = tabHistoryRef.current.pop();
