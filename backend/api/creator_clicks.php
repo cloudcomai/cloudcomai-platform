@@ -594,7 +594,9 @@ if ($method === 'POST' && in_array($action, ['follow','unfollow'], true)) {
     $profile->execute([$creatorId]);
     if (!$profile->fetchColumn() || cc_blocked($pdo, $userId, $creatorId)) fail('Creator is unavailable', 404);
     if ($action === 'follow') {
-        if (cc_is_follower($pdo,$userId,$creatorId)) out(['creator_id'=>$creatorId,'is_following'=>true,'status'=>'approved']);
+        $followingCheck=$pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=? LIMIT 1');
+        $followingCheck->execute([$userId,$creatorId]);
+        if ($followingCheck->fetchColumn()) out(['creator_id'=>$creatorId,'is_following'=>true,'status'=>'approved']);
         $policyStmt=$pdo->prepare('SELECT follow_policy FROM creator_clicks_profiles WHERE user_id=? AND channel_deleted_at IS NULL');
         $policyStmt->execute([$creatorId]);$policy=(string)($policyStmt->fetchColumn() ?: 'instant');
         if($policy==='approval'){
