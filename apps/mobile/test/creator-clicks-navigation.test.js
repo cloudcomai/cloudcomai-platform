@@ -30,7 +30,7 @@ test('Live Streaming is displayed as Coming Soon only', () => {
 test('Channel creation and broadcast publishing live only in the My channel tab', () => {
   const feedStart = screen.indexOf("{tab === 'feed'");
   const discoverStart = screen.indexOf("{tab === 'discover'");
-  const channelStart = screen.indexOf("{tab === 'profile'");
+  const channelStart = screen.indexOf("{(tab === 'profile' || tab === 'broadcasts')");
   const footerStart = screen.indexOf('styles.footer');
   const feed = screen.slice(feedStart, discoverStart);
   const channel = screen.slice(channelStart, footerStart);
