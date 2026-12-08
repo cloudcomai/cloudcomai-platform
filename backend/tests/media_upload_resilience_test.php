@@ -32,6 +32,7 @@ expect_media(str_contains($upload, '25 * 1024 * 1024'), 'Attachment upload must 
 expect_media(str_contains($upload, 'storage/attachments'), 'Attachment path must be stored relative to the protected backend storage directory');
 expect_media(str_contains($phpIni, 'upload_max_filesize = 25M'), 'PHP upload_max_filesize must allow 25 MB media');
 expect_media(str_contains($phpIni, 'post_max_size = 55M'), 'PHP post_max_size must exceed the 25 MB media limit');
+expect_media(str_contains($phpIni, 'max_file_uploads = 10'), 'PHP must accept up to ten attachment files per batch');
 expect_media(str_contains($phpIni, 'max_execution_time = 300'), 'PHP max_execution_time must allow media uploads to complete');
 
 $routerCatchPos = strpos($index, "CloudComAiLogger::error('router', 'API router failure'");

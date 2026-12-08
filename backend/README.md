@@ -30,6 +30,12 @@
 
 See [chat lifecycle and account controls](../docs/chat-lifecycle-and-account-controls.md) for poll expiry, device sessions, and daily cleanup installation.
 
+## Chat attachment upload limits
+
+Chat attachments support up to 10 files per message, 25 MB per file and 50 MB total per batch. The backend `.user.ini` sets `upload_max_filesize = 25M`, `post_max_size = 55M`, `max_file_uploads = 10`, and 300-second PHP input/execution limits.
+
+The PHP `.user.ini` values apply only on hosts that support per-directory user INI settings (commonly PHP-FPM/CGI). If the host ignores `.user.ini`, set the same values in the active PHP/FPM configuration. If Nginx or another reverse proxy sits in front of PHP, its request-body limit must also be at least 55 MB (for Nginx, configure `client_max_body_size 55m;`). A lower proxy limit can terminate uploads before PHP receives them.
+
 ## Existing website upgrades
 
 The consolidated fresh-install file must not be imported into an existing CloudComAI database. Existing installations continue to use the versioned migration process.
