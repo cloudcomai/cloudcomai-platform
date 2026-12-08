@@ -117,3 +117,8 @@ test('Creator Clicks Web navigation exposes the six requested sections and a sep
   assert.match(panel, /tab === 'broadcasts'/);
   assert.doesNotMatch(panel, /Creator Clicks Messages|creator_clicks_messages/);
 });
+
+test('Re-following a creator with approval policy reopens an existing follow request', () => {
+  assert.match(api, /ON DUPLICATE KEY UPDATE status='pending'/);
+  assert.match(api, /decided_at=NULL,updated_at=UTC_TIMESTAMP\(\)/);
+});
