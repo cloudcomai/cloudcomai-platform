@@ -430,6 +430,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     finally { setBusy(false); }
   };
 
+  useEffect(() => { if (tab === 'settings') loadBlockedCreators(); }, [tab]);
+
   const follow = async creator => {
     setBusy(true); setError('');
     try {
