@@ -75,7 +75,7 @@ test('Creator Clicks is a full-screen responsive web workspace with isolated nav
   const styles = read('../src/components/CreatorClicksWorkspace.css');
   assert.match(app, /modal === 'creator_clicks' \? <CreatorClicksPanel/);
   assert.match(panel, /cc-topbar/);
-  assert.match(panel, /Home Feed/);
+  assert.match(panel, /label: 'Home'/);
   assert.match(panel, /Creator Studio/);
   assert.match(panel, /Live Streaming/);
   assert.match(panel, /Return to Messenger/);
@@ -108,4 +108,12 @@ test('Web Creator Clicks accepts up to three videos and validates each at 60 sec
   assert.match(panel, /multiple=\{mediaType==='image'\|\|mediaType==='video'\}/);
   assert.match(panel, /Up to 3 videos · maximum 60 seconds each/);
   assert.match(panel, /selectedMedia\.length > 3/);
+});
+
+
+test('Creator Clicks Web navigation exposes the six requested sections and a separate followers view', () => {
+  for (const label of ['Home', 'Followers', 'Broadcasts', 'My Channels', 'Live Streaming', 'Users']) assert.ok(panel.includes("label: '" + label + "'"), 'Missing navigation item: ' + label);
+  assert.match(panel, /tab === 'followers'/);
+  assert.match(panel, /tab === 'broadcasts'/);
+  assert.doesNotMatch(panel, /Creator Clicks Messages|creator_clicks_messages/);
 });
