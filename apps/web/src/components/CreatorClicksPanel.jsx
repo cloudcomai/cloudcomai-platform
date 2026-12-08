@@ -398,6 +398,8 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
     finally { setBusy(false); }
   };
 
+  useEffect(() => { if (tab === 'settings') loadBlockedCreators(); }, [tab]);
+
   const toggleFollow = async creator => {
     setBusy(true); setError('');
     try {
