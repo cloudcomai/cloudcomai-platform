@@ -1,8 +1,6 @@
 Options -Indexes
 # Chat attachment batches allow up to 50 MiB plus multipart overhead.
-<IfModule mod_core.c>
-  LimitRequestBody 62914560
-</IfModule>
+LimitRequestBody 62914560
 RewriteEngine On
 # Attachment bytes must only be served by the authenticated API. Keep this rule
 # here because deployments deliberately preserve/exclude the storage directory.
