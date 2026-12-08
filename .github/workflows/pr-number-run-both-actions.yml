@@ -1,0 +1,122 @@
+name: Run CloudComAI PR Actions
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  actions: write
+  contents: read
+  issues: write
+  pull-requests: read
+
+concurrency:
+  group: pr-actions-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    if: >-
+      ${{ github.event.issue.pull_request &&
+          github.event.comment.body == '/run-cloudcomai-actions' &&
+          (github.event.comment.author_association == 'OWNER' ||
+           github.event.comment.author_association == 'MEMBER' ||
+           github.event.comment.author_association == 'COLLABORATOR') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate pull request and dispatch both workflows
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issueNumber = context.issue.number;
+            const { owner, repo } = context.repo;
+            const comment = context.payload.comment;
+
+            if (comment.body.trim() !== '/run-cloudcomai-actions') {
+              core.setFailed('Unsupported command.');
+              return;
+            }
+
+            const allowedAssociations = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+            if (!allowedAssociations.has(comment.author_association)) {
+              core.setFailed('Only repository owners, members, or collaborators can trigger these workflows.');
+              return;
+            }
+
+            const { data: pr } = await github.rest.pulls.get({
+              owner,
+              repo,
+              pull_number: issueNumber,
+            });
+
+            if (pr.state !== 'open' || pr.base.ref !== 'main') {
+              core.setFailed('The pull request must be open and target main.');
+              return;
+            }
+
+            if (!pr.head.repo || pr.head.repo.full_name.toLowerCase() !== `${owner}/${repo}`.toLowerCase()) {
+              core.setFailed('The pull request must come from a branch in this repository.');
+              return;
+            }
+
+            const sourceBranch = pr.head.ref;
+            if (!sourceBranch || sourceBranch === 'main') {
+              core.setFailed('The pull request source branch is invalid.');
+              return;
+            }
+
+            const results = await Promise.allSettled([
+              github.rest.actions.createWorkflowDispatch({
+                owner,
+                repo,
+                workflow_id: 'build-android-gradle.yml',
+                ref: sourceBranch,
+                inputs: {
+                  variant: 'preview',
+                  version_code: '1',
+                },
+              }),
+              github.rest.actions.createWorkflowDispatch({
+                owner,
+                repo,
+                workflow_id: 'deploy-godaddy.yml',
+                ref: 'main',
+                inputs: {
+                  confirmation: 'DEPLOY',
+                  source_branch: sourceBranch,
+                  deployment_mode: 'release',
+                  migration_mode: 'auto',
+                  database_ready: 'YES',
+                },
+              }),
+            ]);
+
+            const labels = ['Android preview build', 'GoDaddy production deployment'];
+            const lines = results.map((result, index) => {
+              if (result.status === 'fulfilled') {
+                return `- ${labels[index]}: dispatch accepted`;
+              }
+              core.error(`${labels[index]} dispatch failed: ${result.reason}`);
+              return `- ${labels[index]}: dispatch failed — ${String(result.reason)}`;
+            });
+
+            const summary = [
+              `## CloudComAI actions requested for PR #${issueNumber}`,
+              `Source branch: \`${sourceBranch}\``,
+              `PR head: \`${pr.head.sha}\``,
+              ...lines,
+              '',
+              'Production deployment uses release mode, automatic migrations, and database_ready=YES as explicitly configured.',
+              'The deployment workflow itself creates and verifies its production backup before applying migrations or deploying.',
+            ].join('\n');
+
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number: issueNumber,
+              body: summary,
+            });
+
+            if (results.some(result => result.status === 'rejected')) {
+              core.setFailed('One or more workflow dispatches failed. See the PR comment for details.');
+            }
