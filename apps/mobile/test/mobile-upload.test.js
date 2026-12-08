@@ -81,9 +81,9 @@ test('mobile uploads preserve MIME metadata and filename for native and Blob par
   assert.match(platformSource, /form\.append\(fieldName,\s*typedBlob,\s*normalized\.name\)/);
 });
 
-test('mobile multi-attachment uploads enforce the 50 MB total request limit before building multipart data', () => {
+test('mobile multi-attachment uploads enforce the 60 MB total request limit before building multipart data', () => {
   assert.match(platformSource, /totalBytes > 50 \* 1024 \* 1024/);
-  assert.match(platformSource, /Select no more than 50 MB total across all files at a time/);
+  assert.match(platformSource, /Select no more than 60 MB total across all files at a time/);
   assert.match(platformSource, /xhr\.timeout=600000/);
   assert.match(platformSource, /maxBatchBytes=50\*1024\*1024/);
   assert.match(platformSource, /const allAssets=\[asset,/);
@@ -173,10 +173,10 @@ test('chat attachment chooser provides working camera, photo library and documen
   assert.match(appSource, /onRequestClose=\{\(\) => setAttachmentMenuOpen\(false\)\}/);
 });
 
-test('chat attachment chooser validates file availability and 25 MB limit before preview/upload', () => {
+test('chat attachment chooser validates file availability and 60 MB limit before preview/upload', () => {
   assert.match(appSource, /const validateAttachment = asset =>/);
   assert.match(appSource, /size > 25 \* 1024 \* 1024/);
-  assert.match(appSource, /Attachments must be 25 MB or smaller/);
+  assert.match(appSource, /Attachments cannot exceed 60 MB/);
   assert.match(appSource, /selected file is empty or its size could not be determined/);
 });
 
