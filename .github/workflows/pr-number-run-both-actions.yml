@@ -7,7 +7,6 @@ on:
 permissions:
   actions: write
   contents: read
-  issues: write
   pull-requests: read
 
 concurrency:
@@ -108,15 +107,12 @@ jobs:
               '',
               'Production deployment uses release mode, automatic migrations, and database_ready=YES as explicitly configured.',
               'The deployment workflow itself creates and verifies its production backup before applying migrations or deploying.',
-            ].join('\n');
+            ].join('\\n');
 
-            await github.rest.issues.createComment({
-              owner,
-              repo,
-              issue_number: issueNumber,
-              body: summary,
-            });
+            await core.summary
+              .addRaw(summary)
+              .write();
 
             if (results.some(result => result.status === 'rejected')) {
-              core.setFailed('One or more workflow dispatches failed. See the PR comment for details.');
+              core.setFailed('One or more workflow dispatches failed. See the job summary for details.');
             }
