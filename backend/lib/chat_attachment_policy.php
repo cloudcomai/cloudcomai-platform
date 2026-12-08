@@ -8,8 +8,8 @@ declare(strict_types=1);
  */
 function cloudcomai_chat_attachment_limits(): array
 {
-    $maxFile = (int)(getenv('CLOUDCOMAI_CHAT_FILE_MAX_BYTES') ?: 26214400);
-    $maxBatch = (int)(getenv('CLOUDCOMAI_CHAT_BATCH_MAX_BYTES') ?: 52428800);
+    $maxFile = (int)(getenv('CLOUDCOMAI_CHAT_FILE_MAX_BYTES') ?: 62914560);
+    $maxBatch = (int)(getenv('CLOUDCOMAI_CHAT_BATCH_MAX_BYTES') ?: 62914560);
     $maxCount = (int)(getenv('CLOUDCOMAI_CHAT_ATTACHMENT_MAX_COUNT') ?: 10);
 
     return [
