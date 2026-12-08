@@ -24,7 +24,7 @@ These cases cover the multi-image/video message flow added to the web, Android, 
 | ID | Platform | Scenario | Expected result |
 |---|---|---|---|
 | MM-013 | Web/Android/iOS | Select more than 10 items | Client rejects the selection with a clear message; no upload is sent |
-| MM-014 | Web/Android/iOS | Select any item larger than 25 MB | Client rejects the selection; no message is created |
+| MM-014 | Web/Android/iOS | Select any item larger than 60 MB | Client rejects the selection; no message is created |
 | MM-015 | API | Submit more than 10 files directly | API responds with HTTP 422; no message or attachment rows are created |
 | MM-016 | API | Submit a PDF, document, spreadsheet or unsupported MIME type in `files[]` | API responds with HTTP 415; no message is created |
 | MM-017 | API | Submit a zero-byte or invalid upload part | API rejects the request; no partial message is created |
@@ -48,5 +48,5 @@ These cases cover the multi-image/video message flow added to the web, Android, 
 
 - Multi-media messages use the existing `message_attachments` table and create one `messages` row for the batch.
 - Existing single-file requests remain supported by the legacy `file` field.
-- The batch API accepts images and videos only, with a maximum of 10 items and 25 MB per item.
+- The batch API accepts images and videos only, with a maximum of 10 items and 60 MB combined.
 - These are authored test cases, not evidence that tests have been executed.
