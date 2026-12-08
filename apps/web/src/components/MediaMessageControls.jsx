@@ -91,7 +91,7 @@ export default function MediaMessageControls({ selectedChat, apiBridge, onUpload
   };
   const send = async () => {
     if (!draft || busy) return;
-    if (!draft.file.size || draft.file.size > 25 * 1024 * 1024) { alert('Media must be between 1 byte and 25 MB.'); return; }
+    if (!draft.file.size || draft.file.size > 60 * 1024 * 1024) { alert('Media must be between 1 byte and 60 MB.'); return; }
     setBusy('upload');
     try {
       const form = new FormData();
