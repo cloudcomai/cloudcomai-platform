@@ -84,7 +84,10 @@ test('mobile uploads preserve MIME metadata and filename for native and Blob par
 test('mobile multi-attachment uploads enforce the 50 MB total request limit before building multipart data', () => {
   assert.match(platformSource, /totalBytes > 50 \* 1024 \* 1024/);
   assert.match(platformSource, /Select no more than 50 MB total across all files at a time/);
-  assert.match(platformSource, /xhr\.timeout=300000/);
+  assert.match(platformSource, /xhr\.timeout=600000/);
+  assert.match(platformSource, /maxBatchBytes=50\*1024\*1024/);
+  assert.match(platformSource, /const allAssets=\[asset,/);
+  assert.match(platformSource, /Your internet may be working/);
 });
 
 test('media upload reports progress, server errors and retry without creating a message on client failure', () => {
