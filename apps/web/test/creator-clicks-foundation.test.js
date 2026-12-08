@@ -75,7 +75,7 @@ test('Creator Clicks is a full-screen responsive web workspace with isolated nav
   const styles = read('../src/components/CreatorClicksWorkspace.css');
   assert.match(app, /modal === 'creator_clicks' \? <CreatorClicksPanel/);
   assert.match(panel, /cc-topbar/);
-  assert.match(panel, /Home Feed/);
+  assert.match(panel, /label: 'Home'/);
   assert.match(panel, /Creator Studio/);
   assert.match(panel, /Live Streaming/);
   assert.match(panel, /Return to Messenger/);
