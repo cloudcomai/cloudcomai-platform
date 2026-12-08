@@ -620,6 +620,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           <Text style={[styles.heading, { color: textColor }]}>Creator Clicks</Text>
           <Text style={{ color: mutedColor, fontSize: 11, marginTop: 1 }}>Create. Connect. Broadcast.</Text>
         </View>
+        <Pressable onPress={() => { navigateTo('discover'); searchCreators(discoverSearch); }} accessibilityRole="button" accessibilityLabel="Search creators" style={styles.headerIcon}><Text style={{ color: CREATOR_PRIMARY, fontSize: 20 }}>⌕</Text></Pressable>
         <Pressable onPress={() => setCreatorMenuOpen(true)} accessibilityRole="button" accessibilityLabel="Open Creator Clicks menu" accessibilityHint="Opens Home, Followers, Broadcasts, My Channels, Live Streaming and Users" style={styles.headerIcon}><Text style={{ color: CREATOR_PRIMARY, fontSize: 20, fontWeight: '900' }}>☰</Text></Pressable>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
