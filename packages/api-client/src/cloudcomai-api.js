@@ -44,6 +44,12 @@ export class CloudComAiApi {
   restoreAccountBackup(options = {}) { return this.client.post(ApiRoute.ACCOUNT_BACKUP, { action: 'restore' }, options); }
   downloadAccountBackup(options = {}) { return this.client.get(ApiRoute.ACCOUNT_BACKUP, { ...options, query: { ...options.query, export: '1' } }); }
 
+  blockCreatorClicksCreator(creatorId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'block_creator', creator_id: creatorId }, options); }
+  unblockCreatorClicksCreator(creatorId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'unblock_creator', creator_id: creatorId }, options); }
+  muteCreatorClicksCreator(creatorId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'mute_creator', creator_id: creatorId }, options); }
+  unmuteCreatorClicksCreator(creatorId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'unmute_creator', creator_id: creatorId }, options); }
+  reportCreatorClicksCreator(creatorId, reason, details = '', options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'report_creator', creator_id: creatorId, reason, details }, options); }
+  reportCreatorClicksPost(postId, reason, details = '', options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'report_post', post_id: postId, reason, details }, options); }
   listCreatorDirectory(query = '', options = {}) { return this.client.get(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, action: 'directory', q: query } }); }
   listCreatorClicksFollowingCreators(options = {}) { return this.client.get(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, action: 'following_creators' } }); }
   followCreator(creatorId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'follow', creator_id: creatorId }, options); }
