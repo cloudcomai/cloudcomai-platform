@@ -250,6 +250,7 @@ test('attachment cancellation regression remains covered without changing the up
 
 test('mobile attachment actions use a two-column responsive layout with accessible touch targets', () => {
   assert.match(appSource, /attachmentMenuActions: \{ flexDirection: 'row', flexWrap: 'wrap'/);
-  assert.match(appSource, /attachmentMenuOption: \{ flex: 1, flexBasis: '46%', maxWidth: '48%', minWidth: 0, minHeight: 68/);
-  assert.match(appSource, /attachmentMenuOptionText: \{[^}]*fontSize: 12[^}]*flexShrink: 1/);
+  assert.match(appSource, /attachmentMenuOption: \{ width: '47%', minHeight: 82/);
+  assert.match(appSource, /attachmentMenuIconWrap/);
+  assert.doesNotMatch(appSource, /attachmentMenuOptionText/);
 });

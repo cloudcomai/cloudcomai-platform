@@ -31,8 +31,8 @@ expect_media(str_contains($upload, 'Detected MIME type'), 'Attachment MIME valid
 expect_media(str_contains($upload, '25 * 1024 * 1024'), 'Attachment upload must retain the 25 MB limit');
 expect_media(str_contains($upload, 'storage/attachments'), 'Attachment path must be stored relative to the protected backend storage directory');
 expect_media(str_contains($phpIni, 'upload_max_filesize = 25M'), 'PHP upload_max_filesize must allow 25 MB media');
-expect_media(str_contains($phpIni, 'post_max_size = 32M'), 'PHP post_max_size must exceed the 25 MB media limit');
-expect_media(str_contains($phpIni, 'max_execution_time = 120'), 'PHP max_execution_time must allow media uploads to complete');
+expect_media(str_contains($phpIni, 'post_max_size = 55M'), 'PHP post_max_size must exceed the 25 MB media limit');
+expect_media(str_contains($phpIni, 'max_execution_time = 300'), 'PHP max_execution_time must allow media uploads to complete');
 
 $routerCatchPos = strpos($index, "CloudComAiLogger::error('router', 'API router failure'");
 $handlerCatchPos = strpos($index, "CloudComAiLogger::error('router', 'API handler failure'");
