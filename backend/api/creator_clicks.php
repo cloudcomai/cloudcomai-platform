@@ -585,8 +585,11 @@ if ($method === 'POST' && in_array($action, ['follow','unfollow'], true)) {
         $policyStmt=$pdo->prepare('SELECT follow_policy FROM creator_clicks_profiles WHERE user_id=? AND channel_deleted_at IS NULL');
         $policyStmt->execute([$creatorId]);$policy=(string)($policyStmt->fetchColumn() ?: 'instant');
         if($policy==='approval'){
-            try{$pdo->prepare("INSERT INTO creator_clicks_follow_requests(follower_id,creator_id,status) VALUES(?,?,'pending')")->execute([$userId,$creatorId]);}
-            catch(PDOException $error){if((string)$error->getCode()!=='23000')throw $error;}
+            // Re-following after an earlier approval/cancellation must reopen the
+            // existing relationship row instead of treating its unique-key
+            // conflict as an already-pending request.
+            $pdo->prepare("INSERT INTO creator_clicks_follow_requests(follower_id,creator_id,status,created_at,updated_at) VALUES(?,?,'pending',UTC_TIMESTAMP(),UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE status='pending',created_at=UTC_TIMESTAMP(),decided_at=NULL,updated_at=UTC_TIMESTAMP()")
+                ->execute([$userId,$creatorId]);
             out(['creator_id'=>$creatorId,'is_following'=>false,'status'=>'pending'],201);
         }
         $pdo->prepare('INSERT IGNORE INTO creator_clicks_follows(follower_id,creator_id,created_at) VALUES(?,?,UTC_TIMESTAMP())')->execute([$userId,$creatorId]);
