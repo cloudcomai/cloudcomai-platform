@@ -111,12 +111,12 @@ export default function MediaComposer({ chat, onMessage, onCreatePoll, onActions
       const selected = result.assets.slice(0, CHAT_ATTACHMENT_POLICY.maxFiles).map(asset => { const extension = String(asset.name || '').split('.').pop().toLowerCase(); const mimeByExtension = { pdf: 'application/pdf', txt: 'text/plain', csv: 'text/csv', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }; return { uri: asset.uri, name: asset.name || `document-${Date.now()}`, mimeType: asset.mimeType && asset.mimeType !== 'application/octet-stream' ? asset.mimeType : (mimeByExtension[extension] || 'application/octet-stream'), type: 'document', fileSize: Number(asset.size || 0) }; });
       if (selected.some(asset => !asset.fileSize || asset.fileSize <= 0)) throw new Error('A selected document has an unknown or empty size. Please choose it again.');
       const totalBytes = selected.reduce((sum, asset) => sum + asset.fileSize, 0);
-      if (selected.some(asset => asset.fileSize > CHAT_ATTACHMENT_POLICY.maxFileBytes)) throw new Error('Each attachment must be 25 MB or smaller. Choose a smaller file.');
-      if (totalBytes > CHAT_ATTACHMENT_POLICY.maxBatchBytes) throw new Error(`You selected ${(totalBytes / 1048576).toFixed(2)} MB. Select no more than 50 MB total across all files at a time.`);
+      if (selected.some(asset => asset.fileSize > CHAT_ATTACHMENT_POLICY.maxFileBytes)) throw new Error('An attachment cannot exceed 60 MB. Choose a smaller file.');
+      if (totalBytes > CHAT_ATTACHMENT_POLICY.maxBatchBytes) throw new Error(`You selected ${(totalBytes / 1048576).toFixed(2)} MB. Select no more than 60 MB total across all files at a time.`);
       const batch = validateAttachmentBatch(selected);
-      if (batch.excluded.length || batch.accepted.length !== selected.length) throw new Error('Select up to 10 supported files with a maximum of 25 MB per file and 50 MB total.');
+      if (batch.excluded.length || batch.accepted.length !== selected.length) throw new Error('Select up to 10 supported files with a maximum of 60 MB total.');
       setDraft(batch.accepted);
-    } catch (error) { if (active.current) Alert.alert(error.message?.includes('50 MB') || error.message?.includes('25 MB') ? 'Attachment size limit' : 'Documents unavailable', error.message || 'Unable to select documents.'); }
+    } catch (error) { if (active.current) Alert.alert(error.message?.includes('60 MB') ? 'Attachment size limit' : 'Documents unavailable', error.message || 'Unable to select documents.'); }
     finally { if (active.current) setBusy(''); }
   };
 
