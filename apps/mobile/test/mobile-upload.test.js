@@ -221,8 +221,9 @@ test('chat composer remains a bottom footer while messages load', () => {
 });
 
 test('voice/video upload does not require expo-file-system File construction to succeed for Android content URIs', () => {
-  assert.match(platformSource, /try\{file=new File\(normalized\.uri\);\}catch\{\}/);
-  assert.match(platformSource, /file\?\.size\?\?normalized\.size/);
+  assert.match(platformSource, /try\{itemFile=new File\(item\.uri\);\}catch\{\}/);
+  assert.match(platformSource, /Math\.max\(reportedSize,localSize\)/);
+  assert.match(platformSource, /isNativeFileUri\(item\.uri\)/);
 });
 
 test('attachment picker passes the draft setter into the upload hook', () => {
