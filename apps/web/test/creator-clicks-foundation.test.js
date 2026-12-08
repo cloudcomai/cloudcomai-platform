@@ -122,3 +122,28 @@ test('Re-following a creator with approval policy reopens an existing follow req
   assert.match(api, /ON DUPLICATE KEY UPDATE status='pending'/);
   assert.match(api, /decided_at=NULL,updated_at=UTC_TIMESTAMP\(\)/);
 });
+
+test('Creator Clicks block and unblock is exposed on Web and Mobile with a blocked-user manager', () => {
+  assert.match(api, /\$action === 'blocked_creators'/);
+  assert.match(api, /INSERT IGNORE INTO creator_clicks_blocks/);
+  assert.match(api, /DELETE FROM creator_clicks_blocks WHERE blocker_id=\? AND blocked_id=\?/);
+  assert.match(api, /DELETE FROM creator_clicks_follows WHERE \(follower_id=\? AND creator_id=\?\) OR \(follower_id=\? AND creator_id=\?\)/);
+  assert.match(api, /function cc_blocked/);
+  assert.match(client, /listBlockedCreatorClicksUsers/);
+  assert.match(client, /blockCreatorClicksUser/);
+  assert.match(client, /unblockCreatorClicksUser/);
+  assert.match(panel, /Blocked creators/);
+  assert.match(panel, /blockCreator\(profile\.user_id\)/);
+  const mobile = read('../../mobile/src/components/CreatorClicksScreen.js');
+  assert.match(mobile, /Blocked creators/);
+  assert.match(mobile, /blockCreator\(profile\.user_id\)/);
+});
+
+test('Creator Clicks blocks prevent channel and media access in both directions', () => {
+  assert.match(api, /cc_blocked\(\$pdo, \$viewerId, \$ownerId\)/);
+  assert.match(api, /cc_blocked\(\$pdo,\$viewerId,\(int\)\$post\['creator_id'\]\)/);
+  const profileMedia = read('../../../backend/api/creator_clicks_profile_media.php');
+  const postMedia = read('../../../backend/api/creator_clicks_media.php');
+  assert.match(profileMedia, /creator_clicks_blocks/);
+  assert.match(postMedia, /cc_media_blocked/);
+});
