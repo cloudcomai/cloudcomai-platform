@@ -13,7 +13,7 @@ $postMax = trim((string)ini_get('post_max_size'));
 if ($contentLength > 0 && preg_match('/^(\\d+(?:\\.\\d+)?)\\s*([KMG])?$/i', $postMax, $postMatch)) {
     $postLimit = (int)((float)$postMatch[1] * (strtoupper($postMatch[2] ?? '') === 'G' ? 1073741824 : (strtoupper($postMatch[2] ?? '') === 'M' ? 1048576 : (strtoupper($postMatch[2] ?? '') === 'K' ? 1024 : 1))));
     if ($postLimit > 0 && $contentLength > $postLimit) {
-        fail('The upload is larger than the server request limit. Select no more than 50 MB total across all attachments.', 413);
+        fail('The upload is larger than the server request limit. Select no more than 60 MB total across all attachments.', 413);
     }
 }
 
@@ -168,8 +168,8 @@ $file = $_FILES['file'];
 $fileError = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
 if ($fileError !== UPLOAD_ERR_OK) fail(cloudcomai_upload_error_message($fileError), $fileError === UPLOAD_ERR_INI_SIZE || $fileError === UPLOAD_ERR_FORM_SIZE ? 413 : 400);
 if (!isset($file['tmp_name']) || !is_string($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) fail('The server did not receive a valid uploaded media file.', 400);
-$maxBytes = 25 * 1024 * 1024;
-if ((int)$file['size'] <= 0 || (int)$file['size'] > $maxBytes) fail('File must be between 1 byte and 25 MB');
+$maxBytes = 60 * 1024 * 1024;
+if ((int)$file['size'] <= 0 || (int)$file['size'] > $maxBytes) fail('File must be between 1 byte and 60 MB');
 $originalFilename = trim((string)($_POST['original_filename'] ?? $file['name'] ?? 'attachment'));
 $originalFilename = basename(str_replace('\\', '/', $originalFilename));
 $originalFilename = preg_replace('/[\x00-\x1F\x7F]/u', '', $originalFilename) ?: 'attachment';
