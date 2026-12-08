@@ -37,13 +37,13 @@ export default function AttachmentControls({
       return;
     }
     const totalBytes = files.reduce((sum, file) => sum + Number(file.size || 0), 0);
-    if (files.length > 10 || files.some(file => file.size > 25 * 1024 * 1024) || totalBytes > 50 * 1024 * 1024) {
-      alert('Attachment size limit: choose up to 10 files, no more than 25 MB per file and 50 MB total across all files at a time.');
+    if (files.length > 10 || totalBytes > 60 * 1024 * 1024) {
+      alert(`Attachment size limit: choose up to 10 files and no more than 60 MB total. Your selection is ${(totalBytes / 1048576).toFixed(2)} MB.`);
       return;
     }
     const batch = validateAttachmentBatch(files);
     if (batch.excluded.length || batch.accepted.length !== files.length) {
-      alert('The selected files exceed the attachment limits. Choose no more than 50 MB total.');
+      alert('The selected files exceed the attachment limits. Choose up to 10 files and no more than 60 MB total.');
       return;
     }
     setDraft(batch.accepted);
@@ -92,7 +92,7 @@ export default function AttachmentControls({
       <input ref={documentInputRef} type="file" multiple accept={ACCEPT_DOCUMENTS}
         onChange={selectFiles} disabled={!selectedChat || selectedChat.blocked || busy} style={{ display: 'none' }} />
       {draft.length > 0 && <div className="attachment-preview" role="dialog" aria-label="Review attachments">
-        <strong>Review attachments ({draft.length})</strong>
+        <strong>Review attachments ({draft.length}) · {(draft.reduce((sum, file) => sum + Number(file.size || 0), 0) / 1048576).toFixed(2)} MB / 60 MB</strong>
         <ul>{draft.map((file, index) => <li key={file.name + file.size + index}>{file.name} · {(file.size / 1048576).toFixed(2)} MB</li>)}</ul>
         <button type="button" onClick={() => setDraft([])} disabled={busy}>Cancel</button>
         <button type="button" onClick={send} disabled={busy}>{busy ? 'Sending…' : 'Send'}</button>
