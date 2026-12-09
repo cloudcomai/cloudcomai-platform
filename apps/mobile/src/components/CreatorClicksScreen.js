@@ -681,7 +681,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             <Pressable disabled={busy} onPress={() => follow(discoverCreators.find(item=>Number(item.user_id)===Number(post.creator_id)) || { user_id: post.creator_id, is_following: false })} style={[styles.smallButton, { borderColor: theme.colors.border }]}><Text style={{ color: textColor }}>{discoverCreators.find(item=>Number(item.user_id)===Number(post.creator_id))?.is_following?'Following':discoverCreators.find(item=>Number(item.user_id)===Number(post.creator_id))?.follow_request_pending?'Requested · Cancel':'Follow'}</Text></Pressable>
           </View>
           <Text style={[styles.postBody, { color: textColor }]}>{post.body}</Text>
-          {(post.media || []).map(item => <CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken} />)}
+          {<CreatorClickMediaCarousel items={post.media || []} postId={post.id} token={authToken}/>}
 
           <CreatorClicksSocialControls post={post} userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={react} onPostUpdated={updated=>setDiscoverPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item))} />
         </View>)}
@@ -725,7 +725,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           {(profileSection==='broadcasts' ? posts : posts.filter(post=>(post.media || []).length>0)).map(post=><View key={post.id} style={[card,styles.broadcastCard]}>
             <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{color:mutedColor,fontSize:11}}>{formatCreatorTimestamp(post.created_at) + (post.is_edited ? ' · Edited' : '')}</Text>{Number(post.creator_id)===Number(user?.id)?<Pressable disabled={busy} onPress={()=>deletePost(post)}><Text style={{color:'#dc2626',fontWeight:'700'}}>Delete</Text></Pressable>:null}</View>
             {post.body ? <Text style={[styles.postBody,{color:textColor}]}>{post.body}</Text>:null}
-            {(post.media || []).map(item=><CreatorClickMedia key={item.filename} item={item} postId={post.id} token={authToken}/>)}
+            {<CreatorClickMediaCarousel items={post.media || []} postId={post.id} token={authToken}/>}
 
             <CreatorClicksSocialControls post={post} userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={react} onPostUpdated={updated=>setPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item))} />
           </View>)}
