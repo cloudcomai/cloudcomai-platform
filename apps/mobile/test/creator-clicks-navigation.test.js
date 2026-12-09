@@ -295,5 +295,5 @@ test('Creator Clicks drawer exposes Home, Followers, Broadcasts, My Channels, Li
   assert.match(screen, /openProfile\(Number\(user\?\.id\)\)/);
   assert.match(screen, /switchRootTab\('live'\)/);
   assert.match(screen, /switchRootTab\('discover'\)/);
-  assert.match(screen, /setProfileSection\(item === 'broadcasts' \? 'broadcasts' : 'broadcasts'\)/);
+  assert.match(screen, /setProfileSection\('broadcasts'\)/);
 });
