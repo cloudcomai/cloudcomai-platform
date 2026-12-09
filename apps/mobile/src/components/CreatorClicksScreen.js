@@ -41,6 +41,7 @@ function CreatorClickVideo({ uri, token, preview = false, attempt = 0, onError, 
 
 function CreatorClickMedia({ item, postId, token, isActive = true }) {
   const [failed, setFailed] = useState(false);
+  const [failureMessage, setFailureMessage] = useState('');
   const [loading, setLoading] = useState(item.type !== 'video');
   const [attempt, setAttempt] = useState(0);
   const [localUri, setLocalUri] = useState('');
@@ -107,11 +108,12 @@ function CreatorClickMedia({ item, postId, token, isActive = true }) {
     if (item.type === 'video' || !token) return undefined;
     let active = true;
     setFailed(false);
+    setFailureMessage('');
     setLoading(true);
     setLocalUri('');
     downloadCreatorClicksMedia(postId, item.filename, { refresh: attempt > 0 })
       .then(file => { if (active) setLocalUri(file.uri); })
-      .catch(() => { if (active) { setLoading(false); setFailed(true); } });
+      .catch(error => { if (active) { setLoading(false); setFailureMessage(error?.message || 'Unable to load this broadcast image. Please retry.'); setFailed(true); } });
     return () => { active = false; };
   }, [postId, item.filename, item.type, token, attempt]);
   const handleVideoError = useCallback(() => { setLoading(false); setFailed(true); }, []);
@@ -121,7 +123,7 @@ function CreatorClickMedia({ item, postId, token, isActive = true }) {
     ? <View style={{ padding: 12, marginVertical: 8, backgroundColor: '#fff7ed', borderRadius: 10 }}><Text style={{ color: '#9a3412' }}>This video could not be loaded. Check your connection or access permissions and try again.</Text><Pressable onPress={() => { setFailed(false); setLoading(true); setAttempt(value => value + 1); }}><Text style={{ color: '#3157d5', fontWeight: '700', marginTop: 6 }}>Retry</Text></Pressable></View>
     : <View style={{ width: '100%', minHeight: 180, justifyContent: 'center' }}><CreatorClickVideo key={attempt} uri={uri} token={token} attempt={attempt} onError={handleVideoError} onReady={handleVideoReady} isActive={isActive} />{loading ? <ActivityIndicator color="#3157d5" style={{ position: 'absolute', alignSelf: 'center' }} /> : null}</View>;
   return failed
-    ? <View style={{ padding: 12, marginVertical: 8, backgroundColor: '#fff7ed', borderRadius: 10 }}><Text style={{ color: '#9a3412' }}>This image could not be loaded. Check your connection or access permissions and try again.</Text><Pressable onPress={() => { setFailed(false); setAttempt(value => value + 1); }}><Text style={{ color: '#3157d5', fontWeight: '700', marginTop: 6 }}>Retry</Text></Pressable></View>
+    ? <View style={{ padding: 12, marginVertical: 8, backgroundColor: '#fff7ed', borderRadius: 10 }}><Text style={{ color: '#9a3412' }}>{failureMessage || 'This image could not be loaded. Check your connection or access permissions and try again.'}</Text><Pressable onPress={() => { setFailed(false); setFailureMessage(''); setAttempt(value => value + 1); }}><Text style={{ color: '#3157d5', fontWeight: '700', marginTop: 6 }}>Retry</Text></Pressable></View>
     : <View style={{ width: '100%', minHeight: 180, justifyContent: 'center', alignItems: 'center' }}>{localUri ? <Pressable onPress={()=>{setViewerScale(1);setViewerOffset({x:0,y:0});setViewerOpen(true);}} accessibilityRole="button" accessibilityLabel="Open image fullscreen"><Image source={{ uri: localUri }} onLoad={() => setLoading(false)} onError={() => { setLoading(false); setFailed(true); }} resizeMode="contain" style={{ width: '100%', height: 260, borderRadius: 10, marginVertical: 8 }} /></Pressable> : null}{loading ? <ActivityIndicator color="#3157d5" style={{ position: 'absolute' }} /> : null}<Modal visible={viewerOpen} transparent animationType="fade" onRequestClose={()=>setViewerOpen(false)}><View style={{flex:1,backgroundColor:'#000',justifyContent:'center',alignItems:'center'}}><Pressable onPress={()=>setViewerOpen(false)} accessibilityRole="button" accessibilityLabel="Close image viewer" style={{position:'absolute',top:48,right:20,zIndex:3,padding:10}}><Text style={{color:'#fff',fontSize:30}}>×</Text></Pressable>{localUri ? <View {...viewerPanResponder.panHandlers} style={{width:'100%',height:'82%',justifyContent:'center',alignItems:'center',overflow:'hidden'}}><Image source={{uri:localUri}} resizeMode="contain" style={{width:'100%',height:'100%',transform:[{translateX:viewerOffset.x},{translateY:viewerOffset.y},{scale:viewerScale}]}} /></View> : null}</View></Modal></View>;
 }
 
