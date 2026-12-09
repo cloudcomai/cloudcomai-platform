@@ -229,3 +229,9 @@ test('Creator Clicks Back restores the previous screen resource context, not onl
   assert.match(screen,/setPosts\(snapshot\.posts\)/);
   assert.match(screen,/setSelectedBroadcast\(snapshot\.selectedBroadcast\)/);
 });
+
+
+test('Creator Clicks uses the same horizontal media carousel in Discover and channel media views', () => {
+  assert.match(screen, /discoverPosts\.map\(post =>[\s\S]*?<CreatorClickMediaCarousel items=\{post\.media \|\| \[\]\} postId=\{post\.id\} token=\{authToken\}\/\>/);
+  assert.match(screen, /profileSection==='broadcasts'[\s\S]*?<CreatorClickMediaCarousel items=\{post\.media \|\| \[\]\} postId=\{post\.id\} token=\{authToken\}\/\>/);
+});
