@@ -1159,10 +1159,26 @@ function ChatsScreen({ session, privacySettings, onLogout, onSettings, initialCh
     <SafeAreaView style={[styles.mobileHome,{backgroundColor:appTheme.colors.background}]} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar barStyle="light-content" backgroundColor={appTheme.colors.background} />
       <View style={[styles.mobileTopBar,{backgroundColor:appTheme.colors.background,borderBottomColor:appTheme.colors.border}]}>
-        <Pressable style={styles.topIconButton} onPress={() => openMenu('menu')}><Text style={[styles.topIconText,{color:appTheme.colors.text}]}>☰</Text></Pressable>
         <View style={styles.mobileBrand}><Image source={require('./assets/app-icon.png')} style={styles.mobileBrandIcon} resizeMode="contain" /><Text style={[styles.mobileBrandText,{color:appTheme.colors.text}]}>CloudComAI</Text></View>
         <View style={styles.mobileTopActions}>
-          <Pressable style={styles.topIconButton} onPress={() => { setSearchOpen(value => !value); setSearchText(''); }}><Text style={styles.topIconText}>⌕</Text></Pressable>
+          <Pressable
+            style={styles.topIconButton}
+            onPress={() => openMenu('menu')}
+            accessibilityRole="button"
+            accessibilityLabel="Open main menu"
+            hitSlop={8}
+          >
+            <Text style={[styles.topIconText,{color:appTheme.colors.text}]}>☰</Text>
+          </Pressable>
+          <Pressable
+            style={styles.topIconButton}
+            onPress={() => { setSearchOpen(value => !value); setSearchText(''); }}
+            accessibilityRole="button"
+            accessibilityLabel="Search conversations"
+            hitSlop={8}
+          >
+            <Text style={styles.topIconText}>⌕</Text>
+          </Pressable>
         </View>
       </View>
       {searchOpen ? <View style={styles.mobileSearchWrap}><TextInput style={styles.mobileSearchInput} value={searchText} onChangeText={setSearchText} autoFocus placeholder="Search conversations" placeholderTextColor="#8a94a6" /></View> : null}
