@@ -684,7 +684,10 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       return;
     }
     if (item === 'dashboard' || item === 'settings') {
-      await openProfile(Number(user?.id));
+      if (Number(profile?.user_id) !== Number(user?.id)) {
+        await openProfile(Number(user?.id));
+        return;
+      }
       switchRootTab(item);
       if (item === 'dashboard') loadAnalytics(30);
       return;
