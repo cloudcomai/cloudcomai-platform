@@ -244,3 +244,11 @@ test('Creator Clicks full-screen image viewer uses native pinch and pan gestures
   assert.match(screen, /accessibilityLabel="Close image viewer"/);
   assert.doesNotMatch(screen, /viewerZoom|viewerZoomTools|Zoom percentage/);
 });
+
+
+test('Creator Clicks private media cache is isolated by the authenticated account', () => {
+  const mediaService = fs.readFileSync(new URL('../src/services/creatorClicksMedia.js', import.meta.url), 'utf8');
+  assert.match(mediaService, /sessionManager\.getSession\(\)/);
+  assert.match(mediaService, /session\?\.user\?\.id/);
+  assert.match(mediaService, /cloudcomai-creator-clicks-media-' \+ accountId/);
+});
