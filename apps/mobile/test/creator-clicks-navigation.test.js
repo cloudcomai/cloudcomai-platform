@@ -229,3 +229,79 @@ test('Creator Clicks Back restores the previous screen resource context, not onl
   assert.match(screen,/setPosts\(snapshot\.posts\)/);
   assert.match(screen,/setSelectedBroadcast\(snapshot\.selectedBroadcast\)/);
 });
+
+
+test('Creator Clicks uses the same horizontal media carousel in Discover and channel media views', () => {
+  assert.match(screen, /discoverPosts\.map\(post =>[\s\S]*?<CreatorClickMediaCarousel items=\{post\.media \|\| \[\]\} postId=\{post\.id\} token=\{authToken\}\/\>/);
+  assert.match(screen, /profileSection==='broadcasts'[\s\S]*?<CreatorClickMediaCarousel items=\{post\.media \|\| \[\]\} postId=\{post\.id\} token=\{authToken\}\/\>/);
+});
+
+
+test('Creator Clicks full-screen image viewer uses native pinch and pan gestures without zoom controls', () => {
+  assert.match(screen, /PanResponder\.create/);
+  assert.match(screen, /setViewerScale\(nextScale\)/);
+  assert.match(screen, /setViewerOffset\(/);
+  assert.match(screen, /accessibilityLabel="Close image viewer"/);
+  assert.doesNotMatch(screen, /viewerZoom|viewerZoomTools|Zoom percentage/);
+});
+
+
+test('Creator Clicks private media cache is isolated by the authenticated account', () => {
+  const mediaService = fs.readFileSync(new URL('../src/services/creatorClicksMedia.js', import.meta.url), 'utf8');
+  assert.match(mediaService, /sessionManager\.getSession\(\)/);
+  assert.match(mediaService, /session\?\.user\?\.id/);
+  assert.match(mediaService, /cloudcomai-creator-clicks-media-' \+ accountId/);
+});
+
+
+test('Creator Clicks Mobile upload ceiling matches the configured PHP limit', () => {
+  assert.match(screen, /maxBytes: isVideo \? 60 \* 1024 \* 1024 : 10 \* 1024 \* 1024/);
+  assert.match(screen, /maxBatchBytes: 60 \* 1024 \* 1024/);
+});
+
+
+test('Creator Clicks image downloads use authenticated API fetch and persist verified binary bytes', () => {
+  const mediaService = fs.readFileSync(new URL('../src/services/creatorClicksMedia.js', import.meta.url), 'utf8');
+  assert.match(mediaService, /Authorization: `Bearer \${token}`/);
+  assert.match(mediaService, /Accept: 'image\/jpeg,image\/png,image\/webp'/);
+  assert.match(mediaService, /await response\.arrayBuffer\(\)/);
+  assert.match(mediaService, /file\.write\(bytes\)/);
+  assert.match(mediaService, /response\.ok/);
+  assert.match(mediaService, /responseError\(response, body\)/);
+  assert.match(mediaService, /new AbortController\(\)/);
+});
+
+test('Creator Clicks image cache is only returned after image signature and byte-count verification', () => {
+  const mediaService = fs.readFileSync(new URL('../src/services/creatorClicksMedia.js', import.meta.url), 'utf8');
+  assert.match(mediaService, /isSupportedCreatorImage\(await file\.bytes\(\), mimeType\)/);
+  assert.match(mediaService, /isSupportedCreatorImage\(bytes, mimeType\)/);
+  assert.match(mediaService, /Number\(file\.size \|\| 0\) !== bytes\.byteLength/);
+});
+
+
+test('Creator Clicks three-line menu opens its own navigation drawer, not the CloudComAI main menu', () => {
+  assert.match(screen, /accessibilityLabel="Open Creator Clicks menu"/);
+  assert.match(screen, /visible=\{creatorMenuOpen\}/);
+  assert.match(screen, /setCreatorMenuOpen\(true\)/);
+  assert.match(screen, /onPress=\{\(\) => openCreatorMenuItem\(item\.id\)\}/);
+  assert.doesNotMatch(app, /onOpenMenu=\{\(\) => openMenu\('menu'\)\}/);
+});
+
+test('Creator Clicks drawer exposes Home, Followers, Broadcasts, My Channels, Live Streaming Coming Soon and Users', () => {
+  for (const label of ['Home', 'Followers', 'Broadcasts', 'My Channels', 'Live Streaming', 'Coming Soon', 'Users']) {
+    assert.ok(screen.includes(label), 'Missing Creator Clicks navigation item: ' + label);
+  }
+  assert.match(screen, /switchRootTab\('feed'\)/);
+  assert.match(screen, /openProfile\(Number\(user\?\.id\)\)/);
+  assert.match(screen, /switchRootTab\('live'\)/);
+  assert.match(screen, /switchRootTab\('discover'\)/);
+  assert.match(screen, /setProfileSection\('broadcasts'\)/);
+});
+
+test('Creator Clicks drawer routes followers, saved posts, Creator Studio and settings to existing destinations', () => {
+  assert.match(screen, /if \(item === 'followers'\)[\s\S]*?setCommunityInitialSection\('followers'\)/);
+  assert.match(screen, /initialSection=\{communityInitialSection\}/);
+  assert.match(screen, /if \(item === 'saved'\)[\s\S]*?switchRootTab\('saved'\)/);
+  assert.match(screen, /if \(item === 'dashboard' \|\| item === 'settings'\)/);
+  for (const label of ['Saved Broadcasts', 'Creator Studio', 'Settings']) assert.ok(screen.includes(label));
+});
