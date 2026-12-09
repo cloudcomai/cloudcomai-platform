@@ -1255,7 +1255,7 @@ function ChatsScreen({ session, privacySettings, onLogout, onSettings, initialCh
         onGroupCreated={group => { setMenuVisible(false); setSection('groups'); setChats(current => [group, ...current.filter(item => Number(item.id) !== Number(group.id) || !item.isGroup)]); setSelectedChat(group); }}
       />
       <SmartGuidanceCenter />
-      {creatorClicksOpen ? <View style={[StyleSheet.absoluteFill, { zIndex: 1100, elevation: 1100 }]}><CreatorClicksScreen user={session.user} themeSettings={themeSettings} onBack={() => setCreatorClicksOpen(false)} onOpenMenu={() => openMenu('menu')} /></View> : null}
+      {creatorClicksOpen ? <View style={[StyleSheet.absoluteFill, { zIndex: 1100, elevation: 1100 }]}><CreatorClicksScreen user={session.user} themeSettings={themeSettings} onBack={() => setCreatorClicksOpen(false)} /></View> : null}
       {momentsOpen ? (
         <View style={[StyleSheet.absoluteFill, { zIndex: 1000, elevation: 1000 }]}>
           <MomentsScreen themeSettings={themeSettings} initialStoryId={momentsTargetStoryId} onBack={() => { setMomentsOpen(false); setMomentsTargetStoryId(null); }} />
