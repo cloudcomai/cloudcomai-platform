@@ -196,6 +196,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         setRecovery(snapshot.recovery);
         setSelectedBroadcast(snapshot.selectedBroadcast);
         setProfileSection(snapshot.profileSection);
+        setCommunityInitialSection(snapshot.communityInitialSection || 'followers');
         setAnalyticsData(snapshot.analyticsData);
         setDashboardRange(snapshot.dashboardRange);
       }
@@ -259,11 +260,12 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [refreshing, setRefreshing] = useState(false);
   const [dashboardRange, setDashboardRange] = useState('30');
   const [profileSection, setProfileSection] = useState('broadcasts');
+  const [communityInitialSection, setCommunityInitialSection] = useState('followers');
   const [discoverCategory, setDiscoverCategory] = useState('All');
   const [analyticsData, setAnalyticsData] = useState(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsError, setAnalyticsError] = useState('');
-  navigationSnapshotRef.current = { profile, posts, profileCursor, profileHasMore, recovery, selectedBroadcast, profileSection, analyticsData, dashboardRange };
+  navigationSnapshotRef.current = { profile, posts, profileCursor, profileHasMore, recovery, selectedBroadcast, profileSection, communityInitialSection, analyticsData, dashboardRange };
 
   const load = useCallback(async () => {
     setError('');
@@ -659,17 +661,32 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const mutedColor = theme.colors.secondary || '#64748b';
   const discoverCategories = ['All', ...new Set((discoverCreators || []).map(item => String(item.category || '').trim()).filter(Boolean))];
   const filteredCreators = discoverCategory === 'All' ? discoverCreators : discoverCreators.filter(item => String(item.category || '') === discoverCategory);
-  const openCreatorMenuItem = useCallback(item => {
+  const openCreatorMenuItem = useCallback(async item => {
     setCreatorMenuOpen(false);
     if (item === 'home') {
       switchRootTab('feed');
       load();
       return;
     }
-    if (item === 'followers' || item === 'broadcasts' || item === 'channels') {
+    if (item === 'followers') {
+      setCommunityInitialSection('followers');
       setProfileSection('broadcasts');
-      switchRootTab('profile');
-      openProfile(Number(user?.id));
+      await openProfile(Number(user?.id));
+      return;
+    }
+    if (item === 'broadcasts' || item === 'channels') {
+      setProfileSection('broadcasts');
+      await openProfile(Number(user?.id));
+      return;
+    }
+    if (item === 'saved') {
+      switchRootTab('saved');
+      return;
+    }
+    if (item === 'dashboard' || item === 'settings') {
+      await openProfile(Number(user?.id));
+      switchRootTab(item);
+      if (item === 'dashboard') loadAnalytics(30);
       return;
     }
     if (item === 'live') {
@@ -680,7 +697,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       switchRootTab('discover');
       searchCreators('');
     }
-  }, [switchRootTab, load, openProfile, searchCreators, user?.id]);
+  }, [switchRootTab, load, openProfile, searchCreators, loadAnalytics, user?.id]);
 
 
   return (
@@ -721,9 +738,12 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
                 { id: 'channels', label: 'My Channels', icon: '▣' },
                 { id: 'live', label: 'Live Streaming', icon: '◉', note: 'Coming Soon' },
                 { id: 'users', label: 'Users', icon: '♙' },
+                { id: 'saved', label: 'Saved Broadcasts', icon: '▣' },
+                { id: 'dashboard', label: 'Creator Studio', icon: '▥' },
+                { id: 'settings', label: 'Settings', icon: '⚙' },
               ].map(item => (
                 <Pressable key={item.id} onPress={() => openCreatorMenuItem(item.id)} accessibilityRole="button" accessibilityLabel={item.note ? item.label + ', ' + item.note : item.label}
-                  style={{ minHeight: 52, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: (item.id === 'home' && tab === 'feed') || (['followers','broadcasts','channels'].includes(item.id) && tab === 'profile') || (item.id === 'live' && tab === 'live') || (item.id === 'users' && tab === 'discover') ? (theme.colors.panel || 'rgba(8,120,237,0.08)') : 'transparent' }}>
+                  style={{ minHeight: 52, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: (item.id === 'home' && tab === 'feed') || (['followers','broadcasts','channels'].includes(item.id) && tab === 'profile') || (item.id === 'live' && tab === 'live') || (item.id === 'users' && tab === 'discover') || (item.id === 'saved' && tab === 'saved') || (item.id === 'dashboard' && tab === 'dashboard') || (item.id === 'settings' && tab === 'settings') ? (theme.colors.panel || 'rgba(8,120,237,0.08)') : 'transparent' }}>
                   <Text style={{ color: CREATOR_PRIMARY, fontSize: 21, width: 34, fontWeight: '800' }}>{item.icon}</Text>
                   <Text style={{ color: textColor, fontSize: 15, fontWeight: '700', flex: 1 }}>{item.label}</Text>
                   {item.note ? <View style={{ backgroundColor: theme.colors.panel, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5 }}><Text style={{ color: mutedColor, fontSize: 10, fontWeight: '800' }}>{item.note}</Text></View> : null}
@@ -776,7 +796,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       </ScrollView> : null}
       {tab === 'saved' ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <View style={styles.subHeader}><Pressable onPress={goBack}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Saved broadcasts</Text><View style={{width:34}}/></View>
-        <CreatorClicksCommunityManager userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} initialSection="saved" savedOnly onOpenPost={openSavedBroadcast}/>
+        <CreatorClicksCommunityManager userId={user?.id} initialSection={communityInitialSection} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} initialSection="saved" savedOnly onOpenPost={openSavedBroadcast}/>
       </ScrollView> : null}
       {tab === 'broadcastDetails' && selectedBroadcast ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <View style={styles.subHeader}><Pressable onPress={goBack}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Broadcast</Text><View style={{width:34}}/></View>

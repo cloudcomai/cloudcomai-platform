@@ -297,3 +297,11 @@ test('Creator Clicks drawer exposes Home, Followers, Broadcasts, My Channels, Li
   assert.match(screen, /switchRootTab\('discover'\)/);
   assert.match(screen, /setProfileSection\('broadcasts'\)/);
 });
+
+test('Creator Clicks drawer routes followers, saved posts, Creator Studio and settings to existing destinations', () => {
+  assert.match(screen, /if \(item === 'followers'\)[\s\S]*?setCommunityInitialSection\('followers'\)/);
+  assert.match(screen, /initialSection=\{communityInitialSection\}/);
+  assert.match(screen, /if \(item === 'saved'\)[\s\S]*?switchRootTab\('saved'\)/);
+  assert.match(screen, /if \(item === 'dashboard' \|\| item === 'settings'\)/);
+  for (const label of ['Saved Broadcasts', 'Creator Studio', 'Settings']) assert.ok(screen.includes(label));
+});
