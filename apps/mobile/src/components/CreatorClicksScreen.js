@@ -667,7 +667,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack, onOpe
       return;
     }
     if (item === 'followers' || item === 'broadcasts' || item === 'channels') {
-      setProfileSection(item === 'broadcasts' ? 'broadcasts' : 'broadcasts');
+      setProfileSection('broadcasts');
       switchRootTab('profile');
       openProfile(Number(user?.id));
       return;
