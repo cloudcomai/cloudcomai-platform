@@ -235,3 +235,12 @@ test('Creator Clicks uses the same horizontal media carousel in Discover and cha
   assert.match(screen, /discoverPosts\.map\(post =>[\s\S]*?<CreatorClickMediaCarousel items=\{post\.media \|\| \[\]\} postId=\{post\.id\} token=\{authToken\}\/\>/);
   assert.match(screen, /profileSection==='broadcasts'[\s\S]*?<CreatorClickMediaCarousel items=\{post\.media \|\| \[\]\} postId=\{post\.id\} token=\{authToken\}\/\>/);
 });
+
+
+test('Creator Clicks full-screen image viewer uses native pinch and pan gestures without zoom controls', () => {
+  assert.match(screen, /PanResponder\.create/);
+  assert.match(screen, /setViewerScale\(nextScale\)/);
+  assert.match(screen, /setViewerOffset\(/);
+  assert.match(screen, /accessibilityLabel="Close image viewer"/);
+  assert.doesNotMatch(screen, /viewerZoom|viewerZoomTools|Zoom percentage/);
+});
