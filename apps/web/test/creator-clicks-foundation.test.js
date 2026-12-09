@@ -109,3 +109,9 @@ test('Web Creator Clicks accepts up to three videos and validates each at 60 sec
   assert.match(panel, /Up to 3 videos · maximum 60 seconds each/);
   assert.match(panel, /selectedMedia\.length > 3/);
 });
+
+
+test('Creator Clicks Web validates video responses as video blobs and image responses as image blobs', () => {
+  assert.ok(panel.includes("const expectedMediaPrefix = item.type === 'video' ? 'video/' : 'image/'"));
+  assert.match(panel, /startsWith\(expectedMediaPrefix\)/);
+});
