@@ -425,7 +425,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             fieldName: 'file',
             fallbackName: isVideo ? 'creator-video.mp4' : 'creator-image.jpg',
             fallbackMime: isVideo ? 'video/mp4' : 'image/jpeg',
-            maxBytes: isVideo ? 100 * 1024 * 1024 : 10 * 1024 * 1024,
+            maxBytes: isVideo ? 60 * 1024 * 1024 : 10 * 1024 * 1024,
+            maxBatchBytes: 60 * 1024 * 1024,
             multipartPartMode: 'expo-file',
           });
           const item = response?.data || {};
