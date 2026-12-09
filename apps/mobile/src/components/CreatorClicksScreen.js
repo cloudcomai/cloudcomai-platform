@@ -168,6 +168,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack, onOpe
   const theme = resolveChatTheme(themeSettings);
   const [, setTimestampTick] = useState(0);
   useEffect(() => { const timer = setInterval(() => setTimestampTick(value => value + 1), 60000); return () => clearInterval(timer); }, []);
+  const [creatorMenuOpen, setCreatorMenuOpen] = useState(false);
   const [tab, setTabState] = useState('feed');
   const tabRef = useRef('feed');
   const pageHistoryRef = useRef([]);
@@ -658,6 +659,29 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack, onOpe
   const mutedColor = theme.colors.secondary || '#64748b';
   const discoverCategories = ['All', ...new Set((discoverCreators || []).map(item => String(item.category || '').trim()).filter(Boolean))];
   const filteredCreators = discoverCategory === 'All' ? discoverCreators : discoverCreators.filter(item => String(item.category || '') === discoverCategory);
+  const openCreatorMenuItem = useCallback(item => {
+    setCreatorMenuOpen(false);
+    if (item === 'home') {
+      switchRootTab('feed');
+      load();
+      return;
+    }
+    if (item === 'followers' || item === 'broadcasts' || item === 'channels') {
+      setProfileSection(item === 'broadcasts' ? 'broadcasts' : 'broadcasts');
+      switchRootTab('profile');
+      openProfile(Number(user?.id));
+      return;
+    }
+    if (item === 'live') {
+      switchRootTab('live');
+      return;
+    }
+    if (item === 'users') {
+      switchRootTab('discover');
+      searchCreators('');
+    }
+  }, [switchRootTab, load, openProfile, searchCreators, user?.id]);
+
 
   return (
     <SafeAreaView {...(Platform.OS === 'ios' ? iosBackPanResponder.panHandlers : {})} style={[styles.page, { backgroundColor: theme.colors.background }]} edges={['top','bottom','left','right']}>
@@ -670,12 +694,48 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack, onOpe
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <Pressable onPress={() => { navigateTo('discover'); searchCreators(discoverSearch); }} accessibilityRole="button" accessibilityLabel="Search creators" hitSlop={8} style={styles.headerIcon}><Text style={{ color: CREATOR_PRIMARY, fontSize: 20 }}>⌕</Text></Pressable>
-          <Pressable onPress={() => onOpenMenu?.()} accessibilityRole="button" accessibilityLabel="Open main menu" hitSlop={8} style={styles.headerIcon}><Text style={{ color: CREATOR_PRIMARY, fontSize: 23, fontWeight: '800' }}>☰</Text></Pressable>
+          <Pressable onPress={() => setCreatorMenuOpen(true)} accessibilityRole="button" accessibilityLabel="Open Creator Clicks menu" hitSlop={8} style={styles.headerIcon}><Text style={{ color: CREATOR_PRIMARY, fontSize: 23, fontWeight: '800' }}>☰</Text></Pressable>
         </View>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
         {[['feed','Following'],['discover','Discover'],['profile','My Channel'],['live','Live']].map(([value,label]) => <Pressable key={value} onPress={() => { switchRootTab(value); if (value === 'feed') load(); if (value === 'discover') searchCreators(discoverSearch); if (value === 'profile') openProfile(Number(user?.id)); }} style={[styles.tab, { borderRadius: 999, borderColor: tab === value ? CREATOR_PRIMARY : theme.colors.border, backgroundColor: tab === value ? CREATOR_PRIMARY : (theme.colors.panel || 'transparent') }]}><Text allowFontScaling style={styles.tabLabel}>{label}</Text></Pressable>)}
       </ScrollView>
+
+      <Modal visible={creatorMenuOpen} transparent animationType="fade" onRequestClose={() => setCreatorMenuOpen(false)}>
+        <View style={{ flex: 1, flexDirection: 'row', backgroundColor: 'rgba(8, 18, 34, 0.48)' }}>
+          <View style={{ width: '82%', maxWidth: 320, height: '100%', backgroundColor: theme.colors.surface || theme.colors.background, paddingTop: Platform.OS === 'ios' ? 54 : 28, paddingHorizontal: 18, paddingBottom: 24 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 18, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border }}>
+              <View>
+                <Text style={{ color: textColor, fontSize: 19, fontWeight: '900' }}>Creator Clicks</Text>
+                <Text style={{ color: mutedColor, fontSize: 12, marginTop: 3 }}>Creator navigation</Text>
+              </View>
+              <Pressable onPress={() => setCreatorMenuOpen(false)} accessibilityRole="button" accessibilityLabel="Close Creator Clicks menu" hitSlop={10} style={{ padding: 8 }}>
+                <Text style={{ color: textColor, fontSize: 26 }}>×</Text>
+              </Pressable>
+            </View>
+            <View style={{ paddingTop: 14, gap: 6 }}>
+              {[
+                { id: 'home', label: 'Home', icon: '⌂' },
+                { id: 'followers', label: 'Followers', icon: '♧' },
+                { id: 'broadcasts', label: 'Broadcasts', icon: '▤' },
+                { id: 'channels', label: 'My Channels', icon: '▣' },
+                { id: 'live', label: 'Live Streaming', icon: '◉', note: 'Coming Soon' },
+                { id: 'users', label: 'Users', icon: '♙' },
+              ].map(item => (
+                <Pressable key={item.id} onPress={() => openCreatorMenuItem(item.id)} accessibilityRole="button" accessibilityLabel={item.note ? item.label + ', ' + item.note : item.label}
+                  style={{ minHeight: 52, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: (item.id === 'home' && tab === 'feed') || (['followers','broadcasts','channels'].includes(item.id) && tab === 'profile') || (item.id === 'live' && tab === 'live') || (item.id === 'users' && tab === 'discover') ? (theme.colors.panel || 'rgba(8,120,237,0.08)') : 'transparent' }}>
+                  <Text style={{ color: CREATOR_PRIMARY, fontSize: 21, width: 34, fontWeight: '800' }}>{item.icon}</Text>
+                  <Text style={{ color: textColor, fontSize: 15, fontWeight: '700', flex: 1 }}>{item.label}</Text>
+                  {item.note ? <View style={{ backgroundColor: theme.colors.panel, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5 }}><Text style={{ color: mutedColor, fontSize: 10, fontWeight: '800' }}>{item.note}</Text></View> : null}
+                </Pressable>
+              ))}
+            </View>
+            <View style={{ flex: 1 }} />
+            <Text style={{ color: mutedColor, fontSize: 11, lineHeight: 17 }}>Creator Clicks is separate from your CloudComAI Chats and Moments.</Text>
+          </View>
+          <Pressable style={{ flex: 1 }} onPress={() => setCreatorMenuOpen(false)} accessibilityRole="button" accessibilityLabel="Dismiss Creator Clicks menu" />
+        </View>
+      </Modal>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {busy ? <ActivityIndicator color={CREATOR_PRIMARY} style={{ marginVertical: 10 }} /> : null}
       {tab === 'feed' ? <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={CREATOR_PRIMARY} colors={[CREATOR_PRIMARY]} />} contentContainerStyle={styles.content}>
