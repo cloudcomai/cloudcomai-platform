@@ -258,3 +258,22 @@ test('Creator Clicks Mobile upload ceiling matches the configured PHP limit', ()
   assert.match(screen, /maxBytes: isVideo \? 60 \* 1024 \* 1024 : 10 \* 1024 \* 1024/);
   assert.match(screen, /maxBatchBytes: 60 \* 1024 \* 1024/);
 });
+
+
+test('Creator Clicks image downloads use authenticated API fetch and persist verified binary bytes', () => {
+  const mediaService = fs.readFileSync(new URL('../src/services/creatorClicksMedia.js', import.meta.url), 'utf8');
+  assert.match(mediaService, /Authorization: `Bearer \${token}`/);
+  assert.match(mediaService, /Accept: 'image\/jpeg,image\/png,image\/webp'/);
+  assert.match(mediaService, /await response\.arrayBuffer\(\)/);
+  assert.match(mediaService, /file\.write\(bytes\)/);
+  assert.match(mediaService, /response\.ok/);
+  assert.match(mediaService, /responseError\(response, body\)/);
+  assert.match(mediaService, /new AbortController\(\)/);
+});
+
+test('Creator Clicks image cache is only returned after image signature and byte-count verification', () => {
+  const mediaService = fs.readFileSync(new URL('../src/services/creatorClicksMedia.js', import.meta.url), 'utf8');
+  assert.match(mediaService, /isSupportedCreatorImage\(await file\.bytes\(\), mimeType\)/);
+  assert.match(mediaService, /isSupportedCreatorImage\(bytes, mimeType\)/);
+  assert.match(mediaService, /Number\(file\.size \|\| 0\) !== bytes\.byteLength/);
+});
