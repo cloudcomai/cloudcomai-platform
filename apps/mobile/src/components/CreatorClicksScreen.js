@@ -164,7 +164,7 @@ function CreatorClickMediaCarousel({ items = [], postId, token }) {
   </View>;
 }
 
-export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
+export default function CreatorClicksScreen({ user, themeSettings, onBack, onOpenMenu }) {
   const theme = resolveChatTheme(themeSettings);
   const [, setTimestampTick] = useState(0);
   useEffect(() => { const timer = setInterval(() => setTimestampTick(value => value + 1), 60000); return () => clearInterval(timer); }, []);
@@ -668,7 +668,10 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           <Text style={[styles.heading, { color: textColor }]}>Creator Clicks</Text>
           <Text style={{ color: mutedColor, fontSize: 11, marginTop: 1 }}>Create. Connect. Broadcast.</Text>
         </View>
-        <Pressable onPress={() => { navigateTo('discover'); searchCreators(discoverSearch); }} accessibilityRole="button" accessibilityLabel="Search creators" style={styles.headerIcon}><Text style={{ color: CREATOR_PRIMARY, fontSize: 20 }}>⌕</Text></Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Pressable onPress={() => { navigateTo('discover'); searchCreators(discoverSearch); }} accessibilityRole="button" accessibilityLabel="Search creators" hitSlop={8} style={styles.headerIcon}><Text style={{ color: CREATOR_PRIMARY, fontSize: 20 }}>⌕</Text></Pressable>
+          <Pressable onPress={() => onOpenMenu?.()} accessibilityRole="button" accessibilityLabel="Open main menu" hitSlop={8} style={styles.headerIcon}><Text style={{ color: CREATOR_PRIMARY, fontSize: 23, fontWeight: '800' }}>☰</Text></Pressable>
+        </View>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
         {[['feed','Following'],['discover','Discover'],['profile','My Channel'],['live','Live']].map(([value,label]) => <Pressable key={value} onPress={() => { switchRootTab(value); if (value === 'feed') load(); if (value === 'discover') searchCreators(discoverSearch); if (value === 'profile') openProfile(Number(user?.id)); }} style={[styles.tab, { borderRadius: 999, borderColor: tab === value ? CREATOR_PRIMARY : theme.colors.border, backgroundColor: tab === value ? CREATOR_PRIMARY : (theme.colors.panel || 'transparent') }]}><Text allowFontScaling style={styles.tabLabel}>{label}</Text></Pressable>)}
