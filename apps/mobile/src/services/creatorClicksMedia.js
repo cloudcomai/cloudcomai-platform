@@ -23,10 +23,14 @@ export async function downloadCreatorClicksMedia(postId, filename, { refresh = f
     throw new ApiError('Creator Clicks image reference is invalid.');
   }
 
-  const token = await sessionManager.getToken();
+  const session = await sessionManager.getSession();
+  const token = session?.token;
+  const accountId = Number(session?.user?.id);
   if (!token) throw new ApiError('Authentication is required to view this image.', { status: 401 });
+  if (!Number.isSafeInteger(accountId) || accountId <= 0) throw new ApiError('Your account session could not be verified. Sign in again to view this image.', { status: 401 });
 
-  const directory = new Directory(Paths.cache, 'cloudcomai-creator-clicks-media');
+  // Keep private Creator Clicks media caches isolated between accounts on a shared device.
+  const directory = new Directory(Paths.cache, 'cloudcomai-creator-clicks-media-' + accountId);
   directory.create({ intermediates: true, idempotent: true });
   const file = new File(directory, `${id}-${name}`);
   const mimeType = creatorClicksImageMimeType(name);
