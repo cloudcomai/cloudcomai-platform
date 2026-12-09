@@ -65,8 +65,9 @@ function CreatorClickMedia({ item, postId }) {
     setFailed(false);
     fetchApiBlob('v1/creator-clicks/media', { post_id: postId, file: item.filename }, { signal: controller.signal })
       .then(blob => {
-        if (!active || !blob || !blob.size || !String(blob.type || '').toLowerCase().startsWith('image/')) {
-          throw new Error('The media response was empty or was not an image.');
+        const expectedMediaPrefix = item.type === 'video' ? 'video/' : 'image/';
+        if (!active || !blob || !blob.size || !String(blob.type || '').toLowerCase().startsWith(expectedMediaPrefix)) {
+          throw new Error(`The media response was empty or was not a valid ${item.type === 'video' ? 'video' : 'image'}.`);
         }
         objectUrl = URL.createObjectURL(blob);
         setUrl(objectUrl);
