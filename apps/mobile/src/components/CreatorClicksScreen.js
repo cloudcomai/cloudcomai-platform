@@ -114,9 +114,9 @@ function CreatorClickMedia({ item, postId, token, isActive = true }) {
       .catch(() => { if (active) { setLoading(false); setFailed(true); } });
     return () => { active = false; };
   }, [postId, item.filename, item.type, token, attempt]);
-  if (!token) return <View accessibilityRole="alert" style={{ width: '100%', minHeight: 180, justifyContent: 'center', alignItems: 'center', padding: 16 }}><Text style={{ color: '#9a3412', textAlign: 'center' }}>Sign in again to view this broadcast image.</Text></View>;
   const handleVideoError = useCallback(() => { setLoading(false); setFailed(true); }, []);
   const handleVideoReady = useCallback(() => { setLoading(false); setFailed(false); }, []);
+  if (!token) return <View accessibilityRole="alert" style={{ width: '100%', minHeight: 180, justifyContent: 'center', alignItems: 'center', padding: 16 }}><Text style={{ color: '#9a3412', textAlign: 'center' }}>Sign in again to view this broadcast image.</Text></View>;
   if (item.type === 'video') return failed
     ? <View style={{ padding: 12, marginVertical: 8, backgroundColor: '#fff7ed', borderRadius: 10 }}><Text style={{ color: '#9a3412' }}>This video could not be loaded. Check your connection or access permissions and try again.</Text><Pressable onPress={() => { setFailed(false); setLoading(true); setAttempt(value => value + 1); }}><Text style={{ color: '#3157d5', fontWeight: '700', marginTop: 6 }}>Retry</Text></Pressable></View>
     : <View style={{ width: '100%', minHeight: 180, justifyContent: 'center' }}><CreatorClickVideo key={attempt} uri={uri} token={token} attempt={attempt} onError={handleVideoError} onReady={handleVideoReady} isActive={isActive} />{loading ? <ActivityIndicator color="#3157d5" style={{ position: 'absolute', alignSelf: 'center' }} /> : null}</View>;
