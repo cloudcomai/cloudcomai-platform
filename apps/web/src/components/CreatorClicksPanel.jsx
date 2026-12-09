@@ -292,6 +292,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
       if (files.some(file => file.size > 10 * 1024 * 1024)) { setError('Each image must be 10 MB or smaller.'); event.target.value = ''; return; }
     } else if (mediaType === 'video') {
       if (files.length > 3) { setError('Choose no more than 3 videos per post.'); event.target.value = ''; return; }
+      if (files.some(file => file.size > 60 * 1024 * 1024)) { setError('Each Creator Clicks video must be 60 MB or smaller on the current hosting configuration.'); event.target.value = ''; return; }
       try {
         for (const file of files) {
           const objectUrl = URL.createObjectURL(file);
