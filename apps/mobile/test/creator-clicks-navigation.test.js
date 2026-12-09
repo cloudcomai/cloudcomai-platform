@@ -277,3 +277,23 @@ test('Creator Clicks image cache is only returned after image signature and byte
   assert.match(mediaService, /isSupportedCreatorImage\(bytes, mimeType\)/);
   assert.match(mediaService, /Number\(file\.size \|\| 0\) !== bytes\.byteLength/);
 });
+
+
+test('Creator Clicks three-line menu opens its own navigation drawer, not the CloudComAI main menu', () => {
+  assert.match(screen, /accessibilityLabel="Open Creator Clicks menu"/);
+  assert.match(screen, /visible=\{creatorMenuOpen\}/);
+  assert.match(screen, /setCreatorMenuOpen\(true\)/);
+  assert.match(screen, /onPress=\{\(\) => openCreatorMenuItem\(item\.id\)\}/);
+  assert.doesNotMatch(app, /onOpenMenu=\{\(\) => openMenu\('menu'\)\}/);
+});
+
+test('Creator Clicks drawer exposes Home, Followers, Broadcasts, My Channels, Live Streaming Coming Soon and Users', () => {
+  for (const label of ['Home', 'Followers', 'Broadcasts', 'My Channels', 'Live Streaming', 'Coming Soon', 'Users']) {
+    assert.ok(screen.includes(label), 'Missing Creator Clicks navigation item: ' + label);
+  }
+  assert.match(screen, /switchRootTab\('feed'\)/);
+  assert.match(screen, /openProfile\(Number\(user\?\.id\)\)/);
+  assert.match(screen, /switchRootTab\('live'\)/);
+  assert.match(screen, /switchRootTab\('discover'\)/);
+  assert.match(screen, /setProfileSection\(item === 'broadcasts' \? 'broadcasts' : 'broadcasts'\)/);
+});
