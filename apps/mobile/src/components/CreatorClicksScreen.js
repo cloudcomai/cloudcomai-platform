@@ -164,7 +164,7 @@ function CreatorClickMediaCarousel({ items = [], postId, token }) {
   </View>;
 }
 
-export default function CreatorClicksScreen({ user, themeSettings, onBack, onOpenMenu }) {
+export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const theme = resolveChatTheme(themeSettings);
   const [, setTimestampTick] = useState(0);
   useEffect(() => { const timer = setInterval(() => setTimestampTick(value => value + 1), 60000); return () => clearInterval(timer); }, []);
