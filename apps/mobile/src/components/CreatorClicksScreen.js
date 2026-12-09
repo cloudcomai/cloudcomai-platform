@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, Dimensions, Image, Modal, PanResponder, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { VideoView, useVideoPlayer } from 'expo-video';
@@ -45,8 +45,64 @@ function CreatorClickMedia({ item, postId, token, isActive = true }) {
   const [attempt, setAttempt] = useState(0);
   const [localUri, setLocalUri] = useState('');
   const [viewerOpen, setViewerOpen] = useState(false);
-  const [viewerZoom, setViewerZoom] = useState(1);
+  const [viewerScale, setViewerScale] = useState(1);
+  const [viewerOffset, setViewerOffset] = useState({ x: 0, y: 0 });
+  const gestureRef = useRef({ startDistance: 0, startScale: 1, startMidX: 0, startMidY: 0, startOffsetX: 0, startOffsetY: 0 });
   const uri = API_BASE_URL + '/v1/creator-clicks/media?post_id=' + Number(postId) + '&file=' + encodeURIComponent(item.filename);
+  const viewerPanResponder = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: event => viewerOpen && ((event.nativeEvent.touches || []).length >= 2 || viewerScale > 1),
+    onMoveShouldSetPanResponder: event => viewerOpen && ((event.nativeEvent.touches || []).length >= 2 || viewerScale > 1),
+    onPanResponderGrant: event => {
+      const touches = event.nativeEvent.touches || [];
+      gestureRef.current.startScale = viewerScale;
+      gestureRef.current.startOffsetX = viewerOffset.x;
+      gestureRef.current.startOffsetY = viewerOffset.y;
+      if (touches.length >= 2) {
+        const [first, second] = touches;
+        gestureRef.current.startDistance = Math.max(1, Math.hypot(second.pageX - first.pageX, second.pageY - first.pageY));
+        gestureRef.current.startMidX = (first.pageX + second.pageX) / 2;
+        gestureRef.current.startMidY = (first.pageY + second.pageY) / 2;
+      } else {
+        gestureRef.current.startDistance = 0;
+      }
+    },
+    onPanResponderMove: (event, gesture) => {
+      const touches = event.nativeEvent.touches || [];
+      if (touches.length >= 2 && gestureRef.current.startDistance > 0) {
+        const [first, second] = touches;
+        const distance = Math.max(1, Math.hypot(second.pageX - first.pageX, second.pageY - first.pageY));
+        const midX = (first.pageX + second.pageX) / 2;
+        const midY = (first.pageY + second.pageY) / 2;
+        const startScale = gestureRef.current.startScale;
+        const nextScale = Math.max(1, Math.min(4.5, startScale * distance / gestureRef.current.startDistance));
+        const ratio = nextScale / Math.max(1, startScale);
+        const centerX = Dimensions.get('window').width / 2;
+        const centerY = Dimensions.get('window').height / 2;
+        setViewerScale(nextScale);
+        setViewerOffset({
+          x: gestureRef.current.startOffsetX + (midX - gestureRef.current.startMidX) + (gestureRef.current.startMidX - centerX) * (1 - ratio),
+          y: gestureRef.current.startOffsetY + (midY - gestureRef.current.startMidY) + (gestureRef.current.startMidY - centerY) * (1 - ratio),
+        });
+      } else if (viewerScale > 1) {
+        setViewerOffset({
+          x: gestureRef.current.startOffsetX + gesture.dx,
+          y: gestureRef.current.startOffsetY + gesture.dy,
+        });
+      }
+    },
+    onPanResponderRelease: () => {
+      if (viewerScale <= 1.01) {
+        setViewerScale(1);
+        setViewerOffset({ x: 0, y: 0 });
+      }
+    },
+    onPanResponderTerminate: () => {
+      if (viewerScale <= 1.01) {
+        setViewerScale(1);
+        setViewerOffset({ x: 0, y: 0 });
+      }
+    },
+  }), [viewerOpen, viewerScale, viewerOffset]);
   useEffect(() => {
     if (item.type === 'video' || !token) return undefined;
     let active = true;
@@ -66,7 +122,7 @@ function CreatorClickMedia({ item, postId, token, isActive = true }) {
     : <View style={{ width: '100%', minHeight: 180, justifyContent: 'center' }}><CreatorClickVideo key={attempt} uri={uri} token={token} attempt={attempt} onError={handleVideoError} onReady={handleVideoReady} isActive={isActive} />{loading ? <ActivityIndicator color="#3157d5" style={{ position: 'absolute', alignSelf: 'center' }} /> : null}</View>;
   return failed
     ? <View style={{ padding: 12, marginVertical: 8, backgroundColor: '#fff7ed', borderRadius: 10 }}><Text style={{ color: '#9a3412' }}>This image could not be loaded. Check your connection or access permissions and try again.</Text><Pressable onPress={() => { setFailed(false); setAttempt(value => value + 1); }}><Text style={{ color: '#3157d5', fontWeight: '700', marginTop: 6 }}>Retry</Text></Pressable></View>
-    : <View style={{ width: '100%', minHeight: 180, justifyContent: 'center', alignItems: 'center' }}>{localUri ? <Pressable onPress={()=>{setViewerZoom(1);setViewerOpen(true);}} accessibilityRole="button" accessibilityLabel="Open image fullscreen"><Image source={{ uri: localUri }} onLoad={() => setLoading(false)} onError={() => { setLoading(false); setFailed(true); }} resizeMode="contain" style={{ width: '100%', height: 260, borderRadius: 10, marginVertical: 8 }} /></Pressable> : null}{loading ? <ActivityIndicator color="#3157d5" style={{ position: 'absolute' }} /> : null}<Modal visible={viewerOpen} transparent animationType="fade" onRequestClose={()=>setViewerOpen(false)}><View style={{flex:1,backgroundColor:'#000',justifyContent:'center',alignItems:'center'}}><Pressable onPress={()=>setViewerOpen(false)} style={{position:'absolute',top:48,right:20,zIndex:3,padding:10}}><Text style={{color:'#fff',fontSize:30}}>×</Text></Pressable>{localUri ? <Pressable onPress={()=>setViewerZoom(value=>value>1?1:2)}><Image source={{uri:localUri}} resizeMode="contain" style={{width:'100%',height:'82%',transform:[{scale:viewerZoom}]}} /></Pressable> : null}<View style={{position:'absolute',bottom:32,flexDirection:'row',alignItems:'center',gap:22,backgroundColor:'rgba(35,35,35,0.9)',borderRadius:24,paddingHorizontal:18,paddingVertical:9}}><Pressable onPress={()=>setViewerZoom(value=>Math.max(1,value/1.5))}><Text style={{color:'#fff',fontSize:22}}>−</Text></Pressable><Text style={{color:'#fff',fontSize:12}}>{Math.round(viewerZoom*100)}%</Text><Pressable onPress={()=>setViewerZoom(value=>Math.min(4,value*1.5))}><Text style={{color:'#fff',fontSize:22}}>+</Text></Pressable><Pressable onPress={()=>setViewerZoom(1)}><Text style={{color:'#fff',fontWeight:'700'}}>Reset</Text></Pressable></View></View></Modal></View>;
+    : <View style={{ width: '100%', minHeight: 180, justifyContent: 'center', alignItems: 'center' }}>{localUri ? <Pressable onPress={()=>{setViewerScale(1);setViewerOffset({x:0,y:0});setViewerOpen(true);}} accessibilityRole="button" accessibilityLabel="Open image fullscreen"><Image source={{ uri: localUri }} onLoad={() => setLoading(false)} onError={() => { setLoading(false); setFailed(true); }} resizeMode="contain" style={{ width: '100%', height: 260, borderRadius: 10, marginVertical: 8 }} /></Pressable> : null}{loading ? <ActivityIndicator color="#3157d5" style={{ position: 'absolute' }} /> : null}<Modal visible={viewerOpen} transparent animationType="fade" onRequestClose={()=>setViewerOpen(false)}><View style={{flex:1,backgroundColor:'#000',justifyContent:'center',alignItems:'center'}}><Pressable onPress={()=>setViewerOpen(false)} accessibilityRole="button" accessibilityLabel="Close image viewer" style={{position:'absolute',top:48,right:20,zIndex:3,padding:10}}><Text style={{color:'#fff',fontSize:30}}>×</Text></Pressable>{localUri ? <View {...viewerPanResponder.panHandlers} style={{width:'100%',height:'82%',justifyContent:'center',alignItems:'center',overflow:'hidden'}}><Image source={{uri:localUri}} resizeMode="contain" style={{width:'100%',height:'100%',transform:[{translateX:viewerOffset.x},{translateY:viewerOffset.y},{scale:viewerScale}]}} /></View> : null}</View></Modal></View>;
 }
 
 function CreatorClickProfileAvatar({ userId, token, size = 42, name = 'Creator' }) {
