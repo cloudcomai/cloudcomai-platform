@@ -693,18 +693,11 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
       ...(canEveryone ? [{ text: 'Delete for everyone', style: 'destructive', onPress: () => Alert.alert('Delete for everyone?', 'This message will be replaced for everyone in this chat.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => removeMessages([message], 'everyone') }]) }] : []),
     ]);
   };
-  const deleteSelectedMessages = scope => {
+  const deleteSelectedMessages = () => {
     const source = searchActive ? results : messages;
     const selected = source.filter(item => selectedMessageIds.includes(Number(item.id)));
     if (!selected.length) return;
-    if (scope === 'self') {
-      Alert.alert('Delete selected messages?', `Delete ${selected.length} selected message(s) only from your account?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete for me', style: 'destructive', onPress: () => removeMessages(selected, 'self') }]);
-      return;
-    }
-    const eligible = selected.filter(canDeleteForEveryone);
-    const ineligibleCount = selected.length - eligible.length;
-    if (!eligible.length) { Alert.alert('No eligible messages', 'None of the selected messages can be deleted for everyone. You can still Delete for me.'); return; }
-    Alert.alert('Delete for everyone?', `Delete ${eligible.length} eligible message(s) for everyone? ${ineligibleCount} selected message(s) will remain because they are outside the 8-hour window or were sent by someone else.`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete eligible', style: 'destructive', onPress: () => removeMessages(eligible, 'everyone') }]);
+    Alert.alert('Delete selected messages?', `Delete ${selected.length} selected message(s) only from your account?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete for me', style: 'destructive', onPress: () => removeMessages(selected, 'self') }]);
   };
 
   const sendMessage = async () => {
@@ -877,8 +870,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
       {error ? <Text style={styles.listError}>{error}</Text> : null}
       {bulkSelectionMode ? <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: 8, backgroundColor: theme.colors.surface, borderBottomWidth: 1, borderColor: theme.colors.border }}>
         <Text style={{ color: theme.colors.text, flex: 1 }}>{selectedMessageIds.length} selected</Text>
-        <Pressable disabled={deleting || !selectedMessageIds.length} onPress={() => deleteSelectedMessages('self')}><Text style={{ color: theme.colors.text, fontWeight: '700' }}>Delete for me</Text></Pressable>
-        <Pressable disabled={deleting || !selectedMessageIds.length} onPress={() => deleteSelectedMessages('everyone')}><Text style={{ color: theme.colors.error || '#dc2626', fontWeight: '700' }}>Delete for everyone</Text></Pressable>
+        <Pressable disabled={deleting || !selectedMessageIds.length} onPress={deleteSelectedMessages}><Text style={{ color: theme.colors.text, fontWeight: '700' }}>Delete for me</Text></Pressable>
         <Pressable disabled={deleting} onPress={clearBulkSelection}><Text style={{ color: theme.colors.secondary }}>Cancel</Text></Pressable>
       </View> : null}
       <View style={styles.messageArea}>
