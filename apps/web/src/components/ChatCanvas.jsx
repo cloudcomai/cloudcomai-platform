@@ -408,8 +408,9 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
 
           const selected = bulkSelectionMode ? selectedMessageIds.includes(Number(msg.id)) : Number(selectedMessageId) === Number(msg.id);
           return <div id={`message-${msg.id}`} key={msg.id} className={`message-bubble-wrapper ${isMine ? 'outgoing-align' : 'incoming-align'} ${selected ? 'message-selected' : ''}`}
-            onPointerDown={() => beginLongPressSelection(msg.id)}
+            onPointerDown={event => { if (!event.target.closest('button, a, input, textarea, [role="button"]')) beginLongPressSelection(msg.id); }}
             onPointerUp={cancelLongPressSelection}
+            onPointerCancel={cancelLongPressSelection}
             onPointerLeave={cancelLongPressSelection}
             onContextMenu={event => { event.preventDefault(); cancelLongPressSelection(); if (!bulkSelectionMode) { setSelectedMessageId(null); setBulkSelectionMode(true); setSelectedMessageIds([Number(msg.id)]); } }}
             onClick={() => {
