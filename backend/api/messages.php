@@ -281,7 +281,7 @@ if ($method === 'DELETE') {
             $pdo->prepare('DELETE FROM poll_options WHERE poll_id=?')->execute([$pollId]);
             $pdo->prepare('DELETE FROM polls WHERE id=?')->execute([$pollId]);
         }
-        $pdo->prepare('UPDATE messages SET body='This text has been deleted by the sender',deleted_for_everyone=1,edited_at=UTC_TIMESTAMP() WHERE id=?')->execute([$messageId]);
+        $pdo->prepare('UPDATE messages SET body=?,deleted_for_everyone=1,edited_at=UTC_TIMESTAMP() WHERE id=?')->execute(['Text has been deleted by sender', $messageId]);
         $pdo->prepare('DELETE q FROM notification_delivery_queue q INNER JOIN notification_history n ON n.id=q.notification_id WHERE CAST(JSON_UNQUOTE(JSON_EXTRACT(n.data_json,"$.message_id")) AS UNSIGNED)=?')->execute([$messageId]);
         $pdo->prepare('DELETE FROM notification_history WHERE CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.message_id")) AS UNSIGNED)=?')->execute([$messageId]);
         $pdo->commit();
