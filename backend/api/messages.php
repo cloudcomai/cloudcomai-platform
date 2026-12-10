@@ -239,7 +239,7 @@ if ($method === 'DELETE') {
     if ($messageId <= 0) fail('Message id is required');
     if (!in_array($scope, ['self', 'everyone'], true)) fail('Delete scope must be self or everyone');
 
-    $messageQuery = db()->prepare('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body FROM messages m INNER JOIN chat_members cm ON cm.chat_id=m.chat_id AND cm.user_id=? AND cm.status="active" WHERE m.id=? AND m.deleted_for_everyone=0 LIMIT 1');
+    $messageQuery = db()->prepare('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body,m.created_at FROM messages m INNER JOIN chat_members cm ON cm.chat_id=m.chat_id AND cm.user_id=? AND cm.status="active" WHERE m.id=? AND m.deleted_for_everyone=0 LIMIT 1');
     $messageQuery->execute([$user['id'], $messageId]);
     $message = $messageQuery->fetch();
     if (!$message) fail('Message not found', 404);
@@ -255,6 +255,10 @@ if ($method === 'DELETE') {
     }
 
     if ((int)$message['sender_id'] !== (int)$user['id']) fail('Only the sender can delete this message for everyone', 403);
+    $ageQuery = db()->prepare('SELECT TIMESTAMPDIFF(SECOND, created_at, UTC_TIMESTAMP()) AS age_seconds FROM messages WHERE id=?');
+    $ageQuery->execute([$messageId]);
+    $ageSeconds = (int)$ageQuery->fetchColumn();
+    if ($ageSeconds < 0 || $ageSeconds > 28800) fail('Messages can only be deleted for everyone within 8 hours of sending. You can still delete this message for yourself.', 403);
     $attachmentQuery = db()->prepare('SELECT storage_path FROM message_attachments WHERE message_id=?');
     $attachmentQuery->execute([$messageId]);
     $attachmentPaths = $attachmentQuery->fetchAll(PDO::FETCH_COLUMN);
