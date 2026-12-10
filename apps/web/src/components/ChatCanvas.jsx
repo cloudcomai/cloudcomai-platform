@@ -181,26 +181,14 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
   }, [selectedChat?.id, searchQuery, searchActive, messages]);
 
   const selectedBulkMessages = visibleMessages.filter(message => selectedMessageIds.includes(Number(message.id)));
-  const bulkEligibleMessages = selectedBulkMessages.filter(message => {
-    const createdAt = parseMessageTimestamp(message.created_at || message.timestamp || message.time);
-    return Number(message.sender_id) === Number(user?.id) && createdAt instanceof Date && !Number.isNaN(createdAt.getTime()) && createdAt.getTime() <= Date.now() && Date.now() - createdAt.getTime() <= 8 * 60 * 60 * 1000;
-  });
   const clearBulkSelection = () => { setBulkSelectionMode(false); setSelectedMessageIds([]); setSelectedMessageId(null); };
-  const deleteSelectedMessages = async scope => {
+  const deleteSelectedMessages = async () => {
     if (!selectedBulkMessages.length || deleting) return;
-    const targets = scope === 'everyone' ? bulkEligibleMessages : selectedBulkMessages;
-    if (!targets.length) { alert('None of the selected messages are eligible for Delete for everyone. You can still Delete for me.'); return; }
-    if (scope === 'everyone') {
-      const ineligible = selectedBulkMessages.length - targets.length;
-      const prompt = ineligible
-        ? `Delete ${targets.length} eligible message(s) for everyone? ${ineligible} selected message(s) are outside the 8-hour window or were sent by someone else and will not be deleted for everyone.`
-        : `Delete ${targets.length} selected message(s) for everyone? This cannot be undone.`;
-      if (!window.confirm(prompt)) return;
-    }
+    if (!window.confirm(`Delete ${selectedBulkMessages.length} selected message(s) only from your account?`)) return;
     setDeleting(true);
     try {
-      for (const message of targets) {
-        await onDeleteMessage(message, scope);
+      for (const message of selectedBulkMessages) {
+        await onDeleteMessage(message, 'self');
         setSearchResults(current => current.filter(item => Number(item.id) !== Number(message.id)));
         if (Number(replyTo?.id) === Number(message.id)) setReplyTo(null);
         if (Number(editing?.id) === Number(message.id)) onCancelContext();
@@ -370,9 +358,8 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
 
       <div className="message-history-viewport" ref={historyRef} onScroll={handleHistoryScroll}>
         {bulkSelectionMode && <div className="message-bulk-toolbar" role="region" aria-label="Selected messages actions">
-          <span>{selectedMessageIds.length} selected · {bulkEligibleMessages.length} eligible for Delete for everyone</span>
-          <button type="button" disabled={deleting || !selectedMessageIds.length} onClick={() => deleteSelectedMessages('self')}>Delete for me</button>
-          <button type="button" className="danger" disabled={deleting || !bulkEligibleMessages.length} onClick={() => deleteSelectedMessages('everyone')}>Delete for everyone</button>
+          <span>{selectedMessageIds.length} selected</span>
+          <button type="button" disabled={deleting || !selectedMessageIds.length} onClick={deleteSelectedMessages}>Delete for me</button>
           {selectedBulkMessages.length === 1 && selectedBulkMessages[0]?.type === 'text' && <button type="button" onClick={async () => { try { await copyText(String(selectedBulkMessages[0].body || '')); clearBulkSelection(); } catch (error) { alert(error.message || 'Unable to copy message.'); } }}>Copy</button>}
           <button type="button" disabled={deleting} onClick={clearBulkSelection}>Cancel</button>
         </div>}
