@@ -187,7 +187,7 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
 
   const deleteSelectedForMe = async () => {
     if (!selectedMessageIds.length || deleting) return;
-    const targets = messages.filter(message => selectedMessageIds.includes(Number(message.id)));
+    const targets = visibleMessages.filter(message => selectedMessageIds.includes(Number(message.id)));
     if (!targets.length) { setSelectedMessageIds([]); return; }
     setDeleting(true);
     const failedIds = [];
