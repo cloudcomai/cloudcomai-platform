@@ -875,13 +875,13 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
       <View style={styles.searchRow}><Pressable onPress={() => { setSearchOpen(value => !value); setQuery(''); }}><Text style={styles.searchLink}>{searchOpen ? 'Close search' : 'Search messages'}</Text></Pressable>{chat.blocked && <Text style={styles.error}>Contact blocked</Text>}</View>
       {searchOpen && <View style={styles.searchBox}><TextInput style={styles.input} value={query} onChangeText={setQuery} maxLength={120} autoFocus onFocus={() => { keyboardVisibleRef.current = true; }} placeholder="Search messages and filenames" />{searchActive && <Text>{searchStatus}</Text>}</View>}
       {error ? <Text style={styles.listError}>{error}</Text> : null}
-      <View style={styles.messageArea}>
       {bulkSelectionMode ? <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: 8, backgroundColor: theme.colors.surface, borderBottomWidth: 1, borderColor: theme.colors.border }}>
         <Text style={{ color: theme.colors.text, flex: 1 }}>{selectedMessageIds.length} selected</Text>
         <Pressable disabled={deleting || !selectedMessageIds.length} onPress={() => deleteSelectedMessages('self')}><Text style={{ color: theme.colors.text, fontWeight: '700' }}>Delete for me</Text></Pressable>
         <Pressable disabled={deleting || !selectedMessageIds.length} onPress={() => deleteSelectedMessages('everyone')}><Text style={{ color: theme.colors.error || '#dc2626', fontWeight: '700' }}>Delete for everyone</Text></Pressable>
         <Pressable disabled={deleting} onPress={clearBulkSelection}><Text style={{ color: theme.colors.secondary }}>Cancel</Text></Pressable>
       </View> : null}
+      <View style={styles.messageArea}>
       {loading ? <ActivityIndicator style={styles.loader} color="#3157d5" /> : (
         <FlatList
           ref={listRef}
