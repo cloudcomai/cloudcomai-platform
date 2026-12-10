@@ -669,7 +669,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
     Alert.alert('Delete message?', 'Delete for me removes it only from your account.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete for me', onPress: () => remove('self') },
-      ...(Number(message.sender_id) === Number(user.id) ? [{ text: 'Delete for everyone', style: 'destructive', onPress: () => remove('everyone') }] : []),
+      ...(Number(message.sender_id) === Number(user.id) && (() => { const createdAt = parseEditTimestamp(message?.created_at || message?.timestamp || message?.time); const age = Date.now() - createdAt; return Number.isFinite(createdAt) && age >= 0 && age <= 8 * 60 * 60 * 1000; })() ? [{ text: 'Delete for everyone (within 8 hours)', style: 'destructive', onPress: () => remove('everyone') }] : []),
     ]);
   };
 
