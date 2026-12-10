@@ -146,7 +146,8 @@ try {
     $edit = request('POST','v1/messages',1,['chat_id'=>1,'body'=>'before edit'],201)['data']['message'];
     request('POST','v1/messages/edit',1,['editing_id'=>$edit['id'],'body'=>'after edit']);
     $sync = request('GET','v1/messages?chat_id=1&after_id='.$edit['id'].'&updated_after=2000-01-01%2000%3A00%3A00',2)['data'];
-    check(($sync['messages'][0]['body']??'')==='after edit','Old message edit did not synchronize');
+    $syncedEdit = array_values(array_filter($sync['messages'], static fn($item) => (int)$item['id'] === (int)$edit['id']));
+    check(($syncedEdit[0]['body']??'')==='after edit','Old message edit did not synchronize');
     request('POST','v1/messages',1,['chat_id'=>1,'type'=>'location','latitude'=>91,'longitude'=>0],400);
     $location = request('POST','v1/messages',1,['chat_id'=>1,'type'=>'location','latitude'=>0,'longitude'=>0],201)['data']['message'];
     request('POST','v1/messages/edit',1,['message_id'=>$location['id'],'body'=>'corrupt location'],409);
