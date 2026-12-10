@@ -334,6 +334,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
   const [replyTo, setReplyTo] = useState(null);
   const [editing, setEditing] = useState(null);
   const [selectedMessage, setSelectedMessage] = useState(null);
+  const [selectedMessageIds, setSelectedMessageIds] = useState([]);
   const [pollEditMessage, setPollEditMessage] = useState(null);
   const [groupManagementOpen, setGroupManagementOpen] = useState(false);
   const [groupName, setGroupName] = useState(chat.name || 'Group');
@@ -658,6 +659,33 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
     return Number.isFinite(createdAt) && createdAt <= Date.now() && (Date.now() - createdAt) <= 3 * 60 * 60 * 1000;
   };
 
+  const toggleMessageSelection = messageId => {
+    const id = Number(messageId);
+    setSelectedMessageIds(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id]);
+    setSelectedMessage(null);
+  };
+
+  const deleteSelectedForMe = () => {
+    if (!selectedMessageIds.length) return;
+    const count = selectedMessageIds.length;
+    Alert.alert('Delete selected messages?', `Delete ${count} selected message(s) only from your account?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete for me', style: 'destructive', onPress: async () => {
+        const targets = messages.filter(message => selectedMessageIds.includes(Number(message.id)));
+        const failedIds = [];
+        for (const message of targets) {
+          try {
+            await platformApi.deleteMessage(message.id, 'self');
+            setMessages(current => mergeMessageBatch(current, [], [message.id]).messages);
+            setResults(current => current.filter(item => Number(item.id) !== Number(message.id)));
+          } catch { failedIds.push(Number(message.id)); }
+        }
+        setSelectedMessageIds(failedIds);
+        if (failedIds.length) Alert.alert('Some messages were not deleted', `${targets.length - failedIds.length} deleted for you. ${failedIds.length} failed; select and retry them.`);
+      } },
+    ]);
+  };
+
   const deleteMessage = message => {
     const remove = async scope => {
       try {
@@ -841,6 +869,13 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
       <View style={styles.searchRow}><Pressable onPress={() => { setSearchOpen(value => !value); setQuery(''); }}><Text style={styles.searchLink}>{searchOpen ? 'Close search' : 'Search messages'}</Text></Pressable>{chat.blocked && <Text style={styles.error}>Contact blocked</Text>}</View>
       {searchOpen && <View style={styles.searchBox}><TextInput style={styles.input} value={query} onChangeText={setQuery} maxLength={120} autoFocus onFocus={() => { keyboardVisibleRef.current = true; }} placeholder="Search messages and filenames" />{searchActive && <Text>{searchStatus}</Text>}</View>}
       {error ? <Text style={styles.listError}>{error}</Text> : null}
+      {selectedMessageIds.length > 0 ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 9, backgroundColor: theme.colors.composer, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>
+        <Text style={{ color: theme.colors.text, fontWeight: '700' }}>{selectedMessageIds.length} selected</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+          <Pressable accessibilityRole="button" onPress={deleteSelectedForMe}><Text style={{ color: theme.colors.error || '#dc2626', fontWeight: '800' }}>Delete for me</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setSelectedMessageIds([])}><Text style={{ color: theme.colors.text, fontWeight: '700' }}>Cancel</Text></Pressable>
+        </View>
+      </View> : null}
       <View style={styles.messageArea}>
       {loading ? <ActivityIndicator style={styles.loader} color="#3157d5" /> : (
         <FlatList
@@ -874,10 +909,10 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
             const bubbleColor = mine ? theme.colors.outgoing : theme.colors.incoming;
             const chosenSenderColor = CHAT_FONT_COLORS.find(option => option.key === item.sender_font_color) || CHAT_FONT_COLORS[0];
             const messageColors = { ...theme.colors, text: readableMessageColor(bubbleColor, chosenSenderColor.key === 'default' ? theme.colors.text : (isDarkChatTheme || mine ? chosenSenderColor.dark : chosenSenderColor.light)), secondary: readableMessageColor(bubbleColor, theme.colors.secondary) };
-            const selected = Number(selectedMessage?.id) === Number(item.id);
+            const selected = selectedMessageIds.includes(Number(item.id)) || Number(selectedMessage?.id) === Number(item.id);
             const momentMatch = String(item.body || '').match(/\[moment:(\d+)\]/);
             if (item.type === 'moderation') return <View style={[styles.moderationMessage, highlightedMessageId === Number(item.id) && styles.highlightedMessage]}><Text style={styles.moderationTitle}>Community moderation</Text><Text style={styles.moderationText}>{item.body}</Text><Text style={styles.moderationTime}>{formatMessageTimestamp(item.created_at || item.timestamp || item.time)}</Text></View>;
-            return <Pressable onPress={() => setSelectedMessage(current => Number(current?.id) === Number(item.id) ? null : item)} onLongPress={() => setSelectedMessage(item)} style={[styles.messageBubble, mine && styles.myMessage, { backgroundColor: mine ? theme.colors.outgoing : theme.colors.incoming, borderColor: theme.colors.border }, selected && styles.selectedMessage, highlightedMessageId === Number(item.id) && styles.highlightedMessage]}>
+            return <Pressable onPress={() => toggleMessageSelection(item.id)} onLongPress={() => toggleMessageSelection(item.id)} style={[styles.messageBubble, mine && styles.myMessage, { backgroundColor: mine ? theme.colors.outgoing : theme.colors.incoming, borderColor: theme.colors.border }, selected && styles.selectedMessage, highlightedMessageId === Number(item.id) && styles.highlightedMessage]}>
               {(chat.isGroup || chat.isPublic) && <Text style={[styles.sender, { color: messageColors.text }]}>{mine ? 'You' : (item.sender_name || 'Member')}</Text>}
               {item.reply_to_text ? <Pressable onPress={() => navigateToMessage(item.reply_to_message_id)} accessibilityRole='button' accessibilityLabel='Jump to original message'><View style={[styles.replyPreview, { backgroundColor: theme.colors.background, borderLeftColor: theme.colors.accent }]}><Text style={[styles.replySender, { color: theme.colors.text }]}>{item.reply_to_sender_name || 'Member'}</Text><Text numberOfLines={2} style={[styles.replyText, { color: theme.colors.text }]}>{item.reply_to_text}</Text></View></Pressable> : null}
               {momentMatch ? <Pressable onPress={() => { const replyText = String(item.body || '').replace(/^Replied to your status:\s*/i, '').replace(/\s*\[moment:\d+\]\s*$/, ''); setMomentsTargetStoryId(Number(momentMatch[1])); setMomentsTargetReactionEmoji(extractFirstEmojiGrapheme(replyText)); setMomentsOpen(true); }} accessibilityRole="button" accessibilityLabel="Open the Moment this message replied to" style={{ paddingVertical: 5 }}><Text style={{ color: theme.colors.accent, fontWeight: '700', fontSize: 12 }}>View original Moment ↗</Text></Pressable> : null}
@@ -887,7 +922,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
                 colors={messageColors}
                 textScale={Number(themeSettings?.textScale || 1)}
                 isVisible={visibleMessageIds.has(Number(item.id)) && !groupManagementOpen && !profileOpen}
-                showActions={selected}
+                showActions={selected && selectedMessageIds.length === 0}
                 onReply={() => { setReplyTo(item); if (editing) setComposer(messaging?.snapshot().drafts[String(chat.id)] || ''); setEditing(null); setSelectedMessage(null); }}
                 onSave={() => toggleSaved(item)}
                 onDelete={() => { setSelectedMessage(null); deleteMessage(item); }}
