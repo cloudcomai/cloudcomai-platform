@@ -46,6 +46,7 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [selectedMessageId, setSelectedMessageId] = useState(null);
+  const [selectedMessageIds, setSelectedMessageIds] = useState([]);
   const [chatMuted, setChatMuted] = useState(Boolean(selectedChat?.notifications_muted));
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [fontColorOpen, setFontColorOpen] = useState(false);
@@ -71,7 +72,7 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
 
   useEffect(() => {
     setChatMuted(Boolean(selectedChat?.notifications_muted));
-    setSearchOpen(false); setSearchQuery(''); setSearchResults([]); setDeleteTarget(null); setSelectedMessageId(null); setMentionQuery(null); setMentionCandidates([]); setMentionUsers([]);
+    setSearchOpen(false); setSearchQuery(''); setSearchResults([]); setDeleteTarget(null); setSelectedMessageId(null); setSelectedMessageIds([]); setMentionQuery(null); setMentionCandidates([]); setMentionUsers([]);
     shouldAutoScrollRef.current = true;
   }, [selectedChat?.id]);
 
@@ -177,6 +178,36 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
     }, 300);
     return () => { cancelled = true; clearTimeout(timer); controller.abort(); };
   }, [selectedChat?.id, searchQuery, searchActive, messages]);
+
+  const toggleMessageSelection = messageId => {
+    const id = Number(messageId);
+    setSelectedMessageIds(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id]);
+    setSelectedMessageId(null);
+  };
+
+  const deleteSelectedForMe = async () => {
+    if (!selectedMessageIds.length || deleting) return;
+    const targets = messages.filter(message => selectedMessageIds.includes(Number(message.id)));
+    if (!targets.length) { setSelectedMessageIds([]); return; }
+    setDeleting(true);
+    const failedIds = [];
+    try {
+      for (const message of targets) {
+        try {
+          await onDeleteMessage(message, 'self');
+          setSearchResults(current => current.filter(item => Number(item.id) !== Number(message.id)));
+          if (Number(replyTo?.id) === Number(message.id)) setReplyTo(null);
+          if (Number(editing?.id) === Number(message.id)) onCancelContext();
+        } catch {
+          failedIds.push(Number(message.id));
+        }
+      }
+      setSelectedMessageIds(failedIds);
+      if (failedIds.length) alert(`${targets.length - failedIds.length} message(s) deleted for you. ${failedIds.length} could not be deleted; please retry.`);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const deleteMessage = async scope => {
     if (!deleteTarget || deleting) return;
@@ -331,6 +362,11 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
         </>}
       </div>}
 
+      {selectedMessageIds.length > 0 && <div className="chat-bulk-selection-bar" role="toolbar" aria-label="Selected messages" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderBottom: '1px solid var(--border-color)', background: 'var(--bg-primary)' }}>
+        <strong>{selectedMessageIds.length} selected</strong>
+        <button type="button" disabled={deleting} onClick={deleteSelectedForMe} style={{ color: '#dc2626' }}><Trash2 size={14} /> Delete for me</button>
+        <button type="button" disabled={deleting} onClick={() => setSelectedMessageIds([])}>Cancel</button>
+      </div>}
       <div className="message-history-viewport" ref={historyRef} onScroll={handleHistoryScroll}>
         {selectedChat?.blocked && <div className="chat-status-note">Messaging is unavailable for this blocked contact. Manage your blocked contacts in Privacy &amp; Account.</div>}
 
@@ -347,8 +383,8 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
           const senderLabel = isGroup ? (isMine ? 'You' : (msg.sender_name || 'Member')) : null;
           const attachmentIsImage = isAttachment && attachmentItems.every(item => String(item.mime_type || '').startsWith('image/'));
 
-          const selected = Number(selectedMessageId) === Number(msg.id);
-          return <div id={`message-${msg.id}`} key={msg.id} className={`message-bubble-wrapper ${isMine ? 'outgoing-align' : 'incoming-align'} ${selected ? 'message-selected' : ''}`} onClick={() => setSelectedMessageId(current => Number(current) === Number(msg.id) ? null : msg.id)}>
+          const selected = selectedMessageIds.includes(Number(msg.id)) || Number(selectedMessageId) === Number(msg.id);
+          return <div id={`message-${msg.id}`} key={msg.id} className={`message-bubble-wrapper ${isMine ? 'outgoing-align' : 'incoming-align'} ${selected ? 'message-selected' : ''}`} onClick={() => toggleMessageSelection(msg.id)}>
             {isPoll ? <div className="poll-bubble-card" style={pollCardStyle}>
               {senderLabel && <div style={senderNameStyle}>{senderLabel}</div>}
               <div style={pollHeaderStyle}><span style={{ fontSize: '18px' }}>📊</span><h4 style={pollTitleStyle}>{poll?.question || 'Poll'}</h4></div>
@@ -383,7 +419,7 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
                 </div>)}
               </div> : location ? <a className="shared-location-card" href={location.url} target="_blank" rel="noopener noreferrer"><strong>📍 {location.label}</strong><span>{location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}</span><span>Open in maps ↗</span></a> : <p className="bubble-text-content" style={{ color: senderColor.key === 'default' ? undefined : (isDarkTheme || isMine ? senderColor.dark : senderColor.light) }}>{msg.type === 'location' ? 'Location unavailable' : renderedMessageContent}</p>}
               <div className="bubble-meta-footer"><span className="bubble-time">{messageTime}</span>{msg.edited && <span className="edited-flag">· Edited</span>}</div>
-              {selected && <div className="bubble-action-triggers selected-actions" onClick={event => event.stopPropagation()}><button onClick={() => onToggleSaved(msg).catch(e => alert(e.message))}>{msg.saved ? 'Unsave' : 'Save'}</button><button onClick={() => { onBeginReply(msg); setSelectedMessageId(null); }} title="Reply" aria-label="Reply"><Reply size={12} /> Reply</button><button onClick={() => { setForwardTarget(msg); setSelectedMessageId(null); }} title="Forward" aria-label="Forward message">Forward</button>{isMine && <button onClick={() => { setReadStatusTarget(msg); setSelectedMessageId(null); }} title="Message info" aria-label="Message info">Info</button>}{isMine && msg.type === 'text' && Number(msg.edit_count || 0) < 2 && (() => { const createdAt = Date.parse(msg.created_at || msg.timestamp || msg.time || ''); return Number.isFinite(createdAt) && createdAt <= Date.now() && (Date.now() - createdAt) <= 3 * 60 * 60 * 1000; })() && <button onClick={() => { onBeginEdit(msg); setSelectedMessageId(null); }} title="Edit" aria-label="Edit message"><Edit3 size={12} /> Edit</button>}<button onClick={() => { setDeleteTarget(msg); setSelectedMessageId(null); }} title="Delete" aria-label="Delete message"><Trash2 size={12} /> Delete</button></div>}
+              {selected && selectedMessageIds.length === 0 && <div className="bubble-action-triggers selected-actions" onClick={event => event.stopPropagation()}><button onClick={() => onToggleSaved(msg).catch(e => alert(e.message))}>{msg.saved ? 'Unsave' : 'Save'}</button><button onClick={() => { onBeginReply(msg); setSelectedMessageId(null); }} title="Reply" aria-label="Reply"><Reply size={12} /> Reply</button><button onClick={() => { setForwardTarget(msg); setSelectedMessageId(null); }} title="Forward" aria-label="Forward message">Forward</button>{isMine && <button onClick={() => { setReadStatusTarget(msg); setSelectedMessageId(null); }} title="Message info" aria-label="Message info">Info</button>}{isMine && msg.type === 'text' && Number(msg.edit_count || 0) < 2 && (() => { const createdAt = Date.parse(msg.created_at || msg.timestamp || msg.time || ''); return Number.isFinite(createdAt) && createdAt <= Date.now() && (Date.now() - createdAt) <= 3 * 60 * 60 * 1000; })() && <button onClick={() => { onBeginEdit(msg); setSelectedMessageId(null); }} title="Edit" aria-label="Edit message"><Edit3 size={12} /> Edit</button>}<button onClick={() => { setDeleteTarget(msg); setSelectedMessageId(null); setSelectedMessageIds([]); }} title="Delete" aria-label="Delete message"><Trash2 size={12} /> Delete</button></div>}
             </div>}
           </div>;
         })}
