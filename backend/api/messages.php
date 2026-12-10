@@ -54,7 +54,7 @@ if ($method === 'GET') {
             LEFT JOIN messages r ON r.id=m.reply_to_message_id AND r.deleted_for_everyone=0 AND (r.expires_at IS NULL OR r.expires_at>UTC_TIMESTAMP())
             LEFT JOIN users ru ON ru.id=r.sender_id LEFT JOIN public_chat_hidden_users hidden_reply ON c.type='public' AND hidden_reply.user_id=? AND hidden_reply.hidden_user_id=r.sender_id LEFT JOIN message_user_states rus ON rus.message_id=r.id AND rus.user_id=?
             LEFT JOIN message_user_states mus ON mus.message_id=m.id AND mus.user_id=?
-            WHERE m.chat_id=? AND m.id>? AND m.deleted_for_everyone=0 AND COALESCE(mus.hidden,0)=0 AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP()) AND NOT (c.type='public' AND EXISTS (SELECT 1 FROM public_chat_hidden_users h WHERE h.user_id=? AND h.hidden_user_id=m.sender_id))
+            WHERE m.chat_id=? AND m.id>? AND COALESCE(mus.hidden,0)=0 AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP()) AND NOT (c.type='public' AND EXISTS (SELECT 1 FROM public_chat_hidden_users h WHERE h.user_id=? AND h.hidden_user_id=m.sender_id))
             ORDER BY m.id DESC LIMIT 101
         SQL;
         $st=$pdo->prepare($contextSql);$st->execute([$user['id'],$user['id'],$user['id'],$user['id'],$user['id'],$user['id'],$chatId,$clearedThrough,$user['id']]);$older=$st->fetchAll();
@@ -85,7 +85,7 @@ if ($method === 'GET') {
         LEFT JOIN public_chat_hidden_users hidden_reply ON c.type='public' AND hidden_reply.user_id=? AND hidden_reply.hidden_user_id=r.sender_id
         LEFT JOIN message_user_states rus ON rus.message_id=r.id AND rus.user_id=?
         LEFT JOIN message_user_states mus ON mus.message_id=m.id AND mus.user_id=?
-        WHERE m.chat_id=? AND m.id>? AND m.deleted_for_everyone=0
+        WHERE m.chat_id=? AND m.id>?
           AND COALESCE(mus.hidden,0)=0
           AND NOT (c.type='public' AND EXISTS (SELECT 1 FROM public_chat_hidden_users h WHERE h.user_id=? AND h.hidden_user_id=m.sender_id))
           AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP())
@@ -121,11 +121,11 @@ if ($method === 'GET') {
     $removedIds = [];
     if ($search === '' && $requestedAfter > 0) {
         // Synchronize edits separately so they cannot consume the new-message page.
-        $updatesSql = str_replace('m.id>? AND m.deleted_for_everyone=0', 'm.id>? AND m.id<=? AND m.edited_at>=? AND m.deleted_for_everyone=0', $sql);
+        $updatesSql = str_replace('m.id>?', 'm.id>? AND m.id<=? AND m.edited_at>=?', $sql);
         $updates = db()->prepare(str_replace(' LIMIT 200', '', $updatesSql));
         $updates->execute([$user['id'],$user['id'],$user['id'],$clearedThrough,$user['id'],$user['id'],$user['id'],$chatId,max($clearedThrough,$syncFrom-1),$requestedAfter,$since,$user['id']]);
         $messages = array_merge($updates->fetchAll(), $messages);
-        $removed = db()->prepare('SELECT m.id FROM messages m INNER JOIN chats c ON c.id=m.chat_id LEFT JOIN message_user_states mus ON mus.message_id=m.id AND mus.user_id=? WHERE m.chat_id=? AND m.id>=? AND m.id<=? AND (m.deleted_for_everyone=1 OR COALESCE(mus.hidden,0)=1 OR m.id<=? OR m.expires_at<=UTC_TIMESTAMP() OR (c.type="public" AND EXISTS (SELECT 1 FROM public_chat_hidden_users h WHERE h.user_id=? AND h.hidden_user_id=m.sender_id)))');
+        $removed = db()->prepare('SELECT m.id FROM messages m INNER JOIN chats c ON c.id=m.chat_id LEFT JOIN message_user_states mus ON mus.message_id=m.id AND mus.user_id=? WHERE m.chat_id=? AND m.id>=? AND m.id<=? AND (COALESCE(mus.hidden,0)=1 OR m.id<=? OR m.expires_at<=UTC_TIMESTAMP() OR (c.type="public" AND EXISTS (SELECT 1 FROM public_chat_hidden_users h WHERE h.user_id=? AND h.hidden_user_id=m.sender_id)))');
         $removed->execute([$user['id'],$chatId,$syncFrom,$requestedAfter,$clearedThrough,$user['id']]);
         $removedIds = array_map('intval', $removed->fetchAll(PDO::FETCH_COLUMN));
         $purged = db()->prepare('SELECT message_id FROM message_deletions WHERE chat_id=? AND message_id>=? AND message_id<=?');
@@ -239,7 +239,7 @@ if ($method === 'DELETE') {
     if ($messageId <= 0) fail('Message id is required');
     if (!in_array($scope, ['self', 'everyone'], true)) fail('Delete scope must be self or everyone');
 
-    $messageQuery = db()->prepare('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body FROM messages m INNER JOIN chat_members cm ON cm.chat_id=m.chat_id AND cm.user_id=? AND cm.status="active" WHERE m.id=? AND m.deleted_for_everyone=0 LIMIT 1');
+    $messageQuery = db()->prepare('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body,m.created_at FROM messages m INNER JOIN chat_members cm ON cm.chat_id=m.chat_id AND cm.user_id=? AND cm.status="active" WHERE m.id=? AND m.deleted_for_everyone=0 LIMIT 1');
     $messageQuery->execute([$user['id'], $messageId]);
     $message = $messageQuery->fetch();
     if (!$message) fail('Message not found', 404);
@@ -255,6 +255,10 @@ if ($method === 'DELETE') {
     }
 
     if ((int)$message['sender_id'] !== (int)$user['id']) fail('Only the sender can delete this message for everyone', 403);
+    $createdAt = strtotime((string)$message['created_at'] . ' UTC');
+    if ($createdAt === false || $createdAt > time() || (time() - $createdAt) > 8 * 60 * 60) {
+        fail('Delete for everyone is available only within 8 hours. You can still delete this message for yourself.', 403);
+    }
     $attachmentQuery = db()->prepare('SELECT storage_path FROM message_attachments WHERE message_id=?');
     $attachmentQuery->execute([$messageId]);
     $attachmentPaths = $attachmentQuery->fetchAll(PDO::FETCH_COLUMN);
@@ -277,7 +281,7 @@ if ($method === 'DELETE') {
             $pdo->prepare('DELETE FROM poll_options WHERE poll_id=?')->execute([$pollId]);
             $pdo->prepare('DELETE FROM polls WHERE id=?')->execute([$pollId]);
         }
-        $pdo->prepare('UPDATE messages SET body=NULL,deleted_for_everyone=1,edited_at=UTC_TIMESTAMP() WHERE id=?')->execute([$messageId]);
+        $pdo->prepare('UPDATE messages SET body='This text has been deleted by the sender',deleted_for_everyone=1,edited_at=UTC_TIMESTAMP() WHERE id=?')->execute([$messageId]);
         $pdo->prepare('DELETE q FROM notification_delivery_queue q INNER JOIN notification_history n ON n.id=q.notification_id WHERE CAST(JSON_UNQUOTE(JSON_EXTRACT(n.data_json,"$.message_id")) AS UNSIGNED)=?')->execute([$messageId]);
         $pdo->prepare('DELETE FROM notification_history WHERE CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.message_id")) AS UNSIGNED)=?')->execute([$messageId]);
         $pdo->commit();
