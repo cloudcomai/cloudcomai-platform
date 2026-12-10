@@ -32,6 +32,8 @@ const attachmentDetailsStyle = { fontSize: '11px', color: 'var(--text-muted)' };
 export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMessages, setModal, replyTo, setReplyTo, editing, setEditing, composer, setComposer, onSendMessage, apiBridge, onDeleteChat, onDeleteGroup, onGroupInvite, onAttachmentUploaded, onDeleteMessage, mediaAutoDownload = false, onRead, pendingMessages = [], localMessageError, onRetryPending, onDiscardPending, onToggleSaved, sending = false, onComposerChange = setComposer, onCancelContext, onBeginEdit, onBeginReply, onEditPoll, active = true, focusMessageId = null, onFocusMessageHandled, onLoadMessageContext, fontColor = 'default', onFontColorChange }) {
   const historyRef = useRef(null);
   const attachmentActionsRef = useRef({});
+  const selectionPressTimerRef = useRef(null);
+  const suppressSelectionClickRef = useRef(false);
   const pendingOlderScrollHeightRef = useRef(0);
   const olderLoadThreshold = 450;
   const shouldAutoScrollRef = useRef(true);
@@ -46,6 +48,8 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [selectedMessageId, setSelectedMessageId] = useState(null);
+  const [bulkSelectionMode, setBulkSelectionMode] = useState(false);
+  const [selectedMessageIds, setSelectedMessageIds] = useState([]);
   const [chatMuted, setChatMuted] = useState(Boolean(selectedChat?.notifications_muted));
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [fontColorOpen, setFontColorOpen] = useState(false);
@@ -178,8 +182,55 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
     return () => { cancelled = true; clearTimeout(timer); controller.abort(); };
   }, [selectedChat?.id, searchQuery, searchActive, messages]);
 
+  const selectedBulkMessages = visibleMessages.filter(message => selectedMessageIds.includes(Number(message.id)));
+  const canDeleteMessageForEveryone = message => {
+    const createdAt = parseMessageTimestamp(message?.created_at || message?.timestamp || message?.time);
+    return Number(message?.sender_id) === Number(user?.id) && createdAt instanceof Date && !Number.isNaN(createdAt.getTime()) && createdAt.getTime() <= Date.now() && Date.now() - createdAt.getTime() <= 8 * 60 * 60 * 1000;
+  };
+  const canDeleteAllSelectedForEveryone = selectedBulkMessages.length > 0 && selectedBulkMessages.every(canDeleteMessageForEveryone);
+  const clearBulkSelection = () => { setBulkSelectionMode(false); setSelectedMessageIds([]); setSelectedMessageId(null); };
+  const toggleBulkMessage = messageId => setSelectedMessageIds(current => current.includes(Number(messageId)) ? current.filter(id => id !== Number(messageId)) : [...current, Number(messageId)]);
+  const beginLongPressSelection = messageId => {
+    if (bulkSelectionMode) return;
+    selectionPressTimerRef.current = setTimeout(() => {
+      suppressSelectionClickRef.current = true;
+      setSelectedMessageId(null);
+      setBulkSelectionMode(true);
+      setSelectedMessageIds([Number(messageId)]);
+    }, 450);
+  };
+  const cancelLongPressSelection = () => {
+    if (selectionPressTimerRef.current) clearTimeout(selectionPressTimerRef.current);
+    selectionPressTimerRef.current = null;
+  };
+  useEffect(() => () => cancelLongPressSelection(), []);
+  const deleteSelectedMessages = async scope => {
+    if (!selectedBulkMessages.length || deleting) return;
+    if (scope === 'everyone' && !canDeleteAllSelectedForEveryone) {
+      alert('Delete for everyone is available only when every selected message was sent by you within 8 hours. You can still delete all selected messages for yourself.');
+      return;
+    }
+    const label = scope === 'everyone' ? 'for everyone' : 'only from your account';
+    if (!window.confirm(`Delete ${selectedBulkMessages.length} selected message(s) ${label}?`)) return;
+    setDeleting(true);
+    try {
+      for (const message of selectedBulkMessages) {
+        await onDeleteMessage(message, scope);
+        if (scope === 'self') setSearchResults(current => current.filter(item => Number(item.id) !== Number(message.id)));
+        if (Number(replyTo?.id) === Number(message.id)) setReplyTo(null);
+        if (Number(editing?.id) === Number(message.id)) onCancelContext();
+      }
+      clearBulkSelection();
+    } catch (error) { alert(error.message || 'Unable to delete selected messages.'); }
+    finally { setDeleting(false); }
+  };
+
   const deleteMessage = async scope => {
     if (!deleteTarget || deleting) return;
+    const createdAt = parseMessageTimestamp(deleteTarget.created_at || deleteTarget.timestamp || deleteTarget.time);
+    const canDeleteForEveryone = Number(deleteTarget.sender_id) === Number(user?.id) && createdAt instanceof Date && !Number.isNaN(createdAt.getTime()) && createdAt.getTime() <= Date.now() && Date.now() - createdAt.getTime() <= 8 * 60 * 60 * 1000;
+    if (scope === 'everyone' && !canDeleteForEveryone) { alert('Delete for everyone is available only within 8 hours. You can still delete this message for yourself.'); return; }
+    if (scope === 'everyone' && !window.confirm('Delete this message for everyone? The recipient will see “Text has been deleted by sender.”')) return;
     setDeleting(true);
     try {
       await onDeleteMessage(deleteTarget, scope);
@@ -208,6 +259,7 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
   }, [selectedChat?.id, messages.length]);
 
   useEffect(() => { setGroupActionMessage(''); setGroupInviteUrl(''); setPollVoteState({}); }, [selectedChat?.id]);
+  useEffect(() => { clearBulkSelection(); }, [selectedChat?.id]);
 
   const handleHistoryScroll = () => {
     const viewport = historyRef.current;
@@ -332,6 +384,13 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
       </div>}
 
       <div className="message-history-viewport" ref={historyRef} onScroll={handleHistoryScroll}>
+        {bulkSelectionMode && <div className="message-bulk-toolbar" role="region" aria-label="Selected messages actions">
+          <span>{selectedMessageIds.length} selected</span>
+          <button type="button" disabled={deleting || !selectedMessageIds.length} onClick={() => deleteSelectedMessages('self')}>Delete for me</button>
+          {canDeleteAllSelectedForEveryone && <button type="button" disabled={deleting} onClick={() => deleteSelectedMessages('everyone')}>Delete for everyone</button>}
+          {selectedBulkMessages.length === 1 && selectedBulkMessages[0]?.type === 'text' && <button type="button" onClick={async () => { try { await copyText(String(selectedBulkMessages[0].body || '')); clearBulkSelection(); } catch (error) { alert(error.message || 'Unable to copy message.'); } }}>Copy</button>}
+          <button type="button" disabled={deleting} onClick={clearBulkSelection}>Cancel</button>
+        </div>}
         {selectedChat?.blocked && <div className="chat-status-note">Messaging is unavailable for this blocked contact. Manage your blocked contacts in Privacy &amp; Account.</div>}
 
         {visibleMessages.map(msg => {
@@ -347,14 +406,25 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
           const senderLabel = isGroup ? (isMine ? 'You' : (msg.sender_name || 'Member')) : null;
           const attachmentIsImage = isAttachment && attachmentItems.every(item => String(item.mime_type || '').startsWith('image/'));
 
-          const selected = Number(selectedMessageId) === Number(msg.id);
-          return <div id={`message-${msg.id}`} key={msg.id} className={`message-bubble-wrapper ${isMine ? 'outgoing-align' : 'incoming-align'} ${selected ? 'message-selected' : ''}`} onClick={() => setSelectedMessageId(current => Number(current) === Number(msg.id) ? null : msg.id)}>
+          const selected = bulkSelectionMode ? selectedMessageIds.includes(Number(msg.id)) : Number(selectedMessageId) === Number(msg.id);
+          return <div id={`message-${msg.id}`} key={msg.id} className={`message-bubble-wrapper ${isMine ? 'outgoing-align' : 'incoming-align'} ${selected ? 'message-selected' : ''}`}
+            onPointerDown={event => { if (!event.target.closest('button, a, input, textarea, [role="button"]')) beginLongPressSelection(msg.id); }}
+            onPointerUp={cancelLongPressSelection}
+            onPointerCancel={cancelLongPressSelection}
+            onPointerLeave={cancelLongPressSelection}
+            onContextMenu={event => { event.preventDefault(); cancelLongPressSelection(); if (!bulkSelectionMode) { setSelectedMessageId(null); setBulkSelectionMode(true); setSelectedMessageIds([Number(msg.id)]); } }}
+            onClick={() => {
+              if (suppressSelectionClickRef.current) { suppressSelectionClickRef.current = false; return; }
+              if (bulkSelectionMode) toggleBulkMessage(msg.id);
+              else setSelectedMessageId(current => Number(current) === Number(msg.id) ? null : msg.id);
+            }}>
+            {bulkSelectionMode && <label className="message-selection-checkbox" style={{ display: 'inline-flex', alignItems: 'center', padding: '4px', position: 'relative', zIndex: 2 }} onClick={event => event.stopPropagation()}><input type="checkbox" aria-label={selected ? 'Deselect message' : 'Select message'} checked={selected} onChange={() => toggleBulkMessage(msg.id)} /></label>}
             {isPoll ? <div className="poll-bubble-card" style={pollCardStyle}>
               {senderLabel && <div style={senderNameStyle}>{senderLabel}</div>}
               <div style={pollHeaderStyle}><span style={{ fontSize: '18px' }}>📊</span><h4 style={pollTitleStyle}>{poll?.question || 'Poll'}</h4></div>
               <div style={pollOptionsStyle}>{visibleOptions.map(option => <button key={option.id} type="button" disabled={Boolean(poll?.expires_at && parseMessageTimestamp(poll.expires_at) <= new Date())} onClick={() => handleCastVote(msg.poll_id || poll?.id, option.id, poll?.options)} style={pollOptionStyle}><div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}><span>{option.text}</span><strong>{option.votes || 0}</strong></div>{option.selected && <div style={{ marginTop: '4px', fontSize: '10px', color: 'var(--primary-color)' }}>Your vote</div>}</button>)}</div>
               <div className="bubble-meta-footer" style={pollFooterStyle}><span>{poll?.expires_at ? `Expires ${parseMessageTimestamp(poll.expires_at).toLocaleString()}` : 'Poll'}</span><span>{messageTime}</span></div>
-              <button onClick={() => onToggleSaved(msg).catch(e => alert(e.message))}>{msg.saved ? 'Unsave' : 'Save'}</button>{canEditPoll(msg) && <button onClick={() => onEditPoll?.(msg)} title="Edit poll" aria-label="Edit poll"><Edit3 size={14} /> Edit</button>}<button className="message-delete-btn" onClick={() => setDeleteTarget(msg)} aria-label="Delete message"><Trash2 size={14} /> Delete</button>
+              <button onClick={() => onToggleSaved(msg).catch(e => alert(e.message))}>{msg.saved ? 'Unsave' : 'Save'}</button>{canEditPoll(msg) && <button onClick={() => onEditPoll?.(msg)} title="Edit poll" aria-label="Edit poll"><Edit3 size={14} /> Edit</button>}<button className="message-delete-btn" onClick={() => setDeleteTarget(msg)} aria-label="Delete message"><Trash2 size={14} /> Delete</button><button onClick={() => { setBulkSelectionMode(true); setSelectedMessageIds([Number(msg.id)]); }} title="Select multiple messages" aria-label="Select multiple messages">Select</button>
             </div> : <div className={`message-data-bubble ${isMine ? 'primary-accent' : 'neutral-fallback'}`}>
               {senderLabel && <div style={senderNameStyle}>{senderLabel}</div>}
               {msg.reply_to_message_id && msg.reply_to_text && <div style={replyPreviewStyle}>
@@ -383,7 +453,7 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
                 </div>)}
               </div> : location ? <a className="shared-location-card" href={location.url} target="_blank" rel="noopener noreferrer"><strong>📍 {location.label}</strong><span>{location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}</span><span>Open in maps ↗</span></a> : <p className="bubble-text-content" style={{ color: senderColor.key === 'default' ? undefined : (isDarkTheme || isMine ? senderColor.dark : senderColor.light) }}>{msg.type === 'location' ? 'Location unavailable' : renderedMessageContent}</p>}
               <div className="bubble-meta-footer"><span className="bubble-time">{messageTime}</span>{msg.edited && <span className="edited-flag">· Edited</span>}</div>
-              {selected && <div className="bubble-action-triggers selected-actions" onClick={event => event.stopPropagation()}><button onClick={() => onToggleSaved(msg).catch(e => alert(e.message))}>{msg.saved ? 'Unsave' : 'Save'}</button><button onClick={() => { onBeginReply(msg); setSelectedMessageId(null); }} title="Reply" aria-label="Reply"><Reply size={12} /> Reply</button><button onClick={() => { setForwardTarget(msg); setSelectedMessageId(null); }} title="Forward" aria-label="Forward message">Forward</button>{isMine && <button onClick={() => { setReadStatusTarget(msg); setSelectedMessageId(null); }} title="Message info" aria-label="Message info">Info</button>}{isMine && msg.type === 'text' && Number(msg.edit_count || 0) < 2 && (() => { const createdAt = Date.parse(msg.created_at || msg.timestamp || msg.time || ''); return Number.isFinite(createdAt) && createdAt <= Date.now() && (Date.now() - createdAt) <= 3 * 60 * 60 * 1000; })() && <button onClick={() => { onBeginEdit(msg); setSelectedMessageId(null); }} title="Edit" aria-label="Edit message"><Edit3 size={12} /> Edit</button>}<button onClick={() => { setDeleteTarget(msg); setSelectedMessageId(null); }} title="Delete" aria-label="Delete message"><Trash2 size={12} /> Delete</button></div>}
+              {selected && <div className="bubble-action-triggers selected-actions" onClick={event => event.stopPropagation()}><button onClick={() => onToggleSaved(msg).catch(e => alert(e.message))}>{msg.saved ? 'Unsave' : 'Save'}</button><button onClick={() => { onBeginReply(msg); setSelectedMessageId(null); }} title="Reply" aria-label="Reply"><Reply size={12} /> Reply</button><button onClick={() => { setForwardTarget(msg); setSelectedMessageId(null); }} title="Forward" aria-label="Forward message">Forward</button>{isMine && <button onClick={() => { setReadStatusTarget(msg); setSelectedMessageId(null); }} title="Message info" aria-label="Message info">Info</button>}{isMine && msg.type === 'text' && Number(msg.edit_count || 0) < 2 && (() => { const createdAt = Date.parse(msg.created_at || msg.timestamp || msg.time || ''); return Number.isFinite(createdAt) && createdAt <= Date.now() && (Date.now() - createdAt) <= 3 * 60 * 60 * 1000; })() && <button onClick={() => { onBeginEdit(msg); setSelectedMessageId(null); }} title="Edit" aria-label="Edit message"><Edit3 size={12} /> Edit</button>}<button onClick={() => { setDeleteTarget(msg); setSelectedMessageId(null); }} title="Delete" aria-label="Delete message"><Trash2 size={12} /> Delete</button>{msg.type === 'text' && <button onClick={async () => { try { await copyText(String(msg.body || '')); setSelectedMessageId(null); } catch (error) { alert(error.message || 'Unable to copy message.'); } }} title="Copy text message" aria-label="Copy text message"><Copy size={12} /> Copy</button>}<button onClick={() => { setBulkSelectionMode(true); setSelectedMessageIds([Number(msg.id)]); setSelectedMessageId(null); }} title="Select multiple messages" aria-label="Select multiple messages">Select</button></div>}
             </div>}
           </div>;
         })}
@@ -422,7 +492,7 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
       {readStatusTarget && <MessageReadStatusDialog message={readStatusTarget} onClose={() => setReadStatusTarget(null)} />}
       {profileUserId && <UserProfileDialog userId={profileUserId} currentUserId={user?.id} onClose={() => setProfileUserId(null)} />}
       {profileImageOpen && selectedChat && <ProfileImageDialog imageUrl={chatAvatarSrc || mediaUrl('user', privateUserId)} name={selectedChat.name || 'User'} onClose={() => setProfileImageOpen(false)} />}
-      {deleteTarget && <div className="modal-overlay"><div className="modal-content-card message-delete-dialog" role="dialog" aria-modal="true" aria-label="Delete message"><h3>Delete message?</h3><p>Delete for me removes it from your account. Only the sender can delete it for everyone.</p><button disabled={deleting} onClick={() => deleteMessage('self')}>Delete for me</button>{Number(deleteTarget.sender_id) === Number(user?.id) && <button className="danger" disabled={deleting} onClick={() => deleteMessage('everyone')}>Delete for everyone</button>}<button disabled={deleting} onClick={() => setDeleteTarget(null)}>Cancel</button></div></div>}
+      {deleteTarget && <div className="modal-overlay"><div className="modal-content-card message-delete-dialog" role="dialog" aria-modal="true" aria-label="Delete message"><h3>Delete message?</h3><p>Delete for me removes it only from your account. {Number(deleteTarget.sender_id) === Number(user?.id) ? 'Delete for everyone is available only within 8 hours of sending.' : 'You can delete this message only for yourself.'}</p><button disabled={deleting} onClick={() => deleteMessage('self')}>Delete for me</button>{Number(deleteTarget.sender_id) === Number(user?.id) && (() => { const createdAt = parseMessageTimestamp(deleteTarget.created_at || deleteTarget.timestamp || deleteTarget.time); const eligible = createdAt instanceof Date && !Number.isNaN(createdAt.getTime()) && createdAt.getTime() <= Date.now() && Date.now() - createdAt.getTime() <= 8 * 60 * 60 * 1000; return eligible ? <button className="danger" disabled={deleting} onClick={() => deleteMessage('everyone')}>Delete for everyone</button> : <p role="note">The 8-hour window has expired. Delete for me is still available.</p>; })()}<button disabled={deleting} onClick={() => setDeleteTarget(null)}>Cancel</button></div></div>}
     </main>
   );
 }

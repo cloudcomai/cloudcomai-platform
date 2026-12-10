@@ -549,7 +549,14 @@ function App() {
     const handleDeleteMessage = useCallback(async (message, scope) => {
         if (!message?.id) return;
         await platformApi.deleteMessage(message.id, scope);
-        setMessages(current => mergeMessageBatch(current, [], [message.id]).messages);
+        if (scope === 'everyone') {
+            const replaceDeleted = current => current.map(item => Number(item.id) === Number(message.id)
+                ? { ...item, body: 'Text has been deleted by sender', deleted_for_everyone: true, attachments: [], attachment: null }
+                : item);
+            setMessages(replaceDeleted);
+        } else {
+            setMessages(current => mergeMessageBatch(current, [], [message.id]).messages);
+        }
     }, []);
 
     const handlePrivacySettingsChanged = useCallback(nextSettings => {
