@@ -672,7 +672,8 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
     Alert.alert('Delete selected messages?', `Delete ${count} selected message(s) only from your account?`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete for me', style: 'destructive', onPress: async () => {
-        const targets = messages.filter(message => selectedMessageIds.includes(Number(message.id)));
+        const sourceMessages = searchActive ? results : messages;
+        const targets = sourceMessages.filter(message => selectedMessageIds.includes(Number(message.id)));
         const failedIds = [];
         for (const message of targets) {
           try {
@@ -886,7 +887,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
           onScrollToIndexFailed={({ index, averageItemLength }) => {
             requestAnimationFrame(() => listRef.current?.scrollToOffset?.({ offset: Math.max(0, averageItemLength * index), animated: true }));
           }}
-          extraData={visibleMessageIds}
+          extraData={{ visibleMessageIds, selectedMessageIds, selectedMessage }}
           data={searchActive ? results : messages}
           keyExtractor={item => String(item.id)}
           contentContainerStyle={styles.messageList}
