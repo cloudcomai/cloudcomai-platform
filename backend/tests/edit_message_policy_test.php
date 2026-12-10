@@ -100,6 +100,24 @@ try {
     check(($synced[0]['body'] ?? '') === 'boundary edit', 'Edited content did not synchronize');
     check((int)($synced[0]['edit_count'] ?? 0) === 1 && !empty($synced[0]['edited_at']), 'Edit metadata did not synchronize');
 
+    $lateDelete = request('POST', 'v1/messages', 1, ['chat_id'=>1,'body'=>'late delete'], 201)['message'];
+    $lateDeleteId = (int)$lateDelete['id'];
+    $admin->exec("UPDATE messages SET created_at=UTC_TIMESTAMP()-INTERVAL 28801 SECOND WHERE id=$lateDeleteId");
+    request('DELETE', 'v1/messages?id=' . $lateDeleteId . '&scope=everyone', 1, null, 403);
+    check((int)$admin->query("SELECT deleted_for_everyone FROM messages WHERE id=$lateDeleteId")->fetchColumn() === 0, 'Delete-for-everyone outside eight hours must be rejected without changing the message');
+
+    $withinWindow = request('POST', 'v1/messages', 1, ['chat_id'=>1,'body'=>'within window'], 201)['message'];
+    $withinWindowId = (int)$withinWindow['id'];
+    $admin->exec("UPDATE messages SET created_at=UTC_TIMESTAMP()-INTERVAL 28799 SECOND WHERE id=$withinWindowId");
+    request('DELETE', 'v1/messages?id=' . $withinWindowId . '&scope=everyone', 1);
+    check((int)$admin->query("SELECT deleted_for_everyone FROM messages WHERE id=$withinWindowId")->fetchColumn() === 1, 'Delete-for-everyone inside eight hours should succeed');
+
+    $receiverDelete = request('POST', 'v1/messages', 1, ['chat_id'=>1,'body'=>'receiver self delete'], 201)['message'];
+    $receiverDeleteId = (int)$receiverDelete['id'];
+    $admin->exec("UPDATE messages SET created_at=UTC_TIMESTAMP()-INTERVAL 30 DAY WHERE id=$receiverDeleteId");
+    request('DELETE', 'v1/messages?id=' . $receiverDeleteId . '&scope=self', 2);
+    check((int)$admin->query("SELECT deleted_for_everyone FROM messages WHERE id=$receiverDeleteId")->fetchColumn() === 0, 'Receiver self-delete must remain available regardless of message age');
+
     echo "Edit message policy integration tests passed.\n";
 } finally {
     if (is_resource($process)) proc_terminate($process);
