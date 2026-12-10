@@ -408,7 +408,7 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
 
           const selected = bulkSelectionMode ? selectedMessageIds.includes(Number(msg.id)) : Number(selectedMessageId) === Number(msg.id);
           return <div id={`message-${msg.id}`} key={msg.id} className={`message-bubble-wrapper ${isMine ? 'outgoing-align' : 'incoming-align'} ${selected ? 'message-selected' : ''}`}
-            onPointerDown={event => { if (event.pointerType === 'touch' || event.pointerType === 'pen') beginLongPressSelection(msg.id); }}
+            onPointerDown={() => beginLongPressSelection(msg.id)}
             onPointerUp={cancelLongPressSelection}
             onPointerLeave={cancelLongPressSelection}
             onContextMenu={event => { event.preventDefault(); cancelLongPressSelection(); if (!bulkSelectionMode) { setSelectedMessageId(null); setBulkSelectionMode(true); setSelectedMessageIds([Number(msg.id)]); } }}
@@ -417,7 +417,7 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
               if (bulkSelectionMode) toggleBulkMessage(msg.id);
               else setSelectedMessageId(current => Number(current) === Number(msg.id) ? null : msg.id);
             }}>
-            {bulkSelectionMode && <label className="message-selection-checkbox" onClick={event => event.stopPropagation()}><input type="checkbox" aria-label={selected ? 'Deselect message' : 'Select message'} checked={selected} onChange={() => toggleBulkMessage(msg.id)} /></label>}
+            {bulkSelectionMode && <label className="message-selection-checkbox" style={{ display: 'inline-flex', alignItems: 'center', padding: '4px', position: 'relative', zIndex: 2 }} onClick={event => event.stopPropagation()}><input type="checkbox" aria-label={selected ? 'Deselect message' : 'Select message'} checked={selected} onChange={() => toggleBulkMessage(msg.id)} /></label>}
             {isPoll ? <div className="poll-bubble-card" style={pollCardStyle}>
               {senderLabel && <div style={senderNameStyle}>{senderLabel}</div>}
               <div style={pollHeaderStyle}><span style={{ fontSize: '18px' }}>📊</span><h4 style={pollTitleStyle}>{poll?.question || 'Poll'}</h4></div>
