@@ -133,7 +133,12 @@ try {
     check(count(request('GET','v1/messages?chat_id=1&q=searchable',2)['data']['messages'])===0, 'Hidden message leaked through search');
     check(count(request('GET','v1/messages?chat_id=1',1)['data']['messages'])===1, 'Self deletion affected sender');
     request('DELETE',"v1/messages?id=$id&scope=everyone",1);
-    check(count(request('GET','v1/messages?chat_id=1',1)['data']['messages'])===0, 'Global deletion failed');
+    $senderAfterGlobalDelete = request('GET','v1/messages?chat_id=1',1)['data']['messages'];
+    $receiverAfterGlobalDelete = request('GET','v1/messages?chat_id=1',2)['data']['messages'];
+    $senderPlaceholder = array_values(array_filter($senderAfterGlobalDelete, static fn($item) => (int)$item['id'] === $id));
+    $receiverPlaceholder = array_values(array_filter($receiverAfterGlobalDelete, static fn($item) => (int)$item['id'] === $id));
+    check(($senderPlaceholder[0]['body'] ?? '') === 'Text has been deleted by sender', 'Sender did not receive the global-deletion placeholder');
+    check(($receiverPlaceholder[0]['body'] ?? '') === 'Text has been deleted by sender', 'Receiver did not receive the global-deletion placeholder');
 
     $edit = request('POST','v1/messages',1,['chat_id'=>1,'body'=>'before edit'],201)['data']['message'];
     request('POST','v1/messages/edit',1,['editing_id'=>$edit['id'],'body'=>'after edit']);
