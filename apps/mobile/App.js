@@ -334,6 +334,8 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
   const [replyTo, setReplyTo] = useState(null);
   const [editing, setEditing] = useState(null);
   const [selectedMessage, setSelectedMessage] = useState(null);
+  const [bulkSelectionMode, setBulkSelectionMode] = useState(false);
+  const [selectedMessageIds, setSelectedMessageIds] = useState([]);
   const [pollEditMessage, setPollEditMessage] = useState(null);
   const [groupManagementOpen, setGroupManagementOpen] = useState(false);
   const [groupName, setGroupName] = useState(chat.name || 'Group');
@@ -658,19 +660,51 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
     return Number.isFinite(createdAt) && createdAt <= Date.now() && (Date.now() - createdAt) <= 3 * 60 * 60 * 1000;
   };
 
-  const deleteMessage = message => {
-    const remove = async scope => {
-      try {
+  const canDeleteForEveryone = message => {
+    const createdAt = parseEditTimestamp(message?.created_at || message?.timestamp || message?.time || '');
+    return Number(message?.sender_id) === Number(user.id) && Number.isFinite(createdAt) && createdAt <= Date.now() && Date.now() - createdAt <= 8 * 60 * 60 * 1000;
+  };
+  const clearBulkSelection = () => { setBulkSelectionMode(false); setSelectedMessageIds([]); setSelectedMessage(null); };
+  const removeMessages = async (targets, scope) => {
+    setDeleting(true);
+    try {
+      for (const message of targets) {
         await platformApi.deleteMessage(message.id, scope);
-        setMessages(current => mergeMessageBatch(current, [], [message.id]).messages);
-        setResults(current => current.filter(item => Number(item.id) !== Number(message.id)));
-      } catch (error) { Alert.alert('Unable to delete message', error.message); }
-    };
-    Alert.alert('Delete message?', 'Delete for me removes it only from your account.', [
+        if (scope === 'everyone') {
+          const replaceDeleted = current => current.map(item => Number(item.id) === Number(message.id) ? { ...item, body: 'Text has been deleted by sender', deleted_for_everyone: true, attachments: [], attachment: null } : item);
+          setMessages(replaceDeleted);
+          setResults(replaceDeleted);
+        } else {
+          setMessages(current => mergeMessageBatch(current, [], [message.id]).messages);
+          setResults(current => current.filter(item => Number(item.id) !== Number(message.id)));
+        }
+      }
+      clearBulkSelection();
+    } catch (error) { Alert.alert('Unable to delete message', error.message); }
+    finally { setDeleting(false); }
+  };
+  const deleteMessage = message => {
+    const canEveryone = canDeleteForEveryone(message);
+    Alert.alert('Delete message?', canEveryone
+      ? 'Delete for me removes it only from your account. Delete for everyone is available for 8 hours after sending.'
+      : 'Delete for me removes it only from your account. The 8-hour window for Delete for everyone has expired.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete for me', onPress: () => remove('self') },
-      ...(Number(message.sender_id) === Number(user.id) ? [{ text: 'Delete for everyone', style: 'destructive', onPress: () => remove('everyone') }] : []),
+      { text: 'Delete for me', onPress: () => removeMessages([message], 'self') },
+      ...(canEveryone ? [{ text: 'Delete for everyone', style: 'destructive', onPress: () => Alert.alert('Delete for everyone?', 'This message will be replaced for everyone in this chat.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => removeMessages([message], 'everyone') }]) }] : []),
     ]);
+  };
+  const deleteSelectedMessages = scope => {
+    const source = searchActive ? results : messages;
+    const selected = source.filter(item => selectedMessageIds.includes(Number(item.id)));
+    if (!selected.length) return;
+    if (scope === 'self') {
+      Alert.alert('Delete selected messages?', `Delete ${selected.length} selected message(s) only from your account?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete for me', style: 'destructive', onPress: () => removeMessages(selected, 'self') }]);
+      return;
+    }
+    const eligible = selected.filter(canDeleteForEveryone);
+    const ineligibleCount = selected.length - eligible.length;
+    if (!eligible.length) { Alert.alert('No eligible messages', 'None of the selected messages can be deleted for everyone. You can still Delete for me.'); return; }
+    Alert.alert('Delete for everyone?', `Delete ${eligible.length} eligible message(s) for everyone? ${ineligibleCount} selected message(s) will remain because they are outside the 8-hour window or were sent by someone else.`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete eligible', style: 'destructive', onPress: () => removeMessages(eligible, 'everyone') }]);
   };
 
   const sendMessage = async () => {
@@ -842,6 +876,12 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
       {searchOpen && <View style={styles.searchBox}><TextInput style={styles.input} value={query} onChangeText={setQuery} maxLength={120} autoFocus onFocus={() => { keyboardVisibleRef.current = true; }} placeholder="Search messages and filenames" />{searchActive && <Text>{searchStatus}</Text>}</View>}
       {error ? <Text style={styles.listError}>{error}</Text> : null}
       <View style={styles.messageArea}>
+      {bulkSelectionMode ? <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: 8, backgroundColor: theme.colors.surface, borderBottomWidth: 1, borderColor: theme.colors.border }}>
+        <Text style={{ color: theme.colors.text, flex: 1 }}>{selectedMessageIds.length} selected</Text>
+        <Pressable disabled={deleting || !selectedMessageIds.length} onPress={() => deleteSelectedMessages('self')}><Text style={{ color: theme.colors.text, fontWeight: '700' }}>Delete for me</Text></Pressable>
+        <Pressable disabled={deleting || !selectedMessageIds.length} onPress={() => deleteSelectedMessages('everyone')}><Text style={{ color: theme.colors.error || '#dc2626', fontWeight: '700' }}>Delete for everyone</Text></Pressable>
+        <Pressable disabled={deleting} onPress={clearBulkSelection}><Text style={{ color: theme.colors.secondary }}>Cancel</Text></Pressable>
+      </View> : null}
       {loading ? <ActivityIndicator style={styles.loader} color="#3157d5" /> : (
         <FlatList
           ref={listRef}
@@ -874,10 +914,10 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
             const bubbleColor = mine ? theme.colors.outgoing : theme.colors.incoming;
             const chosenSenderColor = CHAT_FONT_COLORS.find(option => option.key === item.sender_font_color) || CHAT_FONT_COLORS[0];
             const messageColors = { ...theme.colors, text: readableMessageColor(bubbleColor, chosenSenderColor.key === 'default' ? theme.colors.text : (isDarkChatTheme || mine ? chosenSenderColor.dark : chosenSenderColor.light)), secondary: readableMessageColor(bubbleColor, theme.colors.secondary) };
-            const selected = Number(selectedMessage?.id) === Number(item.id);
+            const selected = bulkSelectionMode ? selectedMessageIds.includes(Number(item.id)) : Number(selectedMessage?.id) === Number(item.id);
             const momentMatch = String(item.body || '').match(/\[moment:(\d+)\]/);
             if (item.type === 'moderation') return <View style={[styles.moderationMessage, highlightedMessageId === Number(item.id) && styles.highlightedMessage]}><Text style={styles.moderationTitle}>Community moderation</Text><Text style={styles.moderationText}>{item.body}</Text><Text style={styles.moderationTime}>{formatMessageTimestamp(item.created_at || item.timestamp || item.time)}</Text></View>;
-            return <Pressable onPress={() => setSelectedMessage(current => Number(current?.id) === Number(item.id) ? null : item)} onLongPress={() => setSelectedMessage(item)} style={[styles.messageBubble, mine && styles.myMessage, { backgroundColor: mine ? theme.colors.outgoing : theme.colors.incoming, borderColor: theme.colors.border }, selected && styles.selectedMessage, highlightedMessageId === Number(item.id) && styles.highlightedMessage]}>
+            return <Pressable onPress={() => bulkSelectionMode ? setSelectedMessageIds(current => current.includes(Number(item.id)) ? current.filter(id => id !== Number(item.id)) : [...current, Number(item.id)]) : setSelectedMessage(current => Number(current?.id) === Number(item.id) ? null : item)} onLongPress={() => bulkSelectionMode ? setSelectedMessageIds(current => current.includes(Number(item.id)) ? current : [...current, Number(item.id)]) : setSelectedMessage(item)} style={[styles.messageBubble, mine && styles.myMessage, { backgroundColor: mine ? theme.colors.outgoing : theme.colors.incoming, borderColor: theme.colors.border }, selected && styles.selectedMessage, highlightedMessageId === Number(item.id) && styles.highlightedMessage]}>
               {(chat.isGroup || chat.isPublic) && <Text style={[styles.sender, { color: messageColors.text }]}>{mine ? 'You' : (item.sender_name || 'Member')}</Text>}
               {item.reply_to_text ? <Pressable onPress={() => navigateToMessage(item.reply_to_message_id)} accessibilityRole='button' accessibilityLabel='Jump to original message'><View style={[styles.replyPreview, { backgroundColor: theme.colors.background, borderLeftColor: theme.colors.accent }]}><Text style={[styles.replySender, { color: theme.colors.text }]}>{item.reply_to_sender_name || 'Member'}</Text><Text numberOfLines={2} style={[styles.replyText, { color: theme.colors.text }]}>{item.reply_to_text}</Text></View></Pressable> : null}
               {momentMatch ? <Pressable onPress={() => { const replyText = String(item.body || '').replace(/^Replied to your status:\s*/i, '').replace(/\s*\[moment:\d+\]\s*$/, ''); setMomentsTargetStoryId(Number(momentMatch[1])); setMomentsTargetReactionEmoji(extractFirstEmojiGrapheme(replyText)); setMomentsOpen(true); }} accessibilityRole="button" accessibilityLabel="Open the Moment this message replied to" style={{ paddingVertical: 5 }}><Text style={{ color: theme.colors.accent, fontWeight: '700', fontSize: 12 }}>View original Moment ↗</Text></Pressable> : null}
@@ -891,6 +931,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
                 onReply={() => { setReplyTo(item); if (editing) setComposer(messaging?.snapshot().drafts[String(chat.id)] || ''); setEditing(null); setSelectedMessage(null); }}
                 onSave={() => toggleSaved(item)}
                 onDelete={() => { setSelectedMessage(null); deleteMessage(item); }}
+                onSelect={() => { setSelectedMessage(null); setBulkSelectionMode(true); setSelectedMessageIds(current => current.includes(Number(item.id)) ? current : [...current, Number(item.id)]); }}
                 canEdit={item.type === 'poll' ? canEditPoll(item) : canEditMessage(item)}
                 onEdit={() => { setEditing(item); setReplyTo(null); setComposer(item.body || item.text || ''); setSelectedMessage(null); }}
                 onEditPoll={() => openPollEdit(item)}
