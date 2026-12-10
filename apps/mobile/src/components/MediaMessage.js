@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Linking, Modal, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import * as Sharing from 'expo-sharing';
+import * as Clipboard from 'expo-clipboard';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { parseSharedLocation, parseMessageTimestamp } from '@cloudcomai/chat-core';
@@ -153,7 +154,7 @@ export function VideoPreview({ source, attachment = null, local = false }) {
 function ActionGlyph({ type, color }) {
   if (type === 'save') return <View style={[styles.bookmarkIcon, { borderColor: color }]}><View style={[styles.bookmarkNotch, { backgroundColor: color }]} /></View>;
   if (type === 'delete') return <View style={styles.trashIcon}><View style={[styles.trashLid, { backgroundColor: color }]} /><View style={[styles.trashBody, { borderColor: color }]} /></View>;
-  const glyph = type === 'download' ? '⇩' : type === 'reply' ? '⇦' : type === 'edit' ? '✎' : '⇨';
+  const glyph = type === 'download' ? '⇩' : type === 'reply' ? '⇦' : type === 'edit' ? '✎' : type === 'copy' ? '⧉' : '⇨';
   return <Text style={[styles.actionGlyphText, { color }]}>{glyph}</Text>;
 }
 
@@ -197,7 +198,7 @@ function AttachmentApproval({ attachment, message, showActions = false, onForwar
   return <View>
     {showActions ? <View style={[styles.messageActions, { backgroundColor: colors.surface || colors.composer || '#fff', borderColor: colors.border || '#dfe4ee' }]}>
       {!attachment.group_download_blocked ? <MessageAction type="download" label={statusLabel(statuses.DOWNLOAD) || 'Download'} color={statuses.DOWNLOAD === 'DENIED' ? danger : primary} accessibilityLabel={statusLabel(statuses.DOWNLOAD) || 'Download attachment'} onPress={() => request('DOWNLOAD')} colors={colors} /> : null}
-      <MessageAction type="reply" label="Reply" color={primary} accessibilityLabel="Reply to message" onPress={onReply} colors={colors}/>
+      <MessageAction type="reply" label="Reply" color={primary} accessibilityLabel="Reply to message" onPress={onReply} colors={colors}/>{message.type === 'text' ? <MessageAction type="copy" label="Copy" color={primary} accessibilityLabel="Copy text message" onPress={copyTextMessage} colors={colors}/> : null}
       {!attachment.group_forward_blocked ? <MessageAction type="forward" label={statusLabel(statuses.FORWARD) || 'Forward'} color={statuses.FORWARD === 'DENIED' ? danger : primary} accessibilityLabel={statusLabel(statuses.FORWARD) || 'Forward attachment'} onPress={() => request('FORWARD')} colors={colors} /> : null}
       {attachment.group_download_blocked && attachment.group_forward_blocked ? <Text style={styles.meta}>Download and forwarding access closed</Text> : null}
       <MessageAction type="save" label={message.saved ? 'Saved' : 'Save'} color={primary} accessibilityLabel={message.saved ? 'Unsave message' : 'Save message'} onPress={onSave} colors={colors}/>
@@ -223,6 +224,7 @@ function MediaMessageContent({ message, autoDownload, colors = {}, textScale = 1
   const messageTextStyle = { color: colors.text || '#172033', fontSize: 15 * textScale };
   const actionTextStyle = { color: colors.text || '#3157d5' };
   const canForward = ['text', 'forwarded_text'].includes(message.type);
+  const copyTextMessage = async () => { try { await Clipboard.setStringAsync(String(message.body || '')); Alert.alert('Copied', 'Message copied to clipboard.'); } catch { Alert.alert('Copy failed', 'Unable to copy this message.'); } };
   const profileAction = showActions && Number(message.show_profile) === 1 && message.sender_id ? <Pressable accessibilityRole="button" accessibilityLabel={`View ${message.sender_name || 'sender'} profile`} hitSlop={8} style={styles.compactAction} onPress={() => setProfileOpen(true)}><Text style={[styles.compactActionIcon, actionTextStyle]}>◉</Text></Pressable> : null;
   useEffect(() => { setPollOptions(message.poll?.options || []); }, [message.poll?.options]);
   const kind = attachmentKind(message.type, attachment);
