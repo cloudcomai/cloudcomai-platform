@@ -335,6 +335,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
   const [editing, setEditing] = useState(null);
   const [selectedMessage, setSelectedMessage] = useState(null);
   const [selectedMessageIds, setSelectedMessageIds] = useState([]);
+  useEffect(() => { setSelectedMessageIds([]); setSelectedMessage(null); }, [chat.id]);
   const [pollEditMessage, setPollEditMessage] = useState(null);
   const [groupManagementOpen, setGroupManagementOpen] = useState(false);
   const [groupName, setGroupName] = useState(chat.name || 'Group');
@@ -869,7 +870,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
       <View style={styles.searchRow}><Pressable onPress={() => { setSearchOpen(value => !value); setQuery(''); }}><Text style={styles.searchLink}>{searchOpen ? 'Close search' : 'Search messages'}</Text></Pressable>{chat.blocked && <Text style={styles.error}>Contact blocked</Text>}</View>
       {searchOpen && <View style={styles.searchBox}><TextInput style={styles.input} value={query} onChangeText={setQuery} maxLength={120} autoFocus onFocus={() => { keyboardVisibleRef.current = true; }} placeholder="Search messages and filenames" />{searchActive && <Text>{searchStatus}</Text>}</View>}
       {error ? <Text style={styles.listError}>{error}</Text> : null}
-      {selectedMessageIds.length > 0 ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 9, backgroundColor: theme.colors.composer, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>
+      {selectedMessageIds.length > 1 ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 9, backgroundColor: theme.colors.composer, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>
         <Text style={{ color: theme.colors.text, fontWeight: '700' }}>{selectedMessageIds.length} selected</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           <Pressable accessibilityRole="button" onPress={deleteSelectedForMe}><Text style={{ color: theme.colors.error || '#dc2626', fontWeight: '800' }}>Delete for me</Text></Pressable>
@@ -912,7 +913,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
             const selected = selectedMessageIds.includes(Number(item.id)) || Number(selectedMessage?.id) === Number(item.id);
             const momentMatch = String(item.body || '').match(/\[moment:(\d+)\]/);
             if (item.type === 'moderation') return <View style={[styles.moderationMessage, highlightedMessageId === Number(item.id) && styles.highlightedMessage]}><Text style={styles.moderationTitle}>Community moderation</Text><Text style={styles.moderationText}>{item.body}</Text><Text style={styles.moderationTime}>{formatMessageTimestamp(item.created_at || item.timestamp || item.time)}</Text></View>;
-            return <Pressable onPress={() => toggleMessageSelection(item.id)} onLongPress={() => toggleMessageSelection(item.id)} style={[styles.messageBubble, mine && styles.myMessage, { backgroundColor: mine ? theme.colors.outgoing : theme.colors.incoming, borderColor: theme.colors.border }, selected && styles.selectedMessage, highlightedMessageId === Number(item.id) && styles.highlightedMessage]}>
+            return <Pressable onPress={() => toggleMessageSelection(item.id)} style={[styles.messageBubble, mine && styles.myMessage, { backgroundColor: mine ? theme.colors.outgoing : theme.colors.incoming, borderColor: theme.colors.border }, selected && styles.selectedMessage, highlightedMessageId === Number(item.id) && styles.highlightedMessage]}>
               {(chat.isGroup || chat.isPublic) && <Text style={[styles.sender, { color: messageColors.text }]}>{mine ? 'You' : (item.sender_name || 'Member')}</Text>}
               {item.reply_to_text ? <Pressable onPress={() => navigateToMessage(item.reply_to_message_id)} accessibilityRole='button' accessibilityLabel='Jump to original message'><View style={[styles.replyPreview, { backgroundColor: theme.colors.background, borderLeftColor: theme.colors.accent }]}><Text style={[styles.replySender, { color: theme.colors.text }]}>{item.reply_to_sender_name || 'Member'}</Text><Text numberOfLines={2} style={[styles.replyText, { color: theme.colors.text }]}>{item.reply_to_text}</Text></View></Pressable> : null}
               {momentMatch ? <Pressable onPress={() => { const replyText = String(item.body || '').replace(/^Replied to your status:\s*/i, '').replace(/\s*\[moment:\d+\]\s*$/, ''); setMomentsTargetStoryId(Number(momentMatch[1])); setMomentsTargetReactionEmoji(extractFirstEmojiGrapheme(replyText)); setMomentsOpen(true); }} accessibilityRole="button" accessibilityLabel="Open the Moment this message replied to" style={{ paddingVertical: 5 }}><Text style={{ color: theme.colors.accent, fontWeight: '700', fontSize: 12 }}>View original Moment ↗</Text></Pressable> : null}
@@ -922,10 +923,10 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
                 colors={messageColors}
                 textScale={Number(themeSettings?.textScale || 1)}
                 isVisible={visibleMessageIds.has(Number(item.id)) && !groupManagementOpen && !profileOpen}
-                showActions={selected && selectedMessageIds.length === 0}
+                showActions={selected && selectedMessageIds.length <= 1}
                 onReply={() => { setReplyTo(item); if (editing) setComposer(messaging?.snapshot().drafts[String(chat.id)] || ''); setEditing(null); setSelectedMessage(null); }}
                 onSave={() => toggleSaved(item)}
-                onDelete={() => { setSelectedMessage(null); deleteMessage(item); }}
+                onDelete={() => { setSelectedMessage(null); setSelectedMessageIds([]); deleteMessage(item); }}
                 canEdit={item.type === 'poll' ? canEditPoll(item) : canEditMessage(item)}
                 onEdit={() => { setEditing(item); setReplyTo(null); setComposer(item.body || item.text || ''); setSelectedMessage(null); }}
                 onEditPoll={() => openPollEdit(item)}
