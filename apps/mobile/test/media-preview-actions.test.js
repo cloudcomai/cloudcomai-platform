@@ -12,7 +12,7 @@ test('image attachments can open in a full-screen contain viewer', () => {
 });
 
 test('attachment controls are unified, labeled and selection gated', () => {
-  assert.match(media, /function AttachmentApproval\(\{ attachment, message, showActions = false, onForward, onReply, onSave, onDelete, colors = \{\} \}\)/);
+  assert.match(media, /function AttachmentApproval\(\{ attachment, message, showActions = false, onForward, onReply, onSave, onDelete, onSelect, colors = \{\} \}\)/);
   assert.match(media, /showActions \? <View style=\{\[styles\.messageActions/);
   for (const label of ['Download attachment', 'Reply to message', 'Forward attachment', 'Save message', 'Delete message']) {
     assert.ok(media.includes(`accessibilityLabel="${label}"`) || media.includes(`accessibilityLabel={message.saved ? 'Unsave message' : 'Save message'}`), `missing ${label}`);
@@ -21,6 +21,8 @@ test('attachment controls are unified, labeled and selection gated', () => {
   assert.match(media, /request\('FORWARD'\)/);
   assert.match(media, /if \(nextStatus === 'APPROVED'\)/);
   assert.match(media, /onForward\?\.\(\)/);
+  assert.match(media, /onPress=\{onSelect\}/);
+  assert.match(media, /onSelect=\{onSelect\}/);
   assert.match(media, /messageActions: \{ flexDirection: 'row', flexWrap: 'nowrap'/);
   assert.match(media, /messageActionButton: \{ flex: 1, minWidth: 0/);
 });
