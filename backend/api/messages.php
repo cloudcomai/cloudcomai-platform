@@ -121,7 +121,7 @@ if ($method === 'GET') {
     $removedIds = [];
     if ($search === '' && $requestedAfter > 0) {
         // Synchronize edits separately so they cannot consume the new-message page.
-        $updatesSql = str_replace('m.id>?', 'm.id>? AND m.id<=? AND m.edited_at>=?', $sql);
+        $updatesSql = str_replace('m.id>?', 'm.id>=? AND m.id<=? AND m.edited_at>=?', $sql);
         $updates = db()->prepare(str_replace(' LIMIT 200', '', $updatesSql));
         $updates->execute([$user['id'],$user['id'],$user['id'],$clearedThrough,$user['id'],$user['id'],$user['id'],$chatId,max($clearedThrough,$syncFrom-1),$requestedAfter,$since,$user['id']]);
         $messages = array_merge($updates->fetchAll(), $messages);
