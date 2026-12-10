@@ -32,6 +32,8 @@ const attachmentDetailsStyle = { fontSize: '11px', color: 'var(--text-muted)' };
 export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMessages, setModal, replyTo, setReplyTo, editing, setEditing, composer, setComposer, onSendMessage, apiBridge, onDeleteChat, onDeleteGroup, onGroupInvite, onAttachmentUploaded, onDeleteMessage, mediaAutoDownload = false, onRead, pendingMessages = [], localMessageError, onRetryPending, onDiscardPending, onToggleSaved, sending = false, onComposerChange = setComposer, onCancelContext, onBeginEdit, onBeginReply, onEditPoll, active = true, focusMessageId = null, onFocusMessageHandled, onLoadMessageContext, fontColor = 'default', onFontColorChange }) {
   const historyRef = useRef(null);
   const attachmentActionsRef = useRef({});
+  const selectionPressTimerRef = useRef(null);
+  const suppressSelectionClickRef = useRef(false);
   const pendingOlderScrollHeightRef = useRef(0);
   const olderLoadThreshold = 450;
   const shouldAutoScrollRef = useRef(true);
@@ -181,15 +183,40 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
   }, [selectedChat?.id, searchQuery, searchActive, messages]);
 
   const selectedBulkMessages = visibleMessages.filter(message => selectedMessageIds.includes(Number(message.id)));
+  const canDeleteMessageForEveryone = message => {
+    const createdAt = parseMessageTimestamp(message?.created_at || message?.timestamp || message?.time);
+    return Number(message?.sender_id) === Number(user?.id) && createdAt instanceof Date && !Number.isNaN(createdAt.getTime()) && createdAt.getTime() <= Date.now() && Date.now() - createdAt.getTime() <= 8 * 60 * 60 * 1000;
+  };
+  const canDeleteAllSelectedForEveryone = selectedBulkMessages.length > 0 && selectedBulkMessages.every(canDeleteMessageForEveryone);
   const clearBulkSelection = () => { setBulkSelectionMode(false); setSelectedMessageIds([]); setSelectedMessageId(null); };
-  const deleteSelectedMessages = async () => {
+  const toggleBulkMessage = messageId => setSelectedMessageIds(current => current.includes(Number(messageId)) ? current.filter(id => id !== Number(messageId)) : [...current, Number(messageId)]);
+  const beginLongPressSelection = messageId => {
+    if (bulkSelectionMode) return;
+    selectionPressTimerRef.current = setTimeout(() => {
+      suppressSelectionClickRef.current = true;
+      setSelectedMessageId(null);
+      setBulkSelectionMode(true);
+      setSelectedMessageIds([Number(messageId)]);
+    }, 450);
+  };
+  const cancelLongPressSelection = () => {
+    if (selectionPressTimerRef.current) clearTimeout(selectionPressTimerRef.current);
+    selectionPressTimerRef.current = null;
+  };
+  useEffect(() => () => cancelLongPressSelection(), []);
+  const deleteSelectedMessages = async scope => {
     if (!selectedBulkMessages.length || deleting) return;
-    if (!window.confirm(`Delete ${selectedBulkMessages.length} selected message(s) only from your account?`)) return;
+    if (scope === 'everyone' && !canDeleteAllSelectedForEveryone) {
+      alert('Delete for everyone is available only when every selected message was sent by you within 8 hours. You can still delete all selected messages for yourself.');
+      return;
+    }
+    const label = scope === 'everyone' ? 'for everyone' : 'only from your account';
+    if (!window.confirm(`Delete ${selectedBulkMessages.length} selected message(s) ${label}?`)) return;
     setDeleting(true);
     try {
       for (const message of selectedBulkMessages) {
-        await onDeleteMessage(message, 'self');
-        setSearchResults(current => current.filter(item => Number(item.id) !== Number(message.id)));
+        await onDeleteMessage(message, scope);
+        if (scope === 'self') setSearchResults(current => current.filter(item => Number(item.id) !== Number(message.id)));
         if (Number(replyTo?.id) === Number(message.id)) setReplyTo(null);
         if (Number(editing?.id) === Number(message.id)) onCancelContext();
       }
@@ -359,7 +386,8 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
       <div className="message-history-viewport" ref={historyRef} onScroll={handleHistoryScroll}>
         {bulkSelectionMode && <div className="message-bulk-toolbar" role="region" aria-label="Selected messages actions">
           <span>{selectedMessageIds.length} selected</span>
-          <button type="button" disabled={deleting || !selectedMessageIds.length} onClick={deleteSelectedMessages}>Delete for me</button>
+          <button type="button" disabled={deleting || !selectedMessageIds.length} onClick={() => deleteSelectedMessages('self')}>Delete for me</button>
+          {canDeleteAllSelectedForEveryone && <button type="button" disabled={deleting} onClick={() => deleteSelectedMessages('everyone')}>Delete for everyone</button>}
           {selectedBulkMessages.length === 1 && selectedBulkMessages[0]?.type === 'text' && <button type="button" onClick={async () => { try { await copyText(String(selectedBulkMessages[0].body || '')); clearBulkSelection(); } catch (error) { alert(error.message || 'Unable to copy message.'); } }}>Copy</button>}
           <button type="button" disabled={deleting} onClick={clearBulkSelection}>Cancel</button>
         </div>}
@@ -379,7 +407,17 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
           const attachmentIsImage = isAttachment && attachmentItems.every(item => String(item.mime_type || '').startsWith('image/'));
 
           const selected = bulkSelectionMode ? selectedMessageIds.includes(Number(msg.id)) : Number(selectedMessageId) === Number(msg.id);
-          return <div id={`message-${msg.id}`} key={msg.id} className={`message-bubble-wrapper ${isMine ? 'outgoing-align' : 'incoming-align'} ${selected ? 'message-selected' : ''}`} onClick={() => { if (bulkSelectionMode) setSelectedMessageIds(current => current.includes(Number(msg.id)) ? current.filter(id => id !== Number(msg.id)) : [...current, Number(msg.id)]); else setSelectedMessageId(current => Number(current) === Number(msg.id) ? null : msg.id); }}>
+          return <div id={`message-${msg.id}`} key={msg.id} className={`message-bubble-wrapper ${isMine ? 'outgoing-align' : 'incoming-align'} ${selected ? 'message-selected' : ''}`}
+            onPointerDown={event => { if (event.pointerType === 'touch' || event.pointerType === 'pen') beginLongPressSelection(msg.id); }}
+            onPointerUp={cancelLongPressSelection}
+            onPointerLeave={cancelLongPressSelection}
+            onContextMenu={event => { event.preventDefault(); cancelLongPressSelection(); if (!bulkSelectionMode) { setSelectedMessageId(null); setBulkSelectionMode(true); setSelectedMessageIds([Number(msg.id)]); } }}
+            onClick={() => {
+              if (suppressSelectionClickRef.current) { suppressSelectionClickRef.current = false; return; }
+              if (bulkSelectionMode) toggleBulkMessage(msg.id);
+              else setSelectedMessageId(current => Number(current) === Number(msg.id) ? null : msg.id);
+            }}>
+            {bulkSelectionMode && <label className="message-selection-checkbox" onClick={event => event.stopPropagation()}><input type="checkbox" aria-label={selected ? 'Deselect message' : 'Select message'} checked={selected} onChange={() => toggleBulkMessage(msg.id)} /></label>}
             {isPoll ? <div className="poll-bubble-card" style={pollCardStyle}>
               {senderLabel && <div style={senderNameStyle}>{senderLabel}</div>}
               <div style={pollHeaderStyle}><span style={{ fontSize: '18px' }}>📊</span><h4 style={pollTitleStyle}>{poll?.question || 'Poll'}</h4></div>
