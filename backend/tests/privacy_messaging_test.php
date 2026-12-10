@@ -143,6 +143,11 @@ try {
     $receiverPlaceholder = array_values(array_filter($receiverAfterGlobalDelete, static fn($item) => (int)$item['id'] === (int)$global['id']));
     check(($receiverPlaceholder[0]['body'] ?? '') === 'Text has been deleted by sender', 'Receiver did not receive the global-deletion placeholder');
 
+    $expiredForGlobalDelete = request('POST','v1/messages',1,['chat_id'=>1,'body'=>'older than eight hours'],201)['data']['message'];
+    $admin->prepare('UPDATE messages SET created_at=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 9 HOUR) WHERE id=?')->execute([$expiredForGlobalDelete['id']]);
+    request('DELETE',"v1/messages?id={$expiredForGlobalDelete['id']}&scope=everyone",1,null,403);
+    request('DELETE',"v1/messages?id={$expiredForGlobalDelete['id']}&scope=self",1);
+
     $edit = request('POST','v1/messages',1,['chat_id'=>1,'body'=>'before edit'],201)['data']['message'];
     request('POST','v1/messages/edit',1,['editing_id'=>$edit['id'],'body'=>'after edit']);
     $sync = request('GET','v1/messages?chat_id=1&after_id='.$edit['id'].'&updated_after=2000-01-01%2000%3A00%3A00',2)['data'];
