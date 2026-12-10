@@ -986,6 +986,7 @@ function NotificationSettings({ preferences, onBack, onChange, onPrivacy, onAppe
         <Pressable onPress={onAppearance} style={styles.settingRow}><Text style={styles.settingLabel}>Appearance & Chat Theme</Text><Text>›</Text></Pressable>
         {[['saved_messages', 'Saved messages'], ['sessions', 'Devices & sessions']].map(([id, label]) => <Pressable key={id} onPress={() => onAccountTool(id)} style={styles.settingRow}><Text style={styles.settingLabel}>{label}</Text><Text>›</Text></Pressable>)}
         <Pressable onPress={onPrivacy} style={styles.settingRow}><Text style={styles.settingLabel}>Privacy & Account</Text><Text>›</Text></Pressable>
+        <SmartGuidanceCenter embedded theme={resolveChatTheme()} />
         <Text style={styles.settingsIntro}>Choose push notifications for your account on every device.</Text>
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {items.map(([key, label]) => <View key={key} style={styles.settingRow}>
