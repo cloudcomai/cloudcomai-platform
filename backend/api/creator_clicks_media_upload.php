@@ -14,12 +14,12 @@ if (!$profile->fetchColumn()) fail('Create an active Creator Clicks channel befo
 $file = $_FILES['file'] ?? null;
 if (!is_array($file)) fail('No media file was received', 422);
 $error = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
-if ($error !== UPLOAD_ERR_OK) fail('The media upload failed', 422);
+if ($error !== UPLOAD_ERR_OK) fail(cloudcomai_upload_error_message($error), 422);
 $tmp = (string)($file['tmp_name'] ?? '');
 if ($tmp === '' || !is_uploaded_file($tmp)) fail('The uploaded media could not be verified', 422);
 $size = (int)($file['size'] ?? 0);
 if ($size <= 0) fail('The selected media file is empty', 422);
-if ($size > 100 * 1024 * 1024) fail('Creator Clicks videos must be 100 MB or smaller', 422);
+if ($size > 60 * 1024 * 1024) fail('Creator Clicks videos must be 60 MB or smaller on the current hosting configuration', 422);
 
 $mime = cloudcomai_detect_mime_type($tmp);
 $types = [

@@ -65,8 +65,9 @@ function CreatorClickMedia({ item, postId }) {
     setFailed(false);
     fetchApiBlob('v1/creator-clicks/media', { post_id: postId, file: item.filename }, { signal: controller.signal })
       .then(blob => {
-        if (!active || !blob || !blob.size || !String(blob.type || '').toLowerCase().startsWith('image/')) {
-          throw new Error('The media response was empty or was not an image.');
+        const expectedMediaPrefix = item.type === 'video' ? 'video/' : 'image/';
+        if (!active || !blob || !blob.size || !String(blob.type || '').toLowerCase().startsWith(expectedMediaPrefix)) {
+          throw new Error(`The media response was empty or was not a valid ${item.type === 'video' ? 'video' : 'image'}.`);
         }
         objectUrl = URL.createObjectURL(blob);
         setUrl(objectUrl);
@@ -291,6 +292,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
       if (files.some(file => file.size > 10 * 1024 * 1024)) { setError('Each image must be 10 MB or smaller.'); event.target.value = ''; return; }
     } else if (mediaType === 'video') {
       if (files.length > 3) { setError('Choose no more than 3 videos per post.'); event.target.value = ''; return; }
+      if (files.some(file => file.size > 60 * 1024 * 1024)) { setError('Each Creator Clicks video must be 60 MB or smaller on the current hosting configuration.'); event.target.value = ''; return; }
       try {
         for (const file of files) {
           const objectUrl = URL.createObjectURL(file);

@@ -10,6 +10,8 @@ const routes = read('../../../packages/api-client/src/endpoints.js');
 const client = read('../../../packages/api-client/src/cloudcomai-api.js');
 const contract = JSON.parse(read('../../../backend/api-contract.json'));
 const api = read('../../../backend/api/creator_clicks.php');
+const mediaUpload = read('../../../backend/api/creator_clicks_media_upload.php');
+const phpConfig = read('../../../backend/.user.ini');
 const migration = read('../../../backend/database/migrations/033_creator_clicks.sql');
 
 test('Creator Clicks has a separate Web navigation entry and panel', () => {
@@ -108,4 +110,18 @@ test('Web Creator Clicks accepts up to three videos and validates each at 60 sec
   assert.match(panel, /multiple=\{mediaType==='image'\|\|mediaType==='video'\}/);
   assert.match(panel, /Up to 3 videos · maximum 60 seconds each/);
   assert.match(panel, /selectedMedia\.length > 3/);
+});
+
+
+test('Creator Clicks Web validates video responses as video blobs and image responses as image blobs', () => {
+  assert.ok(panel.includes("const expectedMediaPrefix = item.type === 'video' ? 'video/' : 'image/'"));
+  assert.match(panel, /startsWith\(expectedMediaPrefix\)/);
+});
+
+
+test('Creator Clicks Web and PHP upload validation match the existing 60 MB host limit', () => {
+  assert.match(panel, /file\.size > 60 \* 1024 \* 1024/);
+  assert.match(mediaUpload, /\$size > 60 \* 1024 \* 1024/);
+  assert.match(mediaUpload, /cloudcomai_upload_error_message\(\$error\)/);
+  assert.match(phpConfig, /upload_max_filesize = 60M/);
 });
