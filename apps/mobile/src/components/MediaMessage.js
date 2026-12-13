@@ -224,7 +224,7 @@ function MediaMessageContent({ message, autoDownload, colors = {}, textScale = 1
   const messageTextStyle = { color: colors.text || '#172033', fontSize: 15 * textScale };
   const actionTextStyle = { color: colors.text || '#3157d5' };
   const canForward = ['text', 'forwarded_text'].includes(message.type);
-  const canCopyText = ['text', 'forwarded_text'].includes(message.type || 'text') && String(message.body || message.text || '').trim().length > 0;
+  const canCopyText = ['text', 'forwarded_text'].includes(message.type || 'text');
   const copyTextMessage = async () => { try { await Clipboard.setStringAsync(String(message.body || message.text || '')); Alert.alert('Copied', 'Message copied to clipboard.'); } catch { Alert.alert('Copy failed', 'Unable to copy this message.'); } };
   const profileAction = showActions && Number(message.show_profile) === 1 && message.sender_id ? <Pressable accessibilityRole="button" accessibilityLabel={`View ${message.sender_name || 'sender'} profile`} hitSlop={8} style={styles.compactAction} onPress={() => setProfileOpen(true)}><Text style={[styles.compactActionIcon, actionTextStyle]}>◉</Text></Pressable> : null;
   useEffect(() => { setPollOptions(message.poll?.options || []); }, [message.poll?.options]);
