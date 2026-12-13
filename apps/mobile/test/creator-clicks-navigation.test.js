@@ -30,7 +30,7 @@ test('Live Streaming is displayed as Coming Soon only', () => {
 test('Channel creation and broadcast publishing live only in the My channel tab', () => {
   const feedStart = screen.indexOf("{tab === 'feed'");
   const discoverStart = screen.indexOf("{tab === 'discover'");
-  const channelStart = screen.indexOf("{tab === 'profile'");
+  const channelStart = screen.indexOf("{(tab === 'profile' || tab === 'broadcasts')");
   const footerStart = screen.indexOf('styles.footer');
   const feed = screen.slice(feedStart, discoverStart);
   const channel = screen.slice(channelStart, footerStart);
@@ -228,4 +228,12 @@ test('Creator Clicks Back restores the previous screen resource context, not onl
   assert.match(screen,/setProfile\(snapshot\.profile\)/);
   assert.match(screen,/setPosts\(snapshot\.posts\)/);
   assert.match(screen,/setSelectedBroadcast\(snapshot\.selectedBroadcast\)/);
+});
+
+
+test('Creator Clicks mobile hamburger menu exposes Home, Followers, Broadcasts, My Channels, Live Streaming and Users without a Messages inbox', () => {
+  for (const label of ['Home', 'Followers', 'Broadcasts', 'My Channels', 'Live Streaming · Coming Soon', 'Users']) assert.ok(screen.includes(label), 'Missing menu item: ' + label);
+  assert.match(screen, /accessibilityLabel=\"Open Creator Clicks menu\"/);
+  assert.match(screen, /tab === 'followers'/);
+  assert.doesNotMatch(screen, /Creator Clicks Messages|creator_clicks_messages/);
 });

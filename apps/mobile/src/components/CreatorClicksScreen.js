@@ -111,6 +111,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [, setTimestampTick] = useState(0);
   useEffect(() => { const timer = setInterval(() => setTimestampTick(value => value + 1), 60000); return () => clearInterval(timer); }, []);
   const [tab, setTabState] = useState('feed');
+  const [creatorMenuOpen, setCreatorMenuOpen] = useState(false);
   const tabRef = useRef('feed');
   const pageHistoryRef = useRef([]);
   const navigationSnapshotRef = useRef(null);
@@ -173,6 +174,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [discoverPosts, setDiscoverPosts] = useState([]);
   const [selectedBroadcast, setSelectedBroadcast] = useState(null);
   const [profile, setProfile] = useState(null);
+  const [blockedCreators, setBlockedCreators] = useState([]);
   const [recovery, setRecovery] = useState(null);
   const [discoverSearch, setDiscoverSearch] = useState('');
   const [discoverSearchBusy, setDiscoverSearchBusy] = useState(false);
@@ -393,6 +395,43 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     finally { setBusy(false); }
   };
 
+  const loadBlockedCreators = useCallback(async () => {
+    try { const result = await platformApi.listBlockedCreatorClicksUsers(); setBlockedCreators(result?.data?.creators || []); }
+    catch (e) { setError(e.message || 'Unable to load blocked creators.'); }
+  }, []);
+
+  const blockCreator = creatorId => {
+    const id = Number(creatorId);
+    if (!id || id === Number(user?.id)) return;
+    Alert.alert('Block creator?', 'This person will no longer be able to view your Creator Clicks channel, broadcasts or channel media. Your follow relationship will be removed.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Block', style: 'destructive', onPress: async () => {
+        setBusy(true); setError('');
+        try {
+          await platformApi.blockCreatorClicksUser(id);
+          setPosts(items => items.filter(item => Number(item.creator_id) !== id));
+          setDiscoverPosts(items => items.filter(item => Number(item.creator_id) !== id));
+          setFollowingCreators(items => items.filter(item => Number(item.user_id) !== id));
+          setDiscoverCreators(items => items.filter(item => Number(item.user_id) !== id));
+          if (Number(profile?.user_id) === id) { setProfile(null); setTab('feed'); setPosts([]); }
+          await loadBlockedCreators();
+          await load();
+        } catch (e) { setError(e.message || 'Unable to block this creator.'); }
+        finally { setBusy(false); }
+      } },
+    ]);
+  };
+
+  const unblockCreator = async creator => {
+    const id = Number(creator?.user_id || creator);
+    setBusy(true); setError('');
+    try { await platformApi.unblockCreatorClicksUser(id); await loadBlockedCreators(); await load(); }
+    catch (e) { setError(e.message || 'Unable to unblock this creator.'); }
+    finally { setBusy(false); }
+  };
+
+  useEffect(() => { if (tab === 'settings') loadBlockedCreators(); }, [tab, loadBlockedCreators]);
+
   const follow = async creator => {
     setBusy(true); setError('');
     try {
@@ -594,6 +633,16 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   };
 
   const refresh = async () => { setRefreshing(true); try { await load(); } finally { setRefreshing(false); } };
+
+  const openCreatorMenuItem = async value => {
+    setCreatorMenuOpen(false);
+    if (value === 'home') { switchRootTab('feed'); await load(); return; }
+    if (value === 'followers') { switchRootTab('followers'); return; }
+    if (value === 'broadcasts') { switchRootTab('profile'); setProfileSection('broadcasts'); await openProfile(Number(user?.id)); setTab('broadcasts'); return; }
+    if (value === 'channels') { switchRootTab('profile'); await openProfile(Number(user?.id)); return; }
+    if (value === 'live') { switchRootTab('live'); return; }
+    if (value === 'users') { switchRootTab('discover'); await searchCreators(''); }
+  };
   const card = [styles.card, { backgroundColor: theme.colors.surface || theme.colors.panel || theme.colors.background, borderColor: theme.colors.border }];
   const textColor = theme.colors.text;
   const mutedColor = theme.colors.secondary || '#64748b';
@@ -610,6 +659,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           <Text style={{ color: mutedColor, fontSize: 11, marginTop: 1 }}>Create. Connect. Broadcast.</Text>
         </View>
         <Pressable onPress={() => { navigateTo('discover'); searchCreators(discoverSearch); }} accessibilityRole="button" accessibilityLabel="Search creators" style={styles.headerIcon}><Text style={{ color: CREATOR_PRIMARY, fontSize: 20 }}>⌕</Text></Pressable>
+        <Pressable onPress={() => setCreatorMenuOpen(true)} accessibilityRole="button" accessibilityLabel="Open Creator Clicks menu" accessibilityHint="Opens Home, Followers, Broadcasts, My Channels, Live Streaming and Users" style={styles.headerIcon}><Text style={{ color: CREATOR_PRIMARY, fontSize: 20, fontWeight: '900' }}>☰</Text></Pressable>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
         {[['feed','Following'],['discover','Discover'],['profile','My Channel'],['live','Live']].map(([value,label]) => <Pressable key={value} onPress={() => { switchRootTab(value); if (value === 'feed') load(); if (value === 'discover') searchCreators(discoverSearch); if (value === 'profile') openProfile(Number(user?.id)); }} style={[styles.tab, { borderRadius: 999, borderColor: tab === value ? CREATOR_PRIMARY : theme.colors.border, backgroundColor: tab === value ? CREATOR_PRIMARY : (theme.colors.panel || 'transparent') }]}><Text allowFontScaling style={styles.tabLabel}>{label}</Text></Pressable>)}
@@ -652,6 +702,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           <Pressable onPress={() => {switchRootTab('discover');searchCreators('');}} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,marginTop:16,paddingHorizontal:24}]}><Text style={styles.primaryText}>Discover Creators</Text></Pressable>
         </View> : null}
       </ScrollView> : null}
+      {tab === 'followers' ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}><View style={styles.subHeader}><Text style={[styles.cardTitle,{color:textColor}]}>Followers</Text><View style={{width:34}}/></View><CreatorClicksCommunityManager userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} initialSection="followers" onCommunityChanged={count=>setProfile(current=>current?{...current,follower_count:count}:current)} /></ScrollView> : null}
       {tab === 'saved' ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <View style={styles.subHeader}><Pressable onPress={goBack}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Saved broadcasts</Text><View style={{width:34}}/></View>
         <CreatorClicksCommunityManager userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} initialSection="saved" savedOnly onOpenPost={openSavedBroadcast}/>
@@ -686,7 +737,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           <CreatorClicksSocialControls post={post} userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={react} onPostUpdated={updated=>setDiscoverPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item))} />
         </View>)}
       </ScrollView> : null}
-      {tab === 'profile' ? <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={CREATOR_PRIMARY}/>} contentContainerStyle={styles.content}>
+      {(tab === 'profile' || tab === 'broadcasts') ? <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={CREATOR_PRIMARY}/>} contentContainerStyle={styles.content}>
         {profile ? <>
           <View style={[card,{padding:0,overflow:'hidden',borderRadius:18}]}>
             <View style={{height:156,backgroundColor:theme.colors.panel,justifyContent:'flex-end'}}>
@@ -697,7 +748,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
               <View style={{flexDirection:'row',alignItems:'flex-end',marginTop:-48,marginBottom:12}}>
                 <View style={{padding:3,borderRadius:42,backgroundColor:theme.colors.surface || theme.colors.background,borderWidth:1,borderColor:theme.colors.border}}><CreatorClickProfileAvatar key={profile.channel_avatar_path || 'channel-avatar'} userId={profile.user_id} token={authToken} size={76} name={profile.channel_name || profile.display_name}/></View>
                 <View style={{flex:1,alignItems:'flex-end',paddingBottom:5}}>
-                  {Number(profile.user_id)===Number(user?.id) ? <Pressable onPress={()=>{setChannelName(profile.channel_name || '');setChannelBio(profile.bio || '');navigateTo('edit');}} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,paddingHorizontal:16}]}><Text style={styles.primaryText}>Edit Profile</Text></Pressable> : <Pressable disabled={busy} onPress={()=>follow({user_id:profile.user_id,is_following:profile.is_following,follow_request_pending:profile.follow_request_pending})} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,paddingHorizontal:16}]}><Text style={styles.primaryText}>{profile.is_following?'Following':profile.follow_request_pending?'Requested · Cancel':'Follow'}</Text></Pressable>}
+                  {Number(profile.user_id)===Number(user?.id) ? <Pressable onPress={()=>{setChannelName(profile.channel_name || '');setChannelBio(profile.bio || '');navigateTo('edit');}} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,paddingHorizontal:16}]}><Text style={styles.primaryText}>Edit Profile</Text></Pressable> : <View style={{flexDirection:'row',gap:8}}><Pressable disabled={busy} onPress={()=>follow({user_id:profile.user_id,is_following:profile.is_following,follow_request_pending:profile.follow_request_pending})} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,paddingHorizontal:16}]}><Text style={styles.primaryText}>{profile.is_following?'Following':profile.follow_request_pending?'Requested · Cancel':'Follow'}</Text></Pressable><Pressable disabled={busy} onPress={()=>blockCreator(profile.user_id)} style={[styles.secondaryAction,{borderColor:'#dc2626',paddingHorizontal:14}]}><Text style={{color:'#dc2626',fontWeight:'800'}}>Block</Text></Pressable></View>}
                 </View>
               </View>
               <Text style={[styles.channelName,{color:textColor}]}>{profile.channel_name || profile.display_name}</Text>
@@ -774,6 +825,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       {tab === 'settings' && profile ? <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.subHeader}><Pressable onPress={goBack}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Channel Settings</Text><View style={{width:34}}/></View>
         <View style={card}><Text style={[styles.cardTitle,{color:textColor}]}>Channel preferences</Text><Text style={{color:mutedColor,marginTop:6}}>Manage your Creator Clicks channel profile and content.</Text><Pressable onPress={()=>{setChannelName(profile.channel_name || '');setChannelBio(profile.bio || '');navigateTo('edit');}} style={[styles.secondaryAction,{borderColor:theme.colors.border,marginTop:14}]}><Text style={{color:textColor,fontWeight:'700'}}>Edit Profile</Text></Pressable></View>
+        <View style={card}><View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={[styles.cardTitle,{color:textColor}]}>Blocked creators</Text><Pressable onPress={loadBlockedCreators}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>Refresh</Text></Pressable></View><Text style={{color:mutedColor,fontSize:12,marginTop:5}}>Blocked accounts cannot view your channel or broadcasts.</Text>{blockedCreators.length ? blockedCreators.map(item=><View key={item.user_id} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:12,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:theme.colors.border}}><View style={{flex:1}}><Text style={{color:textColor,fontWeight:'700'}}>{item.channel_name || item.display_name || item.name || 'Creator'}</Text><Text style={{color:mutedColor,fontSize:11}}>Blocked {formatCreatorTimestamp(item.created_at)}</Text></View><Pressable disabled={busy} onPress={()=>unblockCreator(item)} style={[styles.secondaryAction,{borderColor:theme.colors.border,paddingVertical:7,paddingHorizontal:12}]}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>Unblock</Text></Pressable></View>) : <Text style={{color:mutedColor,marginTop:12}}>You have not blocked any creators.</Text>}</View>
         <View style={[card,{borderColor:'#ef4444'}]}><Text style={{color:'#dc2626',fontWeight:'800'}}>Danger Zone</Text><Text style={{color:mutedColor,marginVertical:8}}>Deleting your channel hides it immediately. It can be restored for 30 days before permanent cleanup.</Text><Pressable disabled={busy} onPress={deleteChannel} style={[styles.secondaryAction,{borderColor:'#ef4444'}]}><Text style={{color:'#dc2626',fontWeight:'800'}}>Delete Channel</Text></Pressable></View>
       </ScrollView> : null}
       {tab === 'composer' && profile ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
@@ -794,6 +846,14 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         </View>
       </ScrollView> : null}
       <Text style={[styles.footer, { color: mutedColor }]}>Creator Clicks is separate from Chats and Moments. Live Streaming is not available yet.</Text>
+      <Modal visible={creatorMenuOpen} transparent animationType="fade" onRequestClose={() => setCreatorMenuOpen(false)}>
+        <Pressable onPress={() => setCreatorMenuOpen(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.42)', justifyContent: 'flex-start', paddingTop: 72, paddingHorizontal: 14 }}>
+          <Pressable onPress={event => event.stopPropagation()} style={{ alignSelf: 'flex-end', width: 260, maxWidth: '100%', padding: 10, borderRadius: 16, backgroundColor: theme.colors.surface || theme.colors.panel || theme.colors.background, borderWidth: 1, borderColor: theme.colors.border, elevation: 12 }}>
+            <Text style={{ color: textColor, fontSize: 14, fontWeight: '900', paddingHorizontal: 10, paddingVertical: 10 }}>Creator Clicks</Text>
+            {[[ 'home', 'Home', '⌂' ],[ 'followers', 'Followers', '♙' ],[ 'broadcasts', 'Broadcasts', '▤' ],[ 'channels', 'My Channels', '◉' ],[ 'live', 'Live Streaming · Coming Soon', '◉' ],[ 'users', 'Users', '◎' ]].map(([value,label,glyph]) => <Pressable key={value} onPress={() => openCreatorMenuItem(value)} style={{ minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, borderRadius: 10 }}><Text style={{ width: 22, color: CREATOR_PRIMARY, fontSize: 19, textAlign: 'center' }}>{glyph}</Text><Text style={{ color: textColor, fontSize: 13, fontWeight: '700' }}>{label}</Text></Pressable>)}
+          </Pressable>
+        </Pressable>
+      </Modal>
       <Modal visible={!!editingPost} transparent animationType="fade" onRequestClose={()=>setEditingPost(null)}><View style={{flex:1,backgroundColor:'rgba(0,0,0,0.55)',justifyContent:'center',padding:22}}><View style={{backgroundColor:theme.colors.panel,borderRadius:16,padding:18}}><Text style={{fontSize:18,fontWeight:'800',color:textColor,marginBottom:12}}>Edit broadcast</Text><TextInput value={editBody} onChangeText={setEditBody} multiline maxLength={300} placeholder="Write a caption" placeholderTextColor={mutedColor} style={{minHeight:110,textAlignVertical:'top',borderWidth:1,borderColor:theme.colors.border,borderRadius:10,padding:12,color:textColor}}/><Text style={{fontSize:11,color:mutedColor,textAlign:'right',marginTop:5}}>{editBody.length}/300</Text><View style={{flexDirection:'row',justifyContent:'flex-end',gap:10,marginTop:16}}><Pressable onPress={()=>setEditingPost(null)} style={{padding:11}}><Text style={{color:textColor,fontWeight:'700'}}>Cancel</Text></Pressable><Pressable disabled={busy} onPress={saveEditedPost} style={{backgroundColor:CREATOR_PRIMARY,borderRadius:9,paddingHorizontal:16,paddingVertical:11,opacity:busy?0.6:1}}><Text style={{color:'#fff',fontWeight:'800'}}>{busy?'Saving…':'Save changes'}</Text></Pressable></View></View></View></Modal>
     </KeyboardAvoidingView>
     </SafeAreaView>
