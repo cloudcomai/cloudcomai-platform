@@ -35,6 +35,14 @@ test('selected attachment actions match the approved single-row reference', () =
   assert.match(media, /onPress=\{\(\) => request\('DOWNLOAD'\)\}/);
 });
 
+test('single-message Copy is limited to selected text content', () => {
+  assert.match(app, /showActions=\{selected\}/);
+  assert.match(media, /const canCopyText = \['text', 'forwarded_text'\]\.includes\(message\.type \|\| 'text'\)/);
+  assert.match(media, /Clipboard\.setStringAsync\(String\(message\.body \|\| message\.text \|\| ''\)\)/);
+  assert.match(media, /canCopyText \? <MessageAction type="copy" label="Copy"/);
+  assert.match(media, /if \(!attachment\) return/);
+});
+
 test('text messages expose reply forward save delete without download', () => {
   const textBranch = media.slice(media.indexOf('if (!attachment) return'), media.indexOf('return <View>{error && kind'));
   for (const label of ['Reply', 'Forward', 'Delete']) assert.ok(textBranch.includes(`label="${label}"`));

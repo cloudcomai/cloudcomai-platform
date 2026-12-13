@@ -133,12 +133,26 @@ try {
     check(count(request('GET','v1/messages?chat_id=1&q=searchable',2)['data']['messages'])===0, 'Hidden message leaked through search');
     check(count(request('GET','v1/messages?chat_id=1',1)['data']['messages'])===1, 'Self deletion affected sender');
     request('DELETE',"v1/messages?id=$id&scope=everyone",1);
-    check(count(request('GET','v1/messages?chat_id=1',1)['data']['messages'])===0, 'Global deletion failed');
+    $senderAfterGlobalDelete = request('GET','v1/messages?chat_id=1',1)['data']['messages'];
+    $senderPlaceholder = array_values(array_filter($senderAfterGlobalDelete, static fn($item) => (int)$item['id'] === $id));
+    check(($senderPlaceholder[0]['body'] ?? '') === 'Text has been deleted by sender', 'Sender did not receive the global-deletion placeholder');
+
+    $global = request('POST','v1/messages',1,['chat_id'=>1,'body'=>'visible global deletion'],201)['data']['message'];
+    request('DELETE',"v1/messages?id={$global['id']}&scope=everyone",1);
+    $receiverAfterGlobalDelete = request('GET','v1/messages?chat_id=1',2)['data']['messages'];
+    $receiverPlaceholder = array_values(array_filter($receiverAfterGlobalDelete, static fn($item) => (int)$item['id'] === (int)$global['id']));
+    check(($receiverPlaceholder[0]['body'] ?? '') === 'Text has been deleted by sender', 'Receiver did not receive the global-deletion placeholder');
+
+    $expiredForGlobalDelete = request('POST','v1/messages',1,['chat_id'=>1,'body'=>'older than eight hours'],201)['data']['message'];
+    $admin->prepare('UPDATE messages SET created_at=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 9 HOUR) WHERE id=?')->execute([$expiredForGlobalDelete['id']]);
+    request('DELETE',"v1/messages?id={$expiredForGlobalDelete['id']}&scope=everyone",1,null,403);
+    request('DELETE',"v1/messages?id={$expiredForGlobalDelete['id']}&scope=self",1);
 
     $edit = request('POST','v1/messages',1,['chat_id'=>1,'body'=>'before edit'],201)['data']['message'];
     request('POST','v1/messages/edit',1,['editing_id'=>$edit['id'],'body'=>'after edit']);
     $sync = request('GET','v1/messages?chat_id=1&after_id='.$edit['id'].'&updated_after=2000-01-01%2000%3A00%3A00',2)['data'];
-    check(($sync['messages'][0]['body']??'')==='after edit','Old message edit did not synchronize');
+    $syncedEdit = array_values(array_filter($sync['messages'], static fn($item) => (int)$item['id'] === (int)$edit['id']));
+    check(($syncedEdit[0]['body']??'')==='after edit','Old message edit did not synchronize');
     request('POST','v1/messages',1,['chat_id'=>1,'type'=>'location','latitude'=>91,'longitude'=>0],400);
     $location = request('POST','v1/messages',1,['chat_id'=>1,'type'=>'location','latitude'=>0,'longitude'=>0],201)['data']['message'];
     request('POST','v1/messages/edit',1,['message_id'=>$location['id'],'body'=>'corrupt location'],409);
