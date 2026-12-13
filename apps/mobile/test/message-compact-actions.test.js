@@ -7,7 +7,7 @@ const media = fs.readFileSync(new URL('../src/components/MediaMessage.js', impor
 const receipt = fs.readFileSync(new URL('../src/components/ReadReceipt.js', import.meta.url), 'utf8');
 
 test('message actions stay hidden until the bubble is selected', () => {
-  assert.match(app, /showActions=\{selected\}/);
+  assert.match(app, /showActions=\{selected && selectedMessageIds\.length <= 1\}/);
   assert.match(media, /showActions \? <View style=\{\[styles\.messageActions/);
   assert.match(media, /showActions && Number\(message\.show_profile\)/);
 });
@@ -33,6 +33,14 @@ test('selected attachment actions match the approved single-row reference', () =
   // after a user's group role or attachment policy changes.
   assert.match(media, /onPress=\{\(\) => request\('FORWARD'\)\}/);
   assert.match(media, /onPress=\{\(\) => request\('DOWNLOAD'\)\}/);
+});
+
+test('single-message Copy is limited to selected text content', () => {
+  assert.match(app, /showActions=\{selected && selectedMessageIds\.length <= 1\}/);
+  assert.match(media, /const canCopyText = \['text', 'forwarded_text'\]\.includes\(message\.type \|\| 'text'\)/);
+  assert.match(media, /Clipboard\.setStringAsync\(String\(message\.body \|\| message\.text \|\| ''\)\)/);
+  assert.match(media, /canCopyText \? <MessageAction type="copy" label="Copy"/);
+  assert.match(media, /if \(!attachment\) return/);
 });
 
 test('text messages expose reply forward save delete without download', () => {
