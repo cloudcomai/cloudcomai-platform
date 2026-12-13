@@ -1,0 +1,76 @@
+name: Combine approved CloudComAI PR groups
+
+on:
+  push:
+    branches:
+      - automation/pr-combination-runner
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  creator-clicks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Merge Creator Clicks PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin refs/pull/271/head:refs/remotes/origin/pr-271
+          git fetch origin refs/pull/274/head:refs/remotes/origin/pr-274
+          git checkout -b integration/creator-clicks-combined origin/main
+          for pr in 271 274; do
+            if ! git merge --no-ff --no-edit "origin/pr-$pr"; then
+              echo "::error::Conflict while integrating PR #$pr"
+              git status --short
+              for file in $(git diff --name-only --diff-filter=U); do
+                echo "::group::Conflict file: $file"
+                cat "$file" || true
+                echo "::endgroup::"
+              done
+              exit 1
+            fi
+          done
+          git push origin integration/creator-clicks-combined
+          gh pr create --draft --base main --head integration/creator-clicks-combined --title "Combine Creator Clicks navigation, media reliability and safety foundation" --body "Combines approved PRs #271 and #274. Original PRs remain open. Draft pending full validation; no deployment authorized."
+
+  messaging-help:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Merge Messaging and Help PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin refs/pull/275/head:refs/remotes/origin/pr-275
+          git fetch origin refs/pull/276/head:refs/remotes/origin/pr-276
+          git fetch origin refs/pull/277/head:refs/remotes/origin/pr-277
+          git checkout -b integration/messaging-help-combined origin/main
+          for pr in 275 276 277; do
+            if ! git merge --no-ff --no-edit "origin/pr-$pr"; then
+              echo "::error::Conflict while integrating PR #$pr"
+              git status --short
+              for file in $(git diff --name-only --diff-filter=U); do
+                echo "::group::Conflict file: $file"
+                cat "$file" || true
+                echo "::endgroup::"
+              done
+              exit 1
+            fi
+          done
+          git push origin integration/messaging-help-combined
+          gh pr create --draft --base main --head integration/messaging-help-combined --title "Combine Messaging deletion policy and Help & Restrictions" --body "Combines approved PRs #275, #276 and #277. Original PRs remain open. Draft pending full validation; no deployment authorized."
