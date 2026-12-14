@@ -2,11 +2,24 @@ name: Validate monorepo
 
 on:
   pull_request:
+    branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+# New commits supersede older validation for the same PR or branch.
+concurrency:
+  group: validate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   storage-access:
+    name: Storage access tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Install Apache test dependency
@@ -17,31 +30,44 @@ jobs:
           sudo rm -f /etc/apt/sources.list.d/google-chrome.list
           sudo apt-get -o Acquire::Retries=3 update
           sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends apache2
-      - run: python3 backend/tests/storage_access_test.py
+      - name: Run storage access tests
+        run: python3 backend/tests/storage_access_test.py
 
   web:
+    name: Web and mobile validation
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm test
-      - run: pnpm verify:api
-      - run: pnpm verify:trusted-user
-      - run: pnpm verify:moments
-      - run: pnpm build:web
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Run test suites
+        run: pnpm test
+      - name: Verify API contract
+        run: pnpm verify:api
+      - name: Verify trusted-user feature
+        run: pnpm verify:trusted-user
+      - name: Verify Moments feature
+        run: pnpm verify:moments
+      - name: Build web application
+        run: pnpm build:web
         env:
           VITE_API_BASE_URL: https://api.example.invalid/apiapp/api
-      - run: pnpm build:mobile
+      - name: Build mobile application
+        run: pnpm build:mobile
         env:
           EXPO_PUBLIC_API_BASE_URL: https://example.invalid/api
 
   php:
+    name: PHP and database tests
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     services:
       mysql:
         image: mysql:8.0
@@ -60,50 +86,82 @@ jobs:
         with:
           php-version: '8.3'
           extensions: pdo_mysql, fileinfo
-      - run: find backend -name '*.php' -type f -print0 | xargs -0 -n1 php -l
-      - run: php backend/tests/creator_clicks_audience_test.php
-      - run: php backend/tests/creator_clicks_migration_integration_test.php
+      - name: Check PHP syntax
+        run: find backend -name '*.php' -type f -print0 | xargs -0 -n1 php -l
+      - name: Test Creator Clicks audience
+        run: php backend/tests/creator_clicks_audience_test.php
+      - name: Test Creator Clicks migration integration
+        run: php backend/tests/creator_clicks_migration_integration_test.php
         env:
           CLOUDCOMAI_RUN_DB_TESTS: '1'
           CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
-      - run: php backend/tests/api_router_test.php
-      - run: php backend/tests/mfa_config_test.php
-      - run: php backend/tests/chat_font_color_test.php
-      - run: php backend/tests/alerts_screenshot_only_test.php
-      - run: php backend/tests/contact_matching_test.php
-      - run: php backend/tests/user_validation_test.php
-      - run: php backend/tests/poll_expiry_test.php
-      - run: php backend/tests/utf8mb4_schema_test.php
-      - run: php backend/tests/profile_media_presence_test.php
-      - run: php backend/tests/notification_push_test.php
-      - run: php backend/tests/account_backup_test.php
-      - run: php backend/tests/forward_message_test.php
-      - run: php backend/tests/group_attachment_access_test.php
-      - run: php backend/tests/group_member_roles_test.php
-      - run: php backend/tests/group_description_persistence_test.php
-      - run: php backend/tests/message_read_receipts_feature_test.php
-      - run: php backend/tests/mentions_foundation_test.php
-      - run: php backend/tests/public_chat_rooms_test.php
-      - run: php backend/tests/public_chat_online_profiles_test.php
-      - run: php backend/tests/public_chat_moderation_test.php
-      - run: php backend/tests/friend_requests_feature_test.php
-      - run: php backend/tests/ring_bells_feature_test.php
-      - run: php backend/tests/message_profile_visibility_test.php
-      - run: php backend/tests/video_messaging_feature_test.php
-      - run: php backend/tests/media_upload_resilience_test.php
-      - run: php backend/tests/privacy_messaging_test.php
+      - name: Test API router
+        run: php backend/tests/api_router_test.php
+      - name: Test MFA configuration
+        run: php backend/tests/mfa_config_test.php
+      - name: Test chat font color
+        run: php backend/tests/chat_font_color_test.php
+      - name: Test screenshot alerts
+        run: php backend/tests/alerts_screenshot_only_test.php
+      - name: Test contact matching
+        run: php backend/tests/contact_matching_test.php
+      - name: Test user validation
+        run: php backend/tests/user_validation_test.php
+      - name: Test poll expiry
+        run: php backend/tests/poll_expiry_test.php
+      - name: Test UTF-8 schema
+        run: php backend/tests/utf8mb4_schema_test.php
+      - name: Test profile media presence
+        run: php backend/tests/profile_media_presence_test.php
+      - name: Test notification push
+        run: php backend/tests/notification_push_test.php
+      - name: Test account backup
+        run: php backend/tests/account_backup_test.php
+      - name: Test forwarded messages
+        run: php backend/tests/forward_message_test.php
+      - name: Test group attachment access
+        run: php backend/tests/group_attachment_access_test.php
+      - name: Test group member roles
+        run: php backend/tests/group_member_roles_test.php
+      - name: Test group description persistence
+        run: php backend/tests/group_description_persistence_test.php
+      - name: Test message read receipts
+        run: php backend/tests/message_read_receipts_feature_test.php
+      - name: Test mentions foundation
+        run: php backend/tests/mentions_foundation_test.php
+      - name: Test public chat rooms
+        run: php backend/tests/public_chat_rooms_test.php
+      - name: Test public chat online profiles
+        run: php backend/tests/public_chat_online_profiles_test.php
+      - name: Test public chat moderation
+        run: php backend/tests/public_chat_moderation_test.php
+      - name: Test friend requests
+        run: php backend/tests/friend_requests_feature_test.php
+      - name: Test ring bells
+        run: php backend/tests/ring_bells_feature_test.php
+      - name: Test message profile visibility
+        run: php backend/tests/message_profile_visibility_test.php
+      - name: Test video messaging
+        run: php backend/tests/video_messaging_feature_test.php
+      - name: Test media upload resilience
+        run: php backend/tests/media_upload_resilience_test.php
+      - name: Test privacy messaging
+        run: php backend/tests/privacy_messaging_test.php
         env:
           CLOUDCOMAI_RUN_DB_TESTS: '1'
           CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
-      - run: php backend/tests/password_recovery_test.php
+      - name: Test password recovery
+        run: php backend/tests/password_recovery_test.php
         env:
           CLOUDCOMAI_RUN_DB_TESTS: '1'
           CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
-      - run: php backend/tests/edit_message_policy_test.php
+      - name: Test edit message policy
+        run: php backend/tests/edit_message_policy_test.php
         env:
           CLOUDCOMAI_RUN_DB_TESTS: '1'
           CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
-      - run: php backend/tests/mentions_integration_test.php
+      - name: Test mentions integration
+        run: php backend/tests/mentions_integration_test.php
         env:
           CLOUDCOMAI_RUN_DB_TESTS: '1'
           CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
