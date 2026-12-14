@@ -232,7 +232,8 @@ test('Creator Clicks Back restores the previous screen resource context, not onl
 
 
 test('Creator Clicks mobile hamburger menu exposes Home, Followers, Broadcasts, My Channels, Live Streaming and Users without a Messages inbox', () => {
-  for (const label of ['Home', 'Followers', 'Broadcasts', 'My Channels', 'Live Streaming · Coming Soon', 'Users']) assert.ok(screen.includes(label), 'Missing menu item: ' + label);
+  for (const label of ['Home', 'Followers', 'Broadcasts', 'My Channels', 'Live Streaming', 'Users']) assert.ok(screen.includes("label: '" + label + "'"), 'Missing menu item: ' + label);
+  assert.match(screen, /label: 'Live Streaming',[^}]*note: 'Coming Soon'/);
   assert.match(screen, /accessibilityLabel=\"Open Creator Clicks menu\"/);
   assert.match(screen, /tab === 'followers'/);
   assert.doesNotMatch(screen, /Creator Clicks Messages|creator_clicks_messages/);
