@@ -238,3 +238,6 @@ body { margin: 0; background: var(--app-background) !important; color: var(--app
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Prefer platform-native font rasterization; antialiasing can make small text appear too light on some displays. */
+html, body, #root { -webkit-font-smoothing: auto; -moz-osx-font-smoothing: auto; }
