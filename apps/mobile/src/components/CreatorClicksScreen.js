@@ -170,7 +170,6 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   useEffect(() => { const timer = setInterval(() => setTimestampTick(value => value + 1), 60000); return () => clearInterval(timer); }, []);
   const [creatorMenuOpen, setCreatorMenuOpen] = useState(false);
   const [tab, setTabState] = useState('feed');
-  const [creatorMenuOpen, setCreatorMenuOpen] = useState(false);
   const tabRef = useRef('feed');
   const pageHistoryRef = useRef([]);
   const navigationSnapshotRef = useRef(null);
