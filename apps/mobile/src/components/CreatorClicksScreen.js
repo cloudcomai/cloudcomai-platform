@@ -695,15 +695,6 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
 
   const refresh = async () => { setRefreshing(true); try { await load(); } finally { setRefreshing(false); } };
 
-  const openCreatorMenuItem = async value => {
-    setCreatorMenuOpen(false);
-    if (value === 'home') { switchRootTab('feed'); await load(); return; }
-    if (value === 'followers') { switchRootTab('followers'); return; }
-    if (value === 'broadcasts') { switchRootTab('profile'); setProfileSection('broadcasts'); await openProfile(Number(user?.id)); setTab('broadcasts'); return; }
-    if (value === 'channels') { switchRootTab('profile'); await openProfile(Number(user?.id)); return; }
-    if (value === 'live') { switchRootTab('live'); return; }
-    if (value === 'users') { switchRootTab('discover'); await searchCreators(''); }
-  };
   const card = [styles.card, { backgroundColor: theme.colors.surface || theme.colors.panel || theme.colors.background, borderColor: theme.colors.border }];
   const textColor = theme.colors.text;
   const mutedColor = theme.colors.secondary || '#64748b';
