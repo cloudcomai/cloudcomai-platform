@@ -10,6 +10,8 @@ const routes = read('../../../packages/api-client/src/endpoints.js');
 const client = read('../../../packages/api-client/src/cloudcomai-api.js');
 const contract = JSON.parse(read('../../../backend/api-contract.json'));
 const api = read('../../../backend/api/creator_clicks.php');
+const mediaUpload = read('../../../backend/api/creator_clicks_media_upload.php');
+const phpConfig = read('../../../backend/.user.ini');
 const migration = read('../../../backend/database/migrations/033_creator_clicks.sql');
 
 test('Creator Clicks has a separate Web navigation entry and panel', () => {
@@ -75,7 +77,7 @@ test('Creator Clicks is a full-screen responsive web workspace with isolated nav
   const styles = read('../src/components/CreatorClicksWorkspace.css');
   assert.match(app, /modal === 'creator_clicks' \? <CreatorClicksPanel/);
   assert.match(panel, /cc-topbar/);
-  assert.match(panel, /Home Feed/);
+  assert.match(panel, /label: 'Home'/);
   assert.match(panel, /Creator Studio/);
   assert.match(panel, /Live Streaming/);
   assert.match(panel, /Return to Messenger/);
@@ -108,4 +110,62 @@ test('Web Creator Clicks accepts up to three videos and validates each at 60 sec
   assert.match(panel, /multiple=\{mediaType==='image'\|\|mediaType==='video'\}/);
   assert.match(panel, /Up to 3 videos · maximum 60 seconds each/);
   assert.match(panel, /selectedMedia\.length > 3/);
+});
+
+
+test('Creator Clicks Web navigation exposes the six requested sections and a separate followers view', () => {
+  for (const label of ['Home', 'Followers', 'Broadcasts', 'My Channels', 'Live Streaming', 'Users']) assert.ok(panel.includes("label: '" + label + "'"), 'Missing navigation item: ' + label);
+  assert.match(panel, /tab === 'followers'/);
+  assert.match(panel, /tab === 'broadcasts'/);
+  assert.doesNotMatch(panel, /Creator Clicks Messages|creator_clicks_messages/);
+});
+
+test('Re-following a creator with approval policy reopens an existing follow request', () => {
+  assert.match(api, /ON DUPLICATE KEY UPDATE status='pending'/);
+  assert.match(api, /decided_at=NULL,updated_at=UTC_TIMESTAMP\(\)/);
+});
+
+test('Creator Clicks block and unblock is exposed on Web and Mobile with a blocked-user manager', () => {
+  assert.match(api, /\$action === 'blocked_creators'/);
+  assert.match(api, /INSERT IGNORE INTO creator_clicks_blocks/);
+  assert.match(api, /DELETE FROM creator_clicks_blocks WHERE blocker_id=\? AND blocked_id=\?/);
+  assert.match(api, /DELETE FROM creator_clicks_follows WHERE \(follower_id=\? AND creator_id=\?\) OR \(follower_id=\? AND creator_id=\?\)/);
+  assert.match(api, /function cc_blocked/);
+  assert.match(client, /listBlockedCreatorClicksUsers/);
+  assert.match(client, /blockCreatorClicksUser/);
+  assert.match(client, /unblockCreatorClicksUser/);
+  assert.match(panel, /Blocked creators/);
+  assert.match(panel, /blockCreator\(profile\.user_id\)/);
+  const mobile = read('../../mobile/src/components/CreatorClicksScreen.js');
+  assert.match(mobile, /Blocked creators/);
+  assert.match(mobile, /blockCreator\(profile\.user_id\)/);
+});
+
+test('Creator Clicks blocks prevent channel and media access in both directions', () => {
+  assert.match(api, /cc_blocked\(\$pdo, \$viewerId, \$ownerId\)/);
+  assert.match(api, /cc_blocked\(\$pdo,\$viewerId,\(int\)\$post\['creator_id'\]\)/);
+  const profileMedia = read('../../../backend/api/creator_clicks_profile_media.php');
+  const postMedia = read('../../../backend/api/creator_clicks_media.php');
+  assert.match(profileMedia, /creator_clicks_blocks/);
+  assert.match(postMedia, /cc_media_blocked/);
+});
+
+test('Creator Clicks follow action checks the follow relationship without an undefined helper', () => {
+  assert.doesNotMatch(api, /cc_is_follower\s*\(/);
+  assert.match(api, /followingCheck\s*=\s*\$pdo->prepare\('SELECT 1 FROM creator_clicks_follows WHERE follower_id=\? AND creator_id=\? LIMIT 1'\)/);
+  assert.match(api, /followingCheck->execute\(\[\$userId,\$creatorId\]\)/);
+});
+
+
+test('Creator Clicks Web validates video responses as video blobs and image responses as image blobs', () => {
+  assert.ok(panel.includes("const expectedMediaPrefix = item.type === 'video' ? 'video/' : 'image/'"));
+  assert.match(panel, /startsWith\(expectedMediaPrefix\)/);
+});
+
+
+test('Creator Clicks Web and PHP upload validation match the existing 60 MB host limit', () => {
+  assert.match(panel, /file\.size > 60 \* 1024 \* 1024/);
+  assert.match(mediaUpload, /\$size > 60 \* 1024 \* 1024/);
+  assert.match(mediaUpload, /cloudcomai_upload_error_message\(\$error\)/);
+  assert.match(phpConfig, /upload_max_filesize = 60M/);
 });
