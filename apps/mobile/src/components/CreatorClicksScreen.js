@@ -761,15 +761,28 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           <Text style={[styles.heading, { color: textColor }]}>Creator Clicks</Text>
           <Text style={{ color: mutedColor, fontSize: 11, marginTop: 1 }}>Create. Connect. Broadcast.</Text>
         </View>
-<<<<<<< PR #271 — feature/combined-creator-clicks-navigation-safety
-        <Pressable onPress={() => { navigateTo('discover'); searchCreators(discoverSearch); }} accessibilityRole="button" accessibilityLabel="Search creators" style={styles.headerIcon}><Text style={{ color: CREATOR_PRIMARY, fontSize: 20 }}>⌕</Text></Pressable>
-        <Pressable onPress={() => setCreatorMenuOpen(true)} accessibilityRole="button" accessibilityLabel="Open Creator Clicks menu" accessibilityHint="Opens Home, Followers, Broadcasts, My Channels, Live Streaming and Users" style={styles.headerIcon}><Text style={{ color: CREATOR_PRIMARY, fontSize: 20, fontWeight: '900' }}>☰</Text></Pressable>
-======= PR #274 — fix/creator-clicks-media-reliability
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <Pressable onPress={() => { navigateTo('discover'); searchCreators(discoverSearch); }} accessibilityRole="button" accessibilityLabel="Search creators" hitSlop={8} style={styles.headerIcon}><Text style={{ color: CREATOR_PRIMARY, fontSize: 20 }}>⌕</Text></Pressable>
-          <Pressable onPress={() => setCreatorMenuOpen(true)} accessibilityRole="button" accessibilityLabel="Open Creator Clicks menu" hitSlop={8} style={styles.headerIcon}><Text style={{ color: CREATOR_PRIMARY, fontSize: 23, fontWeight: '800' }}>☰</Text></Pressable>
-        </View>
->>>>>>> END CONFLICT — manually reconcile both versions
+<View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+  <Pressable
+    onPress={() => { navigateTo('discover'); searchCreators(discoverSearch); }}
+    accessibilityRole="button"
+    accessibilityLabel="Search creators"
+    hitSlop={8}
+    style={styles.headerIcon}
+  >
+    <Text style={{ color: CREATOR_PRIMARY, fontSize: 20 }}>⌕</Text>
+  </Pressable>
+
+  <Pressable
+    onPress={() => setCreatorMenuOpen(true)}
+    accessibilityRole="button"
+    accessibilityLabel="Open Creator Clicks menu"
+    accessibilityHint="Opens Home, Followers, Broadcasts, My Channels, Live Streaming and Users"
+    hitSlop={8}
+    style={styles.headerIcon}
+  >
+    <Text style={{ color: CREATOR_PRIMARY, fontSize: 23, fontWeight: '800' }}>☰</Text>
+  </Pressable>
+</View>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
         {[['feed','Following'],['discover','Discover'],['profile','My Channel'],['live','Live']].map(([value,label]) => <Pressable key={value} onPress={() => { switchRootTab(value); if (value === 'feed') load(); if (value === 'discover') searchCreators(discoverSearch); if (value === 'profile') openProfile(Number(user?.id)); }} style={[styles.tab, { borderRadius: 999, borderColor: tab === value ? CREATOR_PRIMARY : theme.colors.border, backgroundColor: tab === value ? CREATOR_PRIMARY : (theme.colors.panel || 'transparent') }]}><Text allowFontScaling style={styles.tabLabel}>{label}</Text></Pressable>)}
