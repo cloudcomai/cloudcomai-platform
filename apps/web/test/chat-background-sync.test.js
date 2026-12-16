@@ -6,7 +6,7 @@ const canvas = fs.readFileSync(new URL('../src/components/ChatCanvas.jsx', impor
 const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
 
 test('web chat backgrounds resolve per-chat overrides then group/private and all-chat preferences', () => {
-  assert.match(canvas, /backgroundSettings\?\.chats\?\[String\(selectedChat\.id\)\]/);
+  assert.match(canvas, /backgroundSettings\?\.chats\?\.\[String\(selectedChat\.id\)\]/);
   assert.match(canvas, /backgroundSettings\?\.\[chatBackgroundScope\]/);
   assert.match(canvas, /backgroundSettings\?\.all/);
 });
