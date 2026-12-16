@@ -14,7 +14,7 @@ test('latest chat message remains visible above media controls and composer', ()
   assert.match(source, /ref=\{composerInputRef\}/);
   assert.match(source, /composerInputRef\.current\?\.focus\?\.\(\)/);
   assert.match(source, /autoFocus onFocus=\{\(\) => \{ keyboardVisibleRef\.current = true; \}\} placeholder="Search messages and filenames"/);
-  const listIndex = source.indexOf('<View style={styles.messageArea}>');
+  const listIndex = source.indexOf('<View style={[styles.messageArea, { backgroundColor: chatBackground ? \'transparent\' : theme.colors.background }]}>');
   const mediaIndex = source.indexOf('<MediaComposer chat={chat}', listIndex);
   const composerIndex = source.indexOf('<View style={[styles.composer', mediaIndex);
   assert.ok(listIndex >= 0 && mediaIndex > listIndex && composerIndex > mediaIndex);
