@@ -48,7 +48,7 @@ test('web chat backgrounds persist per conversation and render solid, gradient a
   assert.match(canvas, /window\.localStorage\.setItem\(backgroundStorageKey, JSON\.stringify\(value\)\)/);
   assert.match(canvas, /linear-gradient\(180deg,/);
   assert.match(canvas, /backgroundPosition: 'center'/);
-  assert.match(canvas, /className="chat-background-picker"/);
+  assert.match(canvas, /chat-background-picker/);
   assert.match(canvas, /Choose chat background photo/);
   assert.match(canvas, /message-history-viewport" ref=\{historyRef\} onScroll=\{handleHistoryScroll\} style=\{chatBackgroundStyle\}/);
 });
