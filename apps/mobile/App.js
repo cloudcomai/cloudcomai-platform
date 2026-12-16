@@ -797,7 +797,6 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
 
   return (
     <SafeAreaView style={[styles.appPage, { backgroundColor: theme.colors.background }]} edges={['top', 'bottom', 'left', 'right']}>
-      {chatBackground?.type === 'image' && chatBackground.uri ? <Image pointerEvents="none" source={{ uri: chatBackground.uri }} resizeMode="cover" style={[StyleSheet.absoluteFillObject, { opacity: 0.82 }]} /> : chatBackground?.type === 'gradient' && Array.isArray(chatBackground.colors) ? <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { flexDirection: 'column' }]}>{chatBackground.colors.map((color, index) => <View key={index} style={{ flex: 1, backgroundColor: color }} />)}</View> : chatBackground?.type === 'solid' ? <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { backgroundColor: chatBackground.color }]} /> : null}
       <KeyboardAvoidingView
         style={styles.chatKeyboard}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -840,9 +839,11 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
         <Pressable disabled={deleting || !selectedMessageIds.length} onPress={deleteSelectedMessages}><Text style={{ color: theme.colors.text, fontWeight: '700' }}>Delete</Text></Pressable>
         <Pressable disabled={deleting} onPress={clearBulkSelection}><Text style={{ color: theme.colors.secondary }}>Cancel</Text></Pressable>
       </View> : null}
-      <View style={styles.messageArea}>
+      <View style={[styles.messageArea, { backgroundColor: chatBackground ? 'transparent' : theme.colors.background }]}>
+        {chatBackground?.type === 'image' && chatBackground.uri ? <Image pointerEvents="none" source={{ uri: chatBackground.uri }} resizeMode="cover" style={[StyleSheet.absoluteFillObject, { opacity: 0.9 }]} /> : chatBackground?.type === 'gradient' && Array.isArray(chatBackground.colors) ? <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { flexDirection: 'column' }]}>{chatBackground.colors.map((color, index) => <View key={index} style={{ flex: 1, backgroundColor: color }} />)}</View> : chatBackground?.type === 'solid' ? <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { backgroundColor: chatBackground.color }]} /> : null}
       {loading ? <ActivityIndicator style={styles.loader} color="#3157d5" /> : (
         <FlatList
+          style={{ backgroundColor: 'transparent' }}
           ref={listRef}
           onViewableItemsChanged={onMessageViewabilityChanged}
           viewabilityConfig={messageViewabilityConfig}
