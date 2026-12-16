@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const source = fs.readFileSync(new URL('../App.js', import.meta.url), 'utf8');
 
 test('latest chat message remains visible above media controls and composer', () => {
-  assert.match(source, /messageArea: \{ flex: 1, minHeight: 0 \}/);
+  assert.match(source, /messageArea: \{ flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden' \}/);
   assert.match(source, /messageList: \{ flexGrow: 1, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 18, justifyContent: 'flex-end' \}/);
   assert.match(source, /onLayout=\{\(\) => \{ if \(keyboardVisibleRef\.current\) return;/);
   assert.match(source, /onContentSizeChange=\{\(\) => \{ if \(keyboardVisibleRef\.current\) return;/);
