@@ -261,3 +261,12 @@ test('mobile attachment actions use a two-column responsive layout with accessib
   assert.match(appSource, /attachmentMenuIconWrap/);
   assert.doesNotMatch(appSource, /attachmentMenuOptionText/);
 });
+
+test('mobile chat backgrounds resolve private/group scopes and render image, solid and smooth gradient layers behind messages', () => {
+  assert.match(appSource, /const chatScope = chat\.isGroup \|\| chat\.isPublic \|\| chat\.type === 'group' \|\| chat\.type === 'public' \? 'group' : 'private'/);
+  assert.match(appSource, /interpolateChatGradient\(chatBackground\.colors\)/);
+  assert.match(appSource, /steps = 48/);
+  assert.match(appSource, /chatGradientStops\.map\(\(color, index\)/);
+  assert.match(appSource, /backgroundColor: 'transparent', zIndex: 1/);
+  assert.match(appSource, /position: 'relative', overflow: 'hidden'/);
+});
