@@ -15,6 +15,45 @@ function privacy_boolean(array $data, string $key, bool $fallback): bool {
     fail(str_replace('_', ' ', ucfirst($key)) . ' must be true or false');
 }
 
+function normalize_chat_backgrounds($value): array {
+    if (!is_array($value)) fail('Chat backgrounds must be an object');
+    $allowedScopes = ['all', 'private', 'group', 'chats'];
+    foreach ($value as $scope => $background) {
+        if (!in_array((string)$scope, $allowedScopes, true) || !is_array($background)) fail('Invalid chat background scope');
+        if ($scope === 'chats') {
+            foreach ($background as $chatId => $item) {
+                if (!ctype_digit((string)$chatId) || (int)$chatId <= 0) fail('Invalid chat background chat id');
+                validate_chat_background($item);
+            }
+        } else {
+            validate_chat_background($background);
+        }
+    }
+    $encoded = json_encode($value, JSON_UNESCAPED_SLASHES);
+    if (!is_string($encoded) || strlen($encoded) > 3145728) fail('Chat backgrounds exceed the 3 MB limit', 413);
+    return $value;
+}
+function validate_chat_background($background): void {
+    if (!is_array($background)) fail('Invalid chat background');
+    $type = $background['type'] ?? '';
+    if ($type === 'solid') {
+        if (!preg_match('/^#[0-9a-fA-F]{6}$/', (string)($background['color'] ?? ''))) fail('Invalid background colour');
+        return;
+    }
+    if ($type === 'gradient') {
+        $colors = $background['colors'] ?? null;
+        if (!is_array($colors) || count($colors) < 2 || count($colors) > 6) fail('Invalid background gradient');
+        foreach ($colors as $color) if (!preg_match('/^#[0-9a-fA-F]{6}$/', (string)$color)) fail('Invalid gradient colour');
+        return;
+    }
+    if ($type === 'image') {
+        $uri = (string)($background['dataUrl'] ?? $background['uri'] ?? '');
+        if (!preg_match('/^(data:image\\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+\\/]+=*|https:\\/\\/)/i', $uri) || strlen($uri) > 3145728) fail('Background image must be a supported image under 3 MB');
+        return;
+    }
+    fail('Unsupported chat background type');
+}
+
 function user_storage_summary(int $userId): array {
     $categories = [
         'images' => ['count' => 0, 'bytes' => 0],
@@ -77,6 +116,9 @@ if ($method === 'PUT') {
         'screenshot_alerts' => privacy_boolean($data, 'screenshot_alerts', $current['screenshot_alerts']),
     ];
     foreach (['share_email','share_mobile','share_age','share_gender'] as $key) $settings[$key] = privacy_boolean($data,$key,$current[$key]);
+    $backgroundsProvided = array_key_exists('chat_backgrounds', $data);
+    $chatBackgrounds = $backgroundsProvided ? normalize_chat_backgrounds($data['chat_backgrounds']) : ($current['chat_backgrounds'] ?? []);
+    $settings['chat_backgrounds'] = $chatBackgrounds;
     $pdo->beginTransaction();
     $pdo->prepare('INSERT INTO profile_visibility(user_id,share_email,share_mobile,share_age,share_gender) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE share_email=VALUES(share_email),share_mobile=VALUES(share_mobile),share_age=VALUES(share_age),share_gender=VALUES(share_gender)')->execute([$user['id'],(int)$settings['share_email'],(int)$settings['share_mobile'],(int)$settings['share_age'],(int)$settings['share_gender']]);
     $st = $pdo->prepare(<<<'SQL'
@@ -94,6 +136,11 @@ if ($method === 'PUT') {
         $settings['media_auto_download'] ? 1 : 0,
         $settings['screenshot_alerts'] ? 1 : 0,
     ]);
+    if ($backgroundsProvided) {
+        $backgroundJson = json_encode($chatBackgrounds, JSON_UNESCAPED_SLASHES);
+        $backgroundStmt = $pdo->prepare('INSERT INTO user_chat_backgrounds(user_id,backgrounds_json,updated_at) VALUES(?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE backgrounds_json=VALUES(backgrounds_json),updated_at=UTC_TIMESTAMP()');
+        $backgroundStmt->execute([$user['id'], $backgroundJson]);
+    }
     $pdo->commit();
     out(['settings' => $settings]);
 }
