@@ -359,7 +359,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
   const customAccent = themeSettings?.accentColor || baseTheme.colors.accent;
   const theme = { ...baseTheme, colors: { ...baseTheme.colors, accent: customAccent, outgoing: themeSettings?.accentColor || baseTheme.colors.outgoing } };
   const chatScope = chat.isGroup || chat.isPublic || chat.type === 'group' || chat.type === 'public' ? 'group' : 'private';
-  const chatBackground = themeSettings?.backgrounds?.[chatScope] || themeSettings?.backgrounds?.all || (themeSettings?.wallpaperUri ? { type: 'image', uri: themeSettings.wallpaperUri } : null);
+  const chatBackground = themeSettings?.backgrounds?.chats?.[String(chat.id)] || themeSettings?.backgrounds?.[chatScope] || themeSettings?.backgrounds?.all || (themeSettings?.wallpaperUri ? { type: 'image', uri: themeSettings.wallpaperUri } : null);
   const chatGradientStops = chatBackground?.type === 'gradient' ? interpolateChatGradient(chatBackground.colors) : [];
   const openPollComposer = () => { if (chat.isGroup && !chat.blocked) setPollMenuVisible(true); };
 
