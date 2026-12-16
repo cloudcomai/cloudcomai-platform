@@ -1368,6 +1368,13 @@ function AppContent() {
   }, []);
 
   useEffect(() => {
+    if (!session?.token) return undefined;
+    let active = true;
+    getChatThemeSettings().then(settings => { if (active) setChatThemeSettings(settings); }).catch(() => {});
+    return () => { active = false; };
+  }, [session?.token]);
+
+  useEffect(() => {
     if (!session) { setPrivacySettings({ media_auto_download: false }); return undefined; }
     let active = true;
     platformApi.getPrivacySettings().then(({ data }) => { if (active) setPrivacySettings(data.settings || {}); }).catch(() => {});
