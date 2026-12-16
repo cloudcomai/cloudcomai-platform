@@ -51,6 +51,21 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
   const [bulkSelectionMode, setBulkSelectionMode] = useState(false);
   const [selectedMessageIds, setSelectedMessageIds] = useState([]);
   const [chatMuted, setChatMuted] = useState(Boolean(selectedChat?.notifications_muted));
+  const [backgroundPickerOpen, setBackgroundPickerOpen] = useState(false);
+  const [chatBackground, setChatBackground] = useState(null);
+  const backgroundStorageKey = selectedChat?.id ? 'cloudcomai.chat.background.' + String(selectedChat.id) : null;
+  useEffect(() => {
+    setBackgroundPickerOpen(false);
+    if (!backgroundStorageKey) { setChatBackground(null); return; }
+    try { const raw = window.localStorage.getItem(backgroundStorageKey); setChatBackground(raw ? JSON.parse(raw) : null); }
+    catch { setChatBackground(null); }
+  }, [backgroundStorageKey]);
+  const saveChatBackground = value => {
+    if (!backgroundStorageKey) return;
+    try { window.localStorage.setItem(backgroundStorageKey, JSON.stringify(value)); setChatBackground(value); setBackgroundPickerOpen(false); }
+    catch { alert('Unable to save this chat background in browser storage. Choose a smaller image or another background.'); }
+  };
+  const chatBackgroundStyle = chatBackground?.type === 'solid' ? { backgroundColor: chatBackground.color } : chatBackground?.type === 'gradient' ? { backgroundImage: 'linear-gradient(180deg, ' + chatBackground.colors.join(', ') + ')' } : chatBackground?.type === 'image' ? { backgroundImage: 'url("' + chatBackground.dataUrl + '")', backgroundPosition: 'center', backgroundSize: 'cover', backgroundRepeat: 'no-repeat' } : {};
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [fontColorOpen, setFontColorOpen] = useState(false);
   const [fontColorSaving, setFontColorSaving] = useState(false);
@@ -368,10 +383,19 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
             {selectedChat && <button className="action-utility-btn" style={{ color: '#ef4444' }} onClick={() => onDeleteChat(selectedChat)}><Trash2 size={18}/><span>Delete Chat</span></button>}
           </>}
 
+          {selectedChat && <button type="button" className="action-utility-btn" onClick={() => setBackgroundPickerOpen(value => !value)} aria-expanded={backgroundPickerOpen}><Palette size={17}/><span>Background</span></button>}
           {selectedChat && <button className="action-utility-btn" onClick={async () => { const next = !chatMuted; try { await apiBridge('v1/notifications/chat-state', { method: 'POST', body: JSON.stringify({ chat_id: selectedChat.id, muted: next }) }); setChatMuted(next); } catch (error) { alert(error.message || 'Unable to update mute setting.'); } }}><span>{chatMuted ? '🔕 Unmute' : '🔔 Mute'}</span></button>}
           <div className="vertical-divider" /><button className="icon-utility-only" disabled={!selectedChat} aria-label="Search messages" title="Search messages" onClick={() => setSearchOpen(value => !value)}><Search size={18}/></button>
         </div>
       </header>
+      {backgroundPickerOpen && selectedChat && <div className="chat-search-bar chat-background-picker" role="region" aria-label="Chat background choices">
+        <strong>Chat background</strong>
+        {[['#F7FAFC','Cloud'],['#FFF1F2','Blush'],['#F3EEFF','Lavender'],['#E6FFFB','Mint'],['#0B1220','Midnight']].map(([color,label]) => <button type="button" key={label} onClick={() => saveChatBackground({type:'solid',color})} aria-label={label + ' background'} style={{width:30,height:30,minWidth:30,padding:0,borderRadius:8,border:'2px solid var(--border-color)',background:color}} />)}
+        {[['#080B25','#25106A','#1649A8'],['#052C3B','#087C83','#3B2A91'],['#45204F','#B54D62','#F4A261']].map((colors,index) => <button type="button" key={index} onClick={() => saveChatBackground({type:'gradient',colors})} aria-label={'Gradient background ' + (index+1)} style={{width:42,height:30,minWidth:42,padding:0,borderRadius:8,border:'2px solid var(--border-color)',background:'linear-gradient(135deg,'+colors.join(',')+')'}} />)}
+        <label className="action-utility-btn" style={{cursor:'pointer'}}>Photo<input type="file" accept="image/*" aria-label="Choose chat background photo" hidden onChange={event => { const file=event.target.files?.[0]; if(!file)return; if(file.size>2*1024*1024){alert('Choose an image smaller than 2 MB.');event.target.value='';return;} const reader=new FileReader(); reader.onload=()=>saveChatBackground({type:'image',dataUrl:String(reader.result||'')}); reader.onerror=()=>alert('Unable to read this image.'); reader.readAsDataURL(file); }} /></label>
+        <button type="button" onClick={() => saveChatBackground(null)}>Reset</button>
+      </div>}
+
       {searchOpen && <div className="chat-search-bar"><Search size={18} /><input autoFocus aria-label="Search this conversation" placeholder="Search messages and filenames…" maxLength={120} value={searchQuery} onChange={event => setSearchQuery(event.target.value)} /><span role="status">{searchActive ? searchStatus : 'Search this conversation'}</span><button aria-label="Close search" onClick={() => { setSearchOpen(false); setSearchQuery(''); }}><X size={18} /></button></div>}
 
       {(groupActionMessage || groupInviteUrl) && <div className="group-invite-bar">
@@ -383,7 +407,7 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
         </>}
       </div>}
 
-      <div className="message-history-viewport" ref={historyRef} onScroll={handleHistoryScroll}>
+      <div className="message-history-viewport" ref={historyRef} onScroll={handleHistoryScroll} style={chatBackgroundStyle}>
         {bulkSelectionMode && <div className="message-bulk-toolbar" role="region" aria-label="Selected messages actions">
           <span>{selectedMessageIds.length} selected</span>
           <button type="button" disabled={deleting || !selectedMessageIds.length} onClick={() => deleteSelectedMessages('self')}>Delete for me</button>
