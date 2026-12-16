@@ -29,24 +29,6 @@ import MomentsScreen from './src/components/MomentsScreen';
 import CreatorClicksScreen from './src/components/CreatorClicksScreen';
 import { extractFirstEmojiGrapheme } from './src/utils/momentReaction';
 
-const chatFontColorCache = new Map();
-const isDarkThemeColor = value => {
-  const match = String(value || '').match(/^#([0-9a-f]{6})$/i);
-  if (!match) return Appearance.getColorScheme() === 'dark';
-  const number = parseInt(match[1], 16);
-  const r = (number >> 16) & 255, g = (number >> 8) & 255, b = number & 255;
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) < 120;
-};
-const CHAT_FONT_COLORS = [
-  { key: 'default', label: 'Default', light: '#172033', dark: '#f1f5f9' },
-  { key: 'blue', label: 'Blue', light: '#1d4ed8', dark: '#93c5fd' },
-  { key: 'green', label: 'Green', light: '#047857', dark: '#6ee7b7' },
-  { key: 'purple', label: 'Purple', light: '#6d28d9', dark: '#c4b5fd' },
-  { key: 'pink', label: 'Pink', light: '#be185d', dark: '#f9a8d4' },
-  { key: 'orange', label: 'Orange', light: '#c2410c', dark: '#fdba74' },
-  { key: 'red', label: 'Red', light: '#b91c1c', dark: '#fca5a5' },
-  { key: 'teal', label: 'Teal', light: '#0f766e', dark: '#5eead4' },
-];
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as ScreenCapture from 'expo-screen-capture';
@@ -342,9 +324,6 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
   const [groupName, setGroupName] = useState(chat.name || 'Group');
   const [groupOwnerId, setGroupOwnerId] = useState(chat.owner_id);
   const [muted, setMuted] = useState(Boolean(chat.notifications_muted));
-  const [fontColor, setFontColor] = useState('default');
-  const [fontColorOpen, setFontColorOpen] = useState(false);
-  const [fontColorSaving, setFontColorSaving] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [highlightedMessageId, setHighlightedMessageId] = useState(null);
   const [publicManageOpen, setPublicManageOpen] = useState(false);
@@ -359,31 +338,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
   const baseTheme = resolveChatTheme(themeSettings, Appearance.getColorScheme());
   const customAccent = themeSettings?.accentColor || baseTheme.colors.accent;
   const theme = { ...baseTheme, colors: { ...baseTheme.colors, accent: customAccent, outgoing: themeSettings?.accentColor || baseTheme.colors.outgoing } };
-  const selectedFontColor = CHAT_FONT_COLORS.find(option => option.key === fontColor) || CHAT_FONT_COLORS[0];
-  const isDarkChatTheme = isDarkThemeColor(theme.colors.background);
-  const fontColorValue = isDarkChatTheme ? selectedFontColor.dark : selectedFontColor.light;
-  const saveFontColor = async key => {
-    const previous = fontColor;
-    setFontColor(key);
-    setFontColorSaving(true);
-    try {
-      await apiClient.request(ApiRoute.CHAT_FONT_COLOR, { method: 'PUT', body: { font_color: key } });
-      chatFontColorCache.set(String(user?.id || ''), key);
-      setFontColorOpen(false);
-    } catch (saveError) {
-      setFontColor(previous);
-      Alert.alert('Unable to save message color', saveError.message || 'Please try again.');
-    } finally { setFontColorSaving(false); }
-  };
-  useEffect(() => {
-    let cancelled = false;
-    const cacheKey = String(user?.id || '');
-    if (chatFontColorCache.has(cacheKey)) { setFontColor(chatFontColorCache.get(cacheKey)); return () => { cancelled = true; }; }
-    apiClient.request(ApiRoute.CHAT_FONT_COLOR, { method: 'GET' })
-      .then(({ data }) => { if (!cancelled) { const value = data?.font_color || 'default'; setFontColor(value); chatFontColorCache.set(cacheKey, value); } })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [user?.id]);
+  const chatBackground = themeSettings?.backgrounds?.[chat.isGroup || chat.isPublic ? 'group' : 'private'] || themeSettings?.backgrounds?.all || (themeSettings?.wallpaperUri ? { type: 'image', uri: themeSettings.wallpaperUri } : null);
   const openPollComposer = () => { if (chat.isGroup && !chat.blocked) setPollMenuVisible(true); };
 
   useEffect(() => { setComposer(messaging?.snapshot().drafts[String(chat.id)] || ''); }, [messaging, chat.id]);
@@ -842,7 +797,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
 
   return (
     <SafeAreaView style={[styles.appPage, { backgroundColor: theme.colors.background }]} edges={['top', 'bottom', 'left', 'right']}>
-      {themeSettings?.wallpaperUri ? <Image pointerEvents="none" source={{ uri: themeSettings.wallpaperUri }} style={[StyleSheet.absoluteFillObject, { opacity: Math.max(0.2, Math.min(1, 1 - Number(themeSettings.wallpaperOpacity ?? 0.35))) }]} /> : null}
+      {chatBackground?.type === 'image' && chatBackground.uri ? <Image pointerEvents="none" source={{ uri: chatBackground.uri }} resizeMode="cover" style={[StyleSheet.absoluteFillObject, { opacity: 0.82 }]} /> : chatBackground?.type === 'gradient' && Array.isArray(chatBackground.colors) ? <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { flexDirection: 'column' }]}>{chatBackground.colors.map((color, index) => <View key={index} style={{ flex: 1, backgroundColor: color }} />)}</View> : chatBackground?.type === 'solid' ? <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { backgroundColor: chatBackground.color }]} /> : null}
       <KeyboardAvoidingView
         style={styles.chatKeyboard}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -916,8 +871,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
           renderItem={({ item }) => {
             const mine = Number(item.sender_id) === Number(user.id);
             const bubbleColor = mine ? theme.colors.outgoing : theme.colors.incoming;
-            const chosenSenderColor = CHAT_FONT_COLORS.find(option => option.key === item.sender_font_color) || CHAT_FONT_COLORS[0];
-            const messageColors = { ...theme.colors, text: readableMessageColor(bubbleColor, chosenSenderColor.key === 'default' ? theme.colors.text : (isDarkChatTheme || mine ? chosenSenderColor.dark : chosenSenderColor.light)), secondary: readableMessageColor(bubbleColor, theme.colors.secondary) };
+            const messageColors = { ...theme.colors, text: readableMessageColor(bubbleColor, theme.colors.text), secondary: readableMessageColor(bubbleColor, theme.colors.secondary) };
             const selected = bulkSelectionMode ? selectedMessageIds.includes(Number(item.id)) : Number(selectedMessage?.id) === Number(item.id);
             const momentMatch = String(item.body || '').match(/\[moment:(\d+)\]/);
             if (item.type === 'moderation') return <View style={[styles.moderationMessage, highlightedMessageId === Number(item.id) && styles.highlightedMessage]}><Text style={styles.moderationTitle}>Community moderation</Text><Text style={styles.moderationText}>{item.body}</Text><Text style={styles.moderationTime}>{formatMessageTimestamp(item.created_at || item.timestamp || item.time)}</Text></View>;
@@ -971,25 +925,13 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
       <MediaComposer chat={chat} onMessage={onMediaMessage} onCreatePoll={openPollComposer} onActionsReady={actions => { attachmentActionsRef.current = actions; }} />
       {attachmentDraft ? <Modal visible transparent animationType='slide' onRequestClose={() => { if(uploading) cancelUpload(); else setAttachmentDraft(null); }} ><View style={styles.overlay}><View style={styles.attachmentCard}><Text style={styles.attachmentTitle}>Preview attachment</Text>{String(attachmentDraft.mimeType||'').startsWith('image/') ? <Image source={{uri:attachmentDraft.uri}} style={styles.attachmentPreview} resizeMode='contain'/> : <View style={styles.documentPreview}><Text style={styles.documentIcon}>📄</Text><Text style={styles.documentName} numberOfLines={2}>{attachmentDraft.name || 'Selected file'}</Text><Text style={styles.documentSize}>{Number(attachmentDraft.fileSize ?? attachmentDraft.size ?? 0) ? Math.round(Number(attachmentDraft.fileSize ?? attachmentDraft.size)/1024)+' KB' : 'File selected'}</Text></View>}{uploading?<View style={styles.attachmentSending}><ActivityIndicator color="#3157d5" /><Text style={styles.attachmentProgress}>Sending attachment… Please wait.</Text></View>:null}{attachmentError?<View style={styles.attachmentError}><Text style={styles.attachmentErrorText}>{attachmentError}</Text><Pressable onPress={() => sendAttachment(attachmentDraft, () => { setAttachmentDraft(null); setAttachmentError(''); })} disabled={uploading}><Text style={styles.retry}>Retry</Text></Pressable></View>:null}<View style={styles.attachmentActions}><Pressable onPress={() => sendAttachment(attachmentDraft, () => { setAttachmentDraft(null); setAttachmentError(''); })} disabled={uploading} style={styles.attachmentSend}><Text style={styles.attachmentSendText}>{uploading?'Sending…':'Send'}</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={uploading ? 'Cancel attachment upload' : 'Cancel attachment'} accessibilityState={{ disabled: false }} hitSlop={8} onPress={() => { if(uploading){ cancelUpload(); } else { setAttachmentDraft(null); setAttachmentError(''); } }}><Text style={[styles.cancelText, uploading && styles.cancelTextActive]}>Cancel</Text></Pressable></View></View></View></Modal> : null}
       {mentionChatEnabled && mentionQuery !== null && mentionCandidates.length > 0 ? <View style={[styles.mentionSuggestions,{backgroundColor:theme.colors.background,borderColor:theme.colors.border}]}>{mentionCandidates.map(candidate=><Pressable key={candidate.id} accessibilityRole="button" onPress={()=>chooseMention(candidate)} style={[styles.mentionSuggestion,{borderBottomColor:theme.colors.border}]}><Text style={[styles.mentionSuggestionName,{color:theme.colors.text}]}>@{candidate.username || candidate.id}</Text><Text style={[styles.mentionSuggestionMeta,{color:theme.colors.secondary}]}>{candidate.name || 'Chat member'}</Text></Pressable>)}</View> : null}
-      <View style={[styles.composer, { backgroundColor: theme.colors.composer, borderTopColor: theme.colors.border }]}><Pressable style={styles.attachButton} onPress={openAttachmentPicker} disabled={uploading || chat.blocked} accessibilityLabel="Add attachment"><Text style={styles.attachText}>{uploading ? '…' : '＋'}</Text></Pressable>{(chat.type === 'private' || (!chat.isGroup && !chat.isPublic && !chat.type)) ? <Pressable accessibilityRole="button" accessibilityLabel="Choose message font color" onPress={() => setFontColorOpen(true)} style={[styles.emojiToggle, { backgroundColor: theme.colors.background, borderWidth: 1, borderColor: theme.colors.border }]}><Text style={{ color: fontColorValue, fontSize: 20, fontWeight: '800' }}>A</Text></Pressable> : null}<TextInput ref={composerInputRef} style={[styles.composerInput, { color: fontColor === 'default' ? theme.colors.text : fontColorValue, borderColor: theme.colors.border, fontSize: 15 * Number(themeSettings?.textScale || 1) }]} value={composer} onChangeText={handleComposerInput} editable={!sending && !chat.blocked} placeholder="Type a message..." placeholderTextColor="#7f8aa3" multiline onFocus={() => { keyboardVisibleRef.current = true; }} onSubmitEditing={sendMessage} /><Pressable style={[styles.sendButton, { backgroundColor: theme.colors.accent }, sending && styles.disabled]} onPress={sendMessage} disabled={sending || chat.blocked || Boolean(editing && mentionChatEnabled && mentionRecipientsLoading)}><Text style={styles.sendText}>Send</Text></Pressable></View>
+      <View style={[styles.composer, { backgroundColor: theme.colors.composer, borderTopColor: theme.colors.border }]}><Pressable style={styles.attachButton} onPress={openAttachmentPicker} disabled={uploading || chat.blocked} accessibilityLabel="Add attachment"><Text style={styles.attachText}>{uploading ? '…' : '＋'}</Text></Pressable><TextInput ref={composerInputRef} style={[styles.composerInput, { color: theme.colors.text, borderColor: theme.colors.border, fontSize: 15 * Number(themeSettings?.textScale || 1) }]} value={composer} onChangeText={handleComposerInput} editable={!sending && !chat.blocked} placeholder="Type a message..." placeholderTextColor="#7f8aa3" multiline onFocus={() => { keyboardVisibleRef.current = true; }} onSubmitEditing={sendMessage} /><Pressable style={[styles.sendButton, { backgroundColor: theme.colors.accent }, sending && styles.disabled]} onPress={sendMessage} disabled={sending || chat.blocked || Boolean(editing && mentionChatEnabled && mentionRecipientsLoading)}><Text style={styles.sendText}>Send</Text></Pressable></View>
       </KeyboardAvoidingView>
       {momentsOpen ? (
         <View style={[StyleSheet.absoluteFill, { zIndex: 1000, elevation: 1000 }]}>
           <MomentsScreen themeSettings={themeSettings} initialStoryId={momentsTargetStoryId} initialReactionEmoji={momentsTargetReactionEmoji} onBack={() => { setMomentsOpen(false); setMomentsTargetStoryId(null); setMomentsTargetReactionEmoji(''); }} />
         </View>
       ) : null}
-      <Modal visible={fontColorOpen && (chat.type === 'private' || (!chat.isGroup && !chat.isPublic && !chat.type))} transparent animationType="fade" onRequestClose={() => setFontColorOpen(false)}>
-        <Pressable onPress={() => setFontColorOpen(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.42)', justifyContent: 'flex-end', padding: 18 }}>
-          <Pressable onPress={event => event.stopPropagation()} style={{ backgroundColor: theme.colors.composer, borderColor: theme.colors.border, borderWidth: 1, borderRadius: 18, padding: 18 }}>
-            <Text style={{ color: theme.colors.text, fontSize: 16, fontWeight: '800', marginBottom: 5 }}>Choose message font color</Text>
-            <Text style={{ color: theme.colors.secondary, fontSize: 12, marginBottom: 14 }}>Your selected color is used in all chats.</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 }}>
-              {CHAT_FONT_COLORS.map(option => <Pressable key={option.key} accessibilityRole="button" accessibilityLabel={option.label} disabled={fontColorSaving} onPress={() => saveFontColor(option.key)} style={{ width: '22%', alignItems: 'center', gap: 5 }}><View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: option.key === 'default' ? theme.colors.background : (isDarkChatTheme ? option.dark : option.light), borderWidth: fontColor === option.key ? 3 : 1, borderColor: fontColor === option.key ? theme.colors.accent : theme.colors.border, alignItems: 'center', justifyContent: 'center' }}>{fontColor === option.key ? <Text style={{ color: option.key === 'default' ? theme.colors.text : '#fff', fontWeight: '900' }}>✓</Text> : null}</View><Text style={{ color: theme.colors.text, fontSize: 11 }}>{option.label}</Text></Pressable>)}
-            </View>
-            <Pressable onPress={() => setFontColorOpen(false)} style={{ marginTop: 16, padding: 11, borderRadius: 10, backgroundColor: theme.colors.background, alignItems: 'center' }}><Text style={{ color: theme.colors.text, fontWeight: '700' }}>Close</Text></Pressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
       {chat.isGroup ? <GroupManagement
         visible={groupManagementOpen}
         group={{ ...chat, name: groupName, owner_id: groupOwnerId }}
