@@ -212,7 +212,7 @@ test('attachment chooser matches the native dialog format while retaining PR 121
 
 test('chat composer remains a bottom footer while messages load', () => {
   assert.match(appSource, /messageArea: \{ flex: 1, minHeight: 0 \}/);
-  assert.match(appSource, /<View style=\{styles\.messageArea\}>\s*\{loading \?/);
+  assert.match(appSource, /<View style=\{\[styles\.messageArea, \{ backgroundColor: chatBackground \? 'transparent' : theme\.colors\.background \}\]\}>\s*\{chatBackground\?\.type === 'image'[\s\S]*?\{loading \?/);\n  assert.match(appSource, /<FlatList\s+style=\{\{ backgroundColor: 'transparent' \}\}/);
   const composer = appSource.match(/<View style=\{\[styles\.composer,[\s\S]*?<\/View>\s*<\/KeyboardAvoidingView>/)?.[0] || '';
   assert.match(composer, /accessibilityLabel="Add attachment"/);
   assert.match(composer, /placeholder="Type a message\.\.\."/);
