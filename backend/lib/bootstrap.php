@@ -91,12 +91,18 @@ function user_privacy_settings(int $userId): array {
     $st = db()->prepare('SELECT hide_online_status,media_auto_download,screenshot_alerts FROM user_privacy_settings WHERE user_id=? LIMIT 1');
     $st->execute([$userId]);
     $row = $st->fetch() ?: [];
+    $backgroundStmt = db()->prepare('SELECT backgrounds_json FROM user_chat_backgrounds WHERE user_id=? LIMIT 1');
+    $backgroundStmt->execute([$userId]);
+    $backgroundRaw = $backgroundStmt->fetchColumn();
+    $chatBackgrounds = is_string($backgroundRaw) ? json_decode($backgroundRaw, true) : null;
+    if (!is_array($chatBackgrounds)) $chatBackgrounds = [];
     $visibility = db()->prepare('SELECT share_email,share_mobile,share_age,share_gender FROM profile_visibility WHERE user_id=?');
     $visibility->execute([$userId]);
     return array_merge(array_map('boolval',array_merge(['share_email'=>0,'share_mobile'=>0,'share_age'=>1,'share_gender'=>1],$visibility->fetch() ?: [])), [
         'hide_online_status' => (bool)($row['hide_online_status'] ?? false),
         'media_auto_download' => (bool)($row['media_auto_download'] ?? false),
         'screenshot_alerts' => !array_key_exists('screenshot_alerts', $row) || (bool)$row['screenshot_alerts'],
+        'chat_backgrounds' => $chatBackgrounds,
     ]);
 }
 function users_block_state(int $viewerId, int $otherUserId): array {
