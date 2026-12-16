@@ -217,7 +217,9 @@ test('chat composer remains a bottom footer while messages load', () => {
   assert.match(composer, /accessibilityLabel="Add attachment"/);
   assert.match(composer, /placeholder="Type a message\.\.\."/);
   assert.match(composer, />Send<\/Text>/);
-  assert.match(composer, /styles\.emojiToggle/);
+  assert.doesNotMatch(composer, /styles\\.emojiToggle|Choose message font color/);
+  assert.match(composer, /color: theme\\.colors\\.text/);
+  assert.doesNotMatch(appSource, /CHAT_FONT_COLORS|fontColorOpen|ApiRoute\\.CHAT_FONT_COLOR/);
 });
 
 test('voice/video upload does not require expo-file-system File construction to succeed for Android content URIs', () => {
