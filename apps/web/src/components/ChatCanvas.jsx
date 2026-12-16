@@ -70,7 +70,7 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
       setBackgroundPickerOpen(false);
     } catch (error) { alert(error?.message || 'Unable to save this chat background. Please try again.'); }
   };
-  const chatBackgroundStyle = chatBackground?.type === 'solid' ? { backgroundColor: chatBackground.color } : chatBackground?.type === 'gradient' ? { backgroundImage: 'linear-gradient(180deg, ' + chatBackground.colors.join(', ') + ')' } : chatBackground?.type === 'image' ? { backgroundImage: 'url("' + chatBackground.dataUrl + '")', backgroundPosition: 'center', backgroundSize: 'cover', backgroundRepeat: 'no-repeat' } : {};
+  const chatBackgroundStyle = chatBackground?.type === 'solid' ? { backgroundColor: chatBackground.color } : chatBackground?.type === 'gradient' ? { backgroundImage: 'linear-gradient(180deg, ' + chatBackground.colors.join(', ') + ')' } : chatBackground?.type === 'image' ? { backgroundImage: 'url("' + (chatBackground.dataUrl || chatBackground.uri) + '")', backgroundPosition: 'center', backgroundSize: 'cover', backgroundRepeat: 'no-repeat' } : {};
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [fontColorOpen, setFontColorOpen] = useState(false);
   const [fontColorSaving, setFontColorSaving] = useState(false);
