@@ -29,7 +29,7 @@ const attachmentIconStyle = { fontSize: '24px', flex: '0 0 auto' };
 const attachmentNameStyle = { fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 const attachmentDetailsStyle = { fontSize: '11px', color: 'var(--text-muted)' };
 
-export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMessages, setModal, replyTo, setReplyTo, editing, setEditing, composer, setComposer, onSendMessage, apiBridge, onDeleteChat, onDeleteGroup, onGroupInvite, onAttachmentUploaded, onDeleteMessage, mediaAutoDownload = false, onRead, pendingMessages = [], localMessageError, onRetryPending, onDiscardPending, onToggleSaved, sending = false, onComposerChange = setComposer, onCancelContext, onBeginEdit, onBeginReply, onEditPoll, active = true, focusMessageId = null, onFocusMessageHandled, onLoadMessageContext, fontColor = 'default', onFontColorChange }) {
+export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMessages, setModal, replyTo, setReplyTo, editing, setEditing, composer, setComposer, onSendMessage, apiBridge, onDeleteChat, onDeleteGroup, onGroupInvite, onAttachmentUploaded, onDeleteMessage, mediaAutoDownload = false, onRead, pendingMessages = [], localMessageError, onRetryPending, onDiscardPending, onToggleSaved, sending = false, onComposerChange = setComposer, onCancelContext, onBeginEdit, onBeginReply, onEditPoll, active = true, focusMessageId = null, onFocusMessageHandled, onLoadMessageContext, fontColor = 'default', onFontColorChange, backgroundSettings = {}, onBackgroundSettingsChange }) {
   const historyRef = useRef(null);
   const attachmentActionsRef = useRef({});
   const selectionPressTimerRef = useRef(null);
@@ -52,18 +52,23 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
   const [selectedMessageIds, setSelectedMessageIds] = useState([]);
   const [chatMuted, setChatMuted] = useState(Boolean(selectedChat?.notifications_muted));
   const [backgroundPickerOpen, setBackgroundPickerOpen] = useState(false);
+  const chatBackgroundScope = selectedChat?.type === 'group' || selectedChat?.type === 'public' || selectedChat?.isGroup || selectedChat?.isPublic ? 'group' : 'private';
+  const chatBackgroundOverride = selectedChat?.id ? backgroundSettings?.chats?.[String(selectedChat.id)] : null;
   const [chatBackground, setChatBackground] = useState(null);
-  const backgroundStorageKey = selectedChat?.id ? 'cloudcomai.chat.background.' + String(selectedChat.id) : null;
   useEffect(() => {
     setBackgroundPickerOpen(false);
-    if (!backgroundStorageKey) { setChatBackground(null); return; }
-    try { const raw = window.localStorage.getItem(backgroundStorageKey); setChatBackground(raw ? JSON.parse(raw) : null); }
-    catch { setChatBackground(null); }
-  }, [backgroundStorageKey]);
-  const saveChatBackground = value => {
-    if (!backgroundStorageKey) return;
-    try { window.localStorage.setItem(backgroundStorageKey, JSON.stringify(value)); setChatBackground(value); setBackgroundPickerOpen(false); }
-    catch { alert('Unable to save this chat background in browser storage. Choose a smaller image or another background.'); }
+    setChatBackground(chatBackgroundOverride || backgroundSettings?.[chatBackgroundScope] || backgroundSettings?.all || null);
+  }, [selectedChat?.id, chatBackgroundScope, chatBackgroundOverride, backgroundSettings]);
+  const saveChatBackground = async value => {
+    if (!selectedChat?.id || typeof onBackgroundSettingsChange !== 'function') return;
+    const chats = { ...(backgroundSettings?.chats || {}) };
+    if (value) chats[String(selectedChat.id)] = value; else delete chats[String(selectedChat.id)];
+    const next = { ...backgroundSettings, chats };
+    try {
+      const saved = await onBackgroundSettingsChange(next);
+      setChatBackground(value || next[chatBackgroundScope] || next.all || null);
+      setBackgroundPickerOpen(false);
+    } catch (error) { alert(error?.message || 'Unable to save this chat background. Please try again.'); }
   };
   const chatBackgroundStyle = chatBackground?.type === 'solid' ? { backgroundColor: chatBackground.color } : chatBackground?.type === 'gradient' ? { backgroundImage: 'linear-gradient(180deg, ' + chatBackground.colors.join(', ') + ')' } : chatBackground?.type === 'image' ? { backgroundImage: 'url("' + chatBackground.dataUrl + '")', backgroundPosition: 'center', backgroundSize: 'cover', backgroundRepeat: 'no-repeat' } : {};
   const [emojiOpen, setEmojiOpen] = useState(false);
