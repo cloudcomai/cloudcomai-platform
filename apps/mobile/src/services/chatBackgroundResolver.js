@@ -53,4 +53,25 @@ export function mergeBackgroundPreference(local, remote) {
   return remote;
 }
 
+export function mergeBackgroundMap(local = {}, remote = {}) {
+  if (remote && typeof remote === 'object' && !Array.isArray(remote) && Object.keys(remote).length === 0) return {};
+  const merged = { ...remote, ...local };
+  for (const scope of ['all', 'private', 'group']) {
+    const value = mergeBackgroundPreference(local?.[scope], remote?.[scope]);
+    if (value) merged[scope] = value;
+    else delete merged[scope];
+  }
+  const chatIds = new Set([...Object.keys(remote?.chats || {}), ...Object.keys(local?.chats || {})]);
+  if (chatIds.size) {
+    merged.chats = {};
+    for (const id of chatIds) {
+      const value = mergeBackgroundPreference(local?.chats?.[id], remote?.chats?.[id]);
+      if (value) merged.chats[id] = value;
+    }
+  } else {
+    delete merged.chats;
+  }
+  return merged;
+}
+
 export { isUsableBackground };
