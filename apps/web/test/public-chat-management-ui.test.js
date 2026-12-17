@@ -40,3 +40,16 @@ test('Public Chat management never uses Group-only permission APIs and preserves
   assert.match(styles, /@media\(max-width:850px\)/);
   assert.match(styles, /@media\(max-width:520px\)/);
 });
+
+
+test('web chat backgrounds render solid, gradient and photo selections from synced account preferences', () => {
+  assert.match(canvas, /backgroundSettings\?\.chats\?\.\[String\(selectedChat\.id\)\]/);
+  assert.match(canvas, /backgroundSettings\?\.\[chatBackgroundScope\]/);
+  assert.match(canvas, /backgroundSettings\?\.all/);
+  assert.doesNotMatch(canvas, /cloudcomai\.chat\.background\.|localStorage\.getItem\(backgroundStorageKey\)|localStorage\.setItem\(backgroundStorageKey/);
+  assert.match(canvas, /linear-gradient\(180deg,/);
+  assert.match(canvas, /backgroundPosition: 'center'/);
+  assert.match(canvas, /chat-background-picker/);
+  assert.match(canvas, /Choose chat background photo/);
+  assert.match(canvas, /message-history-viewport" ref=\{historyRef\} onScroll=\{handleHistoryScroll\} style=\{chatBackgroundStyle\}/);
+});

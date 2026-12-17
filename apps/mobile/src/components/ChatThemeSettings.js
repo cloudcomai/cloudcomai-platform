@@ -1,41 +1,33 @@
-import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 import { CHAT_THEMES, setChatThemeSettings } from '../services/chatTheme';
-
+const SOLIDS=[{label:'Cloud',color:'#F7FAFC'},{label:'Paper',color:'#FFFFFF'},{label:'Blush',color:'#FFF1F2'},{label:'Lavender',color:'#F3EEFF'},{label:'Mint',color:'#E6FFFB'},{label:'Sand',color:'#F5EBDD'},{label:'Night',color:'#0B1220'},{label:'Slate',color:'#263449'}];
+const GRADIENTS=[{label:'Midnight Wave',colors:['#080B25','#25106A','#1649A8','#080B25']},{label:'Aurora Glow',colors:['#052C3B','#087C83','#3B2A91','#10152F']},{label:'Sunset Beach',colors:['#45204F','#B54D62','#F4A261','#F9D29D']},{label:'Forest Calm',colors:['#092B22','#1F6A46','#80A85B','#D5D99B']},{label:'Ocean Blue',colors:['#061B3A','#075985','#38BDF8','#DFF6FF']},{label:'Purple Dream',colors:['#211044','#6426A8','#B65CDA','#F0B6E8']}];
+const SCOPES=[{id:'all',label:'All Chats',detail:'Apply to private and group chats'},{id:'private',label:'All Private Chats',detail:'Apply to one-to-one chats'},{id:'group',label:'All Group Chats',detail:'Apply to group and public chats'}];
 export default function ChatThemeSettings({value,onChange,onBack,required=false}){
- const select=async id=>onChange?.(await setChatThemeSettings({id}));
- return <SafeAreaView style={styles.page}>
-   <View style={styles.header}>{!required?<Pressable onPress={onBack}><Text style={styles.back}>‹ Back</Text></Pressable>:<View style={styles.spacer}/>}<Text style={styles.title}>{required?'Choose Theme':'Appearance → Theme'}</Text><View style={styles.spacer}/></View>
-   <ScrollView contentContainerStyle={styles.content}>
-     <Text style={styles.help}>{required?'Choose a theme to continue. CloudCom Blue is the default.':'Choose a complete app-wide theme. The selection is saved and follows you through chats, profiles, settings, menus and dialogs.'}</Text>
-     {Object.values(CHAT_THEMES).map(theme=><Pressable key={theme.id} accessibilityRole="radio" accessibilityState={{selected:value?.id===theme.id}} style={[styles.card,value?.id===theme.id&&styles.selected]} onPress={()=>select(theme.id)}>
-       <View style={styles.preview}><View style={[styles.previewHeader,{backgroundColor:theme.colors.header}]} /><View style={[styles.previewBody,{backgroundColor:theme.colors.background}]}><View style={[styles.previewBubble,{backgroundColor:theme.colors.incoming,borderColor:theme.colors.border}]} /><View style={[styles.previewBubble,{backgroundColor:theme.colors.outgoing}]} /><View style={[styles.previewDot,{backgroundColor:theme.colors.primary}]} /></View></View>
-       <View style={styles.swatches}>{[theme.colors.primary,theme.colors.background,theme.colors.surface,theme.colors.textPrimary,theme.colors.outgoing].map(color=><View key={color} style={[styles.dot,{backgroundColor:color,borderColor:theme.colors.border}]}/>)}</View>
-       <Text style={styles.label}>{theme.label}{theme.id==='modern-blue'?' (Default)':''}</Text>
-       {value?.id===theme.id ? <Text style={styles.selectedText}>✓ Selected</Text> : null}
-     </Pressable>)}
-   </ScrollView>
+ const [tab,setTab]=useState('wallpapers'),[scope,setScope]=useState('all'),[selectedBackground,setSelectedBackground]=useState(null),[saving,setSaving]=useState(false);
+ const theme=CHAT_THEMES[value?.id]||CHAT_THEMES['modern-blue'];
+ const save=async changes=>{if(saving)return null;setSaving(true);try{const next=await setChatThemeSettings(changes);onChange?.(next);return next;}catch(error){Alert.alert('Unable to save appearance',error?.message||'Please try again.');return null;}finally{setSaving(false);}};
+ const choosePhoto=async()=>{try{const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();if(!permission.granted){Alert.alert('Photo access needed','Allow photo library access to choose a chat background.');return;}const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,quality:0.85,base64:true});if(result.canceled||!result.assets?.[0]?.base64)return;const asset=result.assets[0];const mime=String(asset.mimeType||'image/jpeg').toLowerCase();if(!['image/jpeg','image/png','image/webp'].includes(mime)){Alert.alert('Unsupported image','Please choose a JPEG, PNG or WebP image.');return;}const dataUrl=`data:${mime};base64,${asset.base64}`;if(dataUrl.length>3145728){Alert.alert('Image too large','Choose a smaller photo. Chat backgrounds support images up to 3 MB.');return;}const directory=FileSystem.documentDirectory+'chat-backgrounds/';await FileSystem.makeDirectoryAsync(directory,{intermediates:true});const extension=mime==='image/png'?'png':mime==='image/webp'?'webp':'jpg';const uri=directory+`wallpaper-${Date.now()}.${extension}`;await FileSystem.copyAsync({from:asset.uri,to:uri});setSelectedBackground({type:'image',uri,dataUrl,label:'Your photo'});}catch(error){Alert.alert('Unable to select image',error?.message||'The selected photo could not be saved on this device.');}};
+ const applyBackground=async()=>{if(!selectedBackground){Alert.alert('Choose a background','Select a wallpaper, solid colour or gradient first.');return;}const backgrounds={...(value?.backgrounds||{}),[scope]:{...selectedBackground,updatedAt:Date.now()}};const saved=await save({backgrounds});if(!saved)return;Alert.alert('Background applied',scope==='all'?'Applied to all chats.':scope==='private'?'Applied to all private chats.':'Applied to all group chats.');};
+ const renderBackground=item=><Pressable key={item.label} accessibilityRole="button" accessibilityState={{selected:selectedBackground?.label===item.label}} onPress={()=>setSelectedBackground(item)} style={[styles.tile,selectedBackground?.label===item.label&&styles.tileSelected]}>{item.type==='image'?<Image source={{uri:item.dataUrl||item.uri}} style={styles.tileImage}/>:item.colors?<View style={styles.gradient}>{item.colors.map((color,index)=><View key={index} style={{flex:1,backgroundColor:color}}/>)}</View>:<View style={[styles.solid,{backgroundColor:item.color}]}/>}<Text style={styles.tileLabel}>{item.label}</Text>{selectedBackground?.label===item.label?<Text style={styles.check}>✓</Text>:null}</Pressable>;
+ return <SafeAreaView style={[styles.page,{backgroundColor:theme.colors.background}]}>
+  <View style={[styles.header,{backgroundColor:theme.colors.header}]}>{!required?<Pressable onPress={onBack}><Text style={styles.back}>‹ Back</Text></Pressable>:<View style={styles.spacer}/>}<Text style={styles.title}>{required?'Choose Theme':'Appearance & Themes'}</Text><View style={styles.spacer}/></View>
+  <ScrollView contentContainerStyle={styles.content}>
+   <Text style={[styles.heading,{color:theme.colors.text}]}>App Appearance</Text><Text style={[styles.help,{color:theme.colors.secondary}]}>Choose a theme for CloudComAI. Message text uses the theme’s normal readable font colour.</Text>
+   <View style={styles.themeGrid}>{Object.values(CHAT_THEMES).map(item=><Pressable key={item.id} accessibilityRole="radio" accessibilityState={{selected:value?.id===item.id}} style={[styles.themeCard,{backgroundColor:theme.colors.surface,borderColor:value?.id===item.id?theme.colors.accent:theme.colors.border}]} onPress={()=>save({id:item.id})}><View style={[styles.themePreview,{backgroundColor:item.colors.background}]}><View style={{height:12,backgroundColor:item.colors.header}}/><View style={styles.previewMessages}><View style={[styles.previewBubble,{backgroundColor:item.colors.incoming}]}/><View style={[styles.previewBubble,{backgroundColor:item.colors.outgoing,alignSelf:'flex-end'}]}/></View></View><Text style={[styles.themeLabel,{color:theme.colors.text}]}>{item.label}{item.id==='modern-blue'?' · Default':''}</Text>{value?.id===item.id?<Text style={{color:theme.colors.accent,fontSize:11,fontWeight:'800'}}>✓ Selected</Text>:null}</Pressable>)}</View>
+   <Text style={[styles.heading,{color:theme.colors.text,marginTop:12}]}>Chat Backgrounds</Text>
+   <View style={styles.tabs}>{[['wallpapers','Wallpapers'],['solid','Solid'],['gradient','Gradient']].map(([id,label])=><Pressable key={id} onPress={()=>setTab(id)} style={[styles.tab,tab===id&&{backgroundColor:theme.colors.accent}]}><Text style={{color:tab===id?'#FFFFFF':theme.colors.text,fontSize:12,fontWeight:'800'}}>{label}</Text></Pressable>)}</View>
+   {tab==='wallpapers'?<><Pressable onPress={choosePhoto} style={[styles.gallery,{borderColor:theme.colors.border,backgroundColor:theme.colors.surface}]}><Text style={{color:theme.colors.text,fontWeight:'800'}}>＋ Choose from Gallery</Text></Pressable><Text style={[styles.help,{color:theme.colors.secondary}]}>Choose a photo from your device to use as a chat wallpaper.</Text></>:null}
+   <View style={styles.backgroundGrid}>{tab==='wallpapers'?GRADIENTS.slice(0,3).map(item=>renderBackground({...item,type:'gradient'})):null}{tab==='solid'?SOLIDS.map(item=>renderBackground({...item,type:'solid'})):null}{tab==='gradient'?GRADIENTS.map(item=>renderBackground({...item,type:'gradient'})):null}{tab==='wallpapers'&&selectedBackground?.type==='image'?renderBackground(selectedBackground):null}</View>
+   <Text style={[styles.heading,{color:theme.colors.text,marginTop:12}]}>Apply Background</Text>
+   {SCOPES.map(item=><Pressable key={item.id} accessibilityRole="radio" accessibilityState={{selected:scope===item.id}} onPress={()=>setScope(item.id)} style={[styles.scope,{backgroundColor:theme.colors.surface,borderColor:scope===item.id?theme.colors.accent:theme.colors.border}]}><View style={[styles.radio,{borderColor:scope===item.id?theme.colors.accent:theme.colors.secondary}]}>{scope===item.id?<View style={[styles.radioDot,{backgroundColor:theme.colors.accent}]}/>:null}</View><View style={{flex:1}}><Text style={[styles.scopeTitle,{color:theme.colors.text}]}>{item.label}</Text><Text style={[styles.scopeDetail,{color:theme.colors.secondary}]}>{item.detail}</Text></View></Pressable>)}
+   <Pressable disabled={saving||!selectedBackground} onPress={applyBackground} style={[styles.apply,{backgroundColor:theme.colors.accent},(saving||!selectedBackground)&&{opacity:.5}]}><Text style={styles.applyText}>{saving?'Applying…':'Apply Background'}</Text></Pressable>
+   <Text style={[styles.help,{color:theme.colors.secondary}]}>Your background is saved to this device and your account. Private and group preferences remain separate.</Text>
+  </ScrollView>
  </SafeAreaView>;
 }
-
-const styles=StyleSheet.create({
- page:{flex:1,backgroundColor:'#F7FAFC'},
- header:{minHeight:62,paddingHorizontal:18,flexDirection:'row',alignItems:'center',justifyContent:'space-between',backgroundColor:'#0877D1'},
- back:{color:'#FFFFFF',fontWeight:'800',width:64},
- spacer:{width:64},
- title:{color:'#FFFFFF',fontSize:18,fontWeight:'800'},
- content:{padding:18,gap:12},
- help:{color:'#52667A',lineHeight:20,marginBottom:4},
- card:{padding:16,borderRadius:16,borderWidth:1,borderColor:'#D7E3EF',backgroundColor:'#FFFFFF'},
- selected:{borderWidth:2,borderColor:'#0877D1'},
- preview:{overflow:'hidden',borderRadius:12,borderWidth:1,borderColor:'#D7E3EF'},
- previewHeader:{height:20},
- previewBody:{minHeight:58,padding:9,flexDirection:'row',alignItems:'center',gap:8},
- previewBubble:{width:52,height:20,borderRadius:10,borderWidth:1},
- previewDot:{width:20,height:20,borderRadius:10},
- swatches:{flexDirection:'row',gap:8,marginTop:12},
- dot:{width:24,height:24,borderRadius:12,borderWidth:1},
- label:{marginTop:10,color:'#102A43',fontSize:15,fontWeight:'800'},
- selectedText:{marginTop:5,color:'#138A5B',fontSize:12,fontWeight:'800'},
-});
+const styles=StyleSheet.create({page:{flex:1},header:{minHeight:62,paddingHorizontal:18,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},back:{color:'#fff',fontWeight:'800',width:64},spacer:{width:64},title:{color:'#fff',fontSize:18,fontWeight:'800'},content:{padding:16,gap:10,paddingBottom:32},heading:{fontSize:17,fontWeight:'900',marginTop:4},help:{fontSize:12,lineHeight:19},themeGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},themeCard:{width:'48%',padding:9,borderWidth:1.5,borderRadius:14},themePreview:{overflow:'hidden',borderRadius:9},previewMessages:{padding:8,gap:6},previewBubble:{width:'62%',height:13,borderRadius:8},themeLabel:{marginTop:8,fontSize:13,fontWeight:'800'},tabs:{flexDirection:'row',borderRadius:12,padding:4,gap:4,backgroundColor:'#E8EDF5'},tab:{flex:1,paddingVertical:10,alignItems:'center',borderRadius:9},gallery:{borderWidth:1,borderRadius:12,padding:13,alignItems:'center'},backgroundGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},tile:{width:'31%',minHeight:108,borderRadius:12,overflow:'hidden',borderWidth:2,borderColor:'transparent'},tileSelected:{borderColor:'#7C3AED'},tileImage:{width:'100%',height:78},gradient:{height:78,flexDirection:'row'},solid:{height:78},tileLabel:{fontSize:10,fontWeight:'700',textAlign:'center',paddingVertical:7,color:'#172033'},check:{position:'absolute',top:5,right:5,color:'#fff',backgroundColor:'#7C3AED',borderRadius:12,overflow:'hidden',paddingHorizontal:5,fontWeight:'900'},scope:{minHeight:60,padding:12,borderRadius:12,borderWidth:1,flexDirection:'row',alignItems:'center',gap:12},radio:{width:20,height:20,borderRadius:10,borderWidth:2,alignItems:'center',justifyContent:'center'},radioDot:{width:10,height:10,borderRadius:5},scopeTitle:{fontSize:13,fontWeight:'800'},scopeDetail:{fontSize:11,marginTop:3},apply:{marginTop:8,borderRadius:14,padding:15,alignItems:'center'},applyText:{color:'#fff',fontWeight:'900'}});

@@ -193,3 +193,51 @@ body { margin: 0; background: var(--app-background) !important; color: var(--app
   [data-app-theme] [class*="dialog"] { max-width: calc(100vw - 24px); }
   [data-app-theme] button { min-height: 40px; }
 }
+
+
+/* WCAG AA readability and visible selection controls. Keep this layer presentation-only. */
+[data-app-theme] {
+  --app-focus-ring: color-mix(in srgb, var(--app-primary) 72%, transparent);
+}
+[data-app-theme] :where(p, li, label, input, textarea, select, button, a, small, time) {
+  text-rendering: optimizeLegibility;
+}
+[data-app-theme] :where(small, time, [class*="timestamp"], [class*="muted"], [class*="secondary-text"]) {
+  color: var(--app-text-secondary) !important;
+}
+[data-app-theme] :where(input, textarea, select)::placeholder {
+  color: var(--app-text-secondary) !important;
+  opacity: 1 !important;
+}
+[data-app-theme] :where(button, a, input, textarea, select, [role="checkbox"], [role="button"]):focus-visible {
+  outline: 3px solid var(--app-focus-ring) !important;
+  outline-offset: 2px !important;
+}
+[data-app-theme] :where(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--app-primary);
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+}
+[data-app-theme] [role="checkbox"] {
+  color: var(--app-text-primary);
+}
+[data-app-theme] [role="checkbox"][aria-checked="true"] {
+  color: var(--app-primary) !important;
+}
+[data-app-theme] [class*="message"] :where(time, small, [class*="timestamp"]) {
+  color: inherit !important;
+  opacity: .9;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-app-theme] *, [data-app-theme] *::before, [data-app-theme] *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* Prefer platform-native font rasterization; antialiasing can make small text appear too light on some displays. */
+html, body, #root { -webkit-font-smoothing: auto; -moz-osx-font-smoothing: auto; }

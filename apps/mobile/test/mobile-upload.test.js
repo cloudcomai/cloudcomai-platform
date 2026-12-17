@@ -211,13 +211,24 @@ test('attachment chooser matches the native dialog format while retaining PR 121
 
 
 test('chat composer remains a bottom footer while messages load', () => {
-  assert.match(appSource, /messageArea: \{ flex: 1, minHeight: 0 \}/);
-  assert.match(appSource, /<View style=\{styles\.messageArea\}>\s*\{loading \?/);
-  const composer = appSource.match(/<View style=\{\[styles\.composer,[\s\S]*?<\/View>\s*<\/KeyboardAvoidingView>/)?.[0] || '';
+  assert.match(appSource, /messageArea: \{ flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden' \}/);
+  assert.match(appSource, /<View style=\{\[styles\.messageArea,[\s\S]*?\]\}>\s*\{chatBackground\?\.type === 'image'[\s\S]*?\{loading \?/);
+  assert.match(appSource, /<ImageBackground pointerEvents="none"/);
+  assert.match(appSource, /<FlatList\s+style=\{\{ flex: 1, backgroundColor: 'transparent', zIndex: 1, elevation: 1 \}\}\s+ref=\{listRef\}/);
+  assert.match(appSource, /contentContainerStyle=\{\[styles\.messageList, \{ backgroundColor: 'transparent' \}\]\}/);
+  const mediaFooter = appSource.indexOf('<View style={styles.mediaComposerFooter}>');
+  const composerStart = appSource.indexOf('<View style={[styles.composer', mediaFooter);
+  const keyboardEnd = appSource.indexOf('</KeyboardAvoidingView>', composerStart);
+  assert.ok(mediaFooter >= 0 && composerStart > mediaFooter && keyboardEnd > composerStart);
+  const composer = appSource.slice(composerStart, keyboardEnd);
   assert.match(composer, /accessibilityLabel="Add attachment"/);
   assert.match(composer, /placeholder="Type a message\.\.\."/);
   assert.match(composer, />Send<\/Text>/);
-  assert.match(composer, /styles\.emojiToggle/);
+  assert.doesNotMatch(composer, /emojiToggle|Choose message font color/);
+  assert.match(composer, /color: theme/);
+  assert.match(appSource, /mediaComposerFooter: \{ flexShrink: 0 \}/);
+  assert.match(appSource, /composer: \{ flexShrink: 0, flexDirection: 'row'/);
+  assert.doesNotMatch(appSource, /CHAT_FONT_COLORS|fontColorOpen|CHAT_FONT_COLOR/);
 });
 
 test('voice/video upload does not require expo-file-system File construction to succeed for Android content URIs', () => {
@@ -257,4 +268,13 @@ test('mobile attachment actions use a two-column responsive layout with accessib
   assert.match(appSource, /attachmentMenuOption: \{ width: '47%', minHeight: 82/);
   assert.match(appSource, /attachmentMenuIconWrap/);
   assert.doesNotMatch(appSource, /attachmentMenuOptionText/);
+});
+
+test('mobile chat backgrounds resolve private/group scopes and render image, solid and smooth gradient layers behind messages', () => {
+  assert.match(appSource, /const chatScope = chat\.isGroup \|\| chat\.isPublic \|\| chat\.type === 'group' \|\| chat\.type === 'public' \? 'group' : 'private'/);
+  assert.match(appSource, /interpolateChatGradient\(chatBackground\.colors\)/);
+  assert.match(appSource, /steps = 48/);
+  assert.match(appSource, /chatGradientStops\.map\(\(color, index\)/);
+  assert.match(appSource, /backgroundColor: 'transparent', zIndex: 1/);
+  assert.match(appSource, /position: 'relative', overflow: 'hidden'/);
 });
