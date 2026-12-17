@@ -10,7 +10,7 @@ const settingsUi = fs.readFileSync(new URL('../src/components/ChatThemeSettings.
 test('mobile chat backgrounds load and save through the authenticated account privacy API', () => {
   assert.match(themeService, /platformApi\.getPrivacySettings\(\)/);
   assert.match(themeService, /platformApi\.updatePrivacySettings\(\{chat_backgrounds:/);
-  assert.match(themeService, /mergeBackgroundMap(local.backgrounds,backgrounds)/);
+  assert.match(themeService, /mergeBackgroundMap\(local\.backgrounds,backgrounds\)/);
 });
 
 test('background resolution prefers an individual chat override', () => {
