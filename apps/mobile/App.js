@@ -861,12 +861,11 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
         <Pressable disabled={deleting || !selectedMessageIds.length} onPress={deleteSelectedMessages}><Text style={{ color: theme.colors.text, fontWeight: '700' }}>Delete</Text></Pressable>
         <Pressable disabled={deleting} onPress={clearBulkSelection}><Text style={{ color: theme.colors.secondary }}>Cancel</Text></Pressable>
       </View> : null}
-      <View style={[styles.messageArea, { backgroundColor: chatBackground ? 'transparent' : theme.colors.background }]}>
-        {chatBackground?.type === 'image' && (chatBackground.dataUrl || chatBackground.uri) ? <Image pointerEvents="none" source={{ uri: chatBackground.dataUrl || chatBackground.uri }} resizeMode="cover" style={[StyleSheet.absoluteFillObject, { zIndex: 0, opacity: 1 }]} /> : chatBackground?.type === 'gradient' && chatGradientStops.length ? <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { zIndex: 0, flexDirection: 'column' }]}>{chatGradientStops.map((color, index) => <View key={index} style={{ flex: 1, backgroundColor: color }} />)}</View> : chatBackground?.type === 'solid' && chatBackground.color ? <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { zIndex: 0, backgroundColor: chatBackground.color }]} /> : null}
+      <View style={[styles.messageArea, { backgroundColor: chatBackground?.type === 'solid' && chatBackground.color ? chatBackground.color : theme.colors.background }]}>
+        {chatBackground?.type === 'image' && (chatBackground.dataUrl || chatBackground.uri) ? <ImageBackground pointerEvents="none" source={{ uri: chatBackground.uri || chatBackground.dataUrl }} resizeMode="cover" style={[StyleSheet.absoluteFillObject, { zIndex: 0 }]} imageStyle={{ width: '100%', height: '100%' }} /> : chatBackground?.type === 'gradient' && chatGradientStops.length ? <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { zIndex: 0, flexDirection: 'column' }]}>{chatGradientStops.map((color, index) => <View key={index} style={{ flex: 1, backgroundColor: color }} />)}</View> : null}
       {loading ? <ActivityIndicator style={styles.loader} color="#3157d5" /> : (
         <FlatList
-          style={{ backgroundColor: 'transparent', zIndex: 1 }}
-          contentContainerStyle={{ backgroundColor: 'transparent' }}
+          style={{ flex: 1, backgroundColor: 'transparent', zIndex: 1, elevation: 1 }}
           ref={listRef}
           onViewableItemsChanged={onMessageViewabilityChanged}
           viewabilityConfig={messageViewabilityConfig}
@@ -876,7 +875,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
           extraData={visibleMessageIds}
           data={searchActive ? results : messages}
           keyExtractor={item => String(item.id)}
-          contentContainerStyle={styles.messageList}
+          contentContainerStyle={[styles.messageList, { backgroundColor: 'transparent' }]}
           scrollIndicatorInsets={{ bottom: 8 }}
           onLayout={() => { if (keyboardVisibleRef.current) return; if (atBottomRef.current && !searchActive) requestAnimationFrame(() => { if (!keyboardVisibleRef.current) listRef.current?.scrollToEnd?.({ animated: false }); }); }}
           maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
