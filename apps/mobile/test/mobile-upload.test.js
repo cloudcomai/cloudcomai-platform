@@ -212,14 +212,22 @@ test('attachment chooser matches the native dialog format while retaining PR 121
 
 test('chat composer remains a bottom footer while messages load', () => {
   assert.match(appSource, /messageArea: \{ flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden' \}/);
-  assert.match(appSource, /<View style=\{\[styles\.messageArea, \{ backgroundColor: chatBackground \? 'transparent' : theme\.colors\.background \}\]\}>\s*\{chatBackground\?\.type === 'image'[\s\S]*?\{loading \?/);
-  assert.match(appSource, /<FlatList\s+style=\{\{ backgroundColor: 'transparent', zIndex: 1 \}\}\s+contentContainerStyle=\{\{ backgroundColor: 'transparent' \}\}/);
-  const composer = appSource.match(/<View style=\{\[styles\.composer,[\s\S]*?<\/View>\s*<\/KeyboardAvoidingView>/)?.[0] || '';
+  assert.match(appSource, /<View style=\{\[styles\.messageArea,[\s\S]*?\]\}>\s*\{chatBackground\?\.type === 'image'[\s\S]*?\{loading \?/);
+  assert.match(appSource, /<ImageBackground pointerEvents="none"/);
+  assert.match(appSource, /<FlatList\s+style=\{\{ flex: 1, backgroundColor: 'transparent', zIndex: 1, elevation: 1 \}\}\s+ref=\{listRef\}/);
+  assert.match(appSource, /contentContainerStyle=\{\[styles\.messageList, \{ backgroundColor: 'transparent' \}\]\}/);
+  const mediaFooter = appSource.indexOf('<View style={styles.mediaComposerFooter}>');
+  const composerStart = appSource.indexOf('<View style={[styles.composer', mediaFooter);
+  const keyboardEnd = appSource.indexOf('</KeyboardAvoidingView>', composerStart);
+  assert.ok(mediaFooter >= 0 && composerStart > mediaFooter && keyboardEnd > composerStart);
+  const composer = appSource.slice(composerStart, keyboardEnd);
   assert.match(composer, /accessibilityLabel="Add attachment"/);
   assert.match(composer, /placeholder="Type a message\.\.\."/);
   assert.match(composer, />Send<\/Text>/);
   assert.doesNotMatch(composer, /emojiToggle|Choose message font color/);
   assert.match(composer, /color: theme/);
+  assert.match(appSource, /mediaComposerFooter: \{ flexShrink: 0 \}/);
+  assert.match(appSource, /composer: \{ flexShrink: 0, flexDirection: 'row'/);
   assert.doesNotMatch(appSource, /CHAT_FONT_COLORS|fontColorOpen|CHAT_FONT_COLOR/);
 });
 
