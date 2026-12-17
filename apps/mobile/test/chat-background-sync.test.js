@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { resolveChatBackground, mergeBackgroundPreference } from '../src/services/chatBackgroundResolver.js';
+import { resolveChatBackground, mergeBackgroundPreference, mergeBackgroundMap } from '../src/services/chatBackgroundResolver.js';
 
 const app = fs.readFileSync(new URL('../App.js', import.meta.url), 'utf8');
 const themeService = fs.readFileSync(new URL('../src/services/chatTheme.js', import.meta.url), 'utf8');
@@ -10,7 +10,7 @@ const settingsUi = fs.readFileSync(new URL('../src/components/ChatThemeSettings.
 test('mobile chat backgrounds load and save through the authenticated account privacy API', () => {
   assert.match(themeService, /platformApi\.getPrivacySettings\(\)/);
   assert.match(themeService, /platformApi\.updatePrivacySettings\(\{chat_backgrounds:/);
-  assert.match(themeService, /mergeBackgrounds\(local\.backgrounds,backgrounds\)/);
+  assert.match(themeService, /mergeBackgroundMap(local.backgrounds,backgrounds)/);
 });
 
 test('background resolution prefers an individual chat override', () => {
@@ -90,4 +90,13 @@ test('account synchronization retains a local gallery URI while using the server
   const merged = mergeBackgroundPreference(local, remote);
   assert.equal(merged.uri, local.uri);
   assert.equal(merged.dataUrl, remote.dataUrl);
+});
+
+test('an explicit empty account background map clears stale device preferences', () => {
+  const local = {
+    all: { type: 'solid', color: '#111111', updatedAt: 1 },
+    private: { type: 'solid', color: '#222222', updatedAt: 2 },
+    chats: { '8': { type: 'solid', color: '#333333', updatedAt: 3 } },
+  };
+  assert.deepEqual(mergeBackgroundMap(local, {}), {});
 });
