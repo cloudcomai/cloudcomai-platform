@@ -37,3 +37,13 @@ test('message list, media controls and composer remain ordered as separate flex 
   assert.match(source, /composer: \{ flexShrink: 0, flexDirection: 'row'/);
   assert.match(source, /chatKeyboard: \{ flex: 1 \}/);
 });
+
+
+test('scroll-to-latest keeps the keyboard open and completes scrolling after Android keyboard resize', () => {
+  assert.match(source, /keyboardShouldPersistTaps="always"/);
+  assert.match(source, /keyboardDismissMode="none"/);
+  assert.match(source, /const scrollToLatestMessage = \(animated = true\) =>/);
+  assert.match(source, /requestAnimationFrame\(\(\) => \{/);
+  assert.match(source, /setTimeout\(\(\) => listRef\.current\?\.scrollToEnd\?\.\(\{ animated: false \}\), 300\)/);
+  assert.match(source, /onPress=\{\(\) => \{\s*scrollToLatestMessage\(true\);/);
+});
