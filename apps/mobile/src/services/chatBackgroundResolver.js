@@ -7,7 +7,9 @@ const isUsableBackground = value => {
 };
 
 const timestampOf = value => {
-  const timestamp = Number(value?.updatedAt);
+  const raw = value?.updatedAt;
+  if (raw === null || raw === undefined || raw === '') return null;
+  const timestamp = Number(raw);
   return Number.isFinite(timestamp) && timestamp >= 0 ? timestamp : null;
 };
 
