@@ -46,7 +46,8 @@ test('equal, missing and invalid timestamps resolve deterministically to the nar
   const specific = { type: 'solid', color: '#111111', updatedAt: 'invalid' };
   const all = { type: 'solid', color: '#222222', updatedAt: null };
   assert.equal(resolveChatBackground({ all, private: specific }, { id: 1 }), specific);
-  assert.equal(resolveChatBackground({ all: { ...all, updatedAt: 10 }, private: { ...specific, updatedAt: 10 } }, { id: 2 }), specific);
+  const equalSpecific = { ...specific, updatedAt: 10 };
+  assert.equal(resolveChatBackground({ all: { ...all, updatedAt: 10 }, private: equalSpecific }, { id: 2 }), equalSpecific);
   assert.equal(resolveChatBackground({ all: { ...all, updatedAt: 10 }, private: { ...specific, updatedAt: 'bad' } }, { id: 3 }), all);
 });
 
