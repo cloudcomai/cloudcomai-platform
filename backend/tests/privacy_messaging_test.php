@@ -69,11 +69,12 @@ try {
     $settings = request('GET','v1/users/privacy',1)['data'];
     request('POST','v1/notifications/device-token',2,['token'=>'ExponentPushToken[integration-test-only]','platform'=>'ANDROID']);
     check($settings['settings']['screenshot_alerts'] === true, 'Screenshot alerts default');
-    $backgrounds = ['all'=>['type'=>'solid','color'=>'#F7FAFC'],'private'=>['type'=>'gradient','colors'=>['#080B25','#1649A8']],'chats'=>['42'=>['type'=>'solid','color'=>'#FFF1F2']]];
+    $backgrounds = ['all'=>['type'=>'solid','color'=>'#F7FAFC'],'private'=>['type'=>'gradient','colors'=>['#080B25','#1649A8']],'group'=>['type'=>'image','dataUrl'=>'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='],'chats'=>['42'=>['type'=>'solid','color'=>'#FFF1F2']]];
     request('PUT','v1/users/privacy',1,['chat_backgrounds'=>$backgrounds]);
     $savedBackgrounds = request('GET','v1/users/privacy',1)['data']['settings']['chat_backgrounds'];
     check($savedBackgrounds === $backgrounds, 'Chat backgrounds must persist to the account across sessions');
     request('PUT','v1/users/privacy',1,['chat_backgrounds'=>['all'=>['type'=>'solid','color'=>'not-a-colour']]],400);
+    request('PUT','v1/users/privacy',1,['chat_backgrounds'=>['all'=>['type'=>'image','dataUrl'=>'data:image/png;base64,not-valid']]],400);
     request('PUT','v1/users/privacy',1,['hide_online_status'=>true]);
     request('PUT','v1/users/privacy',1,['hide_online_status'=>'invalid'],400);
     $users = request('GET','v1/users',2)['data']['users'];
