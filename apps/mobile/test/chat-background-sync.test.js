@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { resolveChatBackground } from '../src/services/chatBackgroundResolver.js';
 
 const app = fs.readFileSync(new URL('../App.js', import.meta.url), 'utf8');
 const themeService = fs.readFileSync(new URL('../src/services/chatTheme.js', import.meta.url), 'utf8');
@@ -12,16 +13,54 @@ test('mobile chat backgrounds load and save through the authenticated account pr
   assert.match(themeService, /mergeBackgrounds\(local\.backgrounds,backgrounds\)/);
 });
 
-test('mobile applies per-chat overrides before group, private and all-chat backgrounds', () => {
-  assert.match(app, /backgrounds\?\.chats\?\.\[String\(chat\.id\)\]/);
-  assert.match(app, /backgrounds\?\.\[chatScope\]/);
-  assert.match(app, /backgrounds\?\.all/);
+test('background resolution prefers an individual chat override', () => {
+  const individual = { type: 'solid', color: '#111111', updatedAt: 1 };
+  const result = resolveChatBackground({
+    all: { type: 'solid', color: '#222222', updatedAt: 99 },
+    private: { type: 'solid', color: '#333333', updatedAt: 100 },
+    chats: { '42': individual },
+  }, { id: 42 });
+  assert.equal(result, individual);
 });
 
-test('mobile chat renderer keeps the background visible behind a transparent message list', () => {
+test('newer category background wins over older all-chat background without crossing scopes', () => {
+  const privateBackground = { type: 'solid', color: '#111111', updatedAt: 20 };
+  const groupBackground = { type: 'solid', color: '#222222', updatedAt: 30 };
+  const allBackground = { type: 'solid', color: '#333333', updatedAt: 10 };
+  const backgrounds = { all: allBackground, private: privateBackground, group: groupBackground };
+  assert.equal(resolveChatBackground(backgrounds, { id: 1 }), privateBackground);
+  assert.equal(resolveChatBackground(backgrounds, { id: 2, isGroup: true }), groupBackground);
+  assert.equal(resolveChatBackground(backgrounds, { id: 3, isPublic: true }), groupBackground);
+});
+
+test('newer all-chat background supersedes an older category background', () => {
+  const allBackground = { type: 'solid', color: '#111111', updatedAt: 50 };
+  const result = resolveChatBackground({
+    all: allBackground,
+    private: { type: 'solid', color: '#222222', updatedAt: 40 },
+  }, { id: 7 });
+  assert.equal(result, allBackground);
+});
+
+test('equal, missing and invalid timestamps resolve deterministically to the narrower scope', () => {
+  const specific = { type: 'solid', color: '#111111', updatedAt: 'invalid' };
+  const all = { type: 'solid', color: '#222222', updatedAt: null };
+  assert.equal(resolveChatBackground({ all, private: specific }, { id: 1 }), specific);
+  assert.equal(resolveChatBackground({ all: { ...all, updatedAt: 10 }, private: { ...specific, updatedAt: 10 } }, { id: 2 }), specific);
+  assert.equal(resolveChatBackground({ all: { ...all, updatedAt: 10 }, private: { ...specific, updatedAt: 'bad' } }, { id: 3 }), all);
+});
+
+test('invalid background data falls back safely and a missing selection returns no background', () => {
+  const fallback = { type: 'solid', color: '#ffffff' };
+  assert.equal(resolveChatBackground({ private: { type: 'image', uri: '' } }, { id: 1 }, fallback), fallback);
+  assert.equal(resolveChatBackground({ private: { type: 'gradient', colors: ['#fff'] } }, { id: 1 }), null);
+});
+
+test('mobile chat renderer places non-interactive backgrounds behind transparent message content', () => {
   assert.match(app, /<ImageBackground pointerEvents="none"/);
   assert.match(app, /contentContainerStyle=\{\[styles\.messageList, \{ backgroundColor: 'transparent' \}\]\}/);
   assert.match(app, /backgroundColor: chatBackground\?\.type === 'solid'/);
+  assert.match(app, /resolveChatBackground\(chatBackgroundOverrides, chat,/);
 });
 
 test('mobile gallery wallpapers are copied into persistent app storage and keep a server sync copy', () => {
