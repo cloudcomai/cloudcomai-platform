@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { resolveChatBackground } from '../src/services/chatBackgroundResolver.js';
+import { resolveChatBackground, mergeBackgroundPreference } from '../src/services/chatBackgroundResolver.js';
 
 const app = fs.readFileSync(new URL('../App.js', import.meta.url), 'utf8');
 const themeService = fs.readFileSync(new URL('../src/services/chatTheme.js', import.meta.url), 'utf8');
@@ -74,4 +74,20 @@ test('mobile gallery wallpapers are copied into persistent app storage and keep 
 
 test('applying one mobile background scope does not delete other scope preferences', () => {
   assert.doesNotMatch(settingsUi, /if\(scope==='all'\)\{delete backgrounds\.private;delete backgrounds\.group;\}/);
+});
+
+test('account synchronization keeps the newer preference instead of reviving stale device settings', () => {
+  const localNewer = { type: 'solid', color: '#111111', updatedAt: 30 };
+  const remoteOlder = { type: 'solid', color: '#222222', updatedAt: 20 };
+  assert.equal(mergeBackgroundPreference(localNewer, remoteOlder), localNewer);
+  const remoteNewer = { type: 'solid', color: '#333333', updatedAt: 40 };
+  assert.equal(mergeBackgroundPreference(localNewer, remoteNewer), remoteNewer);
+});
+
+test('account synchronization retains a local gallery URI while using the server sync image', () => {
+  const local = { type: 'image', uri: 'file:///app/chat-backgrounds/wallpaper.jpg', updatedAt: 10 };
+  const remote = { type: 'image', dataUrl: 'data:image/jpeg;base64,abc', updatedAt: 10 };
+  const merged = mergeBackgroundPreference(local, remote);
+  assert.equal(merged.uri, local.uri);
+  assert.equal(merged.dataUrl, remote.dataUrl);
 });
