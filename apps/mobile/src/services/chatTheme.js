@@ -2,25 +2,25 @@ import * as SecureStore from 'expo-secure-store';
 import { CHAT_THEME_IDS, CHAT_THEMES, DEFAULT_CHAT_THEME_ID, resolveChatTheme } from './chatThemeDefinitions';
 import { setGlobalTheme } from './globalTheme';
 import { platformApi } from './platform';
+import { mergeBackgroundPreference } from './chatBackgroundResolver';
 export { CHAT_THEME_IDS, CHAT_THEMES, DEFAULT_CHAT_THEME_ID, resolveChatTheme };
 const KEY='cloudcomai.chat.theme.v2';
 const mergeBackgrounds = (local = {}, remote = {}) => {
   const merged = { ...remote, ...local };
   for (const scope of ['all', 'private', 'group']) {
-    const localValue = local?.[scope];
-    const remoteValue = remote?.[scope];
-    if (localValue?.type === 'image' && localValue.uri) merged[scope] = localValue;
-    else if (remoteValue) merged[scope] = remoteValue;
-    else if (localValue) merged[scope] = localValue;
+    const value = mergeBackgroundPreference(local?.[scope], remote?.[scope]);
+    if (value) merged[scope] = value;
+    else delete merged[scope];
   }
   const chatIds = new Set([...Object.keys(remote?.chats || {}), ...Object.keys(local?.chats || {})]);
   if (chatIds.size) {
     merged.chats = {};
     for (const id of chatIds) {
-      const localValue = local?.chats?.[id];
-      const remoteValue = remote?.chats?.[id];
-      merged.chats[id] = localValue?.type === 'image' && localValue.uri ? localValue : (remoteValue || localValue);
+      const value = mergeBackgroundPreference(local?.chats?.[id], remote?.chats?.[id]);
+      if (value) merged.chats[id] = value;
     }
+  } else {
+    delete merged.chats;
   }
   return merged;
 };
