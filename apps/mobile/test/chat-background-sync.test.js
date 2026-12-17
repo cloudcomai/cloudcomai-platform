@@ -48,7 +48,8 @@ test('equal, missing and invalid timestamps resolve deterministically to the nar
   assert.equal(resolveChatBackground({ all, private: specific }, { id: 1 }), specific);
   const equalSpecific = { ...specific, updatedAt: 10 };
   assert.equal(resolveChatBackground({ all: { ...all, updatedAt: 10 }, private: equalSpecific }, { id: 2 }), equalSpecific);
-  assert.equal(resolveChatBackground({ all: { ...all, updatedAt: 10 }, private: { ...specific, updatedAt: 'bad' } }, { id: 3 }), all);
+  const validGlobal = { ...all, updatedAt: 10 };
+  assert.equal(resolveChatBackground({ all: validGlobal, private: { ...specific, updatedAt: 'bad' } }, { id: 3 }), validGlobal);
 });
 
 test('invalid background data falls back safely and a missing selection returns no background', () => {
