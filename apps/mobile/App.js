@@ -8,6 +8,7 @@ import {
   BackHandler,
   FlatList,
   Image,
+  ImageBackground,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -862,7 +863,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
         <Pressable disabled={deleting} onPress={clearBulkSelection}><Text style={{ color: theme.colors.secondary }}>Cancel</Text></Pressable>
       </View> : null}
       <View style={[styles.messageArea, { backgroundColor: chatBackground?.type === 'solid' && chatBackground.color ? chatBackground.color : theme.colors.background }]}>
-        {chatBackground?.type === 'image' && (chatBackground.dataUrl || chatBackground.uri) ? <ImageBackground pointerEvents="none" source={{ uri: chatBackground.uri || chatBackground.dataUrl }} resizeMode="cover" style={[StyleSheet.absoluteFillObject, { zIndex: 0 }]} imageStyle={{ width: '100%', height: '100%' }} /> : chatBackground?.type === 'gradient' && chatGradientStops.length ? <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { zIndex: 0, flexDirection: 'column' }]}>{chatGradientStops.map((color, index) => <View key={index} style={{ flex: 1, backgroundColor: color }} />)}</View> : null}
+        {chatBackground?.type === 'image' && (chatBackground.dataUrl || chatBackground.uri) ? <ImageBackground pointerEvents="none" source={{ uri: chatBackground.dataUrl || chatBackground.uri }} resizeMode="cover" style={[StyleSheet.absoluteFillObject, { zIndex: 0 }]} imageStyle={{ width: '100%', height: '100%' }} /> : chatBackground?.type === 'gradient' && chatGradientStops.length ? <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { zIndex: 0, flexDirection: 'column' }]}>{chatGradientStops.map((color, index) => <View key={index} style={{ flex: 1, backgroundColor: color }} />)}</View> : null}
       {loading ? <ActivityIndicator style={styles.loader} color="#3157d5" /> : (
         <FlatList
           style={{ flex: 1, backgroundColor: 'transparent', zIndex: 1, elevation: 1 }}
