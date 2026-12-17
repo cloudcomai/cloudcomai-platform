@@ -4,18 +4,36 @@ import assert from 'node:assert/strict';
 
 const source = fs.readFileSync(new URL('../App.js', import.meta.url), 'utf8');
 
-test('latest chat message remains visible above media controls and composer', () => {
+test('chat message list fills the available area and scrolls to the latest message when appropriate', () => {
   assert.match(source, /messageArea: \{ flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden' \}/);
-  assert.match(source, /messageList: \{ flexGrow: 1, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 18, justifyContent: 'flex-end' \}/);
+  assert.match(source, /messageList: \{ flexGrow: 1,[^}]*justifyContent: 'flex-end' \}/);
+  assert.match(source, /maintainVisibleContentPosition=\{\{ minIndexForVisible: 0 \}\}/);
   assert.match(source, /onLayout=\{\(\) => \{ if \(keyboardVisibleRef\.current\) return;/);
   assert.match(source, /onContentSizeChange=\{\(\) => \{ if \(keyboardVisibleRef\.current\) return;/);
-  assert.match(source, /placeholder="Type a message\.\.\."[^\n]*onFocus=\{\(\) => \{ keyboardVisibleRef\.current = true; \}\}/);
-  assert.doesNotMatch(source, /EmojiPicker|emojiOpen|setEmojiOpen/);
-  assert.match(source, /ref=\{composerInputRef\}/);
-  assert.match(source, /composerInputRef\.current\?\.focus\?\.\(\)/);
-  assert.match(source, /autoFocus onFocus=\{\(\) => \{ keyboardVisibleRef\.current = true; \}\} placeholder="Search messages and filenames"/);
-  const listIndex = source.indexOf('<View style={[styles.messageArea, { backgroundColor: chatBackground ? \'transparent\' : theme.colors.background }]}>');
-  const mediaIndex = source.indexOf('<MediaComposer chat={chat}', listIndex);
-  const composerIndex = source.indexOf('<View style={[styles.composer', mediaIndex);
-  assert.ok(listIndex >= 0 && mediaIndex > listIndex && composerIndex > mediaIndex);
+  assert.match(source, /if \(atBottomRef\.current && !searchActive\)/);
+  assert.match(source, /const atBottom = distanceFromBottom < 100/);
+  assert.match(source, /scrollToEnd\?\.\(\{ animated: false \}\)/);
+});
+
+test('keyboard and older-message loading preserve the users current reading position', () => {
+  assert.match(source, /Keyboard\.addListener\('keyboardDidShow'/);
+  assert.match(source, /Keyboard\.addListener\('keyboardDidHide'/);
+  assert.match(source, /if \(contentOffset\.y < olderLoadThreshold && !searchActive\) loadOlderMessages\(\)/);
+  assert.match(source, /maintainVisibleContentPosition=\{\{ minIndexForVisible: 0 \}\}/);
+  assert.match(source, /behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}/);
+  assert.match(source, /placeholder="Type a message\.\.\."[^\n]*multiline onFocus=/);
+});
+
+test('message list, media controls and composer remain ordered as separate flex siblings', () => {
+  const messageAreaStart = source.indexOf('<View style={[styles.messageArea,');
+  const listStart = source.indexOf('<FlatList', messageAreaStart);
+  const messageAreaEnd = source.indexOf('</View>', listStart);
+  const mediaFooter = source.indexOf('<View style={styles.mediaComposerFooter}>', messageAreaEnd);
+  const composerStart = source.indexOf('<View style={[styles.composer', mediaFooter);
+  const keyboardAvoidingEnd = source.indexOf('</KeyboardAvoidingView>', composerStart);
+  assert.ok(messageAreaStart >= 0 && listStart > messageAreaStart && messageAreaEnd > listStart);
+  assert.ok(mediaFooter > messageAreaEnd && composerStart > mediaFooter && keyboardAvoidingEnd > composerStart);
+  assert.match(source, /mediaComposerFooter: \{ flexShrink: 0 \}/);
+  assert.match(source, /composer: \{ flexShrink: 0, flexDirection: 'row'/);
+  assert.match(source, /chatKeyboard: \{ flex: 1 \}/);
 });
