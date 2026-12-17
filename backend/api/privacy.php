@@ -48,7 +48,7 @@ function validate_chat_background($background): void {
     }
     if ($type === 'image') {
         $uri = (string)($background['dataUrl'] ?? $background['uri'] ?? '');
-        if (!preg_match('/^(data:image\\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+\\/]+=*|https:\\/\\/)/i', $uri) || strlen($uri) > 3145728) fail('Background image must be a supported image under 3 MB');
+        if (!preg_match('#^(data:image/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/]+=*|https://)#i', $uri) || strlen($uri) > 3145728) fail('Background image must be a supported image under 3 MB');
         return;
     }
     fail('Unsupported chat background type');
