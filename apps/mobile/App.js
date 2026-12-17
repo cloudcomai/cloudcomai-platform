@@ -316,6 +316,15 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
   const loadingOlderRef = useRef(false);
   const olderLoadThreshold = 450;
   const listRef = useRef(null);
+  const scrollToLatestMessage = (animated = true) => {
+    // Keep the keyboard open while the list finishes its keyboard-resize layout.
+    requestAnimationFrame(() => {
+      listRef.current?.scrollToEnd?.({ animated });
+      requestAnimationFrame(() => listRef.current?.scrollToEnd?.({ animated: false }));
+    });
+    // Android's keyboard resize can finish after the first layout frame.
+    setTimeout(() => listRef.current?.scrollToEnd?.({ animated: false }), 300);
+  };
   const composerInputRef = useRef(null);
   const keyboardVisibleRef = useRef(false);
   const [visibleMessageIds, setVisibleMessageIds] = useState(() => new Set());
@@ -870,6 +879,8 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
         <FlatList
           style={{ flex: 1, backgroundColor: 'transparent', zIndex: 1, elevation: 1 }}
           ref={listRef}
+          keyboardShouldPersistTaps="always"
+          keyboardDismissMode="none"
           onViewableItemsChanged={onMessageViewabilityChanged}
           viewabilityConfig={messageViewabilityConfig}
           onScrollToIndexFailed={({ index, averageItemLength }) => {
@@ -933,7 +944,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
         accessibilityLabel="Scroll to latest message"
         style={[styles.scrollToBottomButton, { backgroundColor: theme.colors.composer, borderColor: theme.colors.border }]}
         onPress={() => {
-          listRef.current?.scrollToEnd?.({ animated: true });
+          scrollToLatestMessage(true);
           atBottomRef.current = true;
           setShowScrollToBottom(false);
           requestAnimationFrame(markVisibleRead);
