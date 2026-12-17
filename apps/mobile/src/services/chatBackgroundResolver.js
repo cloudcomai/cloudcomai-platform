@@ -35,4 +35,22 @@ export function resolveChatBackground(backgrounds, chat, fallback = null) {
   return null;
 }
 
+export function mergeBackgroundPreference(local, remote) {
+  if (!isUsableBackground(local)) return isUsableBackground(remote) ? remote : null;
+  if (!isUsableBackground(remote)) return local;
+  const localTime = timestampOf(local);
+  const remoteTime = timestampOf(remote);
+  if (localTime !== null && remoteTime !== null && localTime !== remoteTime) {
+    return localTime > remoteTime ? local : remote;
+  }
+  if (localTime !== null && remoteTime === null) return local;
+  if (remoteTime !== null && localTime === null) return remote;
+  // At equal/absent timestamps the server is authoritative, but retain the
+  // device-local image URI so offline rendering still works.
+  if (local.type === 'image' && remote.type === 'image' && local.uri) {
+    return { ...local, ...remote, uri: local.uri, dataUrl: remote.dataUrl || local.dataUrl };
+  }
+  return remote;
+}
+
 export { isUsableBackground };
