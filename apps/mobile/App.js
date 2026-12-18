@@ -130,8 +130,8 @@ function AuthScreen({ onAuthenticated }) {
   const register = async () => {
     if (busy) return;
     if (!name.trim()) { setError('Full name is required.'); return; }
-    if (userId.trim() && !/^[A-Za-z0-9]{4,20}$/.test(userId.trim())) { setError('CloudComAI User ID must be 4–20 characters and contain only letters and numbers.'); return; }
-    if (!email.trim() && !mobile.trim() && !userId.trim()) { setError('Email, mobile number or CloudComAI User ID is required.'); return; }
+    if (userId.trim() && !/^[A-Za-z0-9]{4,20}$/.test(userId.trim())) { setError('TextTora User ID must be 4–20 characters and contain only letters and numbers.'); return; }
+    if (!email.trim() && !mobile.trim() && !userId.trim()) { setError('Email, mobile number or TextTora User ID is required.'); return; }
     if (!dob.trim()) { setError('Date of birth is required in YYYY-MM-DD format.'); return; }
     if (password.length < 8) { setError('Password must contain at least 8 characters.'); return; }
     if (password !== confirmPassword) { setError('Passwords do not match.'); return; }
@@ -214,9 +214,9 @@ function AuthScreen({ onAuthenticated }) {
             <Text style={styles.title}>{mode === 'login' ? 'Welcome back' : mode === 'forgot' ? 'Reset your password' : mode === 'verify' ? 'Verify your account' : 'Create your account'}</Text>
             <Text style={styles.subtitle}>
               {mode === 'login'
-                ? 'Sign in once and CloudComAI will keep you signed in securely on this device.'
+                ? 'Sign in once and TextTora will keep you signed in securely on this device.'
                 : mode === 'forgot' ? 'We’ll email a reset link to your registered address. Open it in your browser, choose a new password, then return here to sign in.'
-                : mode === 'verify' ? 'Enter the six-digit code sent to your registered email and mobile number.' : 'Create your CloudComAI account to start secure conversations.'}
+                : mode === 'verify' ? 'Enter the six-digit code sent to your registered email and mobile number.' : 'Create your TextTora account to start secure conversations.'}
             </Text>
 
             {mode === 'verify' ? (
@@ -239,7 +239,7 @@ function AuthScreen({ onAuthenticated }) {
             ) : (
               <>
                 <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Full name" placeholderTextColor="#7f8aa3" />
-                <TextInput style={styles.input} value={userId} onChangeText={value => { setUserId(value); setUserIdTouched(true); }} autoCapitalize="none" autoCorrect={false} maxLength={20} placeholder="CloudComAI User ID (e.g. test1234)" placeholderTextColor="#7f8aa3" accessibilityLabel="CloudComAI User ID, 4 to 20 letters and numbers" />
+                <TextInput style={styles.input} value={userId} onChangeText={value => { setUserId(value); setUserIdTouched(true); }} autoCapitalize="none" autoCorrect={false} maxLength={20} placeholder="TextTora User ID (e.g. test1234)" placeholderTextColor="#7f8aa3" accessibilityLabel="TextTora User ID, 4 to 20 letters and numbers" />
                 <Text style={styles.userIdHint}>Use 4–20 letters and numbers only, e.g. test1234.</Text>
                 {userIdTouched && userId.length > 0 && !userIdFormatValid ? <Text style={styles.error} accessibilityLiveRegion="polite">User ID must be 4–20 characters and contain letters and numbers only.</Text> : null}
                 <TextInput style={styles.input} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} placeholder="Email address" placeholderTextColor="#7f8aa3" />
@@ -855,7 +855,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
             <ContactAvatar
               key={String(chat.other_user_id)}
               userId={chat.other_user_id}
-              name={chat.name || 'CloudComAI user'}
+              name={chat.name || 'TextTora user'}
               username={chat.other_user_username || chat.username}
               imageUri={chat.other_user_photo_url || chat.photo_url || mediaUrl('user', chat.other_user_id, chat.other_user_image_version || chat.image_version || '')}
               size={headerAvatarSize}
@@ -1160,7 +1160,7 @@ function ChatsScreen({ session, privacySettings, onLogout, onSettings, initialCh
         return true;
       }
       lastBackPressRef.current = now;
-      ToastAndroid.show('Press back again to exit CloudComAI', ToastAndroid.SHORT);
+      ToastAndroid.show('Press back again to exit TextTora', ToastAndroid.SHORT);
       return true;
     });
     return () => subscription.remove();
@@ -1206,7 +1206,7 @@ function ChatsScreen({ session, privacySettings, onLogout, onSettings, initialCh
     <SafeAreaView style={[styles.mobileHome,{backgroundColor:appTheme.colors.background}]} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar barStyle="light-content" backgroundColor={appTheme.colors.background} />
       <View style={[styles.mobileTopBar,{backgroundColor:appTheme.colors.background,borderBottomColor:appTheme.colors.border}]}>
-        <View style={styles.mobileBrand}><Image source={require('./assets/app-icon.png')} style={styles.mobileBrandIcon} resizeMode="contain" /><Text style={[styles.mobileBrandText,{color:appTheme.colors.text}]}>CloudComAI</Text></View>
+        <View style={styles.mobileBrand}><Image source={require('./assets/app-icon.png')} style={styles.mobileBrandIcon} resizeMode="contain" /><Text style={[styles.mobileBrandText,{color:appTheme.colors.text}]}>TextTora</Text></View>
         <View style={styles.mobileTopActions}>
           <Pressable
             style={styles.topIconButton}
@@ -1339,7 +1339,7 @@ function AppLockScreen({ onUnlocked }) {
   return <SafeAreaView style={styles.loginPage} edges={['top','bottom','left','right']}>
     <View style={styles.appLockCard}>
       <Image source={require('./assets/app-icon.png')} style={styles.appLockIcon} resizeMode="contain" />
-      <Text style={styles.title}>CloudComAI locked</Text>
+      <Text style={styles.title}>TextTora locked</Text>
       <Text style={styles.subtitle}>Enter your App Lock PIN to continue.</Text>
       <TextInput
         autoFocus
@@ -1480,7 +1480,7 @@ function AppContent() {
     await sessionManager.setSession(next); setSession(next);
   };
 
-  if (!ready) return <SafeAreaView style={styles.splash} edges={['top', 'bottom', 'left', 'right']}><Image source={require('./assets/splash-logo.png')} style={styles.splashLogo} resizeMode="contain" /><ActivityIndicator color="#3157d5" /><Text style={styles.splashText}>Loading CloudComAI…</Text></SafeAreaView>;
+  if (!ready) return <SafeAreaView style={styles.splash} edges={['top', 'bottom', 'left', 'right']}><Image source={require('./assets/splash-logo.png')} style={styles.splashLogo} resizeMode="contain" /><ActivityIndicator color="#3157d5" /><Text style={styles.splashText}>Loading TextTora…</Text></SafeAreaView>;
   if (!session) return <AuthScreen onAuthenticated={async nextSession => {
     setSession(nextSession);
     setAppLocked(await isAppLockEnabled());
