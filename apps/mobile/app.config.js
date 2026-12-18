@@ -6,7 +6,7 @@ module.exports = ({ config }) => {
   if (!Number.isSafeInteger(versionCode) || versionCode < 1 || versionCode > 2100000000) throw new Error('ANDROID_VERSION_CODE must be a positive integer, higher than your last published build.');
   return {
     ...config,
-    name: variant === 'preview' ? 'CloudComAI Test' : config.name,
+    name: variant === 'preview' ? 'TextTora Test' : config.name,
     scheme: variant === 'preview' ? 'cloudcomai-test' : config.scheme,
     updates: { ...config.updates, enabled: false },
     android: {
@@ -17,7 +17,7 @@ module.exports = ({ config }) => {
     },
     plugins: [
       ...(config.plugins || []),
-      ['expo-contacts', { contactsPermission: 'Allow CloudComAI to access your contacts so you can find registered friends.' }],
+      ['expo-contacts', { contactsPermission: 'Allow TextTora to access your contacts so you can find registered friends.' }],
       './plugins/with-gradle-signing.cjs',
     ],
   };

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "CloudComAI",
+    "name": "TextTora",
     "slug": "cloudcomai",
     "version": "0.1.0",
     "orientation": "portrait",
@@ -20,9 +20,9 @@
       "expo-secure-store",
       "expo-document-picker",
       ["expo-notifications", { "defaultChannel": "messages_alerts_v2" }],
-      ["expo-audio", { "microphonePermission": "Allow CloudComAI to record voice messages." }],
-      ["expo-image-picker", { "cameraPermission": "Allow CloudComAI to take photos and record video messages.", "microphonePermission": "Allow CloudComAI to record sound for video messages.", "photosPermission": "Allow CloudComAI to choose photos and videos to share." }],
-      ["expo-location", { "locationWhenInUsePermission": "Allow CloudComAI to share your current location when you choose." }],
+      ["expo-audio", { "microphonePermission": "Allow TextTora to record voice messages." }],
+      ["expo-image-picker", { "cameraPermission": "Allow TextTora to take photos and record video messages.", "microphonePermission": "Allow TextTora to record sound for video messages.", "photosPermission": "Allow TextTora to choose photos and videos to share." }],
+      ["expo-location", { "locationWhenInUsePermission": "Allow TextTora to share your current location when you choose." }],
       "expo-video"
     ],
     "extra": { "eas": { "projectId": "8b5d2701-7628-494f-8d43-6df16f026fab" } },
