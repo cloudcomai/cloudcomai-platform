@@ -1,6 +1,12 @@
 name: Phase 6A Android WebRTC compatibility POC
 
 on:
+  push:
+    branches:
+      - 'feat/phase6-webrtc-cross-platform'
+    paths:
+      - 'apps/mobile/calling-poc/**'
+      - '.github/workflows/phase6a-android-webrtc-poc.yml'
   pull_request:
     paths:
       - 'apps/mobile/calling-poc/**'
