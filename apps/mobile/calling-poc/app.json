@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "TextTora Calling POC",
+    "slug": "texttora-calling-poc",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "platforms": ["android"],
+    "android": {
+      "package": "com.texttora.callingpoc",
+      "versionCode": 1
+    },
+    "plugins": [
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "Allow TextTora Calling POC to access the camera during a test call.",
+          "microphonePermission": "Allow TextTora Calling POC to access the microphone during a test call."
+        }
+      ]
+    ]
+  }
+}

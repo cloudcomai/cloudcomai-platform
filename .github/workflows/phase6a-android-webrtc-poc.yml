@@ -1,0 +1,56 @@
+name: Phase 6A Android WebRTC compatibility POC
+
+on:
+  pull_request:
+    paths:
+      - 'apps/mobile/calling-poc/**'
+      - '.github/workflows/phase6a-android-webrtc-poc.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-webrtc-poc:
+    name: Expo prebuild and Android debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/calling-poc/package.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install isolated POC dependencies
+        working-directory: apps/mobile/calling-poc
+        run: npm install --no-audit --no-fund
+
+      - name: Generate Android native project
+        working-directory: apps/mobile/calling-poc
+        run: npx expo prebuild --platform android --clean
+
+      - name: Build debug APK
+        working-directory: apps/mobile/calling-poc/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: texttora-android-webrtc-poc
+          path: apps/mobile/calling-poc/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
