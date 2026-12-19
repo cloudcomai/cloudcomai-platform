@@ -33,7 +33,7 @@ function call_require_id(int $id, string $label): int {
 }
 
 function call_load_session(PDO $pdo, int $callId): array {
-    $st = $pdo->prepare('SELECT * FROM private_call_sessions WHERE id=? LIMIT 1');
+    $st = $pdo->prepare('SELECT * FROM private_call_sessions WHERE id=? LIMIT 1 FOR UPDATE');
     $st->execute([$callId]);
     $call = $st->fetch();
     if (!$call) fail('Call not found', 404);
@@ -133,6 +133,11 @@ if ($action === 'start') {
             $pdo->rollBack();
             fail('Too many call attempts. Please wait before trying again.', 429);
         }
+
+        // Serialize starts for both participants, including the no-active-call case.
+        $lockUsers = $pdo->prepare('SELECT id FROM users WHERE id IN (?,?) ORDER BY id FOR UPDATE');
+        $lockUsers->execute([min($userId,$recipientId),max($userId,$recipientId)]);
+        $lockUsers->fetchAll();
 
         $active = $pdo->prepare(
             'SELECT id FROM private_call_sessions
