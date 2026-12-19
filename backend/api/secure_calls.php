@@ -176,9 +176,14 @@ if ($action === 'incoming') {
           WHERE recipient_id=? AND status="ringing" AND expires_at<=UTC_TIMESTAMP()'
     )->execute([$userId]);
     $st = $pdo->prepare(
-        'SELECT * FROM private_call_sessions
-          WHERE recipient_id=? AND status="ringing" AND expires_at>UTC_TIMESTAMP()
-          ORDER BY id DESC LIMIT 20'
+        'SELECT p.* FROM private_call_sessions p
+          INNER JOIN chat_members caller_member ON caller_member.chat_id=p.chat_id AND caller_member.user_id=p.caller_id AND caller_member.status="active"
+          INNER JOIN chat_members recipient_member ON recipient_member.chat_id=p.chat_id AND recipient_member.user_id=p.recipient_id AND recipient_member.status="active"
+          INNER JOIN users caller_user ON caller_user.id=p.caller_id AND caller_user.account_status="active"
+          INNER JOIN users recipient_user ON recipient_user.id=p.recipient_id AND recipient_user.account_status="active"
+          WHERE p.recipient_id=? AND p.status="ringing" AND p.expires_at>UTC_TIMESTAMP()
+            AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.user_id=p.caller_id AND b.blocked_user_id=p.recipient_id) OR (b.user_id=p.recipient_id AND b.blocked_user_id=p.caller_id))
+          ORDER BY p.id DESC LIMIT 20'
     );
     $st->execute([$userId]);
     $calls = array_map('call_public_state', $st->fetchAll());
@@ -191,6 +196,7 @@ if ($action === 'status' || $action === 'accept' || $action === 'decline' || $ac
         $pdo->beginTransaction();
         $call = call_load_session($pdo, $callId);
         call_assert_participant($call, $userId);
+        call_assert_private_chat($pdo, (int)$call['chat_id'], (int)$call['caller_id'], (int)$call['recipient_id']);
         call_mark_missed_if_expired($pdo, $call);
 
         if ($action === 'status') {
@@ -273,6 +279,7 @@ if ($action === 'signal') {
         $pdo->beginTransaction();
         $call = call_load_session($pdo, $callId);
         call_assert_participant($call, $userId);
+        call_assert_private_chat($pdo, (int)$call['chat_id'], (int)$call['caller_id'], (int)$call['recipient_id']);
         call_mark_missed_if_expired($pdo, $call);
         if ($call['status'] === 'missed') {
             $pdo->commit();
@@ -321,6 +328,7 @@ if ($action === 'events') {
     $after = max(0, (int)($data['after_sequence'] ?? 0));
     $call = call_load_session($pdo, $callId);
     call_assert_participant($call, $userId);
+    call_assert_private_chat($pdo, (int)$call['chat_id'], (int)$call['caller_id'], (int)$call['recipient_id']);
     $st = $pdo->prepare(
         'SELECT sequence_no,event_type,payload_json,created_at
            FROM private_call_events
