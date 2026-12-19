@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ApiRoute } from '@cloudcomai/api-client';
 import { parseSharedLocation, createReadTracker, parseMessageTimestamp } from '@cloudcomai/chat-core';
-import { Users, BarChart3, Search, MoreHorizontal, Reply, Edit3, Plus, X, Send, Link2, Trash2, Pin, Share2, Copy, Palette } from 'lucide-react';
+import { Users, BarChart3, Search, MoreHorizontal, Reply, Edit3, Plus, X, Send, Link2, Trash2, Pin, Share2, Copy, Palette, Phone, Video } from 'lucide-react';
 import { formatMessageTime } from '../utils/messageTime';
 import { mediaUrl } from '../services/platform';
 import { copyText, shareOrCopyLink } from '../utils/shareLink';
@@ -347,9 +347,10 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
         ) : <div className="active-interlocutor-card"><h4>Select a conversation to begin</h4></div>}
 
         <div className="canvas-action-utilities">
-          {/* Audio and video calls are temporarily hidden until their functionality is completed. */}
-          {/* <button className="action-utility-btn" onClick={() => setModal('audio')}><span>Audio Call</span></button> */}
-          {/* <button className="action-utility-btn" onClick={() => setModal('video')}><span>Video Call</span></button> */}
+          {selectedChat?.type === 'private' && !isGroup && !isPublicChat && <>
+            <button type="button" className="action-utility-btn" style={{ opacity: 0.58 }} aria-label="Voice calling coming soon" title="Voice calling is coming soon" onClick={() => window.alert('Voice calling is coming soon.')}><Phone size={18} /><span>Voice</span></button>
+            <button type="button" className="action-utility-btn" style={{ opacity: 0.58 }} aria-label="Video calling coming soon" title="Video calling is coming soon" onClick={() => window.alert('Video calling is coming soon.')}><Video size={18} /><span>Video</span></button>
+          </>}
           {isPollChat && <button className="action-utility-btn" onClick={() => setModal('poll')}><BarChart3 size={18}/><span>New Poll</span></button>}
           {/* Location sharing is temporarily hidden until its functionality is completed. */}
 

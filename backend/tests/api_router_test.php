@@ -43,6 +43,11 @@ $chatFontColor = $router->resolve('GET', '/api/v1/users/chat-font-color');
 expect($chatFontColor['status'] === 200, 'Chat font color route did not resolve');
 expect(basename($chatFontColor['handler']) === 'chat_font_color.php', 'Chat font color handler mismatch');
 
+$secureCalls = $router->resolve('POST', '/api/v1/calls/secure');
+expect($secureCalls['status'] === 200, 'Secure calling route did not resolve');
+expect(basename($secureCalls['handler']) === 'secure_calls.php', 'Secure calling handler mismatch');
+expect(($secureCalls['definition']['auth'] ?? null) === true, 'Secure calling route must require authentication');
+
 $mentions = $router->resolve('GET', '/api/v1/mentions?action=list');
 expect($mentions['status'] === 200, 'Mentions route did not resolve');
 expect(basename($mentions['handler']) === 'mentions.php', 'Mentions handler mismatch');
