@@ -56,7 +56,14 @@ jobs:
         working-directory: apps/mobile/calling-poc
         run: npx expo prebuild --platform android --clean
 
-      - name: Build debug APK
+      - name: Bundle JavaScript for standalone debug APK
+        working-directory: apps/mobile/calling-poc
+        run: |
+          mkdir -p android/app/src/main/assets android/app/src/main/res
+          npx expo export:embed --platform android --dev false --entry-file node_modules/expo/AppEntry.js --bundle-output android/app/src/main/assets/index.android.bundle --assets-dest android/app/src/main/res
+          test -s android/app/src/main/assets/index.android.bundle
+
+      - name: Build standalone debug APK
         working-directory: apps/mobile/calling-poc/android
         run: ./gradlew assembleDebug --no-daemon
 
