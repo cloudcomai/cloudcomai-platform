@@ -63,6 +63,18 @@ jobs:
           npx expo export:embed --platform android --dev false --entry-file node_modules/expo/AppEntry.js --bundle-output android/app/src/main/assets/index.android.bundle --assets-dest android/app/src/main/res
           test -s android/app/src/main/assets/index.android.bundle
 
+      - name: Use runner-provided JDK without Foojay toolchain resolver
+        working-directory: apps/mobile/calling-poc
+        run: |
+          SETTINGS="node_modules/@react-native/gradle-plugin/settings.gradle.kts"
+          test -f "$SETTINGS"
+          grep -n "foojay-resolver-convention" "$SETTINGS"
+          sed -i '/foojay-resolver-convention/d' "$SETTINGS"
+          if grep -q "foojay-resolver-convention" "$SETTINGS"; then
+            echo "Foojay resolver plugin was not removed"
+            exit 1
+          fi
+
       - name: Build standalone debug APK
         working-directory: apps/mobile/calling-poc/android
         run: ./gradlew assembleDebug --no-daemon
