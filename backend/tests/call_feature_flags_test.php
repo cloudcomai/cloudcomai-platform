@@ -40,4 +40,4 @@ $config['app']['calling']['VOICE_CALL_ENABLED'] = false;
 call_expect(call_feature_enabled('audio') === false, 'Voice switch must independently disable voice calling');
 call_expect(call_feature_enabled('video') === true, 'Voice switch must not disable independently enabled video calling');
 
-echo "Calling feature flag tests passed\\n";
+echo "Calling feature flag tests passed\n";
