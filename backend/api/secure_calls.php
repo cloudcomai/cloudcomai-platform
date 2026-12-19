@@ -142,8 +142,7 @@ if ($action === 'start') {
         $active = $pdo->prepare(
             'SELECT id FROM private_call_sessions
               WHERE (caller_id=? OR recipient_id=?)
-                AND status IN ("ringing","accepted")
-                AND expires_at>UTC_TIMESTAMP()
+                AND (status="accepted" OR (status="ringing" AND expires_at>UTC_TIMESTAMP()))
               LIMIT 1 FOR UPDATE'
         );
         $active->execute([$userId,$userId]);
@@ -203,6 +202,10 @@ if ($action === 'status' || $action === 'accept' || $action === 'decline' || $ac
             if ((int)$call['recipient_id'] !== $userId) {
                 $pdo->rollBack();
                 fail('Only the recipient can respond to this call', 403);
+            }
+            if ($call['status'] === 'missed') {
+                $pdo->commit();
+                fail('This call has expired', 410);
             }
             if ($call['status'] !== 'ringing') {
                 $pdo->rollBack();
@@ -271,6 +274,10 @@ if ($action === 'signal') {
         $call = call_load_session($pdo, $callId);
         call_assert_participant($call, $userId);
         call_mark_missed_if_expired($pdo, $call);
+        if ($call['status'] === 'missed') {
+            $pdo->commit();
+            fail('Call is no longer available for signaling', 410);
+        }
         if (!in_array($call['status'], ['ringing','accepted'], true)) {
             $pdo->rollBack();
             fail('Call is not available for signaling', 409);
