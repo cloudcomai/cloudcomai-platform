@@ -1,39 +1,32 @@
-# TextTora Android WebRTC compatibility POC
+# TextTora Android WebRTC two-device POC
 
-This is a separate, disposable Expo app used to test the native WebRTC package against the mobile app's current baseline (Expo SDK 57.0.18 / React Native 0.86.0). It is deliberately outside the production mobile app and has no TextTora API, authentication, chat, database, signaling, TURN, push-notification, or call-session integration.
+A disposable Expo app for validating native WebRTC on the Android baseline (Expo SDK 57.0.18 / React Native 0.86.0). This remains separate from the production mobile application.
 
-## Why this is isolated
+## Current test scope
 
-The upstream Expo config-plugin compatibility table currently documents Expo SDK 56 with react-native-webrtc 124.0.7 and config plugin 15.0.0, but does not list SDK 57. The POC therefore tries the same native package pair with the app's SDK 57 / RN 0.86 baseline as an experiment, not as a claim of supported compatibility.
+- Local camera and microphone permissions and preview.
+- Peer-to-peer audio/video using `RTCPeerConnection`.
+- Manual offer/answer exchange between two phones (copy the generated signaling JSON on one phone and paste it into the other).
+- STUN candidate gathering before sharing the offer/answer.
+- Remote video rendering and explicit end-call media cleanup.
 
-The plugin documentation also warns that its Android setup changes the minimum deployment target to API 24 and disables Gradle desugaring. These changes must be checked for impact before considering integration into the real app.
+## Two-device test
 
-## What it tests
+1. Install the same debug APK on both Android phones and connect both to the internet.
+2. On Phone A, tap **Create offer (Phone A)**. Copy the generated signaling message.
+3. Transfer that text to Phone B using a private local method (do not post it publicly).
+4. On Phone B, paste it into the signaling field and tap **Accept offer and create answer (Phone B)**. Copy the generated answer.
+5. Transfer the answer back to Phone A, paste it, and tap **Apply answer (Phone A)**.
+6. Wait for the connection status to become connected. Confirm that both remote video and two-way audio work.
+7. Tap **End call and release media** on both devices.
 
-- Expo prebuild can generate the Android project with the WebRTC config plugin.
-- Gradle can compile a debug APK.
-- On a physical Android device, the app can request camera/microphone permissions and render a local camera preview.
-- Start/stop releases the local media tracks.
+## Important limitations
 
-It does **not** implement peer-to-peer calling or test a call between two devices. That requires the next milestone: secure signaling plus ICE/STUN/TURN exchange.
+- This is manual, unauthenticated signaling for a controlled test only. The SDP contains network candidate information; share it only between the two test devices and do not publish it.
+- It uses a public STUN server only. Some mobile networks, carrier NATs, firewalls, or Wi-Fi configurations require a TURN relay; connection failure in those networks does not by itself mean the WebRTC engine is incompatible.
+- No TextTora login, chat membership, secure calling API, call notifications, server-side authorization, TURN credentials, or production signaling is used.
+- Do not use this POC for private/production calls. The production calling feature flags remain disabled.
 
-## Run locally
+## Build
 
-From this directory:
-
-```bash
-npm install
-npm run android:build
-```
-
-APK output: `android/app/build/outputs/apk/debug/app-debug.apk`.
-
-## Acceptance criteria
-
-1. CI completes Expo prebuild and Android Gradle debug build.
-2. Install on a physical Android phone and verify camera preview.
-3. Verify microphone permission is requested only after tapping the test button.
-4. Verify stopping the preview releases camera/microphone.
-5. Re-run existing mobile, web, PHP and database tests before proposing any integration.
-
-Do not copy this dependency/plugin configuration into `apps/mobile` unless this POC builds and is reviewed. No production configuration or calling feature flag is changed.
+From this directory run `npm install`, then `npx expo prebuild --platform android --clean` and `cd android && ./gradlew assembleDebug`. CI builds and uploads a debug APK artifact.
