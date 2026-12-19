@@ -1,0 +1,25 @@
+<?php
+declare(strict_types=1);
+
+$endpoint = (string)file_get_contents(__DIR__ . '/../api/secure_calls.php');
+$migration = (string)file_get_contents(__DIR__ . '/../sql/migrations/004_private_calling_backend.sql');
+$contract = json_decode((string)file_get_contents(__DIR__ . '/../api-contract.json'), true);
+
+function call_test_expect(bool $condition, string $message): void {
+    if (!$condition) throw new RuntimeException($message);
+}
+
+call_test_expect(str_contains($endpoint, "TEXTTORA_CALLING_ENABLED") && str_contains($endpoint, "TEXTTORA_CALLING_BACKEND_READY"), 'Calling must require both explicit server-side feature flags');
+call_test_expect(str_contains($endpoint, "users_block_state"), 'Calling must enforce mutual block checks');
+call_test_expect(str_contains($endpoint, 'c.type="private"'), 'Calling must be restricted to private chats');
+call_test_expect(str_contains($endpoint, 'status="accepted"'), 'Accept transition must be server-authoritative');
+call_test_expect(str_contains($endpoint, 'expires_at>UTC_TIMESTAMP()'), 'Call acceptance must enforce expiry');
+call_test_expect(str_contains($endpoint, 'X_IDEMPOTENCY_KEY'), 'Call start must require an idempotency key');
+call_test_expect(str_contains($endpoint, 'sender_id<>?'), 'Signaling event retrieval must exclude the caller own events');
+call_test_expect(str_contains($endpoint, '16384'), 'Signaling payload must be size-limited');
+call_test_expect(str_contains($migration, 'private_call_sessions') && str_contains($migration, 'private_call_events'), 'Additive call tables are missing');
+call_test_expect(str_contains($migration, 'uq_private_call_idempotency'), 'Call idempotency uniqueness constraint is missing');
+call_test_expect(isset($contract['routes']['v1/calls/secure']), 'Secure calling route is missing from the API contract');
+call_test_expect($contract['routes']['v1/calls']['handler'] === 'calls.php', 'Existing calls route must remain unchanged');
+
+echo "secure_call_backend_test.php passed\n";
