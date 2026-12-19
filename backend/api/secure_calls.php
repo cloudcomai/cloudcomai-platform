@@ -1,0 +1,331 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Isolated Phase 5 calling control/signaling endpoint.
+ *
+ * This endpoint is not used by existing web/mobile clients. It is hard-disabled
+ * unless BOTH TEXTTORA_CALLING_ENABLED=1 and
+ * TEXTTORA_CALLING_BACKEND_READY=1 are configured on the server.
+ * Do not enable these flags in production during Phase 5.
+ */
+require __DIR__ . '/../lib/bootstrap.php';
+
+$user = auth_user();
+$pdo = db();
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    header('Allow: POST');
+    fail('Method not allowed', 405);
+}
+
+if (getenv('TEXTTORA_CALLING_ENABLED') !== '1' || getenv('TEXTTORA_CALLING_BACKEND_READY') !== '1') {
+    fail('Calling backend is disabled', 503);
+}
+
+$data = input();
+$action = strtolower(trim((string)($data['action'] ?? '')));
+$userId = (int)$user['id'];
+
+function call_require_id(int $id, string $label): int {
+    if ($id <= 0) fail($label . ' is required', 400);
+    return $id;
+}
+
+function call_load_session(PDO $pdo, int $callId): array {
+    $st = $pdo->prepare('SELECT * FROM private_call_sessions WHERE id=? LIMIT 1');
+    $st->execute([$callId]);
+    $call = $st->fetch();
+    if (!$call) fail('Call not found', 404);
+    return $call;
+}
+
+function call_assert_participant(array $call, int $userId): void {
+    if ((int)$call['caller_id'] !== $userId && (int)$call['recipient_id'] !== $userId) {
+        fail('You are not a participant in this call', 403);
+    }
+}
+
+function call_assert_private_chat(PDO $pdo, int $chatId, int $callerId, int $recipientId): void {
+    $st = $pdo->prepare(
+        'SELECT c.id
+           FROM chats c
+           INNER JOIN chat_members caller_member
+             ON caller_member.chat_id=c.id AND caller_member.user_id=? AND caller_member.status="active"
+           INNER JOIN chat_members recipient_member
+             ON recipient_member.chat_id=c.id AND recipient_member.user_id=? AND recipient_member.status="active"
+          WHERE c.id=? AND c.type="private"
+          LIMIT 1'
+    );
+    $st->execute([$callerId, $recipientId, $chatId]);
+    if (!$st->fetchColumn()) fail('An active private chat between these users is required', 403);
+    if (users_block_state($callerId, $recipientId)['blocked']) {
+        fail('Calling is unavailable because one participant has blocked the other', 403);
+    }
+}
+
+function call_mark_missed_if_expired(PDO $pdo, array &$call): void {
+    if ($call['status'] === 'ringing' && strtotime((string)$call['expires_at'] . ' UTC') <= time()) {
+        $pdo->prepare(
+            'UPDATE private_call_sessions
+                SET status="missed",ended_at=UTC_TIMESTAMP(),end_reason="timeout"
+              WHERE id=? AND status="ringing" AND expires_at<=UTC_TIMESTAMP()'
+        )->execute([(int)$call['id']]);
+        $call['status'] = 'missed';
+    }
+}
+
+function call_public_state(array $call): array {
+    return [
+        'call_id' => (int)$call['id'],
+        'chat_id' => (int)$call['chat_id'],
+        'caller_id' => (int)$call['caller_id'],
+        'recipient_id' => (int)$call['recipient_id'],
+        'type' => (string)$call['call_type'],
+        'status' => (string)$call['status'],
+        'created_at' => (string)$call['created_at'],
+        'accepted_at' => $call['accepted_at'],
+        'ended_at' => $call['ended_at'],
+        'expires_at' => (string)$call['expires_at'],
+        'duration_seconds' => $call['duration_seconds'] === null ? null : (int)$call['duration_seconds'],
+        'end_reason' => $call['end_reason'],
+        'event_seq' => (int)$call['event_seq'],
+    ];
+}
+
+if ($action === 'start') {
+    $chatId = call_require_id((int)($data['chat_id'] ?? 0), 'chat_id');
+    $recipientId = call_require_id((int)($data['recipient_id'] ?? 0), 'recipient_id');
+    $type = (string)($data['type'] ?? 'audio');
+    if ($recipientId === $userId) fail('You cannot call yourself', 400);
+    if (!in_array($type, ['audio','video'], true)) fail('Call type must be audio or video', 400);
+
+    $rawKey = trim((string)($_SERVER['HTTP_X_IDEMPOTENCY_KEY'] ?? ''));
+    if (!preg_match('/^[A-Za-z0-9._:-]{16,128}$/', $rawKey)) {
+        fail('A valid X-Idempotency-Key header is required', 400);
+    }
+    $keyHash = hash('sha256', $rawKey);
+    $requestHash = hash('sha256', json_encode([$chatId,$recipientId,$type], JSON_UNESCAPED_SLASHES));
+
+    call_assert_private_chat($pdo, $chatId, $userId, $recipientId);
+    $target = $pdo->prepare('SELECT id FROM users WHERE id=? AND account_status="active" LIMIT 1');
+    $target->execute([$recipientId]);
+    if (!$target->fetchColumn()) fail('Recipient is unavailable', 404);
+
+    try {
+        $pdo->beginTransaction();
+
+        $existing = $pdo->prepare('SELECT * FROM private_call_sessions WHERE caller_id=? AND idempotency_key_hash=? LIMIT 1 FOR UPDATE');
+        $existing->execute([$userId, $keyHash]);
+        $prior = $existing->fetch();
+        if ($prior) {
+            if (!hash_equals((string)$prior['request_hash'], $requestHash)) {
+                $pdo->rollBack();
+                fail('Idempotency key was already used for a different request', 409);
+            }
+            $pdo->commit();
+            out(['call' => call_public_state($prior), 'replayed' => true]);
+        }
+
+        $rate = $pdo->prepare('SELECT COUNT(*) FROM private_call_sessions WHERE caller_id=? AND created_at>=UTC_TIMESTAMP()-INTERVAL 5 MINUTE');
+        $rate->execute([$userId]);
+        if ((int)$rate->fetchColumn() >= 10) {
+            $pdo->rollBack();
+            fail('Too many call attempts. Please wait before trying again.', 429);
+        }
+
+        $active = $pdo->prepare(
+            'SELECT id FROM private_call_sessions
+              WHERE (caller_id=? OR recipient_id=?)
+                AND status IN ("ringing","accepted")
+                AND expires_at>UTC_TIMESTAMP()
+              LIMIT 1 FOR UPDATE'
+        );
+        $active->execute([$userId,$userId]);
+        if ($active->fetchColumn()) {
+            $pdo->rollBack();
+            fail('A participant already has an active call', 409);
+        }
+
+        $insert = $pdo->prepare(
+            'INSERT INTO private_call_sessions
+                (chat_id,caller_id,recipient_id,call_type,status,idempotency_key_hash,request_hash,created_at,expires_at)
+             VALUES (?,?,?,?,"ringing",?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP()+INTERVAL 45 SECOND)'
+        );
+        $insert->execute([$chatId,$userId,$recipientId,$type,$keyHash,$requestHash]);
+        $callId = (int)$pdo->lastInsertId();
+        $call = call_load_session($pdo, $callId);
+        $pdo->commit();
+        out(['call' => call_public_state($call), 'replayed' => false], 201);
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        if ($error instanceof RuntimeException) throw $error;
+        error_log('secure_calls start failed: ' . $error->getMessage());
+        fail('Unable to start call', 500);
+    }
+}
+
+if ($action === 'incoming') {
+    $pdo->prepare(
+        'UPDATE private_call_sessions
+            SET status="missed",ended_at=UTC_TIMESTAMP(),end_reason="timeout"
+          WHERE recipient_id=? AND status="ringing" AND expires_at<=UTC_TIMESTAMP()'
+    )->execute([$userId]);
+    $st = $pdo->prepare(
+        'SELECT * FROM private_call_sessions
+          WHERE recipient_id=? AND status="ringing" AND expires_at>UTC_TIMESTAMP()
+          ORDER BY id DESC LIMIT 20'
+    );
+    $st->execute([$userId]);
+    $calls = array_map('call_public_state', $st->fetchAll());
+    out(['calls' => $calls]);
+}
+
+if ($action === 'status' || $action === 'accept' || $action === 'decline' || $action === 'end') {
+    $callId = call_require_id((int)($data['call_id'] ?? 0), 'call_id');
+    try {
+        $pdo->beginTransaction();
+        $call = call_load_session($pdo, $callId);
+        call_assert_participant($call, $userId);
+        call_mark_missed_if_expired($pdo, $call);
+
+        if ($action === 'status') {
+            $pdo->commit();
+            out(['call' => call_public_state($call)]);
+        }
+
+        if ($action === 'accept' || $action === 'decline') {
+            if ((int)$call['recipient_id'] !== $userId) {
+                $pdo->rollBack();
+                fail('Only the recipient can respond to this call', 403);
+            }
+            if ($call['status'] !== 'ringing') {
+                $pdo->rollBack();
+                fail('This call is no longer ringing', 409);
+            }
+            if (strtotime((string)$call['expires_at'] . ' UTC') <= time()) {
+                $pdo->commit();
+                fail('This call has expired', 410);
+            }
+            if ($action === 'accept') {
+                $update = $pdo->prepare('UPDATE private_call_sessions SET status="accepted",accepted_at=UTC_TIMESTAMP() WHERE id=? AND status="ringing" AND expires_at>UTC_TIMESTAMP()');
+                $update->execute([$callId]);
+                if ($update->rowCount() !== 1) {
+                    $pdo->rollBack();
+                    fail('Call state changed; refresh and try again', 409);
+                }
+                $call = call_load_session($pdo, $callId);
+            } else {
+                $update = $pdo->prepare('UPDATE private_call_sessions SET status="declined",ended_at=UTC_TIMESTAMP(),end_reason="declined" WHERE id=? AND status="ringing" AND expires_at>UTC_TIMESTAMP()');
+                $update->execute([$callId]);
+                if ($update->rowCount() !== 1) {
+                    $pdo->rollBack();
+                    fail('Call state changed; refresh and try again', 409);
+                }
+                $call = call_load_session($pdo, $callId);
+            }
+            $pdo->commit();
+            out(['call' => call_public_state($call)]);
+        }
+
+        if (!in_array($call['status'], ['ringing','accepted'], true)) {
+            $pdo->commit();
+            out(['call' => call_public_state($call), 'already_finished' => true]);
+        }
+        $reason = (string)($data['reason'] ?? 'normal');
+        if (!in_array($reason, ['normal','cancelled','failed','timeout'], true)) $reason = 'normal';
+        $update = $pdo->prepare(
+            'UPDATE private_call_sessions
+                SET status="ended",ended_at=UTC_TIMESTAMP(),end_reason=?,
+                    duration_seconds=CASE WHEN accepted_at IS NULL THEN 0 ELSE TIMESTAMPDIFF(SECOND,accepted_at,UTC_TIMESTAMP()) END
+              WHERE id=? AND status IN ("ringing","accepted")'
+        );
+        $update->execute([$reason,$callId]);
+        $call = call_load_session($pdo, $callId);
+        $pdo->commit();
+        out(['call' => call_public_state($call)]);
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        if ($error instanceof RuntimeException) throw $error;
+        error_log('secure_calls lifecycle failed: ' . $error->getMessage());
+        fail('Unable to update call', 500);
+    }
+}
+
+if ($action === 'signal') {
+    $callId = call_require_id((int)($data['call_id'] ?? 0), 'call_id');
+    $eventType = (string)($data['event_type'] ?? '');
+    if (!in_array($eventType, ['offer','answer','ice_candidate'], true)) fail('Invalid signaling event type', 400);
+    $payload = $data['payload'] ?? null;
+    if (!is_array($payload)) fail('Signaling payload must be an object', 400);
+    $encoded = json_encode($payload, JSON_UNESCAPED_SLASHES);
+    if (!is_string($encoded) || strlen($encoded) > 16384) fail('Signaling payload is too large or invalid', 413);
+
+    try {
+        $pdo->beginTransaction();
+        $call = call_load_session($pdo, $callId);
+        call_assert_participant($call, $userId);
+        call_mark_missed_if_expired($pdo, $call);
+        if (!in_array($call['status'], ['ringing','accepted'], true)) {
+            $pdo->rollBack();
+            fail('Call is not available for signaling', 409);
+        }
+        if ($eventType === 'offer' && ((int)$call['caller_id'] !== $userId || $call['status'] !== 'ringing')) {
+            $pdo->rollBack();
+            fail('Only the caller may send the initial offer while ringing', 403);
+        }
+        if ($eventType === 'answer' && ((int)$call['recipient_id'] !== $userId || $call['status'] !== 'accepted')) {
+            $pdo->rollBack();
+            fail('Only the recipient may send the answer after accepting', 403);
+        }
+        $rate = $pdo->prepare('SELECT COUNT(*) FROM private_call_events WHERE sender_id=? AND created_at>=UTC_TIMESTAMP()-INTERVAL 1 MINUTE');
+        $rate->execute([$userId]);
+        if ((int)$rate->fetchColumn() >= 120) {
+            $pdo->rollBack();
+            fail('Signaling rate limit exceeded', 429);
+        }
+
+        $pdo->prepare('UPDATE private_call_sessions SET event_seq=event_seq+1 WHERE id=?')->execute([$callId]);
+        $seqStmt = $pdo->prepare('SELECT event_seq FROM private_call_sessions WHERE id=?');
+        $seqStmt->execute([$callId]);
+        $sequence = (int)$seqStmt->fetchColumn();
+        $insert = $pdo->prepare(
+            'INSERT INTO private_call_events(call_id,sender_id,sequence_no,event_type,payload_json,created_at)
+             VALUES(?,?,?,?,?,UTC_TIMESTAMP())'
+        );
+        $insert->execute([$callId,$userId,$sequence,$eventType,$encoded]);
+        $pdo->commit();
+        out(['accepted' => true, 'sequence' => $sequence], 201);
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        if ($error instanceof RuntimeException) throw $error;
+        error_log('secure_calls signaling failed: ' . $error->getMessage());
+        fail('Unable to store signaling event', 500);
+    }
+}
+
+if ($action === 'events') {
+    $callId = call_require_id((int)($data['call_id'] ?? 0), 'call_id');
+    $after = max(0, (int)($data['after_sequence'] ?? 0));
+    $call = call_load_session($pdo, $callId);
+    call_assert_participant($call, $userId);
+    $st = $pdo->prepare(
+        'SELECT sequence_no,event_type,payload_json,created_at
+           FROM private_call_events
+          WHERE call_id=? AND sender_id<>? AND sequence_no>?
+          ORDER BY sequence_no ASC LIMIT 100'
+    );
+    $st->execute([$callId,$userId,$after]);
+    $events = [];
+    foreach ($st->fetchAll() as $row) {
+        $events[] = [
+            'sequence' => (int)$row['sequence_no'],
+            'event_type' => (string)$row['event_type'],
+            'payload' => json_decode((string)$row['payload_json'], true),
+            'created_at' => (string)$row['created_at'],
+        ];
+    }
+    out(['events' => $events]);
+}
+
+fail('Unsupported calling action', 400);
