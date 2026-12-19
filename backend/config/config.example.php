@@ -39,6 +39,18 @@ return [
         'backup_max_bytes' => 25 * 1024 * 1024,
         'backup_dir' => __DIR__ . '/../storage/backups',
         'upload_dir' => __DIR__ . '/../storage/uploads',
+        // Calling remains disabled unless explicitly enabled after the full secure media/signaling stack is deployed.
+        // The backend also requires CALLING_BACKEND_READY=true; this must stay false until end-to-end security validation.
+        'calling' => [
+            'CALLING_ENABLED' => false,
+            'VOICE_CALL_ENABLED' => false,
+            'VIDEO_CALL_ENABLED' => false,
+            'SHOW_DISABLED_CALL_ICONS' => true,
+            'CALL_HISTORY_ENABLED' => false,
+            'CALL_BACKGROUND_NOTIFICATIONS_ENABLED' => false,
+            'CALL_MINIMIZE_ENABLED' => false,
+            'CALLING_BACKEND_READY' => false,
+        ],
         'retention' => [
             // Values are seconds. Missing/invalid values use 30 days for private/group and 4 hours for public chats.
             'private' => 2592000,
