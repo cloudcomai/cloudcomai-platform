@@ -1,0 +1,95 @@
+name: Phase 6A Android WebRTC compatibility POC
+
+on:
+  push:
+    branches:
+      - 'feat/phase6-webrtc-cross-platform'
+    paths:
+      - 'apps/mobile/calling-poc/**'
+      - '.github/workflows/phase6a-android-webrtc-poc.yml'
+  pull_request:
+    paths:
+      - 'apps/mobile/calling-poc/**'
+      - '.github/workflows/phase6a-android-webrtc-poc.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-webrtc-poc:
+    name: Expo prebuild and Android debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configure preinstalled Android SDK
+        run: |
+          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> "$GITHUB_ENV"
+          echo "/usr/local/lib/android/sdk/platform-tools" >> "$GITHUB_PATH"
+          echo "/usr/local/lib/android/sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          test -x /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
+
+      - name: Accept Android SDK licences and install required packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install isolated POC dependencies
+        working-directory: apps/mobile/calling-poc
+        run: npm install --no-audit --no-fund
+
+      - name: Generate Android native project
+        working-directory: apps/mobile/calling-poc
+        run: npx expo prebuild --platform android --clean
+
+      - name: Bundle JavaScript for standalone debug APK
+        working-directory: apps/mobile/calling-poc
+        run: |
+          mkdir -p android/app/src/main/assets android/app/src/main/res
+          npx expo export:embed --platform android --dev false --entry-file node_modules/expo/AppEntry.js --bundle-output android/app/src/main/assets/index.android.bundle --assets-dest android/app/src/main/res
+          test -s android/app/src/main/assets/index.android.bundle
+
+      - name: Use runner-provided JDK without Foojay toolchain resolver
+        working-directory: apps/mobile/calling-poc
+        run: |
+          SETTINGS="node_modules/@react-native/gradle-plugin/settings.gradle.kts"
+          test -f "$SETTINGS"
+          grep -n "foojay-resolver-convention" "$SETTINGS"
+          sed -i '/foojay-resolver-convention/d' "$SETTINGS"
+          if grep -q "foojay-resolver-convention" "$SETTINGS"; then
+            echo "Foojay resolver plugin was not removed"
+            exit 1
+          fi
+
+      - name: Build standalone debug APK
+        working-directory: apps/mobile/calling-poc/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Verify standalone APK contains JavaScript bundle
+        working-directory: apps/mobile/calling-poc
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep -F "assets/index.android.bundle"
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: texttora-android-webrtc-poc
+          path: apps/mobile/calling-poc/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

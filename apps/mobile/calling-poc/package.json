@@ -1,0 +1,18 @@
+{
+  "name": "texttora-android-webrtc-poc",
+  "version": "0.1.0",
+  "private": true,
+  "main": "node_modules/expo/AppEntry.js",
+  "scripts": {
+    "android:prebuild": "expo prebuild --platform android --clean",
+    "android:build": "npm run android:prebuild && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@config-plugins/react-native-webrtc": "15.0.2",
+    "expo": "57.0.18",
+    "react": "19.2.3",
+    "react-native": "0.86.0",
+    "react-native-webrtc": "124.0.7",
+    "@react-native-clipboard/clipboard": "^1.16.3"
+  }
+}
