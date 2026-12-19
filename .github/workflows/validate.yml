@@ -97,6 +97,8 @@ jobs:
           CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
       - name: Test API router
         run: php backend/tests/api_router_test.php
+      - name: Test isolated secure calling backend
+        run: php backend/tests/secure_call_backend_test.php
       - name: Test MFA configuration
         run: php backend/tests/mfa_config_test.php
       - name: Test chat font color
