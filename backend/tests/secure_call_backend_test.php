@@ -16,6 +16,9 @@ call_test_expect(str_contains($endpoint, 'status="accepted"'), 'Accept transitio
 call_test_expect(str_contains($endpoint, 'expires_at>UTC_TIMESTAMP()'), 'Call acceptance must enforce expiry');
 call_test_expect(str_contains($endpoint, 'X_IDEMPOTENCY_KEY'), 'Call start must require an idempotency key');
 call_test_expect(str_contains($endpoint, 'sender_id<>?'), 'Signaling event retrieval must exclude the caller own events');
+call_test_expect(substr_count($endpoint, 'call_assert_private_chat($pdo') >= 4, 'Private-chat membership and block rules must be rechecked during call actions');
+call_test_expect(str_contains($endpoint, 'NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.user_id=p.caller_id'), 'Incoming calls must exclude blocked relationships');
+call_test_expect(str_contains($endpoint, 'status="accepted" OR (status="ringing"'), 'Accepted calls must not expire with the ringing deadline');
 call_test_expect(str_contains($endpoint, '16384'), 'Signaling payload must be size-limited');
 call_test_expect(str_contains($migration, 'private_call_sessions') && str_contains($migration, 'private_call_events'), 'Additive call tables are missing');
 call_test_expect(str_contains($migration, 'uq_private_call_idempotency'), 'Call idempotency uniqueness constraint is missing');
