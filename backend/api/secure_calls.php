@@ -115,18 +115,6 @@ if ($action === 'start') {
     try {
         $pdo->beginTransaction();
 
-        $existing = $pdo->prepare('SELECT * FROM private_call_sessions WHERE caller_id=? AND idempotency_key_hash=? LIMIT 1 FOR UPDATE');
-        $existing->execute([$userId, $keyHash]);
-        $prior = $existing->fetch();
-        if ($prior) {
-            if (!hash_equals((string)$prior['request_hash'], $requestHash)) {
-                $pdo->rollBack();
-                fail('Idempotency key was already used for a different request', 409);
-            }
-            $pdo->commit();
-            out(['call' => call_public_state($prior), 'replayed' => true]);
-        }
-
         $rate = $pdo->prepare('SELECT COUNT(*) FROM private_call_sessions WHERE caller_id=? AND created_at>=UTC_TIMESTAMP()-INTERVAL 5 MINUTE');
         $rate->execute([$userId]);
         if ((int)$rate->fetchColumn() >= 10) {
@@ -138,6 +126,18 @@ if ($action === 'start') {
         $lockUsers = $pdo->prepare('SELECT id FROM users WHERE id IN (?,?) ORDER BY id FOR UPDATE');
         $lockUsers->execute([min($userId,$recipientId),max($userId,$recipientId)]);
         $lockUsers->fetchAll();
+
+        $existing = $pdo->prepare('SELECT * FROM private_call_sessions WHERE caller_id=? AND idempotency_key_hash=? LIMIT 1 FOR UPDATE');
+        $existing->execute([$userId, $keyHash]);
+        $prior = $existing->fetch();
+        if ($prior) {
+            if (!hash_equals((string)$prior['request_hash'], $requestHash)) {
+                $pdo->rollBack();
+                fail('Idempotency key was already used for a different request', 409);
+            }
+            $pdo->commit();
+            out(['call' => call_public_state($prior), 'replayed' => true]);
+        }
 
         $active = $pdo->prepare(
             'SELECT id FROM private_call_sessions
