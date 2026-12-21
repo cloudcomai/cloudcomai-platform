@@ -14,6 +14,7 @@ call_test_expect(!str_contains($endpoint, "getenv('TEXTTORA_CALLING_ENABLED')"),
 call_test_expect(str_contains($endpoint, "users_block_state"), 'Calling must enforce mutual block checks');
 call_test_expect(str_contains($endpoint, 'c.type="private"'), 'Calling must be restricted to private chats');
 call_test_expect(str_contains($endpoint, 'status="accepted"'), 'Accept transition must be server-authoritative');
+call_test_expect(str_contains($endpoint, "!in_array(\$call['status'], ['ringing','accepted'], true)"), 'Caller offer must remain valid if the recipient accepts before ICE gathering finishes');
 call_test_expect(str_contains($endpoint, 'expires_at>UTC_TIMESTAMP()'), 'Call acceptance must enforce expiry');
 call_test_expect(str_contains($endpoint, 'X_IDEMPOTENCY_KEY'), 'Call start must require an idempotency key');
 call_test_expect(str_contains($endpoint, 'sender_id<>?'), 'Signaling event retrieval must exclude the caller own events');
