@@ -291,9 +291,9 @@ if ($action === 'signal') {
             $pdo->rollBack();
             fail('Call is not available for signaling', 409);
         }
-        if ($eventType === 'offer' && ((int)$call['caller_id'] !== $userId || $call['status'] !== 'ringing')) {
+        if ($eventType === 'offer' && ((int)$call['caller_id'] !== $userId || !in_array($call['status'], ['ringing','accepted'], true))) {
             $pdo->rollBack();
-            fail('Only the caller may send the initial offer while ringing', 403);
+            fail('Only the caller may send the initial offer while the call is ringing or accepted', 403);
         }
         if ($eventType === 'answer' && ((int)$call['recipient_id'] !== $userId || $call['status'] !== 'accepted')) {
             $pdo->rollBack();

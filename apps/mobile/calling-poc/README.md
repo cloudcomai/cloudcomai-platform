@@ -1,32 +1,46 @@
-# TextTora Android WebRTC two-device POC
+# TextTora Android secure-signaling POC
 
-A disposable Expo app for validating native WebRTC on the Android baseline (Expo SDK 57.0.18 / React Native 0.86.0). This remains separate from the production mobile application.
+This isolated Expo Android app validates native WebRTC plus authenticated offer/answer exchange through the secure private-calling API. It is not part of the production mobile application.
 
-## Current test scope
+## Required staging setup
 
-- Local camera and microphone permissions and preview.
-- Peer-to-peer audio/video using `RTCPeerConnection`.
-- Manual offer/answer exchange between two phones (copy the generated signaling JSON on one phone and paste it into the other).
-- STUN candidate gathering before sharing the offer/answer.
-- Remote video rendering and explicit end-call media cleanup.
+Before using the secure-signaling screen, a dedicated non-production backend must be prepared:
 
-## Two-device test
+1. Deploy the calling backend code to a staging environment.
+2. Apply `backend/sql/migrations/004_private_calling_backend.sql` only to a disposable/staging database after backup and review.
+3. Set the staging-only calling configuration to enable `CALLING_ENABLED`, `CALLING_BACKEND_READY`, and the relevant audio/video switches.
+4. Create two dedicated test accounts and an existing active one-to-one private chat between them.
+5. Obtain short-lived bearer tokens for those test accounts.
+6. Confirm the staging API is HTTPS and its router exposes `POST /api/v1/calls/secure`.
 
-1. Install the same debug APK on both Android phones and connect both to the internet.
-2. On Phone A, tap **Create offer (Phone A)**. Copy the generated signaling message.
-3. Transfer that text to Phone B using a private local method (do not post it publicly).
-4. On Phone B, paste it into the signaling field and tap **Accept offer and create answer (Phone B)**. Copy the generated answer.
-5. Transfer the answer back to Phone A, paste it, and tap **Apply answer (Phone A)**.
-6. Wait for the connection status to become connected. Confirm that both remote video and two-way audio work.
-7. Tap **End call and release media** on both devices.
+Do not use production API URLs, production tokens, or production database credentials. Do not enable the production feature flags or run this migration in production as part of this POC.
 
-## Important limitations
+## Two-device automatic signaling test
 
-- This is manual, unauthenticated signaling for a controlled test only. The SDP contains network candidate information; share it only between the two test devices and do not publish it.
-- It uses a public STUN server only. Some mobile networks, carrier NATs, firewalls, or Wi-Fi configurations require a TURN relay; connection failure in those networks does not by itself mean the WebRTC engine is incompatible.
-- No TextTora login, chat membership, secure calling API, call notifications, server-side authorization, TURN credentials, or production signaling is used.
-- Do not use this POC for private/production calls. The production calling feature flags remain disabled.
+On both phones, install the same APK and enter the staging HTTPS origin, that phone's test-account bearer token, and the private chat ID.
 
-## Build
+**Phone A (caller):**
+- Enter Phone B's test user ID in Recipient user ID.
+- Tap **Start secure video call (caller)**.
+- Tap **Refresh secure signaling** after Phone B accepts until the answer arrives and the connection is established.
 
-From this directory run `npm install`, then `npx expo prebuild --platform android --clean` and `cd android && ./gradlew assembleDebug`. CI builds and uploads a debug APK artifact.
+**Phone B (recipient):**
+- Leave Recipient user ID empty.
+- Tap **Check and accept incoming call (recipient)**.
+- Tap **Refresh secure signaling** if needed to retrieve the offer and send the answer.
+
+The app sends SDP offer/answer through the authenticated secure API; no copy/paste or messaging app is required. SDP includes gathered ICE candidates. This POC uses public STUN only; TURN is still required for some network paths.
+
+## Current limitations
+
+- Test-only manual refresh polling; no background incoming-call notification.
+- No TURN credentials, push notifications, call ringtone, lock-screen UI, audio routing controls, call history, or production API activation.
+- The backend endpoint is protected by fail-closed feature flags. The database migration has not been run on production.
+- API signaling is authenticated and checks active private-chat membership/block rules on the server. Keep test tokens private and revoke them after testing.
+
+## Safety boundaries
+
+- No production mobile dependencies or app screens changed.
+- No existing chat, messaging, attachment, authentication, or transport functionality changed.
+- No production database migration, deployment, feature-flag change, or paid infrastructure provisioning.
+- This PR is draft and must not be merged into production without staging validation, security review, Android real-device tests, and explicit approval.
