@@ -95,4 +95,10 @@ require_contains($api, "SELECT id,author_id FROM creator_clicks_comments WHERE i
 require_contains($api, '$notificationRecipient=(int)$parentRow[\'author_id\']', 'Replies must notify the parent comment author rather than always notifying the post owner');
 require_contains($api, "'follow-request:'.(int)\$requestRow['id'].':'.(string)\$requestRow['created_at']", 'Reopened follow requests must have a fresh notification dedupe identity');
 require_contains($api, "'reaction:'.\$postId.':'.\$userId.':'.\$reaction", 'Distinct reaction changes must not be suppressed by a post/user-only dedupe key');
+require_contains($api, "action === 'reaction_details'", 'Reaction details must have a dedicated read action');
+require_contains($api, 'cc_authorized_post($pdo,$postId,$userId)', 'Reaction details must enforce the same post audience and block authorization as the post');
+require_contains($api, 'r.user_id,r.reaction,r.updated_at', 'Reaction details must return only the public reaction identity fields');
+require_contains($api, 'NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=? AND b.blocked_id=r.user_id)', 'Reaction details must exclude creators blocked in either direction');
+require_contains($api, 'NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=r.user_id)', 'Reaction details must exclude platform-blocked reactors');
+require_contains($api, "'counts'=>$counts,'total'=>$total,'limit'=>100", 'Reaction details must return aggregated visible counts and a bounded list');
 echo "Creator Clicks audience, interaction and notification authorization checks passed.\n";
