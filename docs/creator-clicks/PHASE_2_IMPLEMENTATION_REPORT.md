@@ -2,56 +2,53 @@
 
 Date: 2026-12-22
 Branch: `feature/creator-clicks-phase-2`
-PR: #293 (open, draft, unmerged)
-Implementation head validated: `6313498596a3d1a7e42e5353ac03a9fa05721bdb`
-GitHub Actions: [Run #1626](https://github.com/cloudcomai/cloudcomai-platform/actions/runs/51024960406)
+PR: [#293](https://github.com/cloudcomai/cloudcomai-platform/pull/293) — open, draft, unmerged
+Latest validated PR head before this documentation refresh: `3d4729a5b0c198456d8e985cc400bb0841b2533e`
+GitHub Actions: [Run #1628](https://github.com/cloudcomai/cloudcomai-platform/actions/runs/51025334885) — success
 
 ## IMPLEMENTED & VERIFIED BY AUTOMATED CI
 
-- Web test suite: 141 passed, 0 failed.
-- React Native/mobile test suite: 203 passed, 0 failed.
-- API-client test suite: 29 passed, 0 failed.
-- Chat-core regression suite: 31 passed, 0 failed.
-- Web application build: passed.
-- Mobile application build: passed.
-- API contract, Trusted User and Moments contract checks: passed.
-- PHP syntax validation: passed.
-- Creator Clicks audience/interaction authorization tests: passed, including blocked follower-list access and private-profile reaction/view checks.
-- Creator Clicks migrations 033–042: passed on an isolated MySQL 8 test database.
-- Remaining PHP/database regression steps in the workflow: passed.
-- Storage access tests: passed for root and subdirectory deployments.
+- Web: 141 tests passed; web build passed.
+- Mobile: 203 tests passed; mobile build passed.
+- API client: 29 tests passed.
+- Chat core: 31 tests passed.
+- PHP syntax and Creator Clicks authorization tests passed.
+- Creator Clicks migrations 033–042 passed against isolated MySQL 8.
+- Existing API router, chat, attachments, WebSocket/polling-related contracts, calling/video messaging, Moments, storage and other PHP/database regression checks passed.
+- Storage access tests passed for root and subdirectory deployments.
 
-These are automated CI results. They do not replace authenticated multi-account E2E, browser/device testing, or production hosting verification.
+Run #1628 contains three successful jobs: Web and mobile validation, PHP and database tests, and Storage access tests. This run validates commit `3d4729a`; it does not validate later documentation-only commits.
 
 ## IMPLEMENTED BUT NOT VERIFIED IN REAL ENVIRONMENTS
 
-- Creator Clicks Following, Discover, channel profile, post publishing, follow/follower management, interaction policies, comments/replies, saved posts, sharing, reporting and blocking are present in the current codebase. Full multi-account workflows have not been run against a live staging backend.
-- Profile privacy and follower-list visibility are implemented in migration 042, backend authorization, API client and web/mobile settings. Real multi-account visibility cases remain unverified.
-- Web and mobile media uploads now have progress, bounded retry and active-upload cancellation. Network-loss/retry behaviour has automated source-contract coverage and successful builds, but no real-device or production-host upload test has been performed.
-- Web video has a full-screen viewer; mobile video uses Expo Video native full-screen controls. Actual Android/iOS/browser playback, rotation, gesture and navigation restoration remain unverified.
-- Analytics and channel recovery have source implementations and automated contract coverage, but real account data and staging lifecycle execution have not been independently verified.
+- Core Creator Clicks feed, Discover, profile/channel, publishing, follow management, interaction, moderation, saved/share, analytics and recovery source workflows exist. Authenticated multi-account end-to-end acceptance has not been run against staging.
+- Profile and follower-list privacy is implemented in migration 042, backend authorization, API client and web/mobile settings; multi-account visibility scenarios still need runtime verification.
+- Upload progress, bounded retry and active-upload cancellation exist on web and mobile. Current behaviour is not a durable background/resumable upload queue.
+- Full-screen video playback is wired on web and mobile, but physical-device/browser playback, rotation, gesture and navigation-restoration acceptance remains outstanding.
+- Analytics and channel lifecycle need staging verification with real account data.
+
+The complete feature-by-feature inventory and acceptance evidence are maintained in [PHASE_2_FEATURE_INVENTORY.md](./PHASE_2_FEATURE_INVENTORY.md). This report intentionally does not repeat that matrix.
 
 ## BLOCKED
 
-- Live streaming: no verified SFU, signaling service, TURN/STUN configuration, credentials, or operational monitoring is available in the current repository/project context. Live remains safely disabled/Coming Soon. No simulated stream or viewer count is presented as real.
-- Authenticated multi-account E2E and staging migration/storage verification: requires staging endpoint, separate test accounts, hosting access and verified backup readiness.
-- Physical-device and cross-browser acceptance: requires Android/iOS devices and browser matrix execution.
-- OS-level background transfer/resume: no verified platform/hosting mechanism has been provisioned or proven. Current progress/retry/cancel is not a resumable background queue.
+- **Staging E2E and migration/storage acceptance:** needs a reachable staging backend, separate test accounts, hosting/DB access and verified backup readiness.
+- **Physical-device and browser matrix:** needs Android/iOS device execution and supported browser coverage.
+- **OS-level background/resumable uploads:** no verified platform/hosting capability is provisioned. Do not label current retry/cancel support as background resume.
+- **Live streaming:** no verified SFU, signaling, TURN/STUN configuration, credentials or operational monitoring is available. Live remains disabled/Coming Soon; no simulated stream or viewer count is claimed.
 
 ## NOT IMPLEMENTED
 
-- A complete Creator Clicks-specific persisted notification/event system with event deduplication, unread reconciliation and in-app notification UI is not evidenced as complete. Existing platform notification functionality must not be treated as proof of Creator Clicks event delivery.
-- Durable resumable/background media upload queue.
-- Audience demographic insights; the UI correctly states that these are unavailable rather than fabricating data.
-- Full live-streaming functionality, pending the infrastructure blocker above.
+- Complete Creator Clicks-specific persisted notifications: event creation, deduplication, unread reconciliation and in-app notification experience are not implemented as an end-to-end feature.
+- Audience demographic insights are not implemented; unavailable data must not be fabricated.
+- Durable background/resumable upload queue and live-streaming service remain unavailable as described above.
 
 ## Isolation and safety
 
 - PR #293 remains open, draft and unmerged.
-- Current PR diff contains Creator Clicks source, Creator Clicks tests, the Creator Clicks privacy migration and Creator Clicks documentation. No chat or Moments source files, tables, APIs, attachment flows, WebSocket/polling transports, or calling implementation were changed by this continuation.
-- Automated CI includes existing chat and Moments regression checks; they passed in run #1626.
-- No production migration, production deployment, destructive retention worker, or channel/media purge was run.
+- The current Creator Clicks continuation is scoped to Creator Clicks source, tests, migrations and documentation. Chat and Moments regression checks passed in run #1628.
+- No production deployment, production migration, destructive retention worker, channel purge or media purge was run.
+- Do not trigger the repository's `/run-cloudcomai-actions` issue-comment workflow: its configured actions include a production deployment path and are not a safe validation-only trigger.
 
 ## Phase 2 completion decision
 
-**Phase 2 is not complete yet.** Automated CI is green for the current implementation head, but the remaining notification workflow, staging multi-account E2E, real-device/browser acceptance, background/resumable upload capability decision, and live-streaming infrastructure decision must be closed or explicitly accepted as out of scope before Phase 2 can be marked complete.
+**Phase 2 is not complete.** CI is green for the validated PR head, but the Creator Clicks notification subsystem, staging multi-account E2E, real-device/browser acceptance and infrastructure-dependent capabilities remain open. Keep the PR draft and unmerged until these are implemented or explicitly accepted as out of scope, and until the required runtime evidence is available.
