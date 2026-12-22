@@ -87,7 +87,8 @@ require_contains($api, 'cc_notify($pdo', 'Creator Clicks event producers must us
 require_contains($api, 'WHERE recipient_id=? AND id IN ($placeholders)', 'Read-state updates must be scoped to the authenticated notification recipient');
 require_contains($api, "WHERE recipient_id=?')->execute([$userId])", 'Mark-all-read must only update the authenticated recipient inbox');
 
-require_contains($api, "SELECT COUNT(*) FROM creator_clicks_notifications n WHERE n.recipient_id=? AND n.read_at IS NULL", 'Inbox unread counts must use the same notification visibility filters as the inbox');
+require_contains($api, 'INNER JOIN users u ON u.id=n.actor_id AND u.account_status="active"', 'Unread counts must exclude notifications from inactive accounts just like the inbox');
+require_contains($api, "SELECT COUNT(*) FROM creator_clicks_notifications n INNER JOIN users u ON u.id=n.actor_id AND u.account_status=\"active\" WHERE n.recipient_id=? AND n.read_at IS NULL", 'Inbox unread counts must use the same notification visibility filters as the inbox');
 require_contains($api, "NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=n.recipient_id", 'Inbox unread counts must exclude Creator Clicks-blocked actors');
 require_contains($api, "NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=n.recipient_id", 'Inbox unread counts must exclude platform-blocked actors');
 require_contains($api, "SELECT id,author_id FROM creator_clicks_comments WHERE id=? AND post_id=?", 'Replies must resolve the parent comment author as notification recipient');
