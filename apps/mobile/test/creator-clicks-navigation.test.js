@@ -336,4 +336,7 @@ test('Mobile Creator Clicks media publishing reports upload progress and support
   assert.match(screen, /Cancel upload/);
   assert.match(screen, /cancelCreatorUpload\?\.\(\)/);
   assert.match(screen, /setUploadProgress\(null\)/);
+  assert.match(screen, /uploadCreatorClicksMediaWithRetry/);
+  assert.match(screen, /attempt < 3/);
+  assert.match(screen, /status !== 408 && status !== 429 && status < 500/);
 });
