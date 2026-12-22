@@ -27,7 +27,7 @@ export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUp
   const [editDraft,setEditDraft]=useState('');
   const owner=Number(post.creator_id)===Number(userId);
   const settings={audience:post.audience||'public',reaction_policy:post.reaction_policy||'everyone',comment_policy:post.comment_policy||'everyone',share_policy:post.share_policy||'everyone',save_policy:post.save_policy||'everyone'};
-  const canReact=settings.reaction_policy!=='disabled'&&(owner||post.can_react!==false);
+  const canReact=settings.reaction_policy!=='disabled'&&(owner||(post.can_reaction!==false&&post.can_react!==false));
   const canSave=settings.save_policy!=='disabled'&&(owner||post.can_save!==false);
   const canShare=settings.share_policy!=='disabled'&&(owner||post.can_share!==false);
   const loadComments=async()=>{try{const r=await platformApi.listCreatorClickComments(post.id);setComments(r?.data?.comments||[]);setCanComment(r?.data?.can_comment!==false);setError('');}catch(e){setError(e.message||'Unable to load comments.');}};
