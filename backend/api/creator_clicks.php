@@ -141,7 +141,7 @@ if ($method === 'GET') {
             ORDER BY n.created_at DESC,n.id DESC LIMIT 100');
         $stmt->execute([$userId]);$items=$stmt->fetchAll();
         foreach($items as &$item){$item['id']=(int)$item['id'];$item['post_id']=$item['post_id']!==null?(int)$item['post_id']:null;$item['comment_id']=$item['comment_id']!==null?(int)$item['comment_id']:null;}unset($item);
-        $unread=$pdo->prepare('SELECT COUNT(*) FROM creator_clicks_notifications n WHERE n.recipient_id=? AND n.read_at IS NULL
+        $unread=$pdo->prepare('SELECT COUNT(*) FROM creator_clicks_notifications n INNER JOIN users u ON u.id=n.actor_id AND u.account_status="active" WHERE n.recipient_id=? AND n.read_at IS NULL
             AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=n.recipient_id AND b.blocked_id=n.actor_id) OR (b.blocker_id=n.actor_id AND b.blocked_id=n.recipient_id))
             AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=n.recipient_id AND b.blocked_user_id=n.actor_id) OR (b.user_id=n.actor_id AND b.blocked_user_id=n.recipient_id))');$unread->execute([$userId]);
         out(['notifications'=>$items,'unread_count'=>(int)$unread->fetchColumn()]);
@@ -398,7 +398,7 @@ if ($method === 'POST' && $action === 'mark_notifications_read') {
     } else {
         $pdo->prepare('UPDATE creator_clicks_notifications SET read_at=COALESCE(read_at,UTC_TIMESTAMP()) WHERE recipient_id=?')->execute([$userId]);
     }
-    $stmt=$pdo->prepare('SELECT COUNT(*) FROM creator_clicks_notifications n WHERE n.recipient_id=? AND n.read_at IS NULL
+    $stmt=$pdo->prepare('SELECT COUNT(*) FROM creator_clicks_notifications n INNER JOIN users u ON u.id=n.actor_id AND u.account_status="active" WHERE n.recipient_id=? AND n.read_at IS NULL
             AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=n.recipient_id AND b.blocked_id=n.actor_id) OR (b.blocker_id=n.actor_id AND b.blocked_id=n.recipient_id))
             AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=n.recipient_id AND b.blocked_user_id=n.actor_id) OR (b.user_id=n.actor_id AND b.blocked_user_id=n.recipient_id))');$stmt->execute([$userId]);
     out(['updated'=>true,'unread_count'=>(int)$stmt->fetchColumn()]);
