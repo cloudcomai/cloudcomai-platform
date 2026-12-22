@@ -359,3 +359,12 @@ test('Mobile Creator Clicks has a dedicated persisted notifications inbox', () =
   assert.match(screen, /creatorNotificationUnread/);
   assert.match(screen, /note: creatorNotificationUnread \? String\(creatorNotificationUnread\)/);
 });
+
+
+test('Mobile Creator Clicks exposes authorized reaction details and visible counts', () => {
+  assert.match(client, /listCreatorClickReactions/);
+  assert.match(api, /action === 'reaction_details'/);
+  assert.match(controls, /listCreatorClickReactions/);
+  assert.match(controls, /People who reacted/);
+  assert.match(controls, /reactionDetails\.counts/);
+});
