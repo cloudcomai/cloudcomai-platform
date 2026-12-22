@@ -15,10 +15,11 @@ test('Creator Clicks is placed between Settings and Polls in the mobile Home qui
   assert.ok(settings >= 0 && creator > settings && polls > creator);
 });
 
-test('Creator Clicks opens as an independent screen without changing chat routes', () => {
-  assert.match(app, /<CreatorClicksScreen user=\{session\.user\}/);
+test('Creator Clicks home action opens only a minimal shell without mounting internal features', () => {
   assert.match(app, /setCreatorClicksOpen\(true\)/);
-  assert.match(screen, /platformApi\.listCreatorClicksFeed\(\)/);
+  assert.match(app, /accessibilityLabel="Close Creator Clicks"/);
+  assert.match(app, /Creator Clicks/);
+  assert.doesNotMatch(app, /CreatorClicksScreen/);
 });
 
 test('Live Streaming is displayed as Coming Soon only', () => {
