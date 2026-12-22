@@ -1,6 +1,8 @@
 # Creator Clicks Phase 2 — Internal Feature Inventory and Acceptance Baseline
 
 Date: 2026-12-22
+
+Latest implementation update: commits `15af8ed`, `4d50dff`, `2261916`, `86872a9`, `3d35dd9`, and `744eb23` add Creator Clicks-only profile privacy schema/API/media enforcement and contract tests. No chat or Moments files, tables, APIs, or workflows were changed.
 Branch: `feature/creator-clicks-phase-2`
 Parent: `feature/creator-clicks-phase-1`
 Status: Phase 2 audit baseline. This document is not a completion claim.
@@ -20,7 +22,7 @@ Phase 2 changes are restricted to Creator Clicks source, tests, documentation, a
 | API client | `packages/api-client/src/cloudcomai-api.js` | Creator Clicks API methods and route definitions |
 | Main backend API | `backend/api/creator_clicks.php` | Creator Clicks profile, feed, directory, follow, post, comments, reactions, saved, reports and analytics operations |
 | Media APIs | `backend/api/creator_clicks_media.php`, `creator_clicks_media_upload.php`, `creator_clicks_profile_media.php`, `creator_clicks_profile_upload.php` | Authenticated media delivery and validated uploads |
-| Schema | `backend/database/migrations/033_creator_clicks.sql` through `041_creator_clicks_safety_controls.sql` | Isolated Creator Clicks profiles, posts, relationships, audience, comments, reports, safety and lifecycle data |
+| Schema | `backend/database/migrations/033_creator_clicks.sql` through `042_creator_clicks_profile_privacy.sql` | Isolated Creator Clicks profiles, posts, relationships, audience, comments, reports, safety and lifecycle data |
 | Retention worker | `backend/cron/creator_clicks_cleanup.php` | Creator Clicks-only expiry, cleanup and recovery lifecycle |
 | Tests | `apps/web/test/creator-clicks-*.test.js`, `apps/mobile/test/creator-clicks-*.test.js`, `backend/tests/creator_clicks_*.php` | Static/contract, component-level and database integration coverage |
 
@@ -44,7 +46,7 @@ Legend: **Existing** means source implementation is present; it is not a claim o
 | Media sequence | Web touch carousel and controls; mobile horizontal paging and controls exist | Partial; preload, viewer-level sequence gestures and conflict tests missing |
 | Audience permissions | Backend post audiences and independent reaction/comment/share/save policies exist | Existing code; exhaustive API/media/cache/notification authorization tests required |
 | Follow lifecycle | Instant/approval policy, pending requests, approve/reject/cancel, unfollow and remove follower code/schema exist | Existing code; concurrency, notifications, counts and multi-account tests required |
-| Follower list/privacy | Follower-management screen and endpoints exist | Partial; no complete proof of private follower/following list policy or real-time counts |
+| Follower list/privacy | Migration 042 adds profile visibility and follower-list visibility; API enforces private-profile access, follower-list policy and private profile-media access; API client exposes privacy update | Backend source implemented; web/mobile settings UI and full account-to-account E2E still pending |
 | Reactions | Seven existing reactions and post reaction operations exist | Partial; reaction-details popup with authorized reactor list/counts and live updates not evidenced |
 | Comments/replies | Backend supports parent comment IDs and one-level replies, edit/delete/report flows exist | Existing code; verify popup UX, concurrency, permissions and owner moderation end-to-end |
 | Saved posts | Private saved-post reference table and save/unsave flows exist | Existing code; revalidate privacy/expiry on every read and test cross-account isolation |
@@ -63,7 +65,7 @@ Legend: **Existing** means source implementation is present; it is not a claim o
 
 ## Confirmed policy and implementation discrepancies
 
-1. The functional specification and current API describe public, followers-only and owner-private **posts** on publicly discoverable channels. The new Phase 2 request also asks for **private profiles**, hidden follower/following lists and configurable private profile media. This requires a new, explicit channel/profile privacy model and additive schema/API migration; post audience checks alone are insufficient.
+1. Migration 042 adds `profile_visibility` (`public`/`private`) and `follower_list_visibility` (`owner`/`followers`/`public`) to Creator Clicks profiles only. The Creator Clicks API enforces private-profile access, follower-list access and private avatar/channel/background media access. The API client exposes the privacy update operation. The UI controls and full authenticated multi-account E2E remain outstanding.
 2. Existing functional specification says video posts support 1–3 videos, while the current upload endpoint accepts one file per request and the composer behaviour needs confirmation. Preserve historical manifests; do not add mixed photo/video posts or alter persisted formats without contract and data review.
 3. Current upload endpoint has a 60 MB per-video cap and server duration verification. Do not silently raise hosting limits or claim durable OS background transfer.
 4. The earlier implementation guardrails explicitly excluded Live Streaming and required Coming Soon. The new Phase 2 prompt changes that scope. Real implementation depends on SFU/signaling/TURN infrastructure and deployment credentials; a fake stream or viewer count is unacceptable.
@@ -95,7 +97,7 @@ Backend authorization remains authoritative. UI visibility is never sufficient.
 | Full feature E2E with separate authenticated accounts | NOT RUN | Requires a running staging backend and test accounts |
 | Actual Android/iPhone gesture and background-transfer tests | BLOCKED | No physical device execution evidence available in this workflow |
 | Browser matrix (Chrome, Firefox, Edge, Safari/iOS Safari) | NOT RUN | No cross-browser device lab evidence |
-| Staging migration and storage permission verification | BLOCKED | Requires staging DB/hosting access and verified backup |
+| Staging migration and storage permission verification | BLOCKED | Requires staging DB/hosting access and verified backup; migration 042 is committed but has not been run |
 | Live SFU transmission and viewer reconciliation | BLOCKED | No configured SFU/signaling/TURN infrastructure evidenced |
 | Production retention worker | NOT RUN by design | Destructive cleanup must remain inactive pending explicit approval |
 | Production migration/deployment | NOT RUN | Explicitly not authorized |
