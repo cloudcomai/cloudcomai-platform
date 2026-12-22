@@ -47,6 +47,9 @@ try {
     $chatCountBefore = (int)$admin->query('SELECT COUNT(*) FROM chats')->fetchColumn();
     $admin->exec(file_get_contents($root . '/database/migrations/038_creator_clicks_integrity.sql'));
     $admin->exec(file_get_contents($root . '/database/migrations/039_creator_clicks_comment_replies.sql'));
+    $admin->exec(file_get_contents($root . '/database/migrations/040_creator_clicks_post_editing.sql'));
+    $admin->exec(file_get_contents($root . '/database/migrations/041_creator_clicks_safety_controls.sql'));
+    $admin->exec(file_get_contents($root . '/database/migrations/042_creator_clicks_profile_privacy.sql'));
 
     $approved = (int)$admin->query('SELECT COUNT(*) FROM creator_clicks_follows WHERE follower_id=2 AND creator_id=1')->fetchColumn();
     cc_migration_check($approved === 1, 'Approved follow requests were not reconciled into follower relationships');
@@ -60,6 +63,8 @@ try {
 
     $profile = $admin->query('SELECT follow_policy FROM creator_clicks_profiles WHERE user_id=1')->fetchColumn();
     cc_migration_check($profile === 'instant', 'Existing channels must retain instant-follow defaults');
+    $privacy = $admin->query('SELECT profile_visibility,follower_list_visibility FROM creator_clicks_profiles WHERE user_id=1')->fetch(PDO::FETCH_ASSOC);
+    cc_migration_check($privacy === ['profile_visibility'=>'public','follower_list_visibility'=>'owner'], 'Existing channels must retain safe backward-compatible privacy defaults');
 
     $admin->exec("INSERT INTO creator_clicks_comments(post_id,author_id,body) VALUES(1,2,'A test comment')");
     $commentId = (int)$admin->lastInsertId();
@@ -81,7 +86,7 @@ try {
     cc_migration_check($duplicateRejected, 'Database did not reject a second active pending follow request');
     cc_migration_check((int)$admin->query('SELECT COUNT(*) FROM chats')->fetchColumn() === $chatCountBefore, 'Creator Clicks migrations changed Chat records');
 
-    echo "Creator Clicks migrations 033-039 passed on isolated MySQL 8 database.\n";
+    echo "Creator Clicks migrations 033-042 passed on isolated MySQL 8 database.\n";
 } finally {
     $admin->exec("DROP DATABASE IF EXISTS `$database`");
 }
