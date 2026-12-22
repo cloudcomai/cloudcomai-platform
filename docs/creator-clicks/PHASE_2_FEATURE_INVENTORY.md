@@ -2,7 +2,7 @@
 
 Date: 2026-12-22
 
-Latest implementation update: commits `15af8ed`, `4d50dff`, `2261916`, `86872a9`, `3d35dd9`, and `744eb23` add Creator Clicks-only profile privacy schema/API/media enforcement and contract tests. No chat or Moments files, tables, APIs, or workflows were changed.
+Latest implementation update: Creator Clicks-only profile privacy schema/API/media enforcement and contract tests are committed, and owner-facing profile/follower-list privacy controls are now added to the web and React Native settings screens. The web/mobile controls call the existing authenticated privacy API. Full current-head CI and multi-account runtime verification are still required. No chat or Moments files, tables, APIs, or workflows were changed.
 Branch: `feature/creator-clicks-phase-2`
 Parent: `feature/creator-clicks-phase-1`
 Status: Phase 2 audit baseline. This document is not a completion claim.
@@ -46,7 +46,7 @@ Legend: **Existing** means source implementation is present; it is not a claim o
 | Media sequence | Web touch carousel and controls; mobile horizontal paging and controls exist | Partial; preload, viewer-level sequence gestures and conflict tests missing |
 | Audience permissions | Backend post audiences and independent reaction/comment/share/save policies exist | Existing code; exhaustive API/media/cache/notification authorization tests required |
 | Follow lifecycle | Instant/approval policy, pending requests, approve/reject/cancel, unfollow and remove follower code/schema exist | Existing code; concurrency, notifications, counts and multi-account tests required |
-| Follower list/privacy | Migration 042 adds profile visibility and follower-list visibility; API enforces private-profile access, follower-list policy and private profile-media access; API client exposes privacy update | Backend source implemented; web/mobile settings UI and full account-to-account E2E still pending |
+| Follower list/privacy | Migration 042 adds profile visibility and follower-list visibility; API enforces private-profile access, follower-list policy and private profile-media access; web and mobile owner settings now expose public/private profile and owner/followers/public follower-list choices | Source implementation present on backend, web and mobile; current-head CI and authenticated multi-account E2E still pending |
 | Reactions | Seven existing reactions and post reaction operations exist | Partial; reaction-details popup with authorized reactor list/counts and live updates not evidenced |
 | Comments/replies | Backend supports parent comment IDs and one-level replies, edit/delete/report flows exist | Existing code; verify popup UX, concurrency, permissions and owner moderation end-to-end |
 | Saved posts | Private saved-post reference table and save/unsave flows exist | Existing code; revalidate privacy/expiry on every read and test cross-account isolation |
