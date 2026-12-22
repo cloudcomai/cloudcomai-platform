@@ -174,3 +174,17 @@ test('Creator Clicks Web and PHP upload validation match the existing 60 MB host
   assert.match(mediaUpload, /cloudcomai_upload_error_message\(\$error\)/);
   assert.match(phpConfig, /upload_max_filesize = 60M/);
 });
+
+
+test('Creator Clicks notifications use a separate persisted inbox API and do not reuse generic Chat notifications', () => {
+  const notificationMigration = read('../../../backend/database/migrations/043_creator_clicks_notifications.sql');
+  assert.match(notificationMigration, /CREATE TABLE creator_clicks_notifications/);
+  assert.match(notificationMigration, /uq_creator_clicks_notification_dedupe/);
+  assert.match(api, /action === 'notifications'/);
+  assert.match(api, /action === 'mark_notifications_read'/);
+  assert.match(client, /listCreatorClicksNotifications/);
+  assert.match(client, /markCreatorClicksNotificationsRead/);
+  assert.match(panel, /Creator Clicks notifications/);
+  assert.match(panel, /listCreatorClicksNotifications/);
+  assert.match(panel, /markCreatorClicksNotificationsRead/);
+});
