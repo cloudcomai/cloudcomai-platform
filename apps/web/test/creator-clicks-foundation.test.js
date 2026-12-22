@@ -6,6 +6,7 @@ const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const sidebar = read('../src/components/Sidebar.jsx');
 const app = read('../src/App.jsx');
 const panel = read('../src/components/CreatorClicksPanel.jsx');
+const postControls = read('../src/components/CreatorClicksPostControls.jsx');
 const routes = read('../../../packages/api-client/src/endpoints.js');
 const client = read('../../../packages/api-client/src/cloudcomai-api.js');
 const contract = JSON.parse(read('../../../backend/api-contract.json'));
@@ -191,4 +192,14 @@ test('Creator Clicks notifications use a separate persisted inbox API and do not
   assert.match(panel, /markCreatorClicksNotificationsRead/);
   assert.match(panel, /creatorNotificationUnread \? String\(creatorNotificationUnread\)/);
   assert.match(panel, /cc-nav-note/);
+});
+
+
+test('Web Creator Clicks reaction details are loaded through the authorized API and rendered in the post controls', () => {
+  assert.match(client, /listCreatorClickReactions/);
+  assert.match(api, /action === 'reaction_details'/);
+  assert.match(api, /cc_authorized_post\(\$pdo,\$postId,\$userId\)/);
+  assert.match(postControls, /listCreatorClickReactions/);
+  assert.match(postControls, /People who reacted/);
+  assert.match(postControls, /reactionDetails\.counts/);
 });
