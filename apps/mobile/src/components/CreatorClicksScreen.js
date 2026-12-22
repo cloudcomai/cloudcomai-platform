@@ -802,7 +802,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
                 <Pressable key={item.id} onPress={() => openCreatorMenuItem(item.id)} accessibilityRole="button" accessibilityLabel={item.note ? item.label + ', ' + item.note : item.label}
                   style={{ minHeight: 52, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: (item.id === 'home' && tab === 'feed') || (['followers','broadcasts','channels'].includes(item.id) && tab === 'profile') || (item.id === 'live' && tab === 'live') || (item.id === 'users' && tab === 'discover') || (item.id === 'saved' && tab === 'saved') || (item.id === 'dashboard' && tab === 'dashboard') || (item.id === 'settings' && tab === 'settings') ? (theme.colors.panel || 'rgba(8,120,237,0.08)') : 'transparent' }}>
                   <Text style={{ color: item.accent, fontSize: 21, width: 34, fontWeight: '900' }}>{item.icon}</Text>
-                  <Text style={{ color: textColor, fontSize: 15, fontWeight: '700', flex: 1 }}>{item.label}</Text>
+                  <Text allowFontScaling style={{ color: textColor, fontSize: 15, fontWeight: '700', flex: 1 }}>{item.label}</Text>
                   {item.note ? <View style={{ backgroundColor: theme.colors.panel, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5 }}><Text style={{ color: mutedColor, fontSize: 10, fontWeight: '800' }}>{item.note}</Text></View> : null}
                 </Pressable>
               ))}
