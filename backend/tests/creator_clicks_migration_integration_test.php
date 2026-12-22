@@ -120,7 +120,7 @@ try {
         WHERE r.post_id=1
           AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=? AND b.blocked_id=r.user_id) OR (b.blocker_id=r.user_id AND b.blocked_id=?))
           AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=r.user_id) OR (b.user_id=r.user_id AND b.blocked_user_id=?))
-          AND (p.user_id IS NULL OR p.profile_visibility<>'private' OR r.user_id=? OR EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=r.user_id AND f.follower_id=?))
+          AND (p.user_id IS NULL OR p.profile_visibility<>\\'private\\' OR r.user_id=? OR EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=r.user_id AND f.follower_id=?))
         ORDER BY r.updated_at DESC,r.user_id DESC');
     $visibleReactors->execute([1,1,1,1,1,1]);
     cc_migration_check(array_map('intval',$visibleReactors->fetchAll(PDO::FETCH_COLUMN))===[6], 'Reaction details must exclude blocked, suspended and private-profile reactors unless the viewer follows them');
