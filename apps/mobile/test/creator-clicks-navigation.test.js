@@ -328,3 +328,12 @@ test('Mobile Creator Clicks settings expose owner-controlled profile and followe
   assert.match(screen, /saveProfilePrivacy/);
   assert.match(screen, /updateCreatorClicksProfilePrivacy\(profileVisibility, followerListVisibility\)/);
 });
+
+test('Mobile Creator Clicks media publishing reports upload progress and supports cancelling the active upload', () => {
+  assert.match(screen, /onProgress: ratio => setUploadProgress/);
+  assert.match(screen, /onCancelAvailable: setCancelCreatorUpload/);
+  assert.match(screen, /Uploading media ·/);
+  assert.match(screen, /Cancel upload/);
+  assert.match(screen, /cancelCreatorUpload\?\.\(\)/);
+  assert.match(screen, /setUploadProgress\(null\)/);
+});
