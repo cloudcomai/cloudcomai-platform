@@ -14,11 +14,11 @@ const mediaUpload = read('../../../backend/api/creator_clicks_media_upload.php')
 const phpConfig = read('../../../backend/.user.ini');
 const migration = read('../../../backend/database/migrations/033_creator_clicks.sql');
 
-test('Creator Clicks has a separate Web navigation entry and panel', () => {
+test('Creator Clicks keeps its Web navigation entry but hides the internal workspace', () => {
   assert.match(sidebar, /setModal\('creator_clicks'\)/);
   assert.match(sidebar, /Creator Clicks/);
-  assert.match(app, /CreatorClicksPanel/);
-  assert.match(panel, /Live Stream · Coming Soon/);
+  assert.doesNotMatch(app, /CreatorClicksPanel/);
+  assert.match(app, /role="dialog" aria-modal="true" aria-label="Creator Clicks"/);
 });
 
 test('Creator Clicks uses a dedicated authenticated API route and typed client methods', () => {
@@ -73,19 +73,9 @@ test('Web Discover uses creator search, categories, featured and trending creato
   assert.match(discover, /No matching creator channels found/);
 });
 
-test('Creator Clicks is a full-screen responsive web workspace with isolated navigation', () => {
-  const styles = read('../src/components/CreatorClicksWorkspace.css');
-  assert.match(app, /modal === 'creator_clicks' \? <CreatorClicksPanel/);
-  assert.match(panel, /cc-topbar/);
-  assert.match(panel, /label: 'Home'/);
-  assert.match(panel, /Creator Studio/);
-  assert.match(panel, /Live Streaming/);
-  assert.match(panel, /Return to Messenger/);
-  assert.match(styles, /position: fixed; inset: 0/);
-  assert.match(styles, /cc-mobile-bottom-nav/);
-  assert.match(styles, /prefers-reduced-motion/);
-  assert.match(panel, /getCreatorClicksAnalytics/);
-  assert.match(panel, /Share · Coming soon/);
+test('Creator Clicks Web entry opens only the minimal shell', () => {
+  assert.match(app, /modal === 'creator_clicks' \? <div className="modal-backdrop">/);
+  assert.doesNotMatch(app, /CreatorClicksPanel/);
 });
 
 
