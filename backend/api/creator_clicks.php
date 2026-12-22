@@ -36,7 +36,7 @@ function cc_interaction_allowed(array $post, string $kind): bool {
     return $policy!=='disabled' && ($policy!=='followers' || !empty($post['_follower']));
 }
 function cc_profile(PDO $pdo, int $ownerId, int $viewerId): array {
-    $stmt = $pdo->prepare('SELECT p.user_id,p.channel_id,p.channel_recovery_incomplete,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.platform_verified_at,p.created_at,p.updated_at,u.name,
+    $stmt = $pdo->prepare('SELECT p.user_id,p.channel_id,p.channel_recovery_incomplete,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.profile_visibility,p.follower_list_visibility,p.platform_verified_at,p.created_at,p.updated_at,u.name,
         (SELECT COUNT(*) FROM creator_clicks_follows f WHERE f.creator_id=p.user_id) AS follower_count,
         p.follow_policy,
         EXISTS(SELECT 1 FROM creator_clicks_follow_requests r WHERE r.creator_id=p.user_id AND r.follower_id=? AND r.status="pending") AS follow_request_pending,
@@ -49,6 +49,9 @@ function cc_profile(PDO $pdo, int $ownerId, int $viewerId): array {
     $row = $stmt->fetch();
     if (!$row) fail('Creator profile not found', 404);
     if (cc_blocked($pdo, $viewerId, $ownerId) && $viewerId !== $ownerId) fail('Creator profile is unavailable', 404);
+    $row['profile_visibility'] = (string)($row['profile_visibility'] ?? 'public');
+    $row['follower_list_visibility'] = (string)($row['follower_list_visibility'] ?? 'owner');
+    if ($viewerId !== $ownerId && $row['profile_visibility'] === 'private' && empty($row['is_following'])) fail('This Creator Clicks profile is private', 404);
     $row['follower_count'] = (int)$row['follower_count'];
     $row['post_count'] = (int)$row['post_count'];
     $row['is_following'] = (bool)$row['is_following'];
@@ -160,7 +163,14 @@ if ($method === 'GET') {
     }
     if ($action === 'followers') {
         $ownerId=(int)($_GET['user_id'] ?? $userId);
-        if($ownerId!==$userId) fail('Only the channel owner can view the full follower list',403);
+        $ownerProfile=$pdo->prepare('SELECT profile_visibility,follower_list_visibility FROM creator_clicks_profiles WHERE user_id=? AND channel_deleted_at IS NULL LIMIT 1');
+        $ownerProfile->execute([$ownerId]);$privacy=$ownerProfile->fetch();
+        if(!$privacy)fail('Creator profile not found',404);
+        $isOwner=$ownerId===$userId;$isFollower=false;
+        if(!$isOwner){$follow=$pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=? LIMIT 1');$follow->execute([$userId,$ownerId]);$isFollower=(bool)$follow->fetchColumn();}
+        $visibility=(string)($privacy['follower_list_visibility'] ?? 'owner');
+        if(!$isOwner && !($visibility==='public' || ($visibility==='followers' && $isFollower)))fail('This follower list is private',403);
+        if(!$isOwner && ($privacy['profile_visibility'] ?? 'public')==='private' && !$isFollower)fail('Creator profile is private',404);
         $stmt=$pdo->prepare('SELECT f.follower_id AS user_id,u.name,f.created_at FROM creator_clicks_follows f INNER JOIN users u ON u.id=f.follower_id AND u.account_status="active" WHERE f.creator_id=? ORDER BY f.created_at DESC LIMIT 500');
         $stmt->execute([$ownerId]);$items=$stmt->fetchAll();
         foreach($items as &$item){$item['user_id']=(int)$item['user_id'];$item['is_owner']=$ownerId===$userId;}unset($item);
@@ -473,6 +483,17 @@ if ($method === 'POST' && $action === 'restore_channel') {
         throw $error;
     }
     out(['restored' => true, 'profile' => cc_profile($pdo, $userId, $userId)]);
+}
+
+if ($method === 'POST' && $action === 'update_profile_privacy') {
+    $profileVisibility=(string)($data['profile_visibility'] ?? '');
+    $followerListVisibility=(string)($data['follower_list_visibility'] ?? '');
+    if(!in_array($profileVisibility,['public','private'],true))fail('Choose a valid profile visibility',422);
+    if(!in_array($followerListVisibility,['owner','followers','public'],true))fail('Choose a valid follower-list visibility',422);
+    $stmt=$pdo->prepare('UPDATE creator_clicks_profiles SET profile_visibility=?,follower_list_visibility=?,updated_at=UTC_TIMESTAMP() WHERE user_id=? AND channel_deleted_at IS NULL');
+    $stmt->execute([$profileVisibility,$followerListVisibility,$userId]);
+    if(!$stmt->rowCount()){$check=$pdo->prepare('SELECT 1 FROM creator_clicks_profiles WHERE user_id=? AND channel_deleted_at IS NULL');$check->execute([$userId]);if(!$check->fetchColumn())fail('Create your channel first',409);}
+    out(['profile_visibility'=>$profileVisibility,'follower_list_visibility'=>$followerListVisibility]);
 }
 
 if ($method === 'POST' && $action === 'update_follow_policy') {
