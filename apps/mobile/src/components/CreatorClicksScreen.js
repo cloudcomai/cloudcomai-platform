@@ -233,6 +233,9 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [discoverPosts, setDiscoverPosts] = useState([]);
   const [selectedBroadcast, setSelectedBroadcast] = useState(null);
   const [profile, setProfile] = useState(null);
+  const [profileVisibility, setProfileVisibility] = useState('public');
+  const [followerListVisibility, setFollowerListVisibility] = useState('owner');
+  const [privacySaving, setPrivacySaving] = useState(false);
   const [blockedCreators, setBlockedCreators] = useState([]);
   const [recovery, setRecovery] = useState(null);
   const [discoverSearch, setDiscoverSearch] = useState('');
@@ -284,6 +287,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       setDiscoverCreators(directory?.data?.creators || []);
       setDiscoverPosts(discover?.data?.posts || []);
       setProfile(own?.data?.profile || null);
+      setProfileVisibility(own?.data?.profile?.profile_visibility || 'public');
+      setFollowerListVisibility(own?.data?.profile?.follower_list_visibility || 'owner');
       setRecovery(own?.data?.recovery || null);
     } catch (e) {
       try {
@@ -454,6 +459,16 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       goBack();
     } catch (e) { setError(e.message || 'Unable to publish this broadcast.'); }
     finally { setBusy(false); }
+  };
+
+  const saveProfilePrivacy = async () => {
+    setPrivacySaving(true); setError('');
+    try {
+      const result = await platformApi.updateCreatorClicksProfilePrivacy(profileVisibility, followerListVisibility);
+      const saved = result?.data?.profile || result?.data || {};
+      setProfile(current => current ? { ...current, profile_visibility: saved.profile_visibility || profileVisibility, follower_list_visibility: saved.follower_list_visibility || followerListVisibility } : current);
+    } catch (e) { setError(e.message || 'Unable to save profile privacy settings.'); }
+    finally { setPrivacySaving(false); }
   };
 
   const loadBlockedCreators = useCallback(async () => {
@@ -974,7 +989,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       {tab === 'settings' && profile ? <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.subHeader}><Pressable onPress={goBack}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Channel Settings</Text><View style={{width:34}}/></View>
         <View style={card}><Text style={[styles.cardTitle,{color:textColor}]}>Channel preferences</Text><Text style={{color:mutedColor,marginTop:6}}>Manage your Creator Clicks channel profile and content.</Text><Pressable onPress={()=>{setChannelName(profile.channel_name || '');setChannelBio(profile.bio || '');navigateTo('edit');}} style={[styles.secondaryAction,{borderColor:theme.colors.border,marginTop:14}]}><Text style={{color:textColor,fontWeight:'700'}}>Edit Profile</Text></Pressable></View>
-        <View style={card}><View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={[styles.cardTitle,{color:textColor}]}>Blocked creators</Text><Pressable onPress={loadBlockedCreators}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>Refresh</Text></Pressable></View><Text style={{color:mutedColor,fontSize:12,marginTop:5}}>Blocked accounts cannot view your channel or broadcasts.</Text>{blockedCreators.length ? blockedCreators.map(item=><View key={item.user_id} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:12,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:theme.colors.border}}><View style={{flex:1}}><Text style={{color:textColor,fontWeight:'700'}}>{item.channel_name || item.display_name || item.name || 'Creator'}</Text><Text style={{color:mutedColor,fontSize:11}}>Blocked {formatCreatorTimestamp(item.created_at)}</Text></View><Pressable disabled={busy} onPress={()=>unblockCreator(item)} style={[styles.secondaryAction,{borderColor:theme.colors.border,paddingVertical:7,paddingHorizontal:12}]}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>Unblock</Text></Pressable></View>) : <Text style={{color:mutedColor,marginTop:12}}>You have not blocked any creators.</Text>}</View>
+        <View style={card}><Text style={[styles.cardTitle,{color:textColor}]}>Profile privacy</Text><Text style={{color:mutedColor,fontSize:12,marginTop:5}}>Choose who can discover your channel and view your follower list.</Text><Pressable disabled={privacySaving} onPress={()=>setProfileVisibility(value=>value==='public'?'private':'public')} style={{paddingVertical:13,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:theme.colors.border}}><Text style={{color:textColor,fontWeight:'700'}}>Profile: {profileVisibility==='public'?'Public · visible in Discover':'Private · approved followers only'} · Change</Text></Pressable><Pressable disabled={privacySaving} onPress={()=>setFollowerListVisibility(value=>value==='owner'?'followers':value==='followers'?'public':'owner')} style={{paddingVertical:13,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:theme.colors.border}}><Text style={{color:textColor,fontWeight:'700'}}>Follower list: {followerListVisibility==='owner'?'Only me':followerListVisibility==='followers'?'Approved followers':'Everyone'} · Change</Text></Pressable><Pressable disabled={privacySaving || !profile || Number(profile.user_id)!==Number(user?.id)} onPress={saveProfilePrivacy} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,marginTop:12,opacity:privacySaving?0.65:1}]}><Text style={styles.primaryText}>{privacySaving?'Saving…':'Save privacy settings'}</Text></Pressable></View><View style={card}><View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={[styles.cardTitle,{color:textColor}]}>Blocked creators</Text><Pressable onPress={loadBlockedCreators}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>Refresh</Text></Pressable></View><Text style={{color:mutedColor,fontSize:12,marginTop:5}}>Blocked accounts cannot view your channel or broadcasts.</Text>{blockedCreators.length ? blockedCreators.map(item=><View key={item.user_id} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:12,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:theme.colors.border}}><View style={{flex:1}}><Text style={{color:textColor,fontWeight:'700'}}>{item.channel_name || item.display_name || item.name || 'Creator'}</Text><Text style={{color:mutedColor,fontSize:11}}>Blocked {formatCreatorTimestamp(item.created_at)}</Text></View><Pressable disabled={busy} onPress={()=>unblockCreator(item)} style={[styles.secondaryAction,{borderColor:theme.colors.border,paddingVertical:7,paddingHorizontal:12}]}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>Unblock</Text></Pressable></View>) : <Text style={{color:mutedColor,marginTop:12}}>You have not blocked any creators.</Text>}</View>
         <View style={[card,{borderColor:'#ef4444'}]}><Text style={{color:'#dc2626',fontWeight:'800'}}>Danger Zone</Text><Text style={{color:mutedColor,marginVertical:8}}>Deleting your channel hides it immediately. It can be restored for 30 days before permanent cleanup.</Text><Pressable disabled={busy} onPress={deleteChannel} style={[styles.secondaryAction,{borderColor:'#ef4444'}]}><Text style={{color:'#dc2626',fontWeight:'800'}}>Delete Channel</Text></Pressable></View>
       </ScrollView> : null}
       {tab === 'composer' && profile ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
