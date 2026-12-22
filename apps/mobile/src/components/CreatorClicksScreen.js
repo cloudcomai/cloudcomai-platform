@@ -51,7 +51,7 @@ function CreatorClickVideo({ uri, token, preview = false, attempt = 0, onError, 
     });
     return () => subscription.remove();
   }, [player, attempt, onError, onReady]);
-  return <VideoView player={player} style={{ width: preview ? 160 : '100%', height: preview ? 100 : 240, borderRadius: 10, marginVertical: 8 }} nativeControls contentFit="contain" />;
+  return <VideoView player={player} style={{ width: preview ? 160 : '100%', height: preview ? 100 : 240, borderRadius: 10, marginVertical: 8 }} nativeControls allowsFullscreen contentFit="contain" />;
 }
 
 function CreatorClickMedia({ item, postId, token, isActive = true }) {
