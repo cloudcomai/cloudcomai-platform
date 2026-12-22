@@ -614,6 +614,16 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
     if (next === 'studio') loadAnalytics(analyticsRange);
     if (next === 'settings') loadBlockedCreators();
   };
+  useEffect(() => {
+    if (tab !== 'notifications') return undefined;
+    const timer = window.setInterval(() => {
+      platformApi.listCreatorClicksNotifications().then(result => {
+        setCreatorNotifications(result?.data?.notifications || []);
+        setCreatorNotificationUnread(Number(result?.data?.unread_count || 0));
+      }).catch(() => {});
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [tab]);
   const goBack = () => {
     const previous = tabHistoryRef.current.pop();
     if (previous) { setTab(previous); setMobileMenuOpen(false); return; }
