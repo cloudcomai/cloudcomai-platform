@@ -752,14 +752,14 @@ if ($method === 'POST' && $action === 'react') {
     $reaction = trim((string)($data['reaction'] ?? ''));
     $allowed = ['👍','❤️','😂','🔥','👏','😮','😢'];
     if ($postId <= 0 || !in_array($reaction, $allowed, true)) fail('Choose a valid reaction', 422);
-    $post = $pdo->prepare('SELECT p.* FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() LIMIT 1');
+    $post = $pdo->prepare('SELECT p.*,c.profile_visibility FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() LIMIT 1');
     $post->execute([$postId]);
     $postRow=$post->fetch();
     $creatorId = (int)($postRow['creator_id'] ?? 0);
     if (!$creatorId || cc_blocked($pdo, $userId, $creatorId)) fail('Broadcast is unavailable', 404);
     $isFollower=$creatorId===$userId;
     if(!$isFollower){$follow=$pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=?');$follow->execute([$userId,$creatorId]);$isFollower=(bool)$follow->fetchColumn();}
-    $canView=$creatorId===$userId || ($postRow['audience']==='public') || ($postRow['audience']==='followers' && $isFollower);
+    $canView=$creatorId===$userId || (($postRow['profile_visibility'] ?? 'public')!=='private' || $isFollower) && ($postRow['audience']==='public' || ($postRow['audience']==='followers' && $isFollower));
     if(!$canView) fail('Broadcast is unavailable',404);
     if(($postRow['reaction_policy'] ?? 'everyone')==='disabled' || (($postRow['reaction_policy'] ?? 'everyone')==='followers' && !$isFollower)) fail('Reactions are disabled for this post or unavailable to your account',403);
     $stmt = $pdo->prepare('INSERT INTO creator_clicks_reactions(post_id,user_id,reaction) VALUES(?,?,?)
@@ -770,14 +770,14 @@ if ($method === 'POST' && $action === 'react') {
 
 if ($method === 'POST' && $action === 'view') {
     $postId = (int)($data['post_id'] ?? 0);
-    $stmt = $pdo->prepare('SELECT p.* FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() LIMIT 1');
+    $stmt = $pdo->prepare('SELECT p.*,c.profile_visibility FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() LIMIT 1');
     $stmt->execute([$postId]);
     $post = $stmt->fetch();
     $creatorId = (int)($post['creator_id'] ?? 0);
     if (!$creatorId || cc_blocked($pdo, $userId, $creatorId)) fail('Broadcast is unavailable', 404);
     $isFollower=$creatorId===$userId;
     if(!$isFollower){$follow=$pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=?');$follow->execute([$userId,$creatorId]);$isFollower=(bool)$follow->fetchColumn();}
-    if(!($creatorId===$userId || ($post['audience']==='public') || ($post['audience']==='followers' && $isFollower))) fail('Broadcast is unavailable',404);
+    if(!($creatorId===$userId || ((($post['profile_visibility'] ?? 'public')!=='private' || $isFollower) && ($post['audience']==='public' || ($post['audience']==='followers' && $isFollower))))) fail('Broadcast is unavailable',404);
     if ($creatorId === $userId) out(['post_id' => $postId, 'viewed' => false, 'counted' => false]);
     $pdo->prepare('INSERT IGNORE INTO creator_clicks_post_views(post_id,viewer_id,viewed_at) VALUES(?,?,UTC_TIMESTAMP())')->execute([$postId, $userId]);
     out(['post_id' => $postId, 'viewed' => true]);
