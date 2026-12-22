@@ -189,4 +189,6 @@ test('Creator Clicks notifications use a separate persisted inbox API and do not
   assert.match(panel, /Creator Clicks notifications/);
   assert.match(panel, /listCreatorClicksNotifications/);
   assert.match(panel, /markCreatorClicksNotificationsRead/);
+  assert.match(panel, /creatorNotificationUnread \? String\(creatorNotificationUnread\)/);
+  assert.match(panel, /cc-nav-note/);
 });
