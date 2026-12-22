@@ -48,6 +48,7 @@
 .cc-nav-item { width:100%; min-height:44px; display:flex; align-items:center; gap:12px; margin:3px 0; padding:0 12px; border:0; border-radius:11px; color:var(--cc-muted); background:transparent; text-align:left; font-size:13px; font-weight:650; transition:background .16s ease,color .16s ease,transform .16s ease; }
 .cc-nav-item:hover { color:var(--cc-text); background:var(--cc-surface-muted); }
 .cc-nav-item.active { color:var(--cc-indigo); background:color-mix(in srgb,var(--cc-indigo) 10%,var(--cc-surface)); }
+.cc-nav-item .cc-nav-note { margin-left:auto; padding:3px 7px; border-radius:999px; color:var(--cc-text); background:var(--cc-soft); font-size:10px; font-weight:800; line-height:1.2; }
 .cc-sidebar-bottom { margin-top:auto; }
 .cc-sidebar-tip { padding:15px; border:1px solid color-mix(in srgb,var(--cc-indigo) 18%,var(--cc-border)); border-radius:15px; background:linear-gradient(145deg,color-mix(in srgb,var(--cc-indigo) 9%,var(--cc-surface)),color-mix(in srgb,var(--cc-purple) 7%,var(--cc-surface))); color:var(--cc-text); }
 .cc-sidebar-tip > svg { color:var(--cc-indigo); }
