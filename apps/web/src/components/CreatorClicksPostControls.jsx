@@ -129,7 +129,7 @@ export default function CreatorClicksPostControls({ post, userId, onReact, onPos
       <div className="cc-reaction-details-heading"><strong>People who reacted</strong><button type="button" onClick={() => setReactionDetailsOpen(false)}>Close</button></div>
       <div className="cc-reaction-counts">{Object.entries(reactionDetails.counts || {}).map(([reaction,count]) => <span key={reaction}>{reaction} {count}</span>)}</div>
       {reactionDetailsLoading ? <p className="cc-muted">Loading reactions…</p> : reactionDetails.reactions?.length ? reactionDetails.reactions.map(item => <div className="cc-reaction-person" key={item.user_id}><span>{item.reaction}</span><span><strong>{item.display_name || 'Creator'}</strong>{item.channel_name ? <small>{item.channel_name}</small> : null}</span></div>) : <p className="cc-muted">No visible reactions yet.</p>}
-      {reactionDetails.total > reactionDetails.reactions?.length ? <p className="cc-muted">Showing {reactionDetails.reactions.length} of {reactionDetails.total} visible reactions.</p> : null}
+      {reactionDetails.total > reactionDetails.reactions?.length ? <p className="cc-muted">Showing {reactionDetails.reactions.length} of {reactionDetails.total} reactions.</p> : null}
     </div> : null}
     {owner ? <div className="cc-post-permission-controls">
       <label>Audience <select style={selectStyle} value={audience} disabled={busy} onChange={e => updateSetting('audience', e.target.value)}><option value="public">Public</option><option value="followers">Followers</option><option value="private">Private</option></select></label>
