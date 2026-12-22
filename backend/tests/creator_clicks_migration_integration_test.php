@@ -35,7 +35,8 @@ try {
         (2,'follower','Follower','follower@example.test','not-exported','1990-01-01','Female',UTC_TIMESTAMP()),
         (3,'requester','Requester','requester@example.test','not-exported','1990-01-01','Male',UTC_TIMESTAMP()),
         (4,'inactive-actor','Inactive Actor','inactive@example.test','not-exported','1990-01-01','Female',UTC_TIMESTAMP()),
-        (5,'visible-reactor','Visible Reactor','reactor@example.test','not-exported','1990-01-01','Female',UTC_TIMESTAMP())");
+        (5,'private-reactor','Private Reactor','private-reactor@example.test','not-exported','1990-01-01','Female',UTC_TIMESTAMP()),
+        (6,'visible-reactor','Visible Reactor','reactor@example.test','not-exported','1990-01-01','Female',UTC_TIMESTAMP())");
     $admin->exec("INSERT INTO creator_clicks_profiles(user_id,channel_id,display_name,channel_name) VALUES
         (1,UUID(),'Creator','Creator Channel')");
     $admin->exec("INSERT INTO creator_clicks_posts(creator_id,content_type,body,created_at,feed_expires_at,expires_at)
@@ -108,16 +109,21 @@ try {
     cc_migration_check($admin->query("SELECT read_at FROM creator_clicks_notifications WHERE dedupe_key='notification-other-recipient'")->fetchColumn()===null, 'Mark-all-read must not change another account notification state');
 
     // Reaction details must obey the same account-block and active-account visibility rules.
+    $admin->exec("INSERT INTO creator_clicks_profiles(user_id,channel_id,display_name,channel_name,profile_visibility) VALUES
+        (5,UUID(),'Private Reactor','Private Channel','private'),
+        (6,UUID(),'Visible Reactor','Visible Channel','public')");
     $admin->exec("INSERT INTO creator_clicks_reactions(post_id,user_id,reaction) VALUES
-        (1,2,'❤️'),(1,3,'👍'),(1,4,'🔥'),(1,5,'😂')");
+        (1,2,'❤️'),(1,3,'👍'),(1,4,'🔥'),(1,5,'😂'),(1,6,'👏')");
     $visibleReactors=$admin->prepare('SELECT r.user_id FROM creator_clicks_reactions r
         INNER JOIN users u ON u.id=r.user_id AND u.account_status="active"
+        LEFT JOIN creator_clicks_profiles p ON p.user_id=r.user_id AND p.channel_deleted_at IS NULL
         WHERE r.post_id=1
           AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=? AND b.blocked_id=r.user_id) OR (b.blocker_id=r.user_id AND b.blocked_id=?))
           AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=r.user_id) OR (b.user_id=r.user_id AND b.blocked_user_id=?))
+          AND (p.user_id IS NULL OR p.profile_visibility<>'private' OR r.user_id=? OR EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=r.user_id AND f.follower_id=?))
         ORDER BY r.updated_at DESC,r.user_id DESC');
-    $visibleReactors->execute([1,1,1,1]);
-    cc_migration_check(array_map('intval',$visibleReactors->fetchAll(PDO::FETCH_COLUMN))===[5], 'Reaction details must exclude Creator Clicks-blocked, platform-blocked and suspended reactors');
+    $visibleReactors->execute([1,1,1,1,1,1]);
+    cc_migration_check(array_map('intval',$visibleReactors->fetchAll(PDO::FETCH_COLUMN))===[6], 'Reaction details must exclude blocked, suspended and private-profile reactors unless the viewer follows them');
 
     $duplicateRejected = false;
     try {
