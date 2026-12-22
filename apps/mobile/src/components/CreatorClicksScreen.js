@@ -259,6 +259,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [profileMediaErrors, setProfileMediaErrors] = useState({});
   const [backgroundImageFailed, setBackgroundImageFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(null);
+  const [cancelCreatorUpload, setCancelCreatorUpload] = useState(null);
   const [initialLoading, setInitialLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -430,7 +432,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       } else {
         if (!assets.length) throw new Error('Choose media before publishing.');
         const uploaded = [];
-        for (const asset of assets) {
+        setUploadProgress(0);
+        for (const [index, asset] of assets.entries()) {
           const isVideo = mediaType === 'video';
           const response = await uploadMobileFile(ApiRoute.CREATOR_CLICKS_MEDIA_UPLOAD, { ...asset, size: asset.fileSize || asset.size }, {
             fieldName: 'file',
@@ -439,7 +442,10 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             maxBytes: isVideo ? 60 * 1024 * 1024 : 10 * 1024 * 1024,
             maxBatchBytes: 60 * 1024 * 1024,
             multipartPartMode: 'expo-file',
+            onProgress: ratio => setUploadProgress((index + Math.max(0, Math.min(1, Number(ratio) || 0))) / assets.length),
+            onCancelAvailable: setCancelCreatorUpload,
           });
+          setUploadProgress((index + 1) / assets.length);
           const item = response?.data || {};
           if (!item.filename || !item.type) throw new Error('The media upload did not return a valid file.');
           uploaded.push(item);
@@ -458,7 +464,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       setProfileHasMore((refreshedChannel?.data?.posts || []).length >= 20);
       goBack();
     } catch (e) { setError(e.message || 'Unable to publish this broadcast.'); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setUploadProgress(null); setCancelCreatorUpload(null); }
   };
 
   const saveProfilePrivacy = async () => {
@@ -1005,6 +1011,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             <Pressable disabled={busy} onPress={()=>setPublishAudience(value=>value==='public'?'followers':value==='followers'?'private':'public')} style={{paddingVertical:9,borderBottomWidth:0.5,borderBottomColor:theme.colors.border}}><Text style={{color:textColor}}>Audience: {publishAudience==='public'?'Public':publishAudience==='followers'?'Followers':'Private · only me'} · Change</Text></Pressable>
             {Object.entries(publishPolicies).map(([key,value])=><Pressable key={key} disabled={busy} onPress={()=>setPublishPolicies(current=>({...current,[key]:value==='everyone'?'followers':value==='followers'?'disabled':'everyone'}))} style={{paddingVertical:9,borderBottomWidth:0.5,borderBottomColor:theme.colors.border}}><Text style={{color:textColor}}>{key.replace('_policy','').replace(/^./,s=>s.toUpperCase())}: {value==='everyone'?'Everyone who can view':value==='followers'?'Followers only':'Disabled'} · Change</Text></Pressable>)}
           </View>
+          {uploadProgress !== null ? <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(uploadProgress * 100) }} style={{marginTop:12}}><Text style={{color:mutedColor,fontSize:12,marginBottom:6}}>Uploading media · {Math.round(uploadProgress * 100)}%</Text><View style={{height:6,borderRadius:99,backgroundColor:theme.colors.border,overflow:'hidden'}}><View style={{height:6,width:(Math.round(uploadProgress * 100) + '%'),borderRadius:99,backgroundColor:CREATOR_PRIMARY}}/></View><Pressable onPress={() => cancelCreatorUpload?.()} disabled={!cancelCreatorUpload} style={{alignSelf:'flex-end',paddingVertical:8}}><Text style={{color:'#dc2626',fontWeight:'700'}}>Cancel upload</Text></Pressable></View> : null}
           <Pressable disabled={busy || (mediaType==='text'?!body.trim():!assets.length)} onPress={publish} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,marginTop:14}]}><Text style={styles.primaryText}>{busy?'Publishing…':'Publish Broadcast'}</Text></Pressable>
           <Text style={{color:mutedColor,fontSize:11,marginTop:10}}>Draft saving and link attachments are not available yet.</Text>
         </View>
