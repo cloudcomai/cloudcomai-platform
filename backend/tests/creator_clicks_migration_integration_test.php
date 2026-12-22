@@ -34,7 +34,8 @@ try {
         (1,'creator','Creator','creator@example.test','not-exported','1990-01-01','Male',UTC_TIMESTAMP()),
         (2,'follower','Follower','follower@example.test','not-exported','1990-01-01','Female',UTC_TIMESTAMP()),
         (3,'requester','Requester','requester@example.test','not-exported','1990-01-01','Male',UTC_TIMESTAMP()),
-        (4,'inactive-actor','Inactive Actor','inactive@example.test','not-exported','1990-01-01','Female',UTC_TIMESTAMP())");
+        (4,'inactive-actor','Inactive Actor','inactive@example.test','not-exported','1990-01-01','Female',UTC_TIMESTAMP()),
+        (5,'visible-reactor','Visible Reactor','reactor@example.test','not-exported','1990-01-01','Female',UTC_TIMESTAMP())");
     $admin->exec("INSERT INTO creator_clicks_profiles(user_id,channel_id,display_name,channel_name) VALUES
         (1,UUID(),'Creator','Creator Channel')");
     $admin->exec("INSERT INTO creator_clicks_posts(creator_id,content_type,body,created_at,feed_expires_at,expires_at)
@@ -105,6 +106,18 @@ try {
     cc_migration_check((int)$visibleUnread->fetchColumn()===0, 'Unread notification count must exclude actors blocked in either privacy system');
     $admin->prepare('UPDATE creator_clicks_notifications SET read_at=COALESCE(read_at,UTC_TIMESTAMP()) WHERE recipient_id=?')->execute([1]);
     cc_migration_check($admin->query("SELECT read_at FROM creator_clicks_notifications WHERE dedupe_key='notification-other-recipient'")->fetchColumn()===null, 'Mark-all-read must not change another account notification state');
+
+    // Reaction details must obey the same account-block and active-account visibility rules.
+    $admin->exec("INSERT INTO creator_clicks_reactions(post_id,user_id,reaction) VALUES
+        (1,2,'❤️'),(1,3,'👍'),(1,4,'🔥'),(1,5,'😂')");
+    $visibleReactors=$admin->prepare('SELECT r.user_id FROM creator_clicks_reactions r
+        INNER JOIN users u ON u.id=r.user_id AND u.account_status="active"
+        WHERE r.post_id=1
+          AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=? AND b.blocked_id=r.user_id) OR (b.blocker_id=r.user_id AND b.blocked_id=?))
+          AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=r.user_id) OR (b.user_id=r.user_id AND b.blocked_user_id=?))
+        ORDER BY r.updated_at DESC,r.user_id DESC');
+    $visibleReactors->execute([1,1,1,1]);
+    cc_migration_check(array_map('intval',$visibleReactors->fetchAll(PDO::FETCH_COLUMN))===[5], 'Reaction details must exclude Creator Clicks-blocked, platform-blocked and suspended reactors');
 
     $duplicateRejected = false;
     try {
