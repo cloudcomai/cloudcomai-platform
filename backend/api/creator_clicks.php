@@ -204,7 +204,7 @@ if ($method === 'GET') {
     }
     if ($action === 'directory') {
         $search = trim((string)($_GET['q'] ?? ''));
-        $stmt = $pdo->prepare('SELECT p.user_id,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.platform_verified_at,u.name,
+        $stmt = $pdo->prepare('SELECT p.user_id,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.profile_visibility,p.platform_verified_at,u.name,
             (SELECT COUNT(*) FROM creator_clicks_follows f WHERE f.creator_id=p.user_id) AS follower_count,
             EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.user_id AND f.follower_id=?) AS is_following,
             EXISTS(SELECT 1 FROM creator_clicks_follow_requests r WHERE r.creator_id=p.user_id AND r.follower_id=? AND r.status="pending") AS follow_request_pending
@@ -221,7 +221,18 @@ if ($method === 'GET') {
             $item['follower_count'] = (int)$item['follower_count'];
             $item['is_following'] = (bool)$item['is_following'];
             $item['follow_request_pending'] = (bool)$item['follow_request_pending'];
-            $item['badge'] = $item['platform_verified_at'] !== null ? ($item['follower_count'] >= 10000 ? 'gold' : ($item['follower_count'] >= 1000 ? 'silver' : ($item['follower_count'] >= 100 ? 'bronze' : null))) : null;
+            if (($item['profile_visibility'] ?? 'public') === 'private' && !$item['is_following']) {
+                $item['bio'] = '';
+                $item['avatar_path'] = null;
+                $item['channel_avatar_path'] = null;
+                $item['background_path'] = null;
+                $item['follower_count'] = 0;
+                $item['badge'] = null;
+                $item['profile_private'] = true;
+            } else {
+                $item['badge'] = $item['platform_verified_at'] !== null ? ($item['follower_count'] >= 10000 ? 'gold' : ($item['follower_count'] >= 1000 ? 'silver' : ($item['follower_count'] >= 100 ? 'bronze' : null))) : null;
+            }
+            unset($item['profile_visibility']);
         }
         unset($item);
         out(['creators' => $items]);
@@ -292,6 +303,7 @@ if ($method === 'GET') {
             INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL
             INNER JOIN users u ON u.id=p.creator_id AND u.account_status="active"
             WHERE p.deleted_at IS NULL AND p.feed_expires_at>UTC_TIMESTAMP() AND p.creator_id<>? AND p.audience="public"
+            AND c.profile_visibility="public"
             AND NOT EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.follower_id=? AND f.creator_id=p.creator_id)
             AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.creator_id) OR (b.blocker_id=p.creator_id AND b.blocked_id=?))
             AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=p.creator_id) OR (b.user_id=p.creator_id AND b.blocked_user_id=?))
