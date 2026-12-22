@@ -3,8 +3,8 @@
 Date: 2026-12-22  
 Branch: `feature/creator-clicks-phase-2`  
 PR: [#293](https://github.com/cloudcomai/cloudcomai-platform/pull/293) — open, draft, unmerged  
-Latest Creator Clicks source/test commit validated: `276b261db18efeb3befefc2e778019a885b5a86c`  
-GitHub Actions: [Run #1647](https://github.com/cloudcomai/cloudcomai-platform/actions/runs/51029913509) — **all three jobs successful**
+Latest Creator Clicks source/test commit validated: `c4532ff74eb5e6c25c797ae98136d184d664275e`  
+GitHub Actions: [Run #1651](https://github.com/cloudcomai/cloudcomai-platform/actions/runs/51030411741) — **all three jobs successful**
 
 ## IMPLEMENTED & VERIFIED BY CURRENT-HEAD AUTOMATED CI
 
@@ -13,14 +13,14 @@ GitHub Actions: [Run #1647](https://github.com/cloudcomai/cloudcomai-platform/ac
 - API client: 29 tests passed.
 - Chat core: 31 tests passed.
 - PHP syntax passed.
-- Creator Clicks audience/interaction/notification source authorization checks passed.
+- Creator Clicks audience/interaction/notification source authorization checks passed, including an assertion that notification payloads do not expose post content after audience/privacy changes.
 - Creator Clicks migrations **033–043** passed on isolated MySQL 8, including the new notification ledger, dedupe key and read-state assertions.
 - Storage access tests passed.
 - API contract checks passed.
 - Existing API router, private/group/public chat, attachments, WebSocket/polling-related contracts, messaging, calling/video messaging and Moments regression checks passed.
 - Run #1647 has three successful jobs: Web and mobile validation, PHP and database tests, and Storage access tests.
 
-Run #1647 validates commit `276b261`. The subsequent inventory/report and PR-description updates are documentation-only and do not change the tested source.
+Run #1651 validates commit `c4532ff`. The subsequent inventory/report and PR-description updates are documentation-only and do not change the tested source.
 
 ## IMPLEMENTED IN SOURCE — NOT YET VERIFIED IN REAL ENVIRONMENTS
 
