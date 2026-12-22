@@ -133,10 +133,9 @@ if ($method === 'GET') {
         out(['post'=>cc_post_row($row)]);
     }
     if ($action === 'notifications') {
-        $stmt=$pdo->prepare('SELECT n.id,n.event_type,n.post_id,n.comment_id,n.created_at,n.read_at,u.name AS actor_name,p.body AS post_body
+        $stmt=$pdo->prepare('SELECT n.id,n.event_type,n.post_id,n.comment_id,n.created_at,n.read_at,u.name AS actor_name
             FROM creator_clicks_notifications n
             INNER JOIN users u ON u.id=n.actor_id AND u.account_status="active"
-            LEFT JOIN creator_clicks_posts p ON p.id=n.post_id AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP()
             WHERE n.recipient_id=? AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=n.recipient_id AND b.blocked_id=n.actor_id) OR (b.blocker_id=n.actor_id AND b.blocked_id=n.recipient_id))
               AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=n.recipient_id AND b.blocked_user_id=n.actor_id) OR (b.user_id=n.actor_id AND b.blocked_user_id=n.recipient_id))
             ORDER BY n.created_at DESC,n.id DESC LIMIT 100');
