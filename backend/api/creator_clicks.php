@@ -141,7 +141,9 @@ if ($method === 'GET') {
             ORDER BY n.created_at DESC,n.id DESC LIMIT 100');
         $stmt->execute([$userId]);$items=$stmt->fetchAll();
         foreach($items as &$item){$item['id']=(int)$item['id'];$item['post_id']=$item['post_id']!==null?(int)$item['post_id']:null;$item['comment_id']=$item['comment_id']!==null?(int)$item['comment_id']:null;}unset($item);
-        $unread=$pdo->prepare('SELECT COUNT(*) FROM creator_clicks_notifications WHERE recipient_id=? AND read_at IS NULL');$unread->execute([$userId]);
+        $unread=$pdo->prepare('SELECT COUNT(*) FROM creator_clicks_notifications n WHERE n.recipient_id=? AND n.read_at IS NULL
+            AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=n.recipient_id AND b.blocked_id=n.actor_id) OR (b.blocker_id=n.actor_id AND b.blocked_id=n.recipient_id))
+            AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=n.recipient_id AND b.blocked_user_id=n.actor_id) OR (b.user_id=n.actor_id AND b.blocked_user_id=n.recipient_id))');$unread->execute([$userId]);
         out(['notifications'=>$items,'unread_count'=>(int)$unread->fetchColumn()]);
     }
     if ($action === 'blocked_creators') {
@@ -679,8 +681,8 @@ if ($method === 'POST' && in_array($action, ['follow','unfollow'], true)) {
             // conflict as an already-pending request.
             $pdo->prepare("INSERT INTO creator_clicks_follow_requests(follower_id,creator_id,status,created_at,updated_at) VALUES(?,?,'pending',UTC_TIMESTAMP(),UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE status='pending',created_at=UTC_TIMESTAMP(),decided_at=NULL,updated_at=UTC_TIMESTAMP()")
                 ->execute([$userId,$creatorId]);
-            $request=$pdo->prepare("SELECT id FROM creator_clicks_follow_requests WHERE follower_id=? AND creator_id=? AND status='pending'");$request->execute([$userId,$creatorId]);
-            cc_notify($pdo,$creatorId,$userId,'follow_request',null,null,'follow-request:'.(int)$request->fetchColumn());
+            $request=$pdo->prepare("SELECT id,created_at FROM creator_clicks_follow_requests WHERE follower_id=? AND creator_id=? AND status='pending'");$request->execute([$userId,$creatorId]);$requestRow=$request->fetch();
+            if($requestRow)cc_notify($pdo,$creatorId,$userId,'follow_request',null,null,'follow-request:'.(int)$requestRow['id'].':'.(string)$requestRow['created_at']);
             out(['creator_id'=>$creatorId,'is_following'=>false,'status'=>'pending'],201);
         }
         $pdo->prepare('INSERT IGNORE INTO creator_clicks_follows(follower_id,creator_id,created_at) VALUES(?,?,UTC_TIMESTAMP())')->execute([$userId,$creatorId]);
@@ -705,10 +707,11 @@ if ($method === 'POST' && in_array($action,['comment','edit_comment','delete_com
         if(!cc_interaction_allowed($post,'comment'))fail('Comments are disabled for this post or unavailable to your account',403);
         $body=trim((string)($data['body'] ?? ''));if($body==='' || cc_length($body)>1000)fail('Comments must contain 1 to 1000 characters',422);
         $parentId=(int)($data['parent_comment_id'] ?? 0);
-        if($parentId>0){$parent=$pdo->prepare('SELECT id FROM creator_clicks_comments WHERE id=? AND post_id=? AND parent_comment_id IS NULL AND deleted_at IS NULL');$parent->execute([$parentId,$postId]);if(!$parent->fetchColumn())fail('Reply target is unavailable',404);}
+        $notificationRecipient=(int)$post['creator_id'];
+        if($parentId>0){$parent=$pdo->prepare('SELECT id,author_id FROM creator_clicks_comments WHERE id=? AND post_id=? AND parent_comment_id IS NULL AND deleted_at IS NULL');$parent->execute([$parentId,$postId]);$parentRow=$parent->fetch();if(!$parentRow)fail('Reply target is unavailable',404);$notificationRecipient=(int)$parentRow['author_id'];}
         $stmt=$pdo->prepare('INSERT INTO creator_clicks_comments(post_id,parent_comment_id,author_id,body) VALUES(?,?,?,?)');$stmt->execute([$postId,$parentId>0?$parentId:null,$userId,$body]);
         $commentId=(int)$pdo->lastInsertId();
-        cc_notify($pdo,(int)$post['creator_id'],$userId,$parentId>0?'comment_reply':'new_comment',$postId,$commentId,'comment:'.$commentId);
+        cc_notify($pdo,$notificationRecipient,$userId,$parentId>0?'comment_reply':'new_comment',$postId,$commentId,'comment:'.$commentId);
         out(['comment_id'=>$commentId,'post_id'=>$postId,'body'=>$body],201);
     }
     if($action==='edit_comment'){
@@ -809,7 +812,7 @@ if ($method === 'POST' && $action === 'react') {
     $stmt = $pdo->prepare('INSERT INTO creator_clicks_reactions(post_id,user_id,reaction) VALUES(?,?,?)
         ON DUPLICATE KEY UPDATE reaction=VALUES(reaction),updated_at=UTC_TIMESTAMP()');
     $stmt->execute([$postId, $userId, $reaction]);
-    cc_notify($pdo,$creatorId,$userId,'new_reaction',$postId,null,'reaction:'.$postId.':'.$userId);
+    cc_notify($pdo,$creatorId,$userId,'new_reaction',$postId,null,'reaction:'.$postId.':'.$userId.':'.$reaction);
     out(['post_id' => $postId, 'reaction' => $reaction]);
 }
 
