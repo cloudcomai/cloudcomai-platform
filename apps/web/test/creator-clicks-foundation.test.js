@@ -28,6 +28,8 @@ test('Creator Clicks uses a dedicated authenticated API route and typed client m
   assert.match(client, /listCreatorClicksFeed/);
   assert.match(client, /publishCreatorClick/);
   assert.match(client, /followCreator/);
+  assert.equal((client.match(/followCreator\\(creatorId/g) || []).length, 1, 'followCreator must have one canonical method');
+  assert.equal((client.match(/unfollowCreator\\(creatorId/g) || []).length, 1, 'unfollowCreator must have one canonical method');
 });
 
 test('Creator Clicks storage is isolated from chat and Moments tables', () => {
