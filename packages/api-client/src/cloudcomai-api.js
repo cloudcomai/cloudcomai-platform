@@ -58,6 +58,8 @@ export class CloudComAiApi {
   followCreator(creatorId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'follow', creator_id: creatorId }, options); }
   unfollowCreator(creatorId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'unfollow', creator_id: creatorId }, options); }
   listCreatorClicksFeed(options = {}) { return this.client.get(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, action: 'feed' } }); }
+  listCreatorClicksNotifications(options = {}) { return this.client.get(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, action: 'notifications' } }); }
+  markCreatorClicksNotificationsRead(notificationIds = [], options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'mark_notifications_read', notification_ids: notificationIds }, options); }
   listCreatorClicksDiscoverFeed(options = {}) { return this.client.get(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, action: 'discover' } }); }
   getCreatorClicksProfile(userId, options = {}) { return this.client.get(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, action: 'profile', user_id: userId } }); }
   getCreatorClicksAnalytics(days = 30, options = {}) { return this.client.get(ApiRoute.CREATOR_CLICKS, { ...options, query: { ...options.query, action: 'analytics', days } }); }
