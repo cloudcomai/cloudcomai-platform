@@ -58,8 +58,9 @@ test('Creator Clicks API client exposes dedicated Creator Clicks operations only
 test('Creator Clicks shared links reopen a post through the current audience check',()=>{
   const app=read('../src/App.jsx');
   const panel=read('../src/components/CreatorClicksPanel.jsx');
-  assert.match(app,/creatorClicksPostIdFromLocation/);
-  assert.match(app,/useState\(\(\) => creatorClicksPostIdFromLocation/);
+  assert.doesNotMatch(app,/creatorClicksPostIdFromLocation/);
+  assert.match(app,/const \[modal, setModal\] = useState\(null\)/);
+  assert.doesNotMatch(app,/CreatorClicksPanel/);
   assert.match(panel,/getCreatorClicksPost/);
   assert.match(panel,/window\.location\.hash\.match/);
   assert.match(api,/if \(\$action === 'post'\)/);
