@@ -398,3 +398,9 @@
 .cc-menu-scrim { position: fixed; inset: 62px 0 0; z-index: 79; border: 0; background: rgba(8,18,34,.42); }
 .cc-menu-divider { height: 1px; margin: 10px 6px; background: var(--cc-border); }
 @media (max-width: 760px) { .cc-mobile-drawer { top: 62px; width: min(320px, 88vw); } }
+
+.cc-upload-progress{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid var(--cc-border,var(--cc-line,#dbe3ef));border-radius:12px;background:var(--cc-panel,var(--cc-surface,#fff))}
+.cc-upload-progress>div{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--cc-text,#1e293b);font-size:13px}
+.cc-upload-progress strong{font-variant-numeric:tabular-nums}
+.cc-upload-progress progress{display:block;width:100%;height:7px;accent-color:var(--cc-primary,#0878ed)}
+.cc-upload-progress .cc-secondary-button{justify-self:end}
