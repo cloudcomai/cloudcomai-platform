@@ -566,18 +566,28 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
     try { const result = await platformApi.saveCreatorClicksProfile({ display_name: profile.display_name || user?.name || 'Creator', channel_name: channelName.trim(), bio: channelBio.trim(), category: profile.category || 'Creator' }); setProfile(result?.data?.profile || null); await load(); setTab('profile'); }
     catch (e) { setError(e.message || 'Unable to save channel details.'); } finally { setBusy(false); }
   };
+  const isChannelOwner = Number(profile?.user_id) === Number(user?.id);
   const navItems = [
-    { id: 'feed', label: 'Home', icon: Home }, { id: 'followers', label: 'Followers', icon: Users },
-    { id: 'broadcasts', label: 'Broadcasts', icon: Radio }, { id: 'profile', label: 'My Channels', icon: UserRound },
-    { id: 'live', label: 'Live Streaming', icon: Video }, { id: 'discover', label: 'Users', icon: Compass },
+    { id: 'feed', label: 'Following', icon: Home, accent: '#0D9488' },
+    { id: 'discover', label: 'Discover', icon: Compass, accent: '#7C3AED' },
+    { id: 'profile', label: 'My Channel', icon: UserRound, accent: '#4F46E5' },
+    { id: 'live', label: 'Live', icon: Video, accent: '#E11D48', note: 'Coming Soon' },
+    ...(isChannelOwner ? [{ id: 'followers', label: 'Followers & Requests', icon: Users, accent: '#059669' }] : []),
+    { id: 'saved', label: 'Saved Posts', icon: Share2, accent: '#D97706' },
+    ...(isChannelOwner ? [{ id: 'studio', label: 'Creator Studio & Analytics', icon: BarChart3, accent: '#0891B2' }] : []),
+    ...(isChannelOwner ? [{ id: 'settings', label: 'Channel & Privacy Settings', icon: Settings, accent: '#475569' }] : []),
+    { id: 'notifications', label: 'Notifications', icon: Bell, accent: '#EA580C' },
   ];
   const navigate = next => {
+    if (next === 'notifications') { setMobileMenuOpen(false); onNotifications?.(); return; }
     if (next !== tab && next !== 'profile' && next !== 'broadcasts') tabHistoryRef.current.push(tab);
     setTab(next); setMobileMenuOpen(false);
     if (next === 'feed') load();
     if (next === 'discover') searchCreators(discoverSearch);
     if (next === 'profile') openCreator(Number(user?.id));
     if (next === 'broadcasts') openCreator(Number(user?.id)).then(() => setTab('broadcasts'));
+    if (next === 'studio') loadAnalytics(analyticsRange);
+    if (next === 'settings') loadBlockedCreators();
   };
   const goBack = () => {
     const previous = tabHistoryRef.current.pop();
@@ -597,7 +607,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
           <div className="cc-account-wrap"><button type="button" className="cc-account-button" onClick={() => setAccountMenuOpen(value => !value)} aria-expanded={accountMenuOpen}><span className="cc-account-avatar">{creatorInitial}</span><span className="cc-account-name">{user?.name || 'Account'}</span><ChevronRight size={15}/></button>
             {accountMenuOpen ? <div className="cc-account-menu"><button type="button" onClick={() => { setAccountMenuOpen(false); close(); }}>Return to Messenger</button><button type="button" onClick={() => { setAccountMenuOpen(false); setTab('settings'); }}>Creator settings</button></div> : null}</div>
           <button type="button" className="cc-return-button" onClick={close}><ArrowLeft size={16}/> Return to Messenger</button>
-          <button type="button" className="cc-icon-button cc-mobile-menu-toggle" onClick={() => setMobileMenuOpen(value => !value)} aria-label="Open creator navigation">{mobileMenuOpen ? '×' : <Menu size={19}/>}</button>
+          <button type="button" className="cc-icon-button cc-mobile-menu-toggle" onClick={() => setMobileMenuOpen(value => !value)} aria-label={mobileMenuOpen ? 'Close Creator Clicks menu' : 'Open Creator Clicks menu'} aria-expanded={mobileMenuOpen}>{mobileMenuOpen ? <X size={19}/> : <Menu size={19}/>}</button>
         </div>
       </header>
       <div className="cc-workspace-body">
@@ -605,7 +615,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
           {navItems.map(item => { const Icon = item.icon; return <button type="button" key={item.id} className={'cc-nav-item ' + (tab === item.id || (item.id === 'profile' && tab === 'edit') ? 'active' : '')} onClick={() => navigate(item.id)}><Icon size={18}/><span>{item.label}</span></button>; })}
           <div className="cc-sidebar-bottom"><div className="cc-sidebar-tip"><Sparkles size={17}/><strong>Build your audience</strong><p>Publish consistently and connect with your community.</p><button type="button" onClick={() => { setComposerOpen(true); setTab('profile'); }}>Create a post <Plus size={14}/></button></div><button type="button" className="cc-sidebar-messenger" onClick={close}><ArrowLeft size={16}/> Back to Messenger</button></div>
         </aside>
-        {mobileMenuOpen ? <div className="cc-mobile-drawer"><div className="cc-mobile-drawer-head"><strong>Creator workspace</strong><button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="Close navigation"><X size={18}/></button></div>{navItems.map(item => { const Icon = item.icon; return <button type="button" key={item.id} className={'cc-nav-item ' + (tab === item.id ? 'active' : '')} onClick={() => navigate(item.id)}><Icon size={18}/>{item.label}</button>; })}<button type="button" className="cc-nav-item" onClick={() => setWorkspaceTheme(value => value === 'dark' ? 'light' : 'dark')}>{workspaceTheme === 'dark' ? <Sun size={18}/> : <Moon size={18}/>}Switch to {workspaceTheme === 'dark' ? 'light' : 'dark'} theme</button><button type="button" className="cc-nav-item" onClick={close}><ArrowLeft size={18}/>Return to Messenger</button></div> : null}
+        {mobileMenuOpen ? <><button type="button" className="cc-menu-scrim" aria-label="Close Creator Clicks menu" onClick={() => setMobileMenuOpen(false)}/><nav className="cc-mobile-drawer" aria-label="Creator Clicks main navigation"><div className="cc-mobile-drawer-head"><div><strong>Creator Clicks</strong><small>Explore your creator space</small></div><button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="Close navigation"><X size={18}/></button></div>{navItems.map(item => { const Icon = item.icon; return <button type="button" key={item.id} className={'cc-nav-item ' + (tab === item.id || (item.id === 'profile' && tab === 'edit') ? 'active' : '')} style={{ '--cc-nav-accent': item.accent }} onClick={() => navigate(item.id)}><Icon size={18}/><span>{item.label}</span>{item.note ? <small>{item.note}</small> : null}</button>; })}<div className="cc-menu-divider"/><button type="button" className="cc-nav-item" onClick={() => setWorkspaceTheme(value => value === 'dark' ? 'light' : 'dark')}>{workspaceTheme === 'dark' ? <Sun size={18}/> : <Moon size={18}/>}<span>Switch to {workspaceTheme === 'dark' ? 'light' : 'dark'} theme</span></button><button type="button" className="cc-nav-item" onClick={close}><ArrowLeft size={18}/><span>Return to Messenger</span></button></nav></> : null}
         <main className="cc-main-scroll">
           <div className="cc-page-heading"><div><p className="cc-eyebrow">YOUR CREATOR SPACE</p><h1>{({feed:'Home',followers:'Followers',broadcasts:'Broadcasts',discover:'Users',profile:'My Channels',edit:'Edit Channel',studio:'Creator Studio',live:'Live Streaming',settings:'Channel Settings'})[tab] || 'Creator Clicks'}</h1><p>{({feed:'Fresh broadcasts from the creators you follow.',followers:'Manage the people who follow your channel.',broadcasts:'Review and manage your published broadcasts.',discover:'Find creators and explore their channels.',profile:'Your channel, your community, your content.',edit:'Update your channel identity and visual presence.',studio:'Understand your channel performance and manage content.',live:'A new way to connect with your audience is on the horizon.',settings:'Manage your channel and its account-level actions.'})[tab]}</p></div>
             <div className="cc-heading-actions"><button type="button" className="cc-secondary-button" onClick={() => { load(); if (tab === 'studio') loadAnalytics(analyticsRange); }} disabled={busy}><RefreshCw size={16}/> Refresh</button>{profile && Number(profile.user_id) === Number(user?.id) && ['feed','profile','studio'].includes(tab) ? <button type="button" className="cc-primary-button" onClick={() => { setTab('profile'); setComposerOpen(true); }}><Plus size={16}/> Create Post</button> : null}</div>
