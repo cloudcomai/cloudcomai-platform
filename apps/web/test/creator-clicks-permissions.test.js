@@ -144,3 +144,16 @@ test('Web Following loads followed creators from a dedicated relationship query,
   assert.match(panel,/followedCreators\.map\(creator =>/);
   assert.doesNotMatch(panel,/followedCreators\.slice\(0,18\)/);
 });
+
+
+test('Creator Clicks profile and follower-list privacy are enforced by backend policy',()=>{
+  const privacyMigration=read('../../../backend/database/migrations/042_creator_clicks_profile_privacy.sql');
+  const profileMedia=read('../../../backend/api/creator_clicks_profile_media.php');
+  assert.match(privacyMigration,/profile_visibility ENUM\('public','private'\)/);
+  assert.match(privacyMigration,/follower_list_visibility ENUM\('owner','followers','public'\)/);
+  assert.match(api,/action === 'update_profile_privacy'/);
+  assert.match(api,/profile_visibility.*private/);
+  assert.match(api,/This follower list is private/);
+  assert.match(profileMedia,/if \(\$visibility === 'private'\)/);
+  assert.match(client,/updateCreatorClicksProfilePrivacy\(profileVisibility, followerListVisibility/);
+});
