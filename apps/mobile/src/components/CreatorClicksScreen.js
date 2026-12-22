@@ -774,9 +774,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   </Pressable>
 </View>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
-        {[['feed','Following'],['discover','Discover'],['profile','My Channel'],['live','Live']].map(([value,label]) => <Pressable key={value} onPress={() => { switchRootTab(value); if (value === 'feed') load(); if (value === 'discover') searchCreators(discoverSearch); if (value === 'profile') openProfile(Number(user?.id)); }} style={[styles.tab, { borderRadius: 999, borderColor: tab === value ? CREATOR_PRIMARY : theme.colors.border, backgroundColor: tab === value ? CREATOR_PRIMARY : (theme.colors.panel || 'transparent') }]}><Text allowFontScaling style={styles.tabLabel}>{label}</Text></Pressable>)}
-      </ScrollView>
+      {/* Primary Creator Clicks destinations are available from the centralized hamburger menu. */}
 
       <Modal visible={creatorMenuOpen} transparent animationType="fade" onRequestClose={() => setCreatorMenuOpen(false)}>
         <View style={{ flex: 1, flexDirection: 'row', backgroundColor: 'rgba(8, 18, 34, 0.48)' }}>
@@ -792,19 +790,18 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             </View>
             <View style={{ paddingTop: 14, gap: 6 }}>
               {[
-                { id: 'home', label: 'Home', icon: '⌂' },
-                { id: 'followers', label: 'Followers', icon: '♧' },
-                { id: 'broadcasts', label: 'Broadcasts', icon: '▤' },
-                { id: 'channels', label: 'My Channels', icon: '▣' },
-                { id: 'live', label: 'Live Streaming', icon: '◉', note: 'Coming Soon' },
-                { id: 'users', label: 'Users', icon: '♙' },
-                { id: 'saved', label: 'Saved Broadcasts', icon: '▣' },
-                { id: 'dashboard', label: 'Creator Studio', icon: '▥' },
-                { id: 'settings', label: 'Settings', icon: '⚙' },
+                { id: 'home', label: 'Following', icon: '⌂', accent: '#0D9488' },
+                { id: 'users', label: 'Discover', icon: '⌕', accent: '#7C3AED' },
+                { id: 'channels', label: 'My Channel', icon: '▣', accent: '#4F46E5' },
+                { id: 'live', label: 'Live', icon: '◉', accent: '#E11D48', note: 'Coming Soon' },
+                { id: 'followers', label: 'Followers & Requests', icon: '♧', accent: '#059669' },
+                { id: 'saved', label: 'Saved Posts', icon: '◆', accent: '#D97706' },
+                { id: 'dashboard', label: 'Creator Studio & Analytics', icon: '▥', accent: '#0891B2' },
+                { id: 'settings', label: 'Channel & Privacy Settings', icon: '⚙', accent: '#475569' },
               ].map(item => (
                 <Pressable key={item.id} onPress={() => openCreatorMenuItem(item.id)} accessibilityRole="button" accessibilityLabel={item.note ? item.label + ', ' + item.note : item.label}
                   style={{ minHeight: 52, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: (item.id === 'home' && tab === 'feed') || (['followers','broadcasts','channels'].includes(item.id) && tab === 'profile') || (item.id === 'live' && tab === 'live') || (item.id === 'users' && tab === 'discover') || (item.id === 'saved' && tab === 'saved') || (item.id === 'dashboard' && tab === 'dashboard') || (item.id === 'settings' && tab === 'settings') ? (theme.colors.panel || 'rgba(8,120,237,0.08)') : 'transparent' }}>
-                  <Text style={{ color: CREATOR_PRIMARY, fontSize: 21, width: 34, fontWeight: '800' }}>{item.icon}</Text>
+                  <Text style={{ color: item.accent, fontSize: 21, width: 34, fontWeight: '900' }}>{item.icon}</Text>
                   <Text style={{ color: textColor, fontSize: 15, fontWeight: '700', flex: 1 }}>{item.label}</Text>
                   {item.note ? <View style={{ backgroundColor: theme.colors.panel, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5 }}><Text style={{ color: mutedColor, fontSize: 10, fontWeight: '800' }}>{item.note}</Text></View> : null}
                 </Pressable>
