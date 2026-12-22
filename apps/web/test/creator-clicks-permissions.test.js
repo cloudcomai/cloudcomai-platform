@@ -58,8 +58,9 @@ test('Creator Clicks API client exposes dedicated Creator Clicks operations only
 test('Creator Clicks shared links reopen a post through the current audience check',()=>{
   const app=read('../src/App.jsx');
   const panel=read('../src/components/CreatorClicksPanel.jsx');
-  assert.match(app,/creatorClicksPostIdFromLocation/);
-  assert.match(app,/useState\(\(\) => creatorClicksPostIdFromLocation/);
+  assert.doesNotMatch(app,/creatorClicksPostIdFromLocation/);
+  assert.match(app,/const \[modal, setModal\] = useState\(null\)/);
+  assert.doesNotMatch(app,/CreatorClicksPanel/);
   assert.match(panel,/getCreatorClicksPost/);
   assert.match(panel,/window\.location\.hash\.match/);
   assert.match(api,/if \(\$action === 'post'\)/);
@@ -143,4 +144,51 @@ test('Web Following loads followed creators from a dedicated relationship query,
   assert.match(api,/WHERE f\.follower_id=\?/);
   assert.match(panel,/followedCreators\.map\(creator =>/);
   assert.doesNotMatch(panel,/followedCreators\.slice\(0,18\)/);
+});
+
+
+test('Creator Clicks profile and follower-list privacy are enforced by backend policy',()=>{
+  const privacyMigration=read('../../../backend/database/migrations/042_creator_clicks_profile_privacy.sql');
+  const profileMedia=read('../../../backend/api/creator_clicks_profile_media.php');
+  assert.match(privacyMigration,/profile_visibility ENUM\('public','private'\)/);
+  assert.match(privacyMigration,/follower_list_visibility ENUM\('owner','followers','public'\)/);
+  assert.match(api,/action === 'update_profile_privacy'/);
+  assert.match(api,/profile_visibility.*private/);
+  assert.match(api,/This follower list is private/);
+  assert.match(profileMedia,/if \(\$visibility === 'private'\)/);
+  assert.match(client,/updateCreatorClicksProfilePrivacy\(profileVisibility, followerListVisibility/);
+});
+
+
+test('Web Creator Clicks settings expose owner-controlled profile and follower-list privacy',()=>{
+  const panel=read('../src/components/CreatorClicksPanel.jsx');
+  assert.match(panel,/Profile privacy/);
+  assert.match(panel,/Private · approved followers only/);
+  assert.match(panel,/Approved followers/);
+  assert.match(panel,/Save privacy settings/);
+  assert.match(panel,/saveProfilePrivacy/);
+  assert.match(panel,/updateCreatorClicksProfilePrivacy\(profileVisibility, followerListVisibility\)/);
+});
+
+test('Creator Clicks web media uploads expose progress, bounded retry and cancellation without using chat upload APIs',()=>{
+  const panel=read('../src/components/CreatorClicksPanel.jsx');
+  const platform=read('../src/services/platform.js');
+  assert.match(panel,/uploadCreatorClicksMediaWithProgress/);
+  assert.match(panel,/onProgress: ratio => setUploadProgress/);
+  assert.match(panel,/onCancelAvailable: setCancelCreatorUpload/);
+  assert.match(panel,/Cancel upload/);
+  assert.match(platform,/maxAttempts = 3/);
+  assert.match(platform,/xhr\.upload\.onprogress/);
+  assert.match(platform,/UPLOAD_NETWORK_ERROR/);
+  assert.match(platform,/UPLOAD_CANCELLED/);
+  assert.match(platform,/setTimeout\(resolve, 500 \* \(attempt \+ 1\)\)/);
+  assert.doesNotMatch(platform,/UPLOAD_ATTACHMENT|ApiRoute\.UPLOAD_ATTACHMENT/);
+});
+
+test('Creator Clicks web videos can be opened in a dedicated full-screen viewer',()=>{
+  const panel=read('../src/components/CreatorClicksPanel.jsx');
+  assert.match(panel,/Open video fullscreen/);
+  assert.match(panel,/Fullscreen video viewer/);
+  assert.match(panel,/Close video viewer/);
+  assert.match(panel,/autoPlay playsInline/);
 });

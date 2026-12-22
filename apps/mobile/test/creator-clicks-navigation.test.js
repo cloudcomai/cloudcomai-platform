@@ -15,10 +15,11 @@ test('Creator Clicks is placed between Settings and Polls in the mobile Home qui
   assert.ok(settings >= 0 && creator > settings && polls > creator);
 });
 
-test('Creator Clicks opens as an independent screen without changing chat routes', () => {
-  assert.match(app, /<CreatorClicksScreen user=\{session\.user\}/);
+test('Creator Clicks home action opens only a minimal shell without mounting internal features', () => {
   assert.match(app, /setCreatorClicksOpen\(true\)/);
-  assert.match(screen, /platformApi\.listCreatorClicksFeed\(\)/);
+  assert.match(app, /accessibilityLabel="Close Creator Clicks"/);
+  assert.match(app, /Creator Clicks/);
+  assert.doesNotMatch(app, /CreatorClicksScreen/);
 });
 
 test('Live Streaming is displayed as Coming Soon only', () => {
@@ -75,8 +76,12 @@ test('Mobile Discover cards keep profile, metadata and equal-width actions in se
 });
 
 
-test('Premium Creator Clicks mobile shell exposes Following, Discover, My Channel and Live tabs', () => {
-  assert.match(screen, /\['feed','Following'\],\['discover','Discover'\],\['profile','My Channel'\],\['live','Live'\]/);
+test('Premium Creator Clicks mobile shell uses a single hamburger navigation instead of duplicate tab bars', () => {
+  assert.doesNotMatch(screen, /\['feed','Following'\],\['discover','Discover'\],\['profile','My Channel'\],\['live','Live'\]/);
+  assert.match(screen, /accessibilityLabel="Open Creator Clicks menu"/);
+  assert.match(screen, /label: 'Following'/);
+  assert.match(screen, /label: 'Discover'/);
+  assert.match(screen, /label: 'My Channel'/);
   assert.match(screen, /RefreshControl/);
   assert.match(screen, /styles\.storyRail/);
   assert.match(screen, /Latest broadcasts/);
@@ -231,9 +236,9 @@ test('Creator Clicks Back restores the previous screen resource context, not onl
 });
 
 
-test('Creator Clicks mobile hamburger menu exposes Home, Followers, Broadcasts, My Channels, Live Streaming and Users without a Messages inbox', () => {
-  for (const label of ['Home', 'Followers', 'Broadcasts', 'My Channels', 'Live Streaming', 'Users']) assert.ok(screen.includes("label: '" + label + "'"), 'Missing menu item: ' + label);
-  assert.match(screen, /label: 'Live Streaming',[^}]*note: 'Coming Soon'/);
+test('Creator Clicks mobile hamburger menu exposes verified destinations without duplicate navigation entries', () => {
+  for (const label of ['Following', 'Discover', 'My Channel', 'Live', 'Followers & Requests', 'Saved Posts', 'Creator Studio & Analytics', 'Channel & Privacy Settings']) assert.ok(screen.includes("label: '" + label + "'"), 'Missing menu item: ' + label);
+  assert.match(screen, /label: 'Live',[^}]*note: 'Coming Soon'/);
   assert.match(screen, /accessibilityLabel=\"Open Creator Clicks menu\"/);
   assert.match(screen, /tab === 'followers'/);
   assert.doesNotMatch(screen, /Creator Clicks Messages|creator_clicks_messages/);
@@ -296,8 +301,8 @@ test('Creator Clicks three-line menu opens its own navigation drawer, not the Cl
   assert.doesNotMatch(app, /onOpenMenu=\{\(\) => openMenu\('menu'\)\}/);
 });
 
-test('Creator Clicks drawer exposes Home, Followers, Broadcasts, My Channels, Live Streaming Coming Soon and Users', () => {
-  for (const label of ['Home', 'Followers', 'Broadcasts', 'My Channels', 'Live Streaming', 'Coming Soon', 'Users']) {
+test('Creator Clicks drawer exposes Following, Discover, My Channel, Followers, Saved Posts and Live Coming Soon', () => {
+  for (const label of ['Following', 'Followers & Requests', 'Saved Posts', 'My Channel', 'Live', 'Coming Soon', 'Discover']) {
     assert.ok(screen.includes(label), 'Missing Creator Clicks navigation item: ' + label);
   }
   assert.match(screen, /switchRootTab\('feed'\)/);
@@ -312,5 +317,55 @@ test('Creator Clicks drawer routes followers, saved posts, Creator Studio and se
   assert.match(screen, /initialSection=\{communityInitialSection\}/);
   assert.match(screen, /if \(item === 'saved'\)[\s\S]*?switchRootTab\('saved'\)/);
   assert.match(screen, /if \(item === 'dashboard' \|\| item === 'settings'\)/);
-  for (const label of ['Saved Broadcasts', 'Creator Studio', 'Settings']) assert.ok(screen.includes(label));
+  for (const label of ['Saved Posts', 'Creator Studio & Analytics', 'Channel & Privacy Settings']) assert.ok(screen.includes(label));
+});
+
+
+test('Mobile Creator Clicks settings expose owner-controlled profile and follower-list privacy', () => {
+  assert.match(screen, /Profile privacy/);
+  assert.match(screen, /Private · approved followers only/);
+  assert.match(screen, /Approved followers/);
+  assert.match(screen, /Save privacy settings/);
+  assert.match(screen, /saveProfilePrivacy/);
+  assert.match(screen, /updateCreatorClicksProfilePrivacy\(profileVisibility, followerListVisibility\)/);
+});
+
+test('Mobile Creator Clicks media publishing reports upload progress and supports cancelling the active upload', () => {
+  assert.match(screen, /onProgress: ratio => setUploadProgress/);
+  assert.match(screen, /onCancelAvailable: setCancelCreatorUpload/);
+  assert.match(screen, /Uploading media ·/);
+  assert.match(screen, /Cancel upload/);
+  assert.match(screen, /cancelCreatorUpload\?\.\(\)/);
+  assert.match(screen, /setUploadProgress\(null\)/);
+  assert.match(screen, /uploadCreatorClicksMediaWithRetry/);
+  assert.match(screen, /attempt < 3/);
+  assert.match(screen, /status !== 408 && status !== 429 && status < 500/);
+});
+
+test('Creator Clicks mobile videos expose native full-screen playback controls', () => {
+  assert.match(screen, /<VideoView player=\{player\}[\s\S]*?nativeControls allowsFullscreen/);
+});
+
+
+test('Mobile reaction controls respect the backend can_reaction permission field', () => {
+  assert.match(controls, /post\.can_reaction!==false/);
+  assert.match(controls, /post\.can_react!==false/);
+});
+
+test('Mobile Creator Clicks has a dedicated persisted notifications inbox', () => {
+  assert.match(screen, /listCreatorClicksNotifications/);
+  assert.match(screen, /markCreatorClicksNotificationsRead/);
+  assert.match(screen, /tab === 'notifications'/);
+  assert.match(screen, /Creator Clicks notifications/);
+  assert.match(screen, /creatorNotificationUnread/);
+  assert.match(screen, /note: creatorNotificationUnread \? String\(creatorNotificationUnread\)/);
+});
+
+
+test('Mobile Creator Clicks exposes authorized reaction details and visible counts', () => {
+  assert.match(client, /listCreatorClickReactions/);
+  assert.match(api, /action === 'reaction_details'/);
+  assert.match(controls, /listCreatorClickReactions/);
+  assert.match(controls, /People who reacted/);
+  assert.match(controls, /reactionDetails\.counts/);
 });

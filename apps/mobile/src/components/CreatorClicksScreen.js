@@ -11,6 +11,21 @@ import { CreatorClicksSocialControls, CreatorClicksCommunityManager } from './Cr
 
 const reactions = ['👍','❤️','😂','🔥','👏','😮','😢'];
 const CREATOR_PRIMARY = '#0878ED';
+const uploadCreatorClicksMediaWithRetry = async (route, asset, options) => {
+  let lastError;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await uploadMobileFile(route, asset, options);
+    } catch (error) {
+      lastError = error;
+      const status = Number(error?.status || 0);
+      if (error?.code === 'UPLOAD_CANCELLED' || (status && status !== 408 && status !== 429 && status < 500) || attempt === 2) throw error;
+      await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
+    }
+  }
+  throw lastError || new Error('Unable to upload Creator Clicks media.');
+};
+
 
 function formatCreatorTimestamp(value) {
   if (!value) return '';
@@ -36,7 +51,7 @@ function CreatorClickVideo({ uri, token, preview = false, attempt = 0, onError, 
     });
     return () => subscription.remove();
   }, [player, attempt, onError, onReady]);
-  return <VideoView player={player} style={{ width: preview ? 160 : '100%', height: preview ? 100 : 240, borderRadius: 10, marginVertical: 8 }} nativeControls contentFit="contain" />;
+  return <VideoView player={player} style={{ width: preview ? 160 : '100%', height: preview ? 100 : 240, borderRadius: 10, marginVertical: 8 }} nativeControls allowsFullscreen contentFit="contain" />;
 }
 
 function CreatorClickMedia({ item, postId, token, isActive = true }) {
@@ -226,6 +241,9 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     return () => subscription.remove();
   }, [goBack]);
   const [posts, setPosts] = useState([]);
+  const [creatorNotifications, setCreatorNotifications] = useState([]);
+  const [creatorNotificationUnread, setCreatorNotificationUnread] = useState(0);
+  const [creatorNotificationsLoading, setCreatorNotificationsLoading] = useState(false);
   const [profileCursor, setProfileCursor] = useState(0);
   const [profileHasMore, setProfileHasMore] = useState(false);
   const [followingCreators, setFollowingCreators] = useState([]);
@@ -233,6 +251,9 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [discoverPosts, setDiscoverPosts] = useState([]);
   const [selectedBroadcast, setSelectedBroadcast] = useState(null);
   const [profile, setProfile] = useState(null);
+  const [profileVisibility, setProfileVisibility] = useState('public');
+  const [followerListVisibility, setFollowerListVisibility] = useState('owner');
+  const [privacySaving, setPrivacySaving] = useState(false);
   const [blockedCreators, setBlockedCreators] = useState([]);
   const [recovery, setRecovery] = useState(null);
   const [discoverSearch, setDiscoverSearch] = useState('');
@@ -256,6 +277,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const [profileMediaErrors, setProfileMediaErrors] = useState({});
   const [backgroundImageFailed, setBackgroundImageFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(null);
+  const [cancelCreatorUpload, setCancelCreatorUpload] = useState(null);
   const [initialLoading, setInitialLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -284,6 +307,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       setDiscoverCreators(directory?.data?.creators || []);
       setDiscoverPosts(discover?.data?.posts || []);
       setProfile(own?.data?.profile || null);
+      setProfileVisibility(own?.data?.profile?.profile_visibility || 'public');
+      setFollowerListVisibility(own?.data?.profile?.follower_list_visibility || 'owner');
       setRecovery(own?.data?.recovery || null);
     } catch (e) {
       try {
@@ -425,16 +450,20 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       } else {
         if (!assets.length) throw new Error('Choose media before publishing.');
         const uploaded = [];
-        for (const asset of assets) {
+        setUploadProgress(0);
+        for (const [index, asset] of assets.entries()) {
           const isVideo = mediaType === 'video';
-          const response = await uploadMobileFile(ApiRoute.CREATOR_CLICKS_MEDIA_UPLOAD, { ...asset, size: asset.fileSize || asset.size }, {
+          const response = await uploadCreatorClicksMediaWithRetry(ApiRoute.CREATOR_CLICKS_MEDIA_UPLOAD, { ...asset, size: asset.fileSize || asset.size }, {
             fieldName: 'file',
             fallbackName: isVideo ? 'creator-video.mp4' : 'creator-image.jpg',
             fallbackMime: isVideo ? 'video/mp4' : 'image/jpeg',
             maxBytes: isVideo ? 60 * 1024 * 1024 : 10 * 1024 * 1024,
             maxBatchBytes: 60 * 1024 * 1024,
             multipartPartMode: 'expo-file',
+            onProgress: ratio => setUploadProgress((index + Math.max(0, Math.min(1, Number(ratio) || 0))) / assets.length),
+            onCancelAvailable: setCancelCreatorUpload,
           });
+          setUploadProgress((index + 1) / assets.length);
           const item = response?.data || {};
           if (!item.filename || !item.type) throw new Error('The media upload did not return a valid file.');
           uploaded.push(item);
@@ -453,7 +482,17 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       setProfileHasMore((refreshedChannel?.data?.posts || []).length >= 20);
       goBack();
     } catch (e) { setError(e.message || 'Unable to publish this broadcast.'); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setUploadProgress(null); setCancelCreatorUpload(null); }
+  };
+
+  const saveProfilePrivacy = async () => {
+    setPrivacySaving(true); setError('');
+    try {
+      const result = await platformApi.updateCreatorClicksProfilePrivacy(profileVisibility, followerListVisibility);
+      const saved = result?.data?.profile || result?.data || {};
+      setProfile(current => current ? { ...current, profile_visibility: saved.profile_visibility || profileVisibility, follower_list_visibility: saved.follower_list_visibility || followerListVisibility } : current);
+    } catch (e) { setError(e.message || 'Unable to save profile privacy settings.'); }
+    finally { setPrivacySaving(false); }
   };
 
   const loadBlockedCreators = useCallback(async () => {
@@ -700,8 +739,28 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const mutedColor = theme.colors.secondary || '#64748b';
   const discoverCategories = ['All', ...new Set((discoverCreators || []).map(item => String(item.category || '').trim()).filter(Boolean))];
   const filteredCreators = discoverCategory === 'All' ? discoverCreators : discoverCreators.filter(item => String(item.category || '') === discoverCategory);
+  const loadCreatorNotifications = useCallback(async () => {
+    setCreatorNotificationsLoading(true);
+    try {
+      const result = await platformApi.listCreatorClicksNotifications();
+      setCreatorNotifications(result?.data?.notifications || []);
+      setCreatorNotificationUnread(Number(result?.data?.unread_count || 0));
+    } catch (e) { setError(e.message || 'Unable to load Creator Clicks notifications.'); }
+    finally { setCreatorNotificationsLoading(false); }
+  }, []);
+  useEffect(() => {
+    if (tab !== 'notifications') return undefined;
+    const timer = setInterval(() => {
+      platformApi.listCreatorClicksNotifications().then(result => {
+        setCreatorNotifications(result?.data?.notifications || []);
+        setCreatorNotificationUnread(Number(result?.data?.unread_count || 0));
+      }).catch(() => {});
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [tab]);
   const openCreatorMenuItem = useCallback(async item => {
     setCreatorMenuOpen(false);
+    if (item === 'notifications') { switchRootTab('notifications'); await loadCreatorNotifications(); return; }
     if (item === 'home') {
       switchRootTab('feed');
       load();
@@ -739,7 +798,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       switchRootTab('discover');
       searchCreators('');
     }
-  }, [switchRootTab, load, openProfile, searchCreators, loadAnalytics, user?.id]);
+  }, [switchRootTab, load, openProfile, searchCreators, loadAnalytics, loadCreatorNotifications, user?.id]);
 
 
   return (
@@ -774,9 +833,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   </Pressable>
 </View>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
-        {[['feed','Following'],['discover','Discover'],['profile','My Channel'],['live','Live']].map(([value,label]) => <Pressable key={value} onPress={() => { switchRootTab(value); if (value === 'feed') load(); if (value === 'discover') searchCreators(discoverSearch); if (value === 'profile') openProfile(Number(user?.id)); }} style={[styles.tab, { borderRadius: 999, borderColor: tab === value ? CREATOR_PRIMARY : theme.colors.border, backgroundColor: tab === value ? CREATOR_PRIMARY : (theme.colors.panel || 'transparent') }]}><Text allowFontScaling style={styles.tabLabel}>{label}</Text></Pressable>)}
-      </ScrollView>
+      {/* Primary Creator Clicks destinations are available from the centralized hamburger menu. */}
 
       <Modal visible={creatorMenuOpen} transparent animationType="fade" onRequestClose={() => setCreatorMenuOpen(false)}>
         <View style={{ flex: 1, flexDirection: 'row', backgroundColor: 'rgba(8, 18, 34, 0.48)' }}>
@@ -792,20 +849,20 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             </View>
             <View style={{ paddingTop: 14, gap: 6 }}>
               {[
-                { id: 'home', label: 'Home', icon: '⌂' },
-                { id: 'followers', label: 'Followers', icon: '♧' },
-                { id: 'broadcasts', label: 'Broadcasts', icon: '▤' },
-                { id: 'channels', label: 'My Channels', icon: '▣' },
-                { id: 'live', label: 'Live Streaming', icon: '◉', note: 'Coming Soon' },
-                { id: 'users', label: 'Users', icon: '♙' },
-                { id: 'saved', label: 'Saved Broadcasts', icon: '▣' },
-                { id: 'dashboard', label: 'Creator Studio', icon: '▥' },
-                { id: 'settings', label: 'Settings', icon: '⚙' },
+                { id: 'home', label: 'Following', icon: '⌂', accent: '#0D9488' },
+                { id: 'users', label: 'Discover', icon: '⌕', accent: '#7C3AED' },
+                { id: 'channels', label: 'My Channel', icon: '▣', accent: '#4F46E5' },
+                { id: 'live', label: 'Live', icon: '◉', accent: '#E11D48', note: 'Coming Soon' },
+                { id: 'followers', label: 'Followers & Requests', icon: '♧', accent: '#059669' },
+                { id: 'saved', label: 'Saved Posts', icon: '◆', accent: '#D97706' },
+                { id: 'notifications', label: 'Notifications', icon: '♢', accent: '#EA580C', note: creatorNotificationUnread ? String(creatorNotificationUnread) : undefined },
+                { id: 'dashboard', label: 'Creator Studio & Analytics', icon: '▥', accent: '#0891B2' },
+                { id: 'settings', label: 'Channel & Privacy Settings', icon: '⚙', accent: '#475569' },
               ].map(item => (
                 <Pressable key={item.id} onPress={() => openCreatorMenuItem(item.id)} accessibilityRole="button" accessibilityLabel={item.note ? item.label + ', ' + item.note : item.label}
                   style={{ minHeight: 52, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: (item.id === 'home' && tab === 'feed') || (['followers','broadcasts','channels'].includes(item.id) && tab === 'profile') || (item.id === 'live' && tab === 'live') || (item.id === 'users' && tab === 'discover') || (item.id === 'saved' && tab === 'saved') || (item.id === 'dashboard' && tab === 'dashboard') || (item.id === 'settings' && tab === 'settings') ? (theme.colors.panel || 'rgba(8,120,237,0.08)') : 'transparent' }}>
-                  <Text style={{ color: CREATOR_PRIMARY, fontSize: 21, width: 34, fontWeight: '800' }}>{item.icon}</Text>
-                  <Text style={{ color: textColor, fontSize: 15, fontWeight: '700', flex: 1 }}>{item.label}</Text>
+                  <Text style={{ color: item.accent, fontSize: 21, width: 34, fontWeight: '900' }}>{item.icon}</Text>
+                  <Text allowFontScaling style={{ color: textColor, fontSize: 15, fontWeight: '700', flex: 1 }}>{item.label}</Text>
                   {item.note ? <View style={{ backgroundColor: theme.colors.panel, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5 }}><Text style={{ color: mutedColor, fontSize: 10, fontWeight: '800' }}>{item.note}</Text></View> : null}
                 </Pressable>
               ))}
@@ -974,10 +1031,18 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         </View>
         <View style={[card,{padding:16}]}><Text style={[styles.cardTitle,{color:textColor}]}>Audience insights</Text><Text style={{color:mutedColor,lineHeight:20,marginTop:8}}>Audience demographics and detailed audience insights are not available yet. No audience characteristics are inferred or displayed.</Text></View>
       </ScrollView> : null}
+      {tab === 'notifications' ? <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.subHeader}><Pressable onPress={goBack}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Creator Clicks notifications</Text><View style={{width:34}}/></View>
+        <View style={card}>
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}><Text style={[styles.cardTitle,{color:textColor}]}>Recent activity</Text><Pressable disabled={!creatorNotificationUnread} onPress={async()=>{try{const result=await platformApi.markCreatorClicksNotificationsRead();setCreatorNotificationUnread(Number(result?.data?.unread_count||0));await loadCreatorNotifications();}catch(e){setError(e.message||'Unable to update notifications.');}}}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>Mark all read</Text></Pressable></View>
+          <Text style={{color:mutedColor,fontSize:12,marginTop:5}}>Follows, follow requests, reactions and comments on your Creator Clicks channel.</Text>
+          {creatorNotificationsLoading ? <ActivityIndicator color={CREATOR_PRIMARY} style={{marginTop:18}}/> : creatorNotifications.length ? creatorNotifications.map(item=><View key={item.id} style={{paddingVertical:13,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:theme.colors.border,flexDirection:'row',alignItems:'center',gap:10}}><View style={{flex:1}}><Text style={{color:textColor,fontWeight:'800'}}>{item.actor_name||'A creator'}</Text><Text style={{color:mutedColor,marginTop:3}}>{{new_follower:'started following your channel',follow_request:'requested to follow your channel',follow_approved:'approved your follow request',new_reaction:'reacted to your post',new_comment:'commented on your post',comment_reply:'replied to your post'}[item.event_type]||'interacted with your channel'}</Text><Text style={{color:mutedColor,fontSize:11,marginTop:4}}>{formatCreatorTimestamp(item.created_at)}</Text></View>{!item.read_at?<View style={{width:8,height:8,borderRadius:4,backgroundColor:CREATOR_PRIMARY}}/>:null}</View>) : <Text style={{color:mutedColor,marginTop:16}}>You’re all caught up. New Creator Clicks activity will appear here.</Text>}
+        </View>
+      </ScrollView> : null}
       {tab === 'settings' && profile ? <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.subHeader}><Pressable onPress={goBack}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Channel Settings</Text><View style={{width:34}}/></View>
         <View style={card}><Text style={[styles.cardTitle,{color:textColor}]}>Channel preferences</Text><Text style={{color:mutedColor,marginTop:6}}>Manage your Creator Clicks channel profile and content.</Text><Pressable onPress={()=>{setChannelName(profile.channel_name || '');setChannelBio(profile.bio || '');navigateTo('edit');}} style={[styles.secondaryAction,{borderColor:theme.colors.border,marginTop:14}]}><Text style={{color:textColor,fontWeight:'700'}}>Edit Profile</Text></Pressable></View>
-        <View style={card}><View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={[styles.cardTitle,{color:textColor}]}>Blocked creators</Text><Pressable onPress={loadBlockedCreators}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>Refresh</Text></Pressable></View><Text style={{color:mutedColor,fontSize:12,marginTop:5}}>Blocked accounts cannot view your channel or broadcasts.</Text>{blockedCreators.length ? blockedCreators.map(item=><View key={item.user_id} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:12,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:theme.colors.border}}><View style={{flex:1}}><Text style={{color:textColor,fontWeight:'700'}}>{item.channel_name || item.display_name || item.name || 'Creator'}</Text><Text style={{color:mutedColor,fontSize:11}}>Blocked {formatCreatorTimestamp(item.created_at)}</Text></View><Pressable disabled={busy} onPress={()=>unblockCreator(item)} style={[styles.secondaryAction,{borderColor:theme.colors.border,paddingVertical:7,paddingHorizontal:12}]}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>Unblock</Text></Pressable></View>) : <Text style={{color:mutedColor,marginTop:12}}>You have not blocked any creators.</Text>}</View>
+        <View style={card}><Text style={[styles.cardTitle,{color:textColor}]}>Profile privacy</Text><Text style={{color:mutedColor,fontSize:12,marginTop:5}}>Choose who can discover your channel and view your follower list.</Text><Pressable disabled={privacySaving} onPress={()=>setProfileVisibility(value=>value==='public'?'private':'public')} style={{paddingVertical:13,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:theme.colors.border}}><Text style={{color:textColor,fontWeight:'700'}}>Profile: {profileVisibility==='public'?'Public · visible in Discover':'Private · approved followers only'} · Change</Text></Pressable><Pressable disabled={privacySaving} onPress={()=>setFollowerListVisibility(value=>value==='owner'?'followers':value==='followers'?'public':'owner')} style={{paddingVertical:13,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:theme.colors.border}}><Text style={{color:textColor,fontWeight:'700'}}>Follower list: {followerListVisibility==='owner'?'Only me':followerListVisibility==='followers'?'Approved followers':'Everyone'} · Change</Text></Pressable><Pressable disabled={privacySaving || !profile || Number(profile.user_id)!==Number(user?.id)} onPress={saveProfilePrivacy} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,marginTop:12,opacity:privacySaving?0.65:1}]}><Text style={styles.primaryText}>{privacySaving?'Saving…':'Save privacy settings'}</Text></Pressable></View><View style={card}><View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={[styles.cardTitle,{color:textColor}]}>Blocked creators</Text><Pressable onPress={loadBlockedCreators}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>Refresh</Text></Pressable></View><Text style={{color:mutedColor,fontSize:12,marginTop:5}}>Blocked accounts cannot view your channel or broadcasts.</Text>{blockedCreators.length ? blockedCreators.map(item=><View key={item.user_id} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:12,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:theme.colors.border}}><View style={{flex:1}}><Text style={{color:textColor,fontWeight:'700'}}>{item.channel_name || item.display_name || item.name || 'Creator'}</Text><Text style={{color:mutedColor,fontSize:11}}>Blocked {formatCreatorTimestamp(item.created_at)}</Text></View><Pressable disabled={busy} onPress={()=>unblockCreator(item)} style={[styles.secondaryAction,{borderColor:theme.colors.border,paddingVertical:7,paddingHorizontal:12}]}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>Unblock</Text></Pressable></View>) : <Text style={{color:mutedColor,marginTop:12}}>You have not blocked any creators.</Text>}</View>
         <View style={[card,{borderColor:'#ef4444'}]}><Text style={{color:'#dc2626',fontWeight:'800'}}>Danger Zone</Text><Text style={{color:mutedColor,marginVertical:8}}>Deleting your channel hides it immediately. It can be restored for 30 days before permanent cleanup.</Text><Pressable disabled={busy} onPress={deleteChannel} style={[styles.secondaryAction,{borderColor:'#ef4444'}]}><Text style={{color:'#dc2626',fontWeight:'800'}}>Delete Channel</Text></Pressable></View>
       </ScrollView> : null}
       {tab === 'composer' && profile ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
@@ -993,6 +1058,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             <Pressable disabled={busy} onPress={()=>setPublishAudience(value=>value==='public'?'followers':value==='followers'?'private':'public')} style={{paddingVertical:9,borderBottomWidth:0.5,borderBottomColor:theme.colors.border}}><Text style={{color:textColor}}>Audience: {publishAudience==='public'?'Public':publishAudience==='followers'?'Followers':'Private · only me'} · Change</Text></Pressable>
             {Object.entries(publishPolicies).map(([key,value])=><Pressable key={key} disabled={busy} onPress={()=>setPublishPolicies(current=>({...current,[key]:value==='everyone'?'followers':value==='followers'?'disabled':'everyone'}))} style={{paddingVertical:9,borderBottomWidth:0.5,borderBottomColor:theme.colors.border}}><Text style={{color:textColor}}>{key.replace('_policy','').replace(/^./,s=>s.toUpperCase())}: {value==='everyone'?'Everyone who can view':value==='followers'?'Followers only':'Disabled'} · Change</Text></Pressable>)}
           </View>
+          {uploadProgress !== null ? <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(uploadProgress * 100) }} style={{marginTop:12}}><Text style={{color:mutedColor,fontSize:12,marginBottom:6}}>Uploading media · {Math.round(uploadProgress * 100)}%</Text><View style={{height:6,borderRadius:99,backgroundColor:theme.colors.border,overflow:'hidden'}}><View style={{height:6,width:(Math.round(uploadProgress * 100) + '%'),borderRadius:99,backgroundColor:CREATOR_PRIMARY}}/></View><Pressable onPress={() => cancelCreatorUpload?.()} disabled={!cancelCreatorUpload} style={{alignSelf:'flex-end',paddingVertical:8}}><Text style={{color:'#dc2626',fontWeight:'700'}}>Cancel upload</Text></Pressable></View> : null}
           <Pressable disabled={busy || (mediaType==='text'?!body.trim():!assets.length)} onPress={publish} style={[styles.primary,{backgroundColor:CREATOR_PRIMARY,marginTop:14}]}><Text style={styles.primaryText}>{busy?'Publishing…':'Publish Broadcast'}</Text></Pressable>
           <Text style={{color:mutedColor,fontSize:11,marginTop:10}}>Draft saving and link attachments are not available yet.</Text>
         </View>

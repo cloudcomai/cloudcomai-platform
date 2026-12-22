@@ -12,6 +12,9 @@ export default function CreatorClicksPostControls({ post, userId, onReact, onPos
   const [replyingTo, setReplyingTo] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [reactionDetailsOpen, setReactionDetailsOpen] = useState(false);
+  const [reactionDetails, setReactionDetails] = useState({ reactions: [], counts: {}, total: 0 });
+  const [reactionDetailsLoading, setReactionDetailsLoading] = useState(false);
   const owner = Number(post.creator_id) === Number(userId);
   const audience = post.audience || 'public';
   const policies = {
@@ -23,6 +26,16 @@ export default function CreatorClicksPostControls({ post, userId, onReact, onPos
   const canReact = policies.reaction_policy !== 'disabled' && (owner || post.can_reaction !== false);
   const canSave = policies.save_policy !== 'disabled' && (owner || post.can_save !== false);
   const canShare = policies.share_policy !== 'disabled' && (owner || post.can_share !== false);
+
+  const loadReactionDetails = async () => {
+    setReactionDetailsLoading(true);
+    try {
+      const result = await platformApi.listCreatorClickReactions(post.id);
+      setReactionDetails(result?.data || { reactions: [], counts: {}, total: 0 });
+      setError('');
+    } catch (e) { setError(e.message || 'Unable to load reaction details.'); }
+    finally { setReactionDetailsLoading(false); }
+  };
 
   const loadComments = async () => {
     try {
@@ -109,8 +122,15 @@ export default function CreatorClicksPostControls({ post, userId, onReact, onPos
       <button type="button" onClick={() => setCommentsOpen(value => !value)}>Comments</button>
       <button type="button" onClick={save} disabled={busy || !canSave}>Save</button>
       <button type="button" onClick={share} disabled={busy || !canShare}>Share</button>
-      <span>{post.reaction_count || 0} reactions · {post.view_count || 0} views</span>
+      <button type="button" aria-expanded={reactionDetailsOpen} onClick={() => { const next = !reactionDetailsOpen; setReactionDetailsOpen(next); if (next) loadReactionDetails(); }}>{post.reaction_count || 0} reactions</button>
+      <span>{post.view_count || 0} views</span>
     </div>
+    {reactionDetailsOpen ? <div className="cc-reaction-details" aria-live="polite">
+      <div className="cc-reaction-details-heading"><strong>People who reacted</strong><button type="button" onClick={() => setReactionDetailsOpen(false)}>Close</button></div>
+      <div className="cc-reaction-counts">{Object.entries(reactionDetails.counts || {}).map(([reaction,count]) => <span key={reaction}>{reaction} {count}</span>)}</div>
+      {reactionDetailsLoading ? <p className="cc-muted">Loading reactions…</p> : reactionDetails.reactions?.length ? reactionDetails.reactions.map(item => <div className="cc-reaction-person" key={item.user_id}><span>{item.reaction}</span><span><strong>{item.display_name || 'Creator'}</strong>{item.channel_name ? <small>{item.channel_name}</small> : null}</span></div>) : <p className="cc-muted">No visible reactions yet.</p>}
+      {reactionDetails.total > reactionDetails.reactions?.length ? <p className="cc-muted">Showing {reactionDetails.reactions.length} of {reactionDetails.total} reactions.</p> : null}
+    </div> : null}
     {owner ? <div className="cc-post-permission-controls">
       <label>Audience <select style={selectStyle} value={audience} disabled={busy} onChange={e => updateSetting('audience', e.target.value)}><option value="public">Public</option><option value="followers">Followers</option><option value="private">Private</option></select></label>
       {Object.entries(policies).map(([key, value]) => <label key={key}>{key.replace('_policy','').replace(/^./,s=>s.toUpperCase())} <select style={selectStyle} value={value} disabled={busy} onChange={e => updateSetting(key,e.target.value)}><option value="everyone">Everyone who can view</option><option value="followers">Followers only</option><option value="disabled">Disabled</option></select></label>)}

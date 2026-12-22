@@ -38,6 +38,14 @@ $stmt->execute([$ownerId]);
 $filename = basename((string)$stmt->fetchColumn());
 if ($filename === '' || !preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/i', $filename)) fail('Creator picture not found', 404);
 if ($viewerId !== $ownerId) {
+    $profile = db()->prepare('SELECT profile_visibility FROM creator_clicks_profiles WHERE user_id=? AND channel_deleted_at IS NULL LIMIT 1');
+    $profile->execute([$ownerId]);
+    $visibility = (string)($profile->fetchColumn() ?: 'private');
+    if ($visibility === 'private') {
+        $follow = db()->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=? LIMIT 1');
+        $follow->execute([$viewerId, $ownerId]);
+        if (!$follow->fetchColumn()) fail('Creator picture is unavailable', 404);
+    }
     $blocked = db()->prepare('SELECT 1 FROM creator_clicks_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?) LIMIT 1');
     $blocked->execute([$viewerId,$ownerId,$ownerId,$viewerId]);
     if ($blocked->fetchColumn()) fail('Creator picture is unavailable', 404);
