@@ -146,6 +146,30 @@ if ($method === 'GET') {
             AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=n.recipient_id AND b.blocked_user_id=n.actor_id) OR (b.user_id=n.actor_id AND b.blocked_user_id=n.recipient_id))');$unread->execute([$userId]);
         out(['notifications'=>$items,'unread_count'=>(int)$unread->fetchColumn()]);
     }
+    if ($action === 'reaction_details') {
+        $postId=(int)($_GET['post_id'] ?? 0);
+        if($postId<=0)fail('A post is required',422);
+        cc_authorized_post($pdo,$postId,$userId);
+        $visibilitySql=' AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=? AND b.blocked_id=r.user_id) OR (b.blocker_id=r.user_id AND b.blocked_id=?))
+            AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=r.user_id) OR (b.user_id=r.user_id AND b.blocked_user_id=?))';
+        $stmt=$pdo->prepare('SELECT r.user_id,r.reaction,r.updated_at,COALESCE(NULLIF(p.display_name,\'\'),u.name) AS display_name,p.channel_name
+            FROM creator_clicks_reactions r
+            INNER JOIN users u ON u.id=r.user_id AND u.account_status="active"
+            LEFT JOIN creator_clicks_profiles p ON p.user_id=r.user_id AND p.channel_deleted_at IS NULL
+            WHERE r.post_id=?'.$visibilitySql.'
+            ORDER BY r.updated_at DESC,r.user_id DESC LIMIT 100');
+        $stmt->execute(array_merge([$postId],[$userId,$userId,$userId,$userId]));
+        $items=$stmt->fetchAll();
+        foreach($items as &$item)$item['user_id']=(int)$item['user_id'];unset($item);
+        $countStmt=$pdo->prepare('SELECT r.reaction,COUNT(*) AS reaction_count
+            FROM creator_clicks_reactions r
+            INNER JOIN users u ON u.id=r.user_id AND u.account_status="active"
+            WHERE r.post_id=?'.$visibilitySql.' GROUP BY r.reaction');
+        $countStmt->execute(array_merge([$postId],[$userId,$userId,$userId,$userId]));
+        $counts=[];$total=0;
+        foreach($countStmt->fetchAll() as $row){$counts[(string)$row['reaction']]=(int)$row['reaction_count'];$total+=(int)$row['reaction_count'];}
+        out(['reactions'=>$items,'counts'=>$counts,'total'=>$total,'limit'=>100]);
+    }
     if ($action === 'blocked_creators') {
         $stmt = $pdo->prepare('SELECT b.blocked_id AS user_id, u.name, p.display_name, p.channel_name, p.channel_avatar_path, b.created_at
             FROM creator_clicks_blocks b
