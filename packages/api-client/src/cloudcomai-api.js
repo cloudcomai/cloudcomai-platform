@@ -82,8 +82,6 @@ export class CloudComAiApi {
   unsaveCreatorClick(postId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'unsave_post', post_id: postId }, options); }
   shareCreatorClick(postId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'share_post', post_id: postId }, options); }
   saveCreatorClicksProfile(profile, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'profile', ...profile }, options); }
-  followCreator(creatorId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'follow', creator_id: creatorId }, options); }
-  unfollowCreator(creatorId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'unfollow', creator_id: creatorId }, options); }
   publishCreatorClick(body, options = {}, settings = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'publish', body, ...settings }, options); }
   reactToCreatorClick(postId, reaction, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'react', post_id: postId, reaction }, options); }
   viewCreatorClick(postId, options = {}) { return this.client.post(ApiRoute.CREATOR_CLICKS, { action: 'view', post_id: postId }, options); }
