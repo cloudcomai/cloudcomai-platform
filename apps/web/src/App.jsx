@@ -28,7 +28,6 @@ import PrivacyAccountPanel from './components/PrivacyAccountPanel';
 import WebAppLockGate from './components/WebAppLockGate';
 import { PublicChatsPanel, PublicChatManagementPanel } from './components/WebCommunityPanels';
 import MomentsPanel from './components/MomentsPanel';
-import CreatorClicksPanel from './components/CreatorClicksPanel';
 import SmartGuidanceCenter from './components/SmartGuidanceCenter';
 import { inviteUrlFromResponse } from './utils/shareLink';
 import { passwordResetLink, privatePasswordResetUrl } from './utils/passwordRecovery';
@@ -68,7 +67,6 @@ const screenFromLocation = () => {
 
 const tabFromLocation = () => { const route = window.location.hash.replace(/^#/, '').toLowerCase(); return route.startsWith('app/public') ? 'public' : route.startsWith('app/groups') ? 'groups' : route.startsWith('app/people') ? 'people' : 'chats'; };
 const publicRoomIdFromLocation = () => { const match = window.location.hash.match(/^#app\/public\/(\d+)/i); return match ? Number(match[1]) : 0; };
-const creatorClicksPostIdFromLocation = () => { const match = window.location.hash.match(/^#app\/creator-clicks\/post\/(\d+)/i); return match ? Number(match[1]) : 0; };
 
 const screenHashes = {
     home: '#top',
@@ -104,7 +102,7 @@ function App() {
     const sendInProgress = useRef(false);
     const [replyTo, setReplyTo] = useState(null);
     const [editing, setEditing] = useState(null);
-    const [modal, setModal] = useState(() => creatorClicksPostIdFromLocation() ? 'creator_clicks' : null);
+    const [modal, setModal] = useState(null);
     const returnToManageGroupRef = useRef(false);
     const [pollEditTarget, setPollEditTarget] = useState(null);
     const [chatFilter, setChatFilter] = useState('all');
@@ -838,7 +836,7 @@ function App() {
             <ChatCanvas fontColor={chatFontColor} onFontColorChange={updateChatFontColor} onLoadMessageContext={loadMessageContext} focusMessageId={pendingFocusMessageId} onFocusMessageHandled={() => setPendingFocusMessageId(null)} onLoadOlderMessages={loadOlderMessages} active={!modal} sending={sending} onComposerChange={updateComposer} onCancelContext={cancelComposerContext} onBeginEdit={message => { setEditing(message); setReplyTo(null); setComposer(message.body || message.text || ''); }} onBeginReply={message => { cancelComposerContext(); setReplyTo(message); }} onEditPoll={message => { setPollEditTarget(message); setModal('poll'); }} pendingMessages={localMessages.outbox.filter(item => Number(item.payload.chat_id) === Number(selectedChat?.id))} localMessageError={localMessageError} onRetryPending={async id => { await messaging.retry(id); await messaging.flush(); }} onDiscardPending={id => messaging.remove(id)} onToggleSaved={async message => { if (message.saved) await platformApi.unsaveMessage(message.id); else await platformApi.saveMessage(message.id); setMessages(current => current.map(item => item.id === message.id ? { ...item, saved: !message.saved } : item)); }} onRead={result => { setNotificationUnreadCount(Number(result.unread_count || 0)); setChats(current => current.map(chat => Number(chat.id) === Number(result.chat_id) ? { ...chat, unread: Number(result.unread_messages_count || 0) } : chat)); }} selectedChat={selectedChat} messages={messages} user={user} setModal={setModal} replyTo={replyTo} setReplyTo={setReplyTo} editing={editing} setEditing={setEditing} composer={composer} setComposer={setComposer} onSendMessage={handleSendMessage} apiBridge={api} onDeleteChat={handleDeleteChat} onDeleteGroup={handleDeleteGroup} onGroupInvite={handleGroupInvite} onAttachmentUploaded={handleAttachmentUploaded} onDeleteMessage={handleDeleteMessage} mediaAutoDownload={privacySettings.media_auto_download} />
 
             {modal === 'manage_members' ? <GroupMembershipModal type="manage_members" user={user} onGroupUpdated={handleGroupUpdated} selectedChat={selectedChat} apiBridge={api} close={() => setModal(null)} onActionComplete={() => setModal(null)} onEditGroup={() => { returnToManageGroupRef.current = true; setModal('edit_group'); }} onOpenNotifications={() => { returnToManageGroupRef.current = true; setModal('notifications'); }} />
-            : modal === 'creator_clicks' ? <CreatorClicksPanel user={user} close={() => setModal(null)} onNotifications={() => setModal('notifications')} notificationUnreadCount={notificationUnreadCount} />
+            : modal === 'creator_clicks' ? <div className="modal-backdrop"><section role="dialog" aria-modal="true" aria-label="Creator Clicks" style={{ background: 'var(--surface, #fff)', color: 'var(--text, #172033)', borderRadius: 16, padding: 24, width: 'min(420px, calc(100vw - 32px))', margin: 'auto' }}><button type="button" onClick={() => setModal(null)} aria-label="Close Creator Clicks">Back</button><h2 style={{ marginTop: 18 }}>Creator Clicks</h2></section></div>
             : modal && (
                 <div className={`modal-backdrop ${modal === "manage_public_chat" ? "public-chat-manage-backdrop" : ""}`}>
                     {modal === 'manage_public_chat' ? <PublicChatManagePanel selectedChat={selectedChat} user={user} close={() => setModal(null)} />
