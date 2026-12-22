@@ -707,7 +707,7 @@ if ($method === 'POST' && in_array($action,['comment','edit_comment','delete_com
         if($parentId>0){$parent=$pdo->prepare('SELECT id FROM creator_clicks_comments WHERE id=? AND post_id=? AND parent_comment_id IS NULL AND deleted_at IS NULL');$parent->execute([$parentId,$postId]);if(!$parent->fetchColumn())fail('Reply target is unavailable',404);}
         $stmt=$pdo->prepare('INSERT INTO creator_clicks_comments(post_id,parent_comment_id,author_id,body) VALUES(?,?,?,?)');$stmt->execute([$postId,$parentId>0?$parentId:null,$userId,$body]);
         $commentId=(int)$pdo->lastInsertId();
-        cc_notify((int)$post['creator_id'],$userId,$parentId>0?'comment_reply':'new_comment',$postId,$commentId,'comment:'.$commentId);
+        cc_notify($pdo,(int)$post['creator_id'],$userId,$parentId>0?'comment_reply':'new_comment',$postId,$commentId,'comment:'.$commentId);
         out(['comment_id'=>$commentId,'post_id'=>$postId,'body'=>$body],201);
     }
     if($action==='edit_comment'){
@@ -808,7 +808,7 @@ if ($method === 'POST' && $action === 'react') {
     $stmt = $pdo->prepare('INSERT INTO creator_clicks_reactions(post_id,user_id,reaction) VALUES(?,?,?)
         ON DUPLICATE KEY UPDATE reaction=VALUES(reaction),updated_at=UTC_TIMESTAMP()');
     $stmt->execute([$postId, $userId, $reaction]);
-    cc_notify($creatorId,$userId,'new_reaction',$postId,null,'reaction:'.$postId.':'.$userId);
+    cc_notify($pdo,$creatorId,$userId,'new_reaction',$postId,null,'reaction:'.$postId.':'.$userId);
     out(['post_id' => $postId, 'reaction' => $reaction]);
 }
 
