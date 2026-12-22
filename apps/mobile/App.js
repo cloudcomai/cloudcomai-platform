@@ -26,7 +26,6 @@ import {
 } from 'react-native';
 import { createPollingMessageTransport, createReadTracker, formatMessageTimestamp, mergeMessageBatch, getPublicChatContentViolation } from '@cloudcomai/chat-core';
 import MomentsScreen from './src/components/MomentsScreen';
-import CreatorClicksScreen from './src/components/CreatorClicksScreen';
 import { extractFirstEmojiGrapheme } from './src/utils/momentReaction';
 
 const chatFontColorCache = new Map();
@@ -1302,7 +1301,7 @@ function ChatsScreen({ session, privacySettings, onLogout, onSettings, initialCh
         onGroupCreated={group => { setMenuVisible(false); setSection('groups'); setChats(current => [group, ...current.filter(item => Number(item.id) !== Number(group.id) || !item.isGroup)]); setSelectedChat(group); }}
       />
       <SmartGuidanceCenter />
-      {creatorClicksOpen ? <View style={[StyleSheet.absoluteFill, { zIndex: 1100, elevation: 1100 }]}><CreatorClicksScreen user={session.user} themeSettings={themeSettings} onBack={() => setCreatorClicksOpen(false)} /></View> : null}
+      {creatorClicksOpen ? <View style={[StyleSheet.absoluteFill, { zIndex: 1100, elevation: 1100, backgroundColor: appTheme.colors.background }]}><View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 14 }}><Pressable onPress={() => setCreatorClicksOpen(false)} accessibilityRole="button" accessibilityLabel="Close Creator Clicks"><Text style={{ color: appTheme.colors.text, fontSize: 16 }}>‹</Text></Pressable><Text style={{ color: appTheme.colors.text, fontSize: 18, fontWeight: '800', marginLeft: 12 }}>Creator Clicks</Text></View></View> : null}
       {momentsOpen ? (
         <View style={[StyleSheet.absoluteFill, { zIndex: 1000, elevation: 1000 }]}>
           <MomentsScreen themeSettings={themeSettings} initialStoryId={momentsTargetStoryId} onBack={() => { setMomentsOpen(false); setMomentsTargetStoryId(null); }} />
