@@ -50,6 +50,7 @@ try {
     $admin->exec(file_get_contents($root . '/database/migrations/040_creator_clicks_post_editing.sql'));
     $admin->exec(file_get_contents($root . '/database/migrations/041_creator_clicks_safety_controls.sql'));
     $admin->exec(file_get_contents($root . '/database/migrations/042_creator_clicks_profile_privacy.sql'));
+    $admin->exec(file_get_contents($root . '/database/migrations/043_creator_clicks_notifications.sql'));
 
     $approved = (int)$admin->query('SELECT COUNT(*) FROM creator_clicks_follows WHERE follower_id=2 AND creator_id=1')->fetchColumn();
     cc_migration_check($approved === 1, 'Approved follow requests were not reconciled into follower relationships');
