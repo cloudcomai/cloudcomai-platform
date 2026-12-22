@@ -22,7 +22,7 @@ require_contains($privacyMigration, "follower_list_visibility ENUM('owner','foll
 require_contains($api, "action === 'update_profile_privacy'", 'Profile privacy settings must be writable through the Creator Clicks API');
 require_contains($api, "profile_visibility'] === 'private'", 'Private profiles must be hidden from non-followers');
 require_contains($api, "This follower list is private", 'Follower-list visibility must be enforced by the backend');
-require_contains($api, 'cc_blocked($pdo, $userId, $ownerId)', 'Blocked accounts must not access another Creator Clicks follower list even when it is public');
+require_contains($api, 'cc_blocked($pdo,$userId,$ownerId)', 'Blocked accounts must not access another Creator Clicks follower list even when it is public');
 require_contains(file_get_contents($root . '/backend/api/creator_clicks_profile_media.php'), 'if ($visibility === \'private\')', 'Private profile media must require an approved follower relationship');
 require_contains($media, "profile_visibility", 'Post media delivery must load profile privacy');
 require_contains($media, "Creator Clicks media is unavailable", 'Private profile media must be blocked for non-followers');
