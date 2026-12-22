@@ -98,7 +98,7 @@ try {
     $admin->exec("UPDATE users SET account_status='suspended' WHERE id=4");
     $admin->exec('INSERT INTO user_blocks(user_id,blocked_user_id) VALUES(1,2)');
     $admin->exec('INSERT INTO creator_clicks_blocks(blocker_id,blocked_id) VALUES(1,3)');
-    $visibleUnread=$admin->prepare('SELECT COUNT(*) FROM creator_clicks_notifications n WHERE n.recipient_id=? AND n.read_at IS NULL
+    $visibleUnread=$admin->prepare('SELECT COUNT(*) FROM creator_clicks_notifications n INNER JOIN users u ON u.id=n.actor_id AND u.account_status="active" WHERE n.recipient_id=? AND n.read_at IS NULL
         AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=n.recipient_id AND b.blocked_id=n.actor_id) OR (b.blocker_id=n.actor_id AND b.blocked_id=n.recipient_id))
         AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=n.recipient_id AND b.blocked_user_id=n.actor_id) OR (b.user_id=n.actor_id AND b.blocked_user_id=n.recipient_id))');
     $visibleUnread->execute([1]);
