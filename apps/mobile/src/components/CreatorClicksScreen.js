@@ -748,6 +748,16 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     } catch (e) { setError(e.message || 'Unable to load Creator Clicks notifications.'); }
     finally { setCreatorNotificationsLoading(false); }
   }, []);
+  useEffect(() => {
+    if (tab !== 'notifications') return undefined;
+    const timer = setInterval(() => {
+      platformApi.listCreatorClicksNotifications().then(result => {
+        setCreatorNotifications(result?.data?.notifications || []);
+        setCreatorNotificationUnread(Number(result?.data?.unread_count || 0));
+      }).catch(() => {});
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [tab]);
   const openCreatorMenuItem = useCallback(async item => {
     setCreatorMenuOpen(false);
     if (item === 'notifications') { switchRootTab('notifications'); await loadCreatorNotifications(); return; }
