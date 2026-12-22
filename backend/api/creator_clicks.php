@@ -22,12 +22,13 @@ function cc_blocked(PDO $pdo, int $a, int $b): bool {
     return (bool)$stmt->fetchColumn();
 }
 function cc_authorized_post(PDO $pdo, int $postId, int $viewerId): array {
-    $stmt=$pdo->prepare('SELECT p.* FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() LIMIT 1');
+    $stmt=$pdo->prepare('SELECT p.*,c.profile_visibility FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() LIMIT 1');
     $stmt->execute([$postId]);$post=$stmt->fetch();
     if(!$post || cc_blocked($pdo,$viewerId,(int)$post['creator_id']))fail('Creator Clicks post is unavailable',404);
     $owner=(int)$post['creator_id']===$viewerId;$follower=$owner;
     if(!$follower){$follow=$pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=? LIMIT 1');$follow->execute([$viewerId,(int)$post['creator_id']]);$follower=(bool)$follow->fetchColumn();}
     $audience=(string)($post['audience'] ?? 'public');
+    if(!$owner && (($post['profile_visibility'] ?? 'public')==='private' && !$follower))fail('Creator Clicks post is unavailable',404);
     if(!$owner && !($audience==='public' || ($audience==='followers' && $follower)))fail('Creator Clicks post is unavailable',404);
     $post['_owner']=$owner;$post['_follower']=$follower;return $post;
 }
