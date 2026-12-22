@@ -100,6 +100,7 @@ require_contains($api, 'cc_authorized_post($pdo,$postId,$userId)', 'Reaction det
 require_contains($api, 'r.user_id,r.reaction,r.updated_at', 'Reaction details must return only the public reaction identity fields');
 require_contains($api, 'NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=? AND b.blocked_id=r.user_id)', 'Reaction details must exclude creators blocked in either direction');
 require_contains($api, 'NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=r.user_id)', 'Reaction details must exclude platform-blocked reactors');
-require_contains($api, "p.profile_visibility<>'private' OR r.user_id=? OR EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=r.user_id", 'Reaction details must hide private-profile reactor identities from non-followers');
+require_contains($api, '$identityVisibilitySql=', 'Reaction details must apply separate private-profile identity visibility rules');
+require_contains($api, 'creator_clicks_follows f WHERE f.creator_id=r.user_id AND f.follower_id=?', 'Private reactor identity must be visible only to the reactor or an approved follower');
 require_contains($api, "'counts'=>\$counts,'total'=>\$total,'limit'=>100", 'Reaction details must return aggregated visible counts and a bounded list');
 echo "Creator Clicks audience, interaction and notification authorization checks passed.\n";
