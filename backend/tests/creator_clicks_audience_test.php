@@ -84,4 +84,11 @@ require_contains($api, "action === 'mark_notifications_read'", 'Creator Clicks n
 require_contains($api, 'creator_clicks_notifications', 'Creator Clicks notification writes must use namespaced storage');
 if (str_contains($api, 'post_body')) { fwrite(STDERR, "FAIL: Notification payload must not expose post content after audience/privacy changes\\n"); exit(1); }
 require_contains($api, 'cc_notify($pdo', 'Creator Clicks event producers must use the dedicated notification helper');
+require_contains($api, "SELECT COUNT(*) FROM creator_clicks_notifications n WHERE n.recipient_id=? AND n.read_at IS NULL", 'Inbox unread counts must use the same notification visibility filters as the inbox');
+require_contains($api, "NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=n.recipient_id", 'Inbox unread counts must exclude Creator Clicks-blocked actors');
+require_contains($api, "NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=n.recipient_id", 'Inbox unread counts must exclude platform-blocked actors');
+require_contains($api, "SELECT id,author_id FROM creator_clicks_comments WHERE id=? AND post_id=?", 'Replies must resolve the parent comment author as notification recipient');
+require_contains($api, "$notificationRecipient=(int)$parentRow['author_id']", 'Replies must notify the parent comment author rather than always notifying the post owner');
+require_contains($api, "'follow-request:'.(int)$requestRow['id'].':'.(string)$requestRow['created_at']", 'Reopened follow requests must have a fresh notification dedupe identity');
+require_contains($api, "'reaction:'.$postId.':'.$userId.':'.$reaction", 'Distinct reaction changes must not be suppressed by a post/user-only dedupe key');
 echo "Creator Clicks audience, interaction and notification authorization checks passed.\n";
