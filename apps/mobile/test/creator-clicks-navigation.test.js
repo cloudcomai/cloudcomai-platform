@@ -346,6 +346,12 @@ test('Creator Clicks mobile videos expose native full-screen playback controls',
 });
 
 
+test('Mobile reaction controls respect the backend can_reaction permission field', () => {
+  const socialControls = read('../src/components/CreatorClicksSocialControls.js');
+  assert.match(socialControls, /post\.can_reaction!==false/);
+  assert.match(socialControls, /post\.can_react!==false/);
+});
+
 test('Mobile Creator Clicks has a dedicated persisted notifications inbox', () => {
   assert.match(screen, /listCreatorClicksNotifications/);
   assert.match(screen, /markCreatorClicksNotificationsRead/);
