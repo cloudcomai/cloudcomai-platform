@@ -82,5 +82,6 @@ if (preg_match('/(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+)?(?<![a-z0-9_])(?:message
 require_contains($api, "action === 'notifications'", 'Creator Clicks inbox must read its own namespaced notification ledger');
 require_contains($api, "action === 'mark_notifications_read'", 'Creator Clicks notifications must support owner-scoped read reconciliation');
 require_contains($api, 'creator_clicks_notifications', 'Creator Clicks notification writes must use namespaced storage');
+if (str_contains($api, 'post_body')) { fwrite(STDERR, "FAIL: Notification payload must not expose post content after audience/privacy changes\\n"); exit(1); }
 require_contains($api, 'cc_notify($pdo', 'Creator Clicks event producers must use the dedicated notification helper');
 echo "Creator Clicks audience, interaction and notification authorization checks passed.\n";
