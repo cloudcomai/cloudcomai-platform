@@ -11,6 +11,21 @@ import { CreatorClicksSocialControls, CreatorClicksCommunityManager } from './Cr
 
 const reactions = ['👍','❤️','😂','🔥','👏','😮','😢'];
 const CREATOR_PRIMARY = '#0878ED';
+const uploadCreatorClicksMediaWithRetry = async (route, asset, options) => {
+  let lastError;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await uploadMobileFile(route, asset, options);
+    } catch (error) {
+      lastError = error;
+      const status = Number(error?.status || 0);
+      if (error?.code === 'UPLOAD_CANCELLED' || (status && status !== 408 && status !== 429 && status < 500) || attempt === 2) throw error;
+      await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
+    }
+  }
+  throw lastError || new Error('Unable to upload Creator Clicks media.');
+};
+
 
 function formatCreatorTimestamp(value) {
   if (!value) return '';
@@ -435,7 +450,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         setUploadProgress(0);
         for (const [index, asset] of assets.entries()) {
           const isVideo = mediaType === 'video';
-          const response = await uploadMobileFile(ApiRoute.CREATOR_CLICKS_MEDIA_UPLOAD, { ...asset, size: asset.fileSize || asset.size }, {
+          const response = await uploadCreatorClicksMediaWithRetry(ApiRoute.CREATOR_CLICKS_MEDIA_UPLOAD, { ...asset, size: asset.fileSize || asset.size }, {
             fieldName: 'file',
             fallbackName: isVideo ? 'creator-video.mp4' : 'creator-image.jpg',
             fallbackMime: isVideo ? 'video/mp4' : 'image/jpeg',
