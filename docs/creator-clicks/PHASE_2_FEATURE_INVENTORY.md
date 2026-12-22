@@ -2,7 +2,7 @@
 
 Date: 2026-12-22
 
-Latest implementation update: Creator Clicks-only profile privacy schema/API/media enforcement and contract tests are committed, and owner-facing profile/follower-list privacy controls are now added to the web and React Native settings screens. The web/mobile controls call the existing authenticated privacy API. Full current-head CI and multi-account runtime verification are still required. No chat or Moments files, tables, APIs, or workflows were changed.
+Latest implementation update: Creator Clicks-only profile privacy schema/API/media enforcement and owner-facing web/mobile privacy controls are committed. Current-head CI passed (run #1606). React Native Creator Clicks publishing now exposes upload progress and lets the user cancel the active upload, using the existing mobile multipart uploader; focused contract coverage was added. Web publishing still lacks equivalent progress/cancellation/retry UX, and neither platform has a durable resumable/background upload queue. Multi-account runtime and physical-device verification remain required. No chat or Moments files, tables, APIs, or workflows were changed.
 Branch: `feature/creator-clicks-phase-2`
 Parent: `feature/creator-clicks-phase-1`
 Status: Phase 2 audit baseline. This document is not a completion claim.
@@ -37,8 +37,8 @@ Legend: **Existing** means source implementation is present; it is not a claim o
 | Profiles and badges | Creator profile APIs/UI and Bronze/Silver/Gold backend-derived badge logic exist | Existing; verify badge consistency and all privacy surfaces; do not change existing thresholds |
 | Channel lifecycle | Create/edit, profile/cover media, soft deletion and 30-day recovery code exist | Existing; staging migration/recovery integration and device validation not run |
 | Text publishing | 300-character constraint is represented in UI/API/schema | Existing; verify boundary, duplicate submit and persistence |
-| Photo publishing | Up to five photos, 10 MB each, validated upload endpoint and image preview exist | Partial; no durable background/resumable upload queue or independent completion notification proof |
-| Video publishing | Server checks video MIME and actual duration (60 sec); upload endpoint currently caps video at 60 MB | Partial; background transfer/processing lifecycle, device playback and resume proof missing |
+| Photo publishing | Up to five photos, 10 MB each, validated upload endpoint and image preview exist; mobile upload progress and active-upload cancellation are now wired | Partial; web progress/cancel/retry UX, durable background/resumable upload queue and independent completion notification proof remain |
+| Video publishing | Server checks video MIME and actual duration (60 sec); upload endpoint currently caps video at 60 MB; mobile exposes per-upload progress and active-upload cancellation | Partial; web progress/cancel/retry UX, background transfer/processing lifecycle, device playback and resume proof missing |
 | Profile/cover upload | Dedicated upload/serve endpoints and separate profile/cover storage fields exist | Partial; background lifecycle and failure recovery need verification |
 | Media loading | Authenticated media endpoint, byte-range responses for video, mobile account-scoped image cache/retry exist | Partial; thumbnails/responsive variants/CDN and measured performance are not established |
 | Photo viewer | Web full-screen image overlay with zoom controls; mobile native modal with pinch/pan source exists | Partial; web pinch/pan and mobile real-device gestures/rotation/back restoration not verified |
