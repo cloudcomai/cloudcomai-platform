@@ -33,7 +33,8 @@ try {
     $admin->exec("INSERT INTO users(id,user_id,name,email,password_hash,dob,gender,updated_at) VALUES
         (1,'creator','Creator','creator@example.test','not-exported','1990-01-01','Male',UTC_TIMESTAMP()),
         (2,'follower','Follower','follower@example.test','not-exported','1990-01-01','Female',UTC_TIMESTAMP()),
-        (3,'requester','Requester','requester@example.test','not-exported','1990-01-01','Male',UTC_TIMESTAMP())");
+        (3,'requester','Requester','requester@example.test','not-exported','1990-01-01','Male',UTC_TIMESTAMP()),
+        (4,'inactive-actor','Inactive Actor','inactive@example.test','not-exported','1990-01-01','Female',UTC_TIMESTAMP())");
     $admin->exec("INSERT INTO creator_clicks_profiles(user_id,channel_id,display_name,channel_name) VALUES
         (1,UUID(),'Creator','Creator Channel')");
     $admin->exec("INSERT INTO creator_clicks_posts(creator_id,content_type,body,created_at,feed_expires_at,expires_at)
@@ -92,7 +93,9 @@ try {
     $admin->exec("INSERT INTO creator_clicks_notifications(recipient_id,actor_id,event_type,dedupe_key) VALUES
         (1,2,'new_follower','notification-platform-block'),
         (1,3,'follow_request','notification-creator-block'),
-        (3,2,'new_follower','notification-other-recipient')");
+        (3,2,'new_follower','notification-other-recipient'),
+        (1,4,'new_follower','notification-inactive-actor')");
+    $admin->exec("UPDATE users SET account_status='suspended' WHERE id=4");
     $admin->exec('INSERT INTO user_blocks(user_id,blocked_user_id) VALUES(1,2)');
     $admin->exec('INSERT INTO creator_clicks_blocks(blocker_id,blocked_id) VALUES(1,3)');
     $visibleUnread=$admin->prepare('SELECT COUNT(*) FROM creator_clicks_notifications n WHERE n.recipient_id=? AND n.read_at IS NULL
