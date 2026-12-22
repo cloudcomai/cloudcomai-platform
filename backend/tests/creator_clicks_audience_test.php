@@ -75,8 +75,12 @@ foreach ([59 => 59.0, 60 => 60.0, 61 => 61.0] as $seconds => $expected) {
 }
 
 
-if (preg_match('/(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+)?(?:messages|chats|stories|notifications)\b/i', $api . $worker)) {
+if (preg_match('/(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+)?(?<![a-z0-9_])(?:messages|chats|stories|notifications)\b/i', $api . $worker)) {
     fwrite(STDERR, "FAIL: Creator Clicks implementation must not mutate Chat, Moments or notification storage\n");
     exit(1);
 }
-echo "Creator Clicks audience and interaction authorization checks passed.\n";
+require_contains($api, "action === 'notifications'", 'Creator Clicks inbox must read its own namespaced notification ledger');
+require_contains($api, "action === 'mark_notifications_read'", 'Creator Clicks notifications must support owner-scoped read reconciliation');
+require_contains($api, 'creator_clicks_notifications', 'Creator Clicks notification writes must use namespaced storage');
+require_contains($api, 'cc_notify($pdo', 'Creator Clicks event producers must use the dedicated notification helper');
+echo "Creator Clicks audience, interaction and notification authorization checks passed.\n";
