@@ -352,4 +352,5 @@ test('Mobile Creator Clicks has a dedicated persisted notifications inbox', () =
   assert.match(screen, /tab === 'notifications'/);
   assert.match(screen, /Creator Clicks notifications/);
   assert.match(screen, /creatorNotificationUnread/);
+  assert.match(screen, /note: creatorNotificationUnread \? String\(creatorNotificationUnread\)/);
 });
