@@ -167,6 +167,7 @@ if ($method === 'GET') {
         $ownerProfile=$pdo->prepare('SELECT profile_visibility,follower_list_visibility FROM creator_clicks_profiles WHERE user_id=? AND channel_deleted_at IS NULL LIMIT 1');
         $ownerProfile->execute([$ownerId]);$privacy=$ownerProfile->fetch();
         if(!$privacy)fail('Creator profile not found',404);
+        if($ownerId!==$userId && cc_blocked($pdo,$userId,$ownerId))fail('Creator profile is unavailable',404);
         $isOwner=$ownerId===$userId;$isFollower=false;
         if(!$isOwner){$follow=$pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=? LIMIT 1');$follow->execute([$userId,$ownerId]);$isFollower=(bool)$follow->fetchColumn();}
         $visibility=(string)($privacy['follower_list_visibility'] ?? 'owner');
