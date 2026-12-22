@@ -16,6 +16,13 @@ function require_contains(string $source, string $needle, string $message): void
 }
 
 require_contains($api, 'p.audience="public"', 'Discover must return public posts only');
+$privacyMigration = file_get_contents($root . '/backend/database/migrations/042_creator_clicks_profile_privacy.sql');
+require_contains($privacyMigration, "profile_visibility ENUM('public','private')", 'Profile privacy must use an isolated Creator Clicks enum');
+require_contains($privacyMigration, "follower_list_visibility ENUM('owner','followers','public')", 'Follower-list visibility must be configurable');
+require_contains($api, "action === 'update_profile_privacy'", 'Profile privacy settings must be writable through the Creator Clicks API');
+require_contains($api, "profile_visibility'] === 'private'", 'Private profiles must be hidden from non-followers');
+require_contains($api, "This follower list is private", 'Follower-list visibility must be enforced by the backend');
+require_contains(file_get_contents($root . '/backend/api/creator_clicks_profile_media.php'), "if ($visibility === 'private')", 'Private profile media must require an approved follower relationship');
 require_contains($api, 'p.audience IN ("public","followers")', 'Following must exclude private posts');
 require_contains($api, 'p.audience="followers" AND EXISTS', 'Profile history must gate follower-only posts');
 require_contains($api, 'function cc_authorized_post', 'Write actions must share server-side post authorization');
