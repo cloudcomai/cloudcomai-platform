@@ -2,7 +2,7 @@
 
 Date: 2026-12-22
 
-Latest implementation update: Creator Clicks profile privacy is enforced by the backend and exposed in web/mobile owner settings. Creator Clicks media publishing has bounded retry, upload progress and active-upload cancellation on web and mobile. Video viewers expose full-screen playback on web and native full-screen controls on mobile. Additional authorization hardening blocks access to follower lists for blocked accounts and prevents non-followers of private profiles from recording reactions/views. Latest source commit: 6313498. Latest PR-head documentation commit before this update: 3d4729a. GitHub Actions run #1628 passed all three jobs against commit 3d4729a. No production deployment, production migration, or destructive cleanup was performed. No chat or Moments source files or contracts were changed.
+Latest implementation update: Creator Clicks profile privacy is enforced by the backend and exposed in web/mobile owner settings. Creator Clicks-specific persisted notifications now have a namespaced event ledger (migration 043), API read/mark-read actions, API-client methods, and web/mobile inbox UI. Creator Clicks media publishing has bounded retry, upload progress and active-upload cancellation on web and mobile. Video viewers expose full-screen playback on web and native full-screen controls on mobile. Additional authorization hardening blocks access to follower lists for blocked accounts and prevents non-followers of private profiles from recording reactions/views. Latest source commit: 6313498. Latest PR-head documentation commit before this update: 3d4729a. GitHub Actions run #1628 passed all three jobs against commit 3d4729a. No production deployment, production migration, or destructive cleanup was performed. No chat or Moments source files or contracts were changed.
 Branch: `feature/creator-clicks-phase-2`
 Parent: `feature/creator-clicks-phase-1`
 Status: Phase 2 audit baseline. This document is not a completion claim.
@@ -57,7 +57,7 @@ Legend: **Existing** means source implementation is present; it is not a claim o
 | Live streaming | Current UI remains disabled/Coming Soon | Blocked: no verified SFU/signaling/relay deployment, TURN/STUN configuration, credentials or operational monitoring are available in repository context. No real streaming is implemented or claimed |
 | Viewer details | Live viewer details are not usable while Live is disabled | Blocked with Live infrastructure |
 | Creator Studio | Authenticated analytics API and 7/30/90-day range UI exist | Existing code; verify data correctness, owner-only authorization, empty-vs-zero and real backend datasets |
-| Notifications | App-level notification navigation exists, but no Creator Clicks-specific persisted event ledger or end-to-end event delivery is evidenced | Not implemented as a complete Creator Clicks notification workflow; requires a Creator Clicks-namespaced event store, dedupe and unread UI/API |
+| Notifications | Creator Clicks-namespaced event ledger, follow/request/approval/reaction/comment event producers, dedupe key, blocked-account filtering, unread count/read reconciliation, API-client methods and web/mobile inbox UI now exist | Implemented in source; current-head CI and authenticated multi-account notification delivery/privacy tests remain pending. No chat notification tables or generic notification APIs are reused |
 | Retention | Feed visibility expiry, 90-day post expiry, 30-day channel recovery and cleanup worker exist | Existing code; production scheduler and destructive worker execution deliberately not tested |
 | Navigation | Phase 1 centralized navigation changes are present in parent branch | CI run #1589 passed all three jobs; Phase 1 overall acceptance remains incomplete |
 | Themes | Creator Clicks has theme styling, but Phase 1 audit found only a local light/dark switch in the web workspace | Partial; every application theme and contrast state need visual verification |
@@ -94,7 +94,8 @@ Backend authorization remains authoritative. UI visibility is never sufficient.
 | Phase 1 web/mobile validation and builds | PASS | GitHub Actions run 51005397087, job 157468327222 |
 | PHP/database and chat regression tests | PASS | Same run, job 157468327746; all listed test steps succeeded |
 | Storage access tests | PASS | Same run, job 157468327802 |
-| Current PR-head CI for commit 3d4729a | PASS | GitHub Actions run #1628: Web/mobile, PHP/database, and storage access jobs all passed; 141 web tests, 203 mobile tests, 29 API-client tests and 31 chat-core tests passed; web/mobile builds passed; PHP/database and storage tests passed |
+| Current PR-head CI for commit 3d4729a (before notification changes) | PASS | GitHub Actions run #1628: Web/mobile, PHP/database, and storage access jobs all passed; 141 web tests, 203 mobile tests, 29 API-client tests and 31 chat-core tests passed; web/mobile builds passed; PHP/database and storage tests passed |
+| Current-head CI after notification implementation | PENDING | Latest commits have no associated GitHub Actions run returned yet; do not reuse run #1628 as current-head evidence |
 | Full feature E2E with separate authenticated accounts | NOT RUN | Requires a running staging backend and test accounts |
 | Actual Android/iPhone gesture and background-transfer tests | BLOCKED | No physical device execution evidence available in this workflow |
 | Browser matrix (Chrome, Firefox, Edge, Safari/iOS Safari) | NOT RUN | No cross-browser device lab evidence |
