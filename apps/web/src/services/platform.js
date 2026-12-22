@@ -88,6 +88,7 @@ export const uploadCreatorClicksMediaWithProgress = (formData, { onProgress, onC
   const attemptUpload = async attempt => {
     if (cancelled) throw creatorClicksUploadError('The media upload was cancelled.', 0, 'UPLOAD_CANCELLED');
     const token = await sessionManager.getToken();
+    if (cancelled) throw creatorClicksUploadError('The media upload was cancelled.', 0, 'UPLOAD_CANCELLED');
     const result = await new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       activeRequest = xhr;
@@ -127,6 +128,11 @@ export const uploadCreatorClicksMediaWithProgress = (formData, { onProgress, onC
         try { return await attemptUpload(attempt); }
         catch (error) {
           lastError = error;
+          if (error?.status === 401) {
+            await clearWebSession();
+            window.dispatchEvent(new CustomEvent('cloudcomai:unauthorized'));
+            throw error;
+          }
           if (cancelled || error?.code === 'UPLOAD_CANCELLED' || (error?.status && error.status !== 408 && error.status !== 429 && error.status < 500)) throw error;
           if (attempt < Math.max(1, Math.min(3, Number(maxAttempts) || 1)) - 1) {
             await new Promise(resolve => window.setTimeout(resolve, 500 * (attempt + 1)));
