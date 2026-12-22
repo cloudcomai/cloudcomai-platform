@@ -183,3 +183,11 @@ test('Creator Clicks web media uploads expose progress, bounded retry and cancel
   assert.match(platform,/setTimeout\(resolve, 500 \* \(attempt \+ 1\)\)/);
   assert.doesNotMatch(platform,/UPLOAD_ATTACHMENT|ApiRoute\.UPLOAD_ATTACHMENT/);
 });
+
+test('Creator Clicks web videos can be opened in a dedicated full-screen viewer',()=>{
+  const panel=read('../src/components/CreatorClicksPanel.jsx');
+  assert.match(panel,/Open video fullscreen/);
+  assert.match(panel,/Fullscreen video viewer/);
+  assert.match(panel,/Close video viewer/);
+  assert.match(panel,/autoPlay playsInline/);
+});
