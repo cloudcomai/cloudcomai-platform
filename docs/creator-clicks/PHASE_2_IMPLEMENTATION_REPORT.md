@@ -3,8 +3,8 @@
 Date: 2026-12-22  
 Branch: `feature/creator-clicks-phase-2`  
 PR: [#293](https://github.com/cloudcomai/cloudcomai-platform/pull/293) — open, draft, unmerged  
-Latest Creator Clicks source/test commit validated: `c4532ff74eb5e6c25c797ae98136d184d664275e`  
-GitHub Actions: [Run #1651](https://github.com/cloudcomai/cloudcomai-platform/actions/runs/51030411741) — **all three jobs successful**
+Latest Creator Clicks source/test commit validated: `060e5aad5366ede5bf7fc56a64a625bf334823dd`  
+GitHub Actions: [Run #1657](https://github.com/cloudcomai/cloudcomai-platform/actions/runs/51031244520) — **all three jobs successful**
 
 ## IMPLEMENTED & VERIFIED BY CURRENT-HEAD AUTOMATED CI
 
@@ -13,14 +13,14 @@ GitHub Actions: [Run #1651](https://github.com/cloudcomai/cloudcomai-platform/ac
 - API client: 29 tests passed.
 - Chat core: 31 tests passed.
 - PHP syntax passed.
-- Creator Clicks audience/interaction/notification source authorization checks passed, including an assertion that notification payloads do not expose post content after audience/privacy changes.
+- Creator Clicks audience/interaction/notification source authorization checks passed, including an assertion that notification payloads do not expose post content after audience/privacy changes and that duplicate follow API methods are absent.
 - Creator Clicks migrations **033–043** passed on isolated MySQL 8, including the new notification ledger, dedupe key and read-state assertions.
 - Storage access tests passed.
 - API contract checks passed.
 - Existing API router, private/group/public chat, attachments, WebSocket/polling-related contracts, messaging, calling/video messaging and Moments regression checks passed.
 - Run #1647 has three successful jobs: Web and mobile validation, PHP and database tests, and Storage access tests.
 
-Run #1651 validates commit `c4532ff`. The subsequent inventory/report and PR-description updates are documentation-only and do not change the tested source.
+Run #1657 validates commit `060e5aa`. The subsequent inventory/report and PR-description updates are documentation-only and do not change the tested source.
 
 ## IMPLEMENTED IN SOURCE — NOT YET VERIFIED IN REAL ENVIRONMENTS
 
@@ -28,6 +28,7 @@ Run #1651 validates commit `c4532ff`. The subsequent inventory/report and PR-des
 - Profile and follower-list privacy is implemented in migration 042, backend authorization, API client and web/mobile owner settings.
 - Migration 043 adds a dedicated Creator Clicks notification event ledger. Backend event producers cover new followers, follow requests, approvals, reactions and comments/replies. Dedupe keys, blocked-account filtering, unread reconciliation and read-state updates are implemented.
 - Web and mobile expose a Creator Clicks notification inbox and refresh it while open.
+- Duplicate `followCreator` / `unfollowCreator` API-client method declarations were removed; a regression assertion now enforces one canonical declaration for each.
 - Upload progress, bounded retry and active-upload cancellation exist on web and mobile. This is not durable background/resumable transfer.
 - Full-screen video playback is wired on web and mobile. Real browser/device playback, rotation, gesture and navigation restoration are not verified.
 - The automated tests validate source contracts, authorization guardrails and isolated migrations; they do not replace authenticated multi-account staging E2E.
