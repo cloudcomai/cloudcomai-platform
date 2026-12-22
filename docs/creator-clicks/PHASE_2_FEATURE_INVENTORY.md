@@ -2,7 +2,7 @@
 
 Date: 2026-12-22
 
-Latest implementation update: Creator Clicks profile privacy is enforced by the backend and exposed in web/mobile owner settings. Creator Clicks-specific persisted notifications now have a namespaced event ledger (migration 043), API read/mark-read actions, API-client methods, and web/mobile inbox UI. Creator Clicks media publishing has bounded retry, upload progress and active-upload cancellation on web and mobile. Video viewers expose full-screen playback on web and native full-screen controls on mobile. Additional authorization hardening blocks access to follower lists for blocked accounts and prevents non-followers of private profiles from recording reactions/views. Latest Creator Clicks source/test commit validated: `060e5aad5366ede5bf7fc56a64a625bf334823dd`. GitHub Actions [run #1657](https://github.com/cloudcomai/cloudcomai-platform/actions/runs/51031244520) passed all three jobs against that commit. No production deployment, production migration, or destructive cleanup was performed. No chat or Moments source files or contracts were changed.
+Latest implementation update: Creator Clicks profile privacy is enforced by the backend and exposed in web/mobile owner settings. Creator Clicks-specific persisted notifications now have a namespaced event ledger (migration 043), API read/mark-read actions, API-client methods, and web/mobile inbox UI. Creator Clicks media publishing has bounded retry, upload progress and active-upload cancellation on web and mobile. Video viewers expose full-screen playback on web and native full-screen controls on mobile. Additional authorization hardening blocks access to follower lists for blocked accounts and prevents non-followers of private profiles from recording reactions/views. Latest Creator Clicks source/test validation is recorded in the current PR checks; notification edge-case hardening and isolated multi-account notification privacy/read-state assertions are now included in the branch. No production deployment, production migration, or destructive cleanup was performed. No chat or Moments source files or contracts were changed.
 Branch: `feature/creator-clicks-phase-2`
 Parent: `feature/creator-clicks-phase-1`
 Status: Phase 2 audit baseline. This document is not a completion claim.
@@ -22,7 +22,7 @@ Phase 2 changes are restricted to Creator Clicks source, tests, documentation, a
 | API client | `packages/api-client/src/cloudcomai-api.js` | Creator Clicks API methods and route definitions |
 | Main backend API | `backend/api/creator_clicks.php` | Creator Clicks profile, feed, directory, follow, post, comments, reactions, saved, reports and analytics operations |
 | Media APIs | `backend/api/creator_clicks_media.php`, `creator_clicks_media_upload.php`, `creator_clicks_profile_media.php`, `creator_clicks_profile_upload.php` | Authenticated media delivery and validated uploads |
-| Schema | `backend/database/migrations/033_creator_clicks.sql` through `042_creator_clicks_profile_privacy.sql` | Isolated Creator Clicks profiles, posts, relationships, audience, comments, reports, safety and lifecycle data |
+| Schema | `backend/database/migrations/033_creator_clicks.sql` through `043_creator_clicks_notifications.sql` | Isolated Creator Clicks profiles, posts, relationships, audience, comments, reports, safety and lifecycle data |
 | Retention worker | `backend/cron/creator_clicks_cleanup.php` | Creator Clicks-only expiry, cleanup and recovery lifecycle |
 | Tests | `apps/web/test/creator-clicks-*.test.js`, `apps/mobile/test/creator-clicks-*.test.js`, `backend/tests/creator_clicks_*.php` | Static/contract, component-level and database integration coverage |
 
@@ -65,7 +65,7 @@ Legend: **Existing** means source implementation is present; it is not a claim o
 
 ## Confirmed policy and implementation discrepancies
 
-1. Migration 042 adds `profile_visibility` (`public`/`private`) and `follower_list_visibility` (`owner`/`followers`/`public`) to Creator Clicks profiles only. The Creator Clicks API enforces private-profile access, follower-list access and private avatar/channel/background media access. The API client exposes the privacy update operation. The UI controls and full authenticated multi-account E2E remain outstanding.
+1. Migration 042 adds `profile_visibility` (`public`/`private`) and `follower_list_visibility` (`owner`/`followers`/`public`) to Creator Clicks profiles only. The Creator Clicks API enforces private-profile access, follower-list access and private avatar/channel/background media access. The API client exposes the privacy update operation, and web/mobile owner settings expose the controls. Authenticated multi-account staging E2E remains outstanding.
 2. Existing functional specification says video posts support 1–3 videos, while the current upload endpoint accepts one file per request and the composer behaviour needs confirmation. Preserve historical manifests; do not add mixed photo/video posts or alter persisted formats without contract and data review.
 3. Current upload endpoint has a 60 MB per-video cap and server duration verification. Do not silently raise hosting limits or claim durable OS background transfer.
 4. The earlier implementation guardrails explicitly excluded Live Streaming and required Coming Soon. The new Phase 2 prompt changes that scope. Real implementation depends on SFU/signaling/TURN infrastructure and deployment credentials; a fake stream or viewer count is unacceptable.
@@ -95,11 +95,11 @@ Backend authorization remains authoritative. UI visibility is never sufficient.
 | PHP/database and chat regression tests | PASS | Same run, job 157468327746; all listed test steps succeeded |
 | Storage access tests | PASS | Same run, job 157468327802 |
 | Current PR-head CI for commit 3d4729a (before notification changes) | PASS | GitHub Actions run #1628: Web/mobile, PHP/database, and storage access jobs all passed; 141 web tests, 203 mobile tests, 29 API-client tests and 31 chat-core tests passed; web/mobile builds passed; PHP/database and storage tests passed |
-| Current Creator Clicks source/test head | PASS | Run #1657 validates commit `060e5aa`; subsequent documentation-only changes, if any, do not change the tested source |
+| Current Creator Clicks source/test head | PENDING | Notification edge-case fixes and isolated multi-account notification privacy/read-state assertions were added after run #1657; current-head CI must pass before recording final evidence |
 | Full feature E2E with separate authenticated accounts | NOT RUN | Requires a running staging backend and test accounts |
 | Actual Android/iPhone gesture and background-transfer tests | BLOCKED | No physical device execution evidence available in this workflow |
 | Browser matrix (Chrome, Firefox, Edge, Safari/iOS Safari) | NOT RUN | No cross-browser device lab evidence |
-| Staging migration and storage permission verification | BLOCKED | Requires staging DB/hosting access and verified backup; migration 042 is committed but has not been run |
+| Staging migration and storage permission verification | BLOCKED | Requires staging DB/hosting access and verified backup; migrations 042–043 have passed isolated MySQL CI but have not been applied to staging |
 | Live SFU transmission and viewer reconciliation | BLOCKED | No configured SFU/signaling/TURN infrastructure evidenced |
 | Production retention worker | NOT RUN by design | Destructive cleanup must remain inactive pending explicit approval |
 | Production migration/deployment | NOT RUN | Explicitly not authorized |
