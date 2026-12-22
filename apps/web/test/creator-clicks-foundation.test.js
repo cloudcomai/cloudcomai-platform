@@ -76,24 +76,9 @@ test('Web Discover uses creator search, categories, featured and trending creato
   assert.match(discover, /No matching creator channels found/);
 });
 
-test('Creator Clicks uses one centralized responsive navigation drawer with owner-scoped destinations', () => {
-  const styles = read('../src/components/CreatorClicksWorkspace.css');
-  assert.match(app, /modal === 'creator_clicks' \? <CreatorClicksPanel/);
-  assert.match(panel, /cc-topbar/);
-  assert.match(panel, /label: 'Following'/);
-  assert.match(panel, /label: 'Discover'/);
-  assert.match(panel, /label: 'My Channel'/);
-  assert.match(panel, /Creator Studio & Analytics/);
-  assert.match(panel, /Channel & Privacy Settings/);
-  assert.match(panel, /isChannelOwner/);
-  assert.match(panel, /aria-expanded=\{mobileMenuOpen\}/);
-  assert.match(panel, /Return to Messenger/);
-  assert.match(styles, /position: fixed; inset: 0/);
-  assert.match(styles, /\.cc-sidebar, \.cc-mobile-bottom-nav \{ display: none !important; \}/);
-  assert.match(styles, /\.cc-menu-scrim/);
-  assert.match(styles, /prefers-reduced-motion/);
-  assert.match(panel, /getCreatorClicksAnalytics/);
-  assert.match(panel, /Share · Coming soon/);
+test('Creator Clicks uses a minimal navigation shell instead of mounting the internal workspace', () => {
+  assert.doesNotMatch(app, /CreatorClicksPanel/);
+  assert.match(app, /role="dialog" aria-modal="true" aria-label="Creator Clicks"/);
 });
 
 
