@@ -23,6 +23,10 @@ require_contains($api, "action === 'update_profile_privacy'", 'Profile privacy s
 require_contains($api, "profile_visibility'] === 'private'", 'Private profiles must be hidden from non-followers');
 require_contains($api, "This follower list is private", 'Follower-list visibility must be enforced by the backend');
 require_contains(file_get_contents($root . '/backend/api/creator_clicks_profile_media.php'), "if ($visibility === 'private')", 'Private profile media must require an approved follower relationship');
+require_contains($media, "profile_visibility", 'Post media delivery must load profile privacy');
+require_contains($media, "Creator Clicks media is unavailable", 'Private profile media must be blocked for non-followers');
+require_contains($api, "c.profile_visibility=\"public\"", 'Discover must exclude private creator profiles');
+require_contains($api, "$profileAllowed=$owner", 'Saved posts must recheck private profile visibility');
 require_contains($api, 'p.audience IN ("public","followers")', 'Following must exclude private posts');
 require_contains($api, 'p.audience="followers" AND EXISTS', 'Profile history must gate follower-only posts');
 require_contains($api, 'function cc_authorized_post', 'Write actions must share server-side post authorization');
