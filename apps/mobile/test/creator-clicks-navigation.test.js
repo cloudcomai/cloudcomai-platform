@@ -318,3 +318,13 @@ test('Creator Clicks drawer routes followers, saved posts, Creator Studio and se
   assert.match(screen, /if \(item === 'dashboard' \|\| item === 'settings'\)/);
   for (const label of ['Saved Posts', 'Creator Studio & Analytics', 'Channel & Privacy Settings']) assert.ok(screen.includes(label));
 });
+
+
+test('Mobile Creator Clicks settings expose owner-controlled profile and follower-list privacy', () => {
+  assert.match(screen, /Profile privacy/);
+  assert.match(screen, /Private · approved followers only/);
+  assert.match(screen, /Approved followers/);
+  assert.match(screen, /Save privacy settings/);
+  assert.match(screen, /saveProfilePrivacy/);
+  assert.match(screen, /updateCreatorClicksProfilePrivacy\(profileVisibility, followerListVisibility\)/);
+});
