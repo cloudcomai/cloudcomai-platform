@@ -152,13 +152,14 @@ if ($method === 'GET') {
         cc_authorized_post($pdo,$postId,$userId);
         $visibilitySql=' AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=? AND b.blocked_id=r.user_id) OR (b.blocker_id=r.user_id AND b.blocked_id=?))
             AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=r.user_id) OR (b.user_id=r.user_id AND b.blocked_user_id=?))';
+        $identityVisibilitySql=' AND (p.user_id IS NULL OR p.profile_visibility<>\'private\' OR r.user_id=? OR EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=r.user_id AND f.follower_id=?))';
         $stmt=$pdo->prepare('SELECT r.user_id,r.reaction,r.updated_at,COALESCE(NULLIF(p.display_name,\'\'),u.name) AS display_name,p.channel_name
             FROM creator_clicks_reactions r
             INNER JOIN users u ON u.id=r.user_id AND u.account_status="active"
             LEFT JOIN creator_clicks_profiles p ON p.user_id=r.user_id AND p.channel_deleted_at IS NULL
-            WHERE r.post_id=?'.$visibilitySql.'
+            WHERE r.post_id=?'.$visibilitySql.$identityVisibilitySql.'
             ORDER BY r.updated_at DESC,r.user_id DESC LIMIT 100');
-        $stmt->execute(array_merge([$postId],[$userId,$userId,$userId,$userId]));
+        $stmt->execute(array_merge([$postId],[$userId,$userId,$userId,$userId],[$userId,$userId]));
         $items=$stmt->fetchAll();
         foreach($items as &$item)$item['user_id']=(int)$item['user_id'];unset($item);
         $countStmt=$pdo->prepare('SELECT r.reaction,COUNT(*) AS reaction_count
