@@ -168,3 +168,18 @@ test('Web Creator Clicks settings expose owner-controlled profile and follower-l
   assert.match(panel,/saveProfilePrivacy/);
   assert.match(panel,/updateCreatorClicksProfilePrivacy\(profileVisibility, followerListVisibility\)/);
 });
+
+test('Creator Clicks web media uploads expose progress, bounded retry and cancellation without using chat upload APIs',()=>{
+  const panel=read('../src/components/CreatorClicksPanel.jsx');
+  const platform=read('../src/services/platform.js');
+  assert.match(panel,/uploadCreatorClicksMediaWithProgress/);
+  assert.match(panel,/onProgress: ratio => setUploadProgress/);
+  assert.match(panel,/onCancelAvailable: setCancelCreatorUpload/);
+  assert.match(panel,/Cancel upload/);
+  assert.match(platform,/maxAttempts = 3/);
+  assert.match(platform,/xhr\.upload\.onprogress/);
+  assert.match(platform,/UPLOAD_NETWORK_ERROR/);
+  assert.match(platform,/UPLOAD_CANCELLED/);
+  assert.match(platform,/setTimeout\(resolve, 500 \* \(attempt \+ 1\)\)/);
+  assert.doesNotMatch(platform,/UPLOAD_ATTACHMENT|ApiRoute\.UPLOAD_ATTACHMENT/);
+});
