@@ -157,3 +157,14 @@ test('Creator Clicks profile and follower-list privacy are enforced by backend p
   assert.match(profileMedia,/if \(\$visibility === 'private'\)/);
   assert.match(client,/updateCreatorClicksProfilePrivacy\(profileVisibility, followerListVisibility/);
 });
+
+
+test('Web Creator Clicks settings expose owner-controlled profile and follower-list privacy',()=>{
+  const panel=read('../src/components/CreatorClicksPanel.jsx');
+  assert.match(panel,/Profile privacy/);
+  assert.match(panel,/Private · approved followers only/);
+  assert.match(panel,/Approved followers/);
+  assert.match(panel,/Save privacy settings/);
+  assert.match(panel,/saveProfilePrivacy/);
+  assert.match(panel,/updateCreatorClicksProfilePrivacy\(profileVisibility, followerListVisibility\)/);
+});
