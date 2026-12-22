@@ -85,7 +85,7 @@ require_contains($api, 'creator_clicks_notifications', 'Creator Clicks notificat
 if (str_contains($api, 'post_body')) { fwrite(STDERR, "FAIL: Notification payload must not expose post content after audience/privacy changes\\n"); exit(1); }
 require_contains($api, 'cc_notify($pdo', 'Creator Clicks event producers must use the dedicated notification helper');
 require_contains($api, 'WHERE recipient_id=? AND id IN ($placeholders)', 'Read-state updates must be scoped to the authenticated notification recipient');
-require_contains($api, "WHERE recipient_id=?')->execute([$userId])", 'Mark-all-read must only update the authenticated recipient inbox');
+require_contains($api, "WHERE recipient_id=?')->execute([\$userId])", 'Mark-all-read must only update the authenticated recipient inbox');
 
 require_contains($api, 'INNER JOIN users u ON u.id=n.actor_id AND u.account_status="active"', 'Unread counts must exclude notifications from inactive accounts just like the inbox');
 require_contains($api, "SELECT COUNT(*) FROM creator_clicks_notifications n INNER JOIN users u ON u.id=n.actor_id AND u.account_status=\"active\" WHERE n.recipient_id=? AND n.read_at IS NULL", 'Inbox unread counts must use the same notification visibility filters as the inbox');
