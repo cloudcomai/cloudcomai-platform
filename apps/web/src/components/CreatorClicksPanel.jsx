@@ -116,6 +116,9 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
   const tabHistoryRef = useRef([]);
   const [discoverPosts, setDiscoverPosts] = useState([]);
   const [profile, setProfile] = useState(null);
+  const [profileVisibility, setProfileVisibility] = useState('public');
+  const [followerListVisibility, setFollowerListVisibility] = useState('owner');
+  const [privacySaving, setPrivacySaving] = useState(false);
   const [blockedCreators, setBlockedCreators] = useState([]);
   const [recovery, setRecovery] = useState(null);
   const [discoverSearch, setDiscoverSearch] = useState('');
@@ -164,6 +167,8 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
       setDiscoverHasMore((directory?.data?.creators || []).length === 100);
       setDiscoverPosts(discover?.data?.posts || []);
       setProfile(own?.data?.profile || null);
+      setProfileVisibility(own?.data?.profile?.profile_visibility || 'public');
+      setFollowerListVisibility(own?.data?.profile?.follower_list_visibility || 'owner');
       const ownChannelPosts = Array.isArray(own?.data?.posts) ? own.data.posts : [];
       setChannelPosts(ownChannelPosts);
       setProfileCursor(ownChannelPosts.length ? Number(ownChannelPosts[ownChannelPosts.length - 1].id) : 0);
@@ -368,6 +373,16 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
       setTab('profile');
     } catch (e) { setError(e.message || 'Unable to publish this broadcast.'); }
     finally { setBusy(false); }
+  };
+
+  const saveProfilePrivacy = async () => {
+    setPrivacySaving(true); setError('');
+    try {
+      const result = await platformApi.updateCreatorClicksProfilePrivacy(profileVisibility, followerListVisibility);
+      const saved = result?.data?.profile || result?.data || {};
+      setProfile(current => current ? { ...current, profile_visibility: saved.profile_visibility || profileVisibility, follower_list_visibility: saved.follower_list_visibility || followerListVisibility } : current);
+    } catch (e) { setError(e.message || 'Unable to save profile privacy settings.'); }
+    finally { setPrivacySaving(false); }
   };
 
   const loadBlockedCreators = useCallback(async () => {
@@ -656,7 +671,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
 
           {tab === 'live' ? <div className="cc-live-page"><div className="cc-live-visual"><div className="cc-live-glow"/><Radio size={52}/><span>COMING SOON</span></div><button type="button" disabled style={{ ...buttonStyle, opacity:.7, cursor:"not-allowed" }}>Live Stream · Coming Soon</button><h2>Live Streaming is on the horizon</h2><p>We are preparing a dedicated live experience for CloudComAI creators. Streaming, scheduled sessions, live chat and stream notifications are not available yet.</p><div className="cc-live-feature-grid"><div><Radio size={20}/><strong>Scheduled streams</strong><span>Plan upcoming broadcasts</span></div><div><Eye size={20}/><strong>Live discovery</strong><span>Find creators when they go live</span></div><div><Users size={20}/><strong>Live community</strong><span>Interact with viewers in real time</span></div></div></div> : null}
 
-          {tab === 'settings' ? <div className="cc-settings-layout"><section className="cc-settings-card"><h2>Channel settings</h2><p>Manage the channel identity and its lifecycle.</p><button type="button" className="cc-secondary-button" onClick={startEditProfile}>Edit channel profile <ChevronRight size={15}/></button><section className="cc-studio-section"><div className="cc-section-heading"><div><h2>Blocked creators</h2><p>Blocked accounts cannot view your channel or broadcasts.</p></div><button type="button" className="cc-secondary-button" onClick={loadBlockedCreators}>Refresh</button></div>{blockedCreators.length ? blockedCreators.map(item=><div className="cc-activity-row" key={item.user_id}><div><strong>{item.channel_name || item.display_name || item.name || 'Creator'}</strong><small>Blocked {formatCreatorTimestamp(item.created_at)}</small></div><button type="button" className="cc-secondary-button" disabled={busy} onClick={()=>unblockCreator(item)}>Unblock</button></div>) : <p className="cc-muted">You have not blocked any creators.</p>}</section><div className="cc-danger-zone"><span>DANGER ZONE</span><h3>Delete Creator Clicks channel</h3><p>Your channel will be hidden immediately and can be restored within 30 days. After that, its posts and followers will be permanently deleted. Your CloudComAI account, Chats, contacts and Moments remain unchanged.</p><button type="button" className="cc-danger-button" disabled={busy || !profile || Number(profile.user_id)!==Number(user?.id)} onClick={deleteChannel}>Delete Channel</button></div></section></div> : null}
+          {tab === 'settings' ? <div className="cc-settings-layout"><section className="cc-settings-card"><h2>Channel settings</h2><p>Manage the channel identity and its lifecycle.</p><button type="button" className="cc-secondary-button" onClick={startEditProfile}>Edit channel profile <ChevronRight size={15}/></button><section className="cc-studio-section"><h2>Profile privacy</h2><p>Control who can discover your channel and view your follower list.</p><label className="cc-privacy-field">Profile visibility <select value={profileVisibility} onChange={event=>setProfileVisibility(event.target.value)} disabled={privacySaving}><option value="public">Public · visible in Discover</option><option value="private">Private · approved followers only</option></select></label><label className="cc-privacy-field">Follower list visibility <select value={followerListVisibility} onChange={event=>setFollowerListVisibility(event.target.value)} disabled={privacySaving}><option value="owner">Only me</option><option value="followers">Approved followers</option><option value="public">Everyone</option></select></label><button type="button" className="cc-primary-button" disabled={privacySaving || !profile || Number(profile.user_id)!==Number(user?.id)} onClick={saveProfilePrivacy}>{privacySaving?'Saving…':'Save privacy settings'}</button></section><section className="cc-studio-section"><div className="cc-section-heading"><div><h2>Blocked creators</h2><p>Blocked accounts cannot view your channel or broadcasts.</p></div><button type="button" className="cc-secondary-button" onClick={loadBlockedCreators}>Refresh</button></div>{blockedCreators.length ? blockedCreators.map(item=><div className="cc-activity-row" key={item.user_id}><div><strong>{item.channel_name || item.display_name || item.name || 'Creator'}</strong><small>Blocked {formatCreatorTimestamp(item.created_at)}</small></div><button type="button" className="cc-secondary-button" disabled={busy} onClick={()=>unblockCreator(item)}>Unblock</button></div>) : <p className="cc-muted">You have not blocked any creators.</p>}</section><div className="cc-danger-zone"><span>DANGER ZONE</span><h3>Delete Creator Clicks channel</h3><p>Your channel will be hidden immediately and can be restored within 30 days. After that, its posts and followers will be permanently deleted. Your CloudComAI account, Chats, contacts and Moments remain unchanged.</p><button type="button" className="cc-danger-button" disabled={busy || !profile || Number(profile.user_id)!==Number(user?.id)} onClick={deleteChannel}>Delete Channel</button></div></section></div> : null}
           <footer className="cc-workspace-footer">Creator Clicks is a separate CloudComAI creator space. Chats and Moments remain unchanged.</footer>
         </main>
       </div>
