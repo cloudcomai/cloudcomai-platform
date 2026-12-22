@@ -77,6 +77,16 @@ try {
     cc_migration_check((int)$admin->query('SELECT COUNT(*) FROM creator_clicks_comment_reports')->fetchColumn() === 1, 'Comment report storage was not created');
     cc_migration_check((int)$admin->query('SELECT COUNT(*) FROM creator_clicks_saved_posts')->fetchColumn() === 1, 'Private Saved storage was not created');
 
+    $notificationColumns=$admin->query('SHOW COLUMNS FROM creator_clicks_notifications')->fetchAll(PDO::FETCH_COLUMN);
+    cc_migration_check(in_array('recipient_id',$notificationColumns,true) && in_array('actor_id',$notificationColumns,true) && in_array('read_at',$notificationColumns,true), 'Creator Clicks notification ledger is missing recipient, actor or read state');
+    $admin->exec("INSERT INTO creator_clicks_notifications(recipient_id,actor_id,event_type,dedupe_key) VALUES(1,2,'new_follower','follow:2:1:test')");
+    $dedupeRejected=false;
+    try {$admin->exec("INSERT INTO creator_clicks_notifications(recipient_id,actor_id,event_type,dedupe_key) VALUES(1,2,'new_follower','follow:2:1:test')");}
+    catch(PDOException $error){$dedupeRejected=(string)$error->getCode()==='23000';}
+    cc_migration_check($dedupeRejected, 'Creator Clicks notification dedupe key must be unique');
+    $admin->exec("UPDATE creator_clicks_notifications SET read_at=UTC_TIMESTAMP() WHERE recipient_id=1");
+    cc_migration_check((int)$admin->query("SELECT COUNT(*) FROM creator_clicks_notifications WHERE recipient_id=1 AND read_at IS NOT NULL")->fetchColumn()===1, 'Creator Clicks notification read state did not persist');
+
     $duplicateRejected = false;
     try {
         $admin->exec("INSERT INTO creator_clicks_follow_requests(follower_id,creator_id,status) VALUES(3,1,'pending')");
@@ -86,7 +96,7 @@ try {
     cc_migration_check($duplicateRejected, 'Database did not reject a second active pending follow request');
     cc_migration_check((int)$admin->query('SELECT COUNT(*) FROM chats')->fetchColumn() === $chatCountBefore, 'Creator Clicks migrations changed Chat records');
 
-    echo "Creator Clicks migrations 033-042 passed on isolated MySQL 8 database.\n";
+    echo "Creator Clicks migrations 033-043 passed on isolated MySQL 8 database.\n";
 } finally {
     $admin->exec("DROP DATABASE IF EXISTS `$database`");
 }
