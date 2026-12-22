@@ -241,6 +241,9 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     return () => subscription.remove();
   }, [goBack]);
   const [posts, setPosts] = useState([]);
+  const [creatorNotifications, setCreatorNotifications] = useState([]);
+  const [creatorNotificationUnread, setCreatorNotificationUnread] = useState(0);
+  const [creatorNotificationsLoading, setCreatorNotificationsLoading] = useState(false);
   const [profileCursor, setProfileCursor] = useState(0);
   const [profileHasMore, setProfileHasMore] = useState(false);
   const [followingCreators, setFollowingCreators] = useState([]);
@@ -736,8 +739,18 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const mutedColor = theme.colors.secondary || '#64748b';
   const discoverCategories = ['All', ...new Set((discoverCreators || []).map(item => String(item.category || '').trim()).filter(Boolean))];
   const filteredCreators = discoverCategory === 'All' ? discoverCreators : discoverCreators.filter(item => String(item.category || '') === discoverCategory);
+  const loadCreatorNotifications = useCallback(async () => {
+    setCreatorNotificationsLoading(true);
+    try {
+      const result = await platformApi.listCreatorClicksNotifications();
+      setCreatorNotifications(result?.data?.notifications || []);
+      setCreatorNotificationUnread(Number(result?.data?.unread_count || 0));
+    } catch (e) { setError(e.message || 'Unable to load Creator Clicks notifications.'); }
+    finally { setCreatorNotificationsLoading(false); }
+  }, []);
   const openCreatorMenuItem = useCallback(async item => {
     setCreatorMenuOpen(false);
+    if (item === 'notifications') { switchRootTab('notifications'); await loadCreatorNotifications(); return; }
     if (item === 'home') {
       switchRootTab('feed');
       load();
@@ -775,7 +788,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       switchRootTab('discover');
       searchCreators('');
     }
-  }, [switchRootTab, load, openProfile, searchCreators, loadAnalytics, user?.id]);
+  }, [switchRootTab, load, openProfile, searchCreators, loadAnalytics, loadCreatorNotifications, user?.id]);
 
 
   return (
@@ -832,6 +845,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
                 { id: 'live', label: 'Live', icon: '◉', accent: '#E11D48', note: 'Coming Soon' },
                 { id: 'followers', label: 'Followers & Requests', icon: '♧', accent: '#059669' },
                 { id: 'saved', label: 'Saved Posts', icon: '◆', accent: '#D97706' },
+                { id: 'notifications', label: 'Notifications', icon: '♢', accent: '#EA580C', note: creatorNotificationUnread ? String(creatorNotificationUnread) : undefined },
                 { id: 'dashboard', label: 'Creator Studio & Analytics', icon: '▥', accent: '#0891B2' },
                 { id: 'settings', label: 'Channel & Privacy Settings', icon: '⚙', accent: '#475569' },
               ].map(item => (
@@ -1006,6 +1020,14 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           {analyticsData?.recent_broadcasts?.length ? analyticsData.recent_broadcasts.map(item=><View key={item.id} style={{paddingVertical:10,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:theme.colors.border}}><Text numberOfLines={2} style={{color:textColor,fontWeight:'700'}}>{item.body || (item.content_type==='video'?'Video broadcast':'Image broadcast')}</Text><Text style={{color:mutedColor,fontSize:12,marginTop:4}}>{item.view_count} views · {item.reaction_count} reactions</Text></View>) : <Text style={{color:mutedColor,marginTop:8}}>{analyticsData ? 'No broadcasts in this period.' : 'Performance data will appear when analytics are loaded.'}</Text>}
         </View>
         <View style={[card,{padding:16}]}><Text style={[styles.cardTitle,{color:textColor}]}>Audience insights</Text><Text style={{color:mutedColor,lineHeight:20,marginTop:8}}>Audience demographics and detailed audience insights are not available yet. No audience characteristics are inferred or displayed.</Text></View>
+      </ScrollView> : null}
+      {tab === 'notifications' ? <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.subHeader}><Pressable onPress={goBack}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Creator Clicks notifications</Text><View style={{width:34}}/></View>
+        <View style={card}>
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}><Text style={[styles.cardTitle,{color:textColor}]}>Recent activity</Text><Pressable disabled={!creatorNotificationUnread} onPress={async()=>{try{const result=await platformApi.markCreatorClicksNotificationsRead();setCreatorNotificationUnread(Number(result?.data?.unread_count||0));await loadCreatorNotifications();}catch(e){setError(e.message||'Unable to update notifications.');}}}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>Mark all read</Text></Pressable></View>
+          <Text style={{color:mutedColor,fontSize:12,marginTop:5}}>Follows, follow requests, reactions and comments on your Creator Clicks channel.</Text>
+          {creatorNotificationsLoading ? <ActivityIndicator color={CREATOR_PRIMARY} style={{marginTop:18}}/> : creatorNotifications.length ? creatorNotifications.map(item=><View key={item.id} style={{paddingVertical:13,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:theme.colors.border,flexDirection:'row',alignItems:'center',gap:10}}><View style={{flex:1}}><Text style={{color:textColor,fontWeight:'800'}}>{item.actor_name||'A creator'}</Text><Text style={{color:mutedColor,marginTop:3}}>{{new_follower:'started following your channel',follow_request:'requested to follow your channel',follow_approved:'approved your follow request',new_reaction:'reacted to your post',new_comment:'commented on your post',comment_reply:'replied to your post'}[item.event_type]||'interacted with your channel'}</Text><Text style={{color:mutedColor,fontSize:11,marginTop:4}}>{formatCreatorTimestamp(item.created_at)}</Text></View>{!item.read_at?<View style={{width:8,height:8,borderRadius:4,backgroundColor:CREATOR_PRIMARY}}/>:null}</View>) : <Text style={{color:mutedColor,marginTop:16}}>You’re all caught up. New Creator Clicks activity will appear here.</Text>}
+        </View>
       </ScrollView> : null}
       {tab === 'settings' && profile ? <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.subHeader}><Pressable onPress={goBack}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Channel Settings</Text><View style={{width:34}}/></View>
