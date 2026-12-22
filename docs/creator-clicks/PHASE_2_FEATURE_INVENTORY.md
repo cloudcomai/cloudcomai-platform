@@ -2,7 +2,7 @@
 
 Date: 2026-12-22
 
-Latest implementation update: Creator Clicks profile privacy is enforced by the backend and exposed in web/mobile owner settings. Creator Clicks-specific persisted notifications now have a namespaced event ledger (migration 043), API read/mark-read actions, API-client methods, and web/mobile inbox UI. Creator Clicks media publishing has bounded retry, upload progress and active-upload cancellation on web and mobile. Video viewers expose full-screen playback on web and native full-screen controls on mobile. Additional authorization hardening blocks access to follower lists for blocked accounts and prevents non-followers of private profiles from recording reactions/views. Latest Creator Clicks source/test commit validated: `276b261db18efeb3befefc2e778019a885b5a86c`. GitHub Actions run #1647 passed all three jobs against that commit. No production deployment, production migration, or destructive cleanup was performed. No chat or Moments source files or contracts were changed.
+Latest implementation update: Creator Clicks profile privacy is enforced by the backend and exposed in web/mobile owner settings. Creator Clicks-specific persisted notifications now have a namespaced event ledger (migration 043), API read/mark-read actions, API-client methods, and web/mobile inbox UI. Creator Clicks media publishing has bounded retry, upload progress and active-upload cancellation on web and mobile. Video viewers expose full-screen playback on web and native full-screen controls on mobile. Additional authorization hardening blocks access to follower lists for blocked accounts and prevents non-followers of private profiles from recording reactions/views. Latest Creator Clicks source/test commit validated: `c4532ff74eb5e6c25c797ae98136d184d664275e`. GitHub Actions [run #1651](https://github.com/cloudcomai/cloudcomai-platform/actions/runs/51030411741) passed all three jobs against that commit. No production deployment, production migration, or destructive cleanup was performed. No chat or Moments source files or contracts were changed.
 Branch: `feature/creator-clicks-phase-2`
 Parent: `feature/creator-clicks-phase-1`
 Status: Phase 2 audit baseline. This document is not a completion claim.
@@ -95,7 +95,7 @@ Backend authorization remains authoritative. UI visibility is never sufficient.
 | PHP/database and chat regression tests | PASS | Same run, job 157468327746; all listed test steps succeeded |
 | Storage access tests | PASS | Same run, job 157468327802 |
 | Current PR-head CI for commit 3d4729a (before notification changes) | PASS | GitHub Actions run #1628: Web/mobile, PHP/database, and storage access jobs all passed; 141 web tests, 203 mobile tests, 29 API-client tests and 31 chat-core tests passed; web/mobile builds passed; PHP/database and storage tests passed |
-| Current Creator Clicks source/test head | PASS | Run #1647 validates commit `276b261`; subsequent documentation-only changes, if any, do not change the tested source |
+| Current Creator Clicks source/test head | PASS | Run #1651 validates commit `c4532ff`; subsequent documentation-only changes, if any, do not change the tested source |
 | Full feature E2E with separate authenticated accounts | NOT RUN | Requires a running staging backend and test accounts |
 | Actual Android/iPhone gesture and background-transfer tests | BLOCKED | No physical device execution evidence available in this workflow |
 | Browser matrix (Chrome, Firefox, Edge, Safari/iOS Safari) | NOT RUN | No cross-browser device lab evidence |
