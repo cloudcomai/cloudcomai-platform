@@ -88,6 +88,21 @@ try {
     $admin->exec("UPDATE creator_clicks_notifications SET read_at=UTC_TIMESTAMP() WHERE recipient_id=1");
     cc_migration_check((int)$admin->query("SELECT COUNT(*) FROM creator_clicks_notifications WHERE recipient_id=1 AND read_at IS NOT NULL")->fetchColumn()===1, 'Creator Clicks notification read state did not persist');
 
+    // Inbox visibility must hide actors blocked in either Creator Clicks or platform privacy controls.
+    $admin->exec("INSERT INTO creator_clicks_notifications(recipient_id,actor_id,event_type,dedupe_key) VALUES
+        (1,2,'new_follower','notification-platform-block'),
+        (1,3,'follow_request','notification-creator-block'),
+        (3,2,'new_follower','notification-other-recipient')");
+    $admin->exec('INSERT INTO user_blocks(user_id,blocked_user_id) VALUES(1,2)');
+    $admin->exec('INSERT INTO creator_clicks_blocks(blocker_id,blocked_id) VALUES(1,3)');
+    $visibleUnread=$admin->prepare('SELECT COUNT(*) FROM creator_clicks_notifications n WHERE n.recipient_id=? AND n.read_at IS NULL
+        AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=n.recipient_id AND b.blocked_id=n.actor_id) OR (b.blocker_id=n.actor_id AND b.blocked_id=n.recipient_id))
+        AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=n.recipient_id AND b.blocked_user_id=n.actor_id) OR (b.user_id=n.actor_id AND b.blocked_user_id=n.recipient_id))');
+    $visibleUnread->execute([1]);
+    cc_migration_check((int)$visibleUnread->fetchColumn()===0, 'Unread notification count must exclude actors blocked in either privacy system');
+    $admin->prepare('UPDATE creator_clicks_notifications SET read_at=COALESCE(read_at,UTC_TIMESTAMP()) WHERE recipient_id=?')->execute([1]);
+    cc_migration_check($admin->query("SELECT read_at FROM creator_clicks_notifications WHERE dedupe_key='notification-other-recipient'")->fetchColumn()===null, 'Mark-all-read must not change another account notification state');
+
     $duplicateRejected = false;
     try {
         $admin->exec("INSERT INTO creator_clicks_follow_requests(follower_id,creator_id,status) VALUES(3,1,'pending')");
