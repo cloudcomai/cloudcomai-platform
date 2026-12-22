@@ -340,3 +340,7 @@ test('Mobile Creator Clicks media publishing reports upload progress and support
   assert.match(screen, /attempt < 3/);
   assert.match(screen, /status !== 408 && status !== 429 && status < 500/);
 });
+
+test('Creator Clicks mobile videos expose native full-screen playback controls', () => {
+  assert.match(screen, /<VideoView player=\{player\}[\s\S]*?nativeControls allowsFullscreen/);
+});
