@@ -75,8 +75,12 @@ test('Mobile Discover cards keep profile, metadata and equal-width actions in se
 });
 
 
-test('Premium Creator Clicks mobile shell exposes Following, Discover, My Channel and Live tabs', () => {
-  assert.match(screen, /\['feed','Following'\],\['discover','Discover'\],\['profile','My Channel'\],\['live','Live'\]/);
+test('Premium Creator Clicks mobile shell uses a single hamburger navigation instead of duplicate tab bars', () => {
+  assert.doesNotMatch(screen, /\['feed','Following'\],\['discover','Discover'\],\['profile','My Channel'\],\['live','Live'\]/);
+  assert.match(screen, /accessibilityLabel="Open Creator Clicks menu"/);
+  assert.match(screen, /label: 'Following'/);
+  assert.match(screen, /label: 'Discover'/);
+  assert.match(screen, /label: 'My Channel'/);
   assert.match(screen, /RefreshControl/);
   assert.match(screen, /styles\.storyRail/);
   assert.match(screen, /Latest broadcasts/);
@@ -231,9 +235,9 @@ test('Creator Clicks Back restores the previous screen resource context, not onl
 });
 
 
-test('Creator Clicks mobile hamburger menu exposes Home, Followers, Broadcasts, My Channels, Live Streaming and Users without a Messages inbox', () => {
-  for (const label of ['Home', 'Followers', 'Broadcasts', 'My Channels', 'Live Streaming', 'Users']) assert.ok(screen.includes("label: '" + label + "'"), 'Missing menu item: ' + label);
-  assert.match(screen, /label: 'Live Streaming',[^}]*note: 'Coming Soon'/);
+test('Creator Clicks mobile hamburger menu exposes verified destinations without duplicate navigation entries', () => {
+  for (const label of ['Following', 'Discover', 'My Channel', 'Live', 'Followers & Requests', 'Saved Posts', 'Creator Studio & Analytics', 'Channel & Privacy Settings']) assert.ok(screen.includes("label: '" + label + "'"), 'Missing menu item: ' + label);
+  assert.match(screen, /label: 'Live',[^}]*note: 'Coming Soon'/);
   assert.match(screen, /accessibilityLabel=\"Open Creator Clicks menu\"/);
   assert.match(screen, /tab === 'followers'/);
   assert.doesNotMatch(screen, /Creator Clicks Messages|creator_clicks_messages/);
@@ -296,8 +300,8 @@ test('Creator Clicks three-line menu opens its own navigation drawer, not the Cl
   assert.doesNotMatch(app, /onOpenMenu=\{\(\) => openMenu\('menu'\)\}/);
 });
 
-test('Creator Clicks drawer exposes Home, Followers, Broadcasts, My Channels, Live Streaming Coming Soon and Users', () => {
-  for (const label of ['Home', 'Followers', 'Broadcasts', 'My Channels', 'Live Streaming', 'Coming Soon', 'Users']) {
+test('Creator Clicks drawer exposes Following, Discover, My Channel, Followers, Saved Posts and Live Coming Soon', () => {
+  for (const label of ['Following', 'Followers & Requests', 'Saved Posts', 'My Channel', 'Live', 'Coming Soon', 'Discover']) {
     assert.ok(screen.includes(label), 'Missing Creator Clicks navigation item: ' + label);
   }
   assert.match(screen, /switchRootTab\('feed'\)/);
@@ -312,5 +316,5 @@ test('Creator Clicks drawer routes followers, saved posts, Creator Studio and se
   assert.match(screen, /initialSection=\{communityInitialSection\}/);
   assert.match(screen, /if \(item === 'saved'\)[\s\S]*?switchRootTab\('saved'\)/);
   assert.match(screen, /if \(item === 'dashboard' \|\| item === 'settings'\)/);
-  for (const label of ['Saved Broadcasts', 'Creator Studio', 'Settings']) assert.ok(screen.includes(label));
+  for (const label of ['Saved Posts', 'Creator Studio & Analytics', 'Channel & Privacy Settings']) assert.ok(screen.includes(label));
 });
