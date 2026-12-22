@@ -114,14 +114,14 @@ try {
         (6,UUID(),'Visible Reactor','Visible Channel','public')");
     $admin->exec("INSERT INTO creator_clicks_reactions(post_id,user_id,reaction) VALUES
         (1,2,'❤️'),(1,3,'👍'),(1,4,'🔥'),(1,5,'😂'),(1,6,'👏')");
-    $visibleReactors=$admin->prepare('SELECT r.user_id FROM creator_clicks_reactions r
-        INNER JOIN users u ON u.id=r.user_id AND u.account_status="active"
+    $visibleReactors=$admin->prepare("SELECT r.user_id FROM creator_clicks_reactions r
+        INNER JOIN users u ON u.id=r.user_id AND u.account_status='active'
         LEFT JOIN creator_clicks_profiles p ON p.user_id=r.user_id AND p.channel_deleted_at IS NULL
         WHERE r.post_id=1
           AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=? AND b.blocked_id=r.user_id) OR (b.blocker_id=r.user_id AND b.blocked_id=?))
           AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=r.user_id) OR (b.user_id=r.user_id AND b.blocked_user_id=?))
-          AND (p.user_id IS NULL OR p.profile_visibility<>\\'private\\' OR r.user_id=? OR EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=r.user_id AND f.follower_id=?))
-        ORDER BY r.updated_at DESC,r.user_id DESC');
+          AND (p.user_id IS NULL OR p.profile_visibility<>'private' OR r.user_id=? OR EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=r.user_id AND f.follower_id=?))
+        ORDER BY r.updated_at DESC,r.user_id DESC");
     $visibleReactors->execute([1,1,1,1,1,1]);
     cc_migration_check(array_map('intval',$visibleReactors->fetchAll(PDO::FETCH_COLUMN))===[6], 'Reaction details must exclude blocked, suspended and private-profile reactors unless the viewer follows them');
 
