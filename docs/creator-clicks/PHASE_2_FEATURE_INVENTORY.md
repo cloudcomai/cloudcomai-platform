@@ -2,7 +2,7 @@
 
 Date: 2026-12-22
 
-Latest implementation update: Creator Clicks-only profile privacy schema/API/media enforcement and owner-facing web/mobile privacy controls are committed. Current-head CI passed (run #1606). React Native Creator Clicks publishing now exposes upload progress and lets the user cancel the active upload, using the existing mobile multipart uploader; focused contract coverage was added. Web publishing still lacks equivalent progress/cancellation/retry UX, and neither platform has a durable resumable/background upload queue. Multi-account runtime and physical-device verification remain required. No chat or Moments files, tables, APIs, or workflows were changed.
+Latest implementation update: Creator Clicks profile privacy is enforced by the backend and exposed in web/mobile owner settings. Creator Clicks media publishing now has bounded retry, upload progress and active-upload cancellation on web and mobile. Video viewers expose full-screen playback on web and native full-screen controls on mobile. Additional authorization hardening blocks access to follower lists for blocked accounts and prevents non-followers of private profiles from recording reactions/views. Focused tests were added. Latest branch commit is 38fbdf2; current-head CI evidence is not yet available. No production deployment, production migration, or destructive cleanup was performed. No chat or Moments source files or contracts were changed.
 Branch: `feature/creator-clicks-phase-2`
 Parent: `feature/creator-clicks-phase-1`
 Status: Phase 2 audit baseline. This document is not a completion claim.
@@ -37,16 +37,16 @@ Legend: **Existing** means source implementation is present; it is not a claim o
 | Profiles and badges | Creator profile APIs/UI and Bronze/Silver/Gold backend-derived badge logic exist | Existing; verify badge consistency and all privacy surfaces; do not change existing thresholds |
 | Channel lifecycle | Create/edit, profile/cover media, soft deletion and 30-day recovery code exist | Existing; staging migration/recovery integration and device validation not run |
 | Text publishing | 300-character constraint is represented in UI/API/schema | Existing; verify boundary, duplicate submit and persistence |
-| Photo publishing | Up to five photos, 10 MB each, validated upload endpoint and image preview exist; mobile upload progress and active-upload cancellation are now wired | Partial; web progress/cancel/retry UX, durable background/resumable upload queue and independent completion notification proof remain |
-| Video publishing | Server checks video MIME and actual duration (60 sec); upload endpoint currently caps video at 60 MB; mobile exposes per-upload progress and active-upload cancellation | Partial; web progress/cancel/retry UX, background transfer/processing lifecycle, device playback and resume proof missing |
+| Photo publishing | Up to five photos, 10 MB each; web and mobile now expose upload progress, bounded retry and active-upload cancellation | Partial; durable background/resumable queue is not implemented because no verified platform/hosting support is established; physical-device and network-interruption testing remain |
+| Video publishing | Server checks MIME and actual duration (60 sec); current hosting cap remains 60 MB; web full-screen player and mobile native full-screen controls added | Partial; background transfer/resume and real-device/browser playback/rotation acceptance remain unverified |
 | Profile/cover upload | Dedicated upload/serve endpoints and separate profile/cover storage fields exist | Partial; background lifecycle and failure recovery need verification |
-| Media loading | Authenticated media endpoint, byte-range responses for video, mobile account-scoped image cache/retry exist | Partial; thumbnails/responsive variants/CDN and measured performance are not established |
+| Media loading | Authenticated media endpoint, byte-range video responses and mobile account-scoped image cache/retry exist | Partial; thumbnails/responsive variants/CDN and measured performance are not established |
 | Photo viewer | Web full-screen image overlay with zoom controls; mobile native modal with pinch/pan source exists | Partial; web pinch/pan and mobile real-device gestures/rotation/back restoration not verified |
-| Video viewer | Web currently renders inline native video controls; mobile uses Expo Video native controls | Partial; full-screen custom viewer, pinch zoom, gesture arbitration and cross-browser acceptance missing |
+| Video viewer | Web full-screen video overlay and mobile Expo Video native full-screen control are now wired | Implemented in source but not device/browser verified; gesture arbitration and playback recovery remain to test |
 | Media sequence | Web touch carousel and controls; mobile horizontal paging and controls exist | Partial; preload, viewer-level sequence gestures and conflict tests missing |
 | Audience permissions | Backend post audiences and independent reaction/comment/share/save policies exist | Existing code; exhaustive API/media/cache/notification authorization tests required |
 | Follow lifecycle | Instant/approval policy, pending requests, approve/reject/cancel, unfollow and remove follower code/schema exist | Existing code; concurrency, notifications, counts and multi-account tests required |
-| Follower list/privacy | Migration 042 adds profile visibility and follower-list visibility; API enforces private-profile access, follower-list policy and private profile-media access; web and mobile owner settings now expose public/private profile and owner/followers/public follower-list choices | Source implementation present on backend, web and mobile; current-head CI and authenticated multi-account E2E still pending |
+| Follower list/privacy | Migration 042, API enforcement and web/mobile owner controls; blocked users are denied follower-list reads; reaction/view actions also recheck private-profile visibility | Implemented in source; current-head CI and authenticated multi-account E2E remain pending |
 | Reactions | Seven existing reactions and post reaction operations exist | Partial; reaction-details popup with authorized reactor list/counts and live updates not evidenced |
 | Comments/replies | Backend supports parent comment IDs and one-level replies, edit/delete/report flows exist | Existing code; verify popup UX, concurrency, permissions and owner moderation end-to-end |
 | Saved posts | Private saved-post reference table and save/unsave flows exist | Existing code; revalidate privacy/expiry on every read and test cross-account isolation |
@@ -54,10 +54,10 @@ Legend: **Existing** means source implementation is present; it is not a claim o
 | Views | View tracking and analytics aggregation code exist | Partial; deduplication policy and accurate cross-account count tests required |
 | Block/unblock/report | Dedicated block and safety/report records/endpoints exist | Existing code; verify all cross-surface restrictions and duplicate/report confidentiality |
 | Mute/unmute | Some owner moderation controls are present in Creator Clicks UI/API | Partial; verify persisted scope, expiry/semantics and all action permissions |
-| Live streaming | Current UI is disabled/Coming Soon; repository guardrails explicitly exclude WebRTC/live-session work in the prior milestone | Blocked pending reconciliation of the updated Phase 2 requirement with the existing guardrail and provision of an SFU/signaling/relay deployment, credentials, TURN/STUN and operational monitoring. No real streaming is implemented or claimed |
+| Live streaming | Current UI remains disabled/Coming Soon | Blocked: no verified SFU/signaling/relay deployment, TURN/STUN configuration, credentials or operational monitoring are available in repository context. No real streaming is implemented or claimed |
 | Viewer details | Live viewer details are not usable while Live is disabled | Blocked with Live infrastructure |
 | Creator Studio | Authenticated analytics API and 7/30/90-day range UI exist | Existing code; verify data correctness, owner-only authorization, empty-vs-zero and real backend datasets |
-| Notifications | Existing app notification integration/callbacks and creator-related event code exist | Partial; audit event coverage, upload lifecycle events, unread reconciliation and duplicate suppression |
+| Notifications | App-level notification navigation exists, but no Creator Clicks-specific persisted event ledger or end-to-end event delivery is evidenced | Not implemented as a complete Creator Clicks notification workflow; requires a Creator Clicks-namespaced event store, dedupe and unread UI/API |
 | Retention | Feed visibility expiry, 90-day post expiry, 30-day channel recovery and cleanup worker exist | Existing code; production scheduler and destructive worker execution deliberately not tested |
 | Navigation | Phase 1 centralized navigation changes are present in parent branch | CI run #1589 passed all three jobs; Phase 1 overall acceptance remains incomplete |
 | Themes | Creator Clicks has theme styling, but Phase 1 audit found only a local light/dark switch in the web workspace | Partial; every application theme and contrast state need visual verification |
@@ -94,6 +94,7 @@ Backend authorization remains authoritative. UI visibility is never sufficient.
 | Phase 1 web/mobile validation and builds | PASS | GitHub Actions run 51005397087, job 157468327222 |
 | PHP/database and chat regression tests | PASS | Same run, job 157468327746; all listed test steps succeeded |
 | Storage access tests | PASS | Same run, job 157468327802 |
+| Current-head CI for latest commit 38fbdf2 | PENDING | Previous run #1618 was superseded/cancelled as additional commits arrived; latest commit has no completed run evidence yet |
 | Full feature E2E with separate authenticated accounts | NOT RUN | Requires a running staging backend and test accounts |
 | Actual Android/iPhone gesture and background-transfer tests | BLOCKED | No physical device execution evidence available in this workflow |
 | Browser matrix (Chrome, Firefox, Edge, Safari/iOS Safari) | NOT RUN | No cross-browser device lab evidence |
