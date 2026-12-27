@@ -69,10 +69,14 @@ SET NEW.brand_id = IF(
 DROP TRIGGER IF EXISTS bi_messages_brand_scope;
 CREATE TRIGGER bi_messages_brand_scope BEFORE INSERT ON messages FOR EACH ROW
 SET NEW.brand_id = IF(
-    (SELECT brand_id FROM chats WHERE id=NEW.chat_id LIMIT 1) =
-    (SELECT brand_id FROM users WHERE id=NEW.sender_id LIMIT 1),
+    NEW.sender_id=0,
     (SELECT brand_id FROM chats WHERE id=NEW.chat_id LIMIT 1),
-    NULL
+    IF(
+        (SELECT brand_id FROM chats WHERE id=NEW.chat_id LIMIT 1) =
+        (SELECT brand_id FROM users WHERE id=NEW.sender_id LIMIT 1),
+        (SELECT brand_id FROM chats WHERE id=NEW.chat_id LIMIT 1),
+        NULL
+    )
 );
 
 DROP TRIGGER IF EXISTS bu_messages_brand_scope;
@@ -80,7 +84,7 @@ CREATE TRIGGER bu_messages_brand_scope BEFORE UPDATE ON messages FOR EACH ROW
 SET NEW.brand_id = IF(
     NEW.brand_id=OLD.brand_id AND
     (SELECT brand_id FROM chats WHERE id=NEW.chat_id LIMIT 1)=OLD.brand_id AND
-    (SELECT brand_id FROM users WHERE id=NEW.sender_id LIMIT 1)=OLD.brand_id,
+    (NEW.sender_id=0 OR (SELECT brand_id FROM users WHERE id=NEW.sender_id LIMIT 1)=OLD.brand_id),
     OLD.brand_id,
     NULL
 );
