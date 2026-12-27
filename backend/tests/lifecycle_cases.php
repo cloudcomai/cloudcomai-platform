@@ -8,6 +8,10 @@ foreach ($tableMatches[1] as $table) {
     $admin->exec("DROP TABLE `$table`");
 }
 $admin->exec($migration); $admin->exec($migration);
+// Migration 044 is the follow-up brand-scope step for the legacy session table
+// recreated above. Apply it before comparing the upgraded schema with fresh install.
+$brandSessionMigration=file_get_contents(__DIR__.'/../database/migrations/044_brand_scoped_sessions.sql');
+$admin->exec($brandSessionMigration); $admin->exec($brandSessionMigration);
 foreach ($structures as $table=>$expected) check(preg_replace('/ AUTO_INCREMENT=\d+/','',$admin->query("SHOW CREATE TABLE `$table`")->fetch(PDO::FETCH_NUM)[1])===$expected,"Upgrade schema differs from fresh install: $table");
 
 $admin->exec("INSERT INTO chats(id,type,name,owner_id,retention_seconds) VALUES(100,'group','Lifecycle fixture',1,3600)");
