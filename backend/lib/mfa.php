@@ -137,18 +137,19 @@ function create_otp_challenge(?int $userId, string $purpose, ?string $email, ?st
     }
     $pdo = db();
     $brandId = current_brand_id();
-    $where = ['brand_id=?'];
+    $where = [];
     $params = [$brandId];
     if ($userId !== null) { $where[] = 'user_id=?'; $params[] = $userId; }
     if ($email) { $where[] = 'destination_email=?'; $params[] = $email; }
     if ($mobile) { $where[] = 'destination_mobile=?'; $params[] = $mobile; }
     if ($where) {
-        $rate = $pdo->prepare('SELECT COUNT(*) FROM otp_challenges WHERE (' . implode(' OR ', $where) . ') AND created_at > UTC_TIMESTAMP() - INTERVAL 1 HOUR');
+        $scope = 'brand_id=? AND (' . implode(' OR ', $where) . ')';
+        $rate = $pdo->prepare('SELECT COUNT(*) FROM otp_challenges WHERE ' . $scope . ' AND created_at > UTC_TIMESTAMP() - INTERVAL 1 HOUR');
         $rate->execute($params);
         if ((int)$rate->fetchColumn() >= (int)otp_config('max_sends_per_hour', 5)) {
             throw new RuntimeException('OTP request limit reached. Please try again later.');
         }
-        $cooldown = $pdo->prepare('SELECT created_at FROM otp_challenges WHERE (' . implode(' OR ', $where) . ') ORDER BY id DESC LIMIT 1');
+        $cooldown = $pdo->prepare('SELECT created_at FROM otp_challenges WHERE ' . $scope . ' ORDER BY id DESC LIMIT 1');
         $cooldown->execute($params);
         $last = $cooldown->fetchColumn();
         if ($last && strtotime((string)$last . ' UTC') > time() - (int)otp_config('resend_cooldown_seconds', 60)) {
