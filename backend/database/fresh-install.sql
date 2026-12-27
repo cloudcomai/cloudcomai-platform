@@ -411,6 +411,7 @@ CREATE TABLE IF NOT EXISTS poll_votes (
 
 CREATE TABLE IF NOT EXISTS stories (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
     user_id BIGINT UNSIGNED NOT NULL,
     type VARCHAR(30) NOT NULL,
     content TEXT NOT NULL,
@@ -418,14 +419,28 @@ CREATE TABLE IF NOT EXISTS stories (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     expires_at DATETIME NOT NULL,
     deleted_at DATETIME NULL,
+    INDEX idx_stories_brand_owner_expiry (brand_id,user_id,expires_at,id),
     INDEX idx_stories_user_id (user_id),
     INDEX idx_stories_expires_at (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS story_views (
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
+    story_id BIGINT UNSIGNED NOT NULL,
+    viewer_id BIGINT UNSIGNED NOT NULL,
+    viewed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (story_id, viewer_id),
+    INDEX idx_story_views_brand_viewer (brand_id,viewer_id,story_id),
+    INDEX idx_story_views_viewer_story (viewer_id, story_id),
+    INDEX idx_story_views_story_viewed_at (story_id, viewed_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS story_groups (
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
     story_id BIGINT UNSIGNED NOT NULL,
     chat_id BIGINT UNSIGNED NOT NULL,
     PRIMARY KEY (story_id, chat_id),
+    INDEX idx_story_groups_brand_chat (brand_id,chat_id,story_id),
     INDEX idx_story_groups_chat_story (chat_id, story_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -785,7 +800,8 @@ VALUES
     ('043_brand_scoped_recovery_and_otp.sql', UTC_TIMESTAMP()),
     ('044_brand_scoped_sessions.sql', UTC_TIMESTAMP()),
     ('045_brand_scoped_notifications.sql', UTC_TIMESTAMP()),
-    ('047_brand_scoped_social_graph.sql', UTC_TIMESTAMP())
+    ('047_brand_scoped_social_graph.sql', UTC_TIMESTAMP()),
+    ('048_brand_scoped_stories.sql', UTC_TIMESTAMP())
 ON DUPLICATE KEY UPDATE executed_at = executed_at;
 
 SET FOREIGN_KEY_CHECKS = 1;
