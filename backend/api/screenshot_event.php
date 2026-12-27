@@ -34,8 +34,8 @@ if (!$conversationRow) fail('Conversation not found', 404);
 $conversationName = trim((string)($conversationRow['name'] ?: $conversationRow['peer_name'] ?: 'CloudComAI conversation'));
 
 // Native listeners can fire more than once for the same capture.
-$recent = db()->prepare('SELECT id FROM notification_history WHERE created_at>UTC_TIMESTAMP()-INTERVAL 10 SECOND AND JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.event"))="screenshot" AND CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.actor_id")) AS UNSIGNED)=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.chat_id")) AS UNSIGNED)=? LIMIT 1');
-$recent->execute([$user['id'], $chatId]);
+$recent = db()->prepare('SELECT id FROM notification_history WHERE brand_id=? AND created_at>UTC_TIMESTAMP()-INTERVAL 10 SECOND AND JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.event"))="screenshot" AND CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.actor_id")) AS UNSIGNED)=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.chat_id")) AS UNSIGNED)=? LIMIT 1');
+$recent->execute([current_brand_id(), $user['id'], $chatId]);
 if ($recent->fetch()) out(['message' => 'Screenshot event already recorded', 'notified_users' => 0]);
 
 $recipients = db()->prepare(<<<'SQL'
