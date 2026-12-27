@@ -185,7 +185,7 @@ try {
     $admin->exec("INSERT INTO friend_requests(requester_id,recipient_id) VALUES(2,$textFriendId)");
     $admin->exec("INSERT INTO trusted_users(owner_user_id,trusted_user_id) VALUES(2,$textFriendId)");
     $admin->exec("INSERT INTO user_story_hidden_contacts(user_id,hidden_user_id) VALUES(2,$textFriendId)");
-    $admin->exec("INSERT INTO public_chat_hidden_users(user_id,hidden_user_id) VALUES(2,4)");
+    $admin->exec("INSERT INTO public_chat_hidden_users(user_id,hidden_user_id) VALUES(2,$textFriendId)");
     check((int)$admin->query("SELECT brand_id FROM user_blocks WHERE user_id=2 AND blocked_user_id=4")->fetchColumn()===2,'TextTora blocks must be stored in TextTora.');
     check((int)$admin->query("SELECT brand_id FROM friend_requests WHERE requester_id=2 AND recipient_id=4")->fetchColumn()===2,'TextTora friend requests must be stored in TextTora.');
     $crossBrandRequestRejected=false;
@@ -208,7 +208,7 @@ try {
     check((int)$admin->query("SELECT brand_id FROM story_views WHERE story_id=1")->fetchColumn()===1,'Legacy story views must be backfilled to CloudComAI.');
     check((int)$admin->query("SELECT brand_id FROM story_groups WHERE story_id=1")->fetchColumn()===1,'Legacy story groups must be backfilled to CloudComAI.');
     $admin->exec("INSERT INTO stories(id,user_id,type,content,audience,expires_at) VALUES(2,2,'text','TextTora story','contacts',DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY))");
-    $admin->exec("INSERT INTO story_views(story_id,viewer_id) VALUES(2,4)");
+    $admin->exec("INSERT INTO story_views(story_id,viewer_id) VALUES(2,$textFriendId)");
     $admin->exec("INSERT INTO story_groups(story_id,chat_id) VALUES(2,2)");
     check((int)$admin->query("SELECT brand_id FROM stories WHERE id=2")->fetchColumn()===2,'New TextTora stories must inherit the owner brand.');
     check((int)$admin->query("SELECT brand_id FROM story_views WHERE story_id=2")->fetchColumn()===2,'TextTora story views must remain in TextTora.');
