@@ -81,7 +81,7 @@ function cc_media_blocked(int $viewerId, int $creatorId): bool {
     $stmt = db()->prepare('SELECT 1 FROM creator_clicks_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?) LIMIT 1');
     $stmt->execute([$viewerId, $creatorId, $creatorId, $viewerId]);
     if ($stmt->fetchColumn()) return true;
-    $stmt = db()->prepare('SELECT 1 FROM user_blocks WHERE (user_id=? AND blocked_user_id=?) OR (user_id=? AND blocked_user_id=?) LIMIT 1');
-    $stmt->execute([$viewerId, $creatorId, $creatorId, $viewerId]);
+    $stmt = db()->prepare('SELECT 1 FROM user_blocks WHERE brand_id=? AND ((user_id=? AND blocked_user_id=?) OR (user_id=? AND blocked_user_id=?)) LIMIT 1');
+    $stmt->execute([current_brand_id(),$viewerId, $creatorId, $creatorId, $viewerId]);
     return (bool)$stmt->fetchColumn();
 }
