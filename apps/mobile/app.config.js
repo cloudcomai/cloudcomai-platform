@@ -12,8 +12,8 @@ process.env.EXPO_PUBLIC_APP_BRAND = brandId;
 module.exports = ({ config }) => {
   const variant = process.env.CLOUDCOMAI_NATIVE_BUILD;
   if (variant && !['preview', 'release'].includes(variant)) throw new Error('Invalid CLOUDCOMAI_NATIVE_BUILD variant.');
-  const versionCode = Number(process.env.ANDROID_VERSION_CODE || (variant === 'preview' ? 1 : config.android.versionCode || 1));
-  if (!Number.isSafeInteger(versionCode) || versionCode < 1 || versionCode > 2100000000) throw new Error('ANDROID_VERSION_CODE must be a positive integer, higher than your last published build.');
+  const versionCode = Number(process.env.ANDROID_VERSION_CODE || (variant === 'preview' ? 1 : variant === 'release' ? 0 : config.android.versionCode || 1));
+  if ((variant || process.env.ANDROID_VERSION_CODE) && (!Number.isSafeInteger(versionCode) || versionCode < 1 || versionCode > 2100000000)) throw new Error('ANDROID_VERSION_CODE must be a positive integer, higher than your last published build.');
 
   const mobile = brand.mobile;
   const androidPackage = brandId === 'cloudcomai' ? mobile.androidPackage : process.env.TEXTTORA_ANDROID_PACKAGE;
@@ -42,7 +42,7 @@ module.exports = ({ config }) => {
       ...config.android,
       package: variant === 'preview' && brandId === 'cloudcomai' ? 'com.cloudcomai.mobile.preview' : androidPackage,
       adaptiveIcon: { ...config.android.adaptiveIcon, foregroundImage: mobile.adaptiveIcon, backgroundColor: brand.themeColor },
-      versionCode,
+      ...((variant || process.env.ANDROID_VERSION_CODE) ? { versionCode } : {}),
       ...(process.env.ANDROID_GOOGLE_SERVICES_FILE ? { googleServicesFile: process.env.ANDROID_GOOGLE_SERVICES_FILE } : {}),
     },
     ios: { ...config.ios, bundleIdentifier: iosBundleIdentifier },

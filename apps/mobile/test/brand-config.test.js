@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 const app = fs.readFileSync(new URL('../App.js', import.meta.url), 'utf8');
-const configPath = new URL('../app.config.js', import.meta.url);
+const configPath = fileURLToPath(new URL('../app.config.js', import.meta.url));
 const require = createRequire(import.meta.url);
 
 function withEnv(values, callback) {
@@ -31,7 +32,7 @@ test('mobile UI branding is sourced from the selected brand registry', () => {
 });
 
 test('CloudComAI native identifiers and default Expo configuration remain unchanged', () => {
-  withEnv({ CLOUDCOMAI_BRAND: 'cloudcomai', EXPO_PUBLIC_APP_BRAND: null, CLOUDCOMAI_NATIVE_BUILD: null }, () => {
+  withEnv({ CLOUDCOMAI_BRAND: 'cloudcomai', EXPO_PUBLIC_APP_BRAND: null, CLOUDCOMAI_NATIVE_BUILD: null, ANDROID_VERSION_CODE: null }, () => {
     const appConfig = require(configPath);
     const base = JSON.parse(fs.readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo;
     const result = appConfig({ config: base });
@@ -41,6 +42,7 @@ test('CloudComAI native identifiers and default Expo configuration remain unchan
     assert.equal(result.ios.bundleIdentifier, 'com.cloudcomai.mobile');
     assert.equal(result.extra.eas.projectId, '8b5d2701-7628-494f-8d43-6df16f026fab');
     assert.deepEqual(result.plugins, base.plugins);
+    assert.equal(result.android.versionCode, undefined);
   });
 });
 
