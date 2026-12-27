@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { dirname } from 'node:path';
+import { runInNewContext } from 'node:vm';
 
 const app = fs.readFileSync(new URL('../App.js', import.meta.url), 'utf8');
 const configPath = fileURLToPath(new URL('../app.config.js', import.meta.url));
-const require = createRequire(import.meta.url);
+const configSource = fs.readFileSync(configPath, 'utf8');
+const nodeRequire = createRequire(import.meta.url);
 
 function withEnv(values, callback) {
   const previous = {};
@@ -15,13 +18,21 @@ function withEnv(values, callback) {
     if (values[key] === null) delete process.env[key];
     else process.env[key] = values[key];
   }
-  try { return callback(); }
-  finally {
+  try {
+    const module = { exports: {} };
+    runInNewContext(configSource, {
+      module,
+      exports: module.exports,
+      require: nodeRequire,
+      process,
+      __dirname: dirname(configPath),
+    });
+    return callback(module.exports);
+  } finally {
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
-    delete require.cache[require.resolve(configPath)];
   }
 }
 
@@ -32,8 +43,7 @@ test('mobile UI branding is sourced from the selected brand registry', () => {
 });
 
 test('CloudComAI native identifiers and default Expo configuration remain unchanged', () => {
-  withEnv({ CLOUDCOMAI_BRAND: 'cloudcomai', EXPO_PUBLIC_APP_BRAND: null, CLOUDCOMAI_NATIVE_BUILD: null, ANDROID_VERSION_CODE: null }, () => {
-    const appConfig = require(configPath);
+  withEnv({ CLOUDCOMAI_BRAND: 'cloudcomai', EXPO_PUBLIC_APP_BRAND: null, CLOUDCOMAI_NATIVE_BUILD: null, ANDROID_VERSION_CODE: null }, appConfig => {
     const base = JSON.parse(fs.readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo;
     const result = appConfig({ config: base });
     assert.equal(result.name, 'CloudComAI');
@@ -53,8 +63,7 @@ test('TextTora native builds fail closed until separate app and EAS identities a
     TEXTTORA_ANDROID_PACKAGE: null,
     TEXTTORA_IOS_BUNDLE_ID: null,
     TEXTTORA_EAS_PROJECT_ID: null,
-  }, () => {
-    const appConfig = require(configPath);
+  }, appConfig => {
     const base = JSON.parse(fs.readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo;
     assert.throws(() => appConfig({ config: base }), /TEXTTORA_ANDROID_PACKAGE.*TEXTTORA_IOS_BUNDLE_ID.*TEXTTORA_EAS_PROJECT_ID/);
   });
