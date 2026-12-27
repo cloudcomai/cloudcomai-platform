@@ -104,7 +104,7 @@ function backup_attachment_allowed(array $attachment, int $userId): bool {
 
 function build_backup_payload(int $userId, bool $includeVideos = false, bool $includeFiles = false): array {
     global $config;
-    $profile = backup_rows('SELECT id,user_id,name,email,mobile,dob,gender,email_verified,mobile_verified,account_status,created_at,updated_at FROM users WHERE id=? AND brand_id=?', [$userId])[0];
+    $profile = backup_rows('SELECT id,user_id,name,email,mobile,dob,gender,email_verified,mobile_verified,account_status,created_at,updated_at FROM users WHERE id=? AND brand_id=?', [$userId,current_brand_id()])[0];
     $visible = <<<'SQL'
         FROM messages m INNER JOIN chat_members cm ON cm.chat_id=m.chat_id AND cm.brand_id=m.brand_id AND cm.user_id=? AND cm.status='active'
         LEFT JOIN chat_user_states cus ON cus.chat_id=m.chat_id AND cus.user_id=cm.user_id
@@ -113,7 +113,7 @@ function build_backup_payload(int $userId, bool $includeVideos = false, bool $in
           AND COALESCE(mus.hidden,0)=0 AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP())
     SQL;
     $messages = backup_rows('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body,m.reply_to_message_id,m.edit_count,m.edited_at,m.expires_at,m.created_at ' . $visible . ' ORDER BY m.chat_id,m.id', [$userId,current_brand_id()]);
-    $attachments = backup_rows('SELECT a.*,m.chat_id,m.sender_id FROM message_attachments a INNER JOIN messages m ON m.id=a.message_id WHERE m.id IN (SELECT m.id ' . $visible . ') ORDER BY a.id', [$userId]);
+    $attachments = backup_rows('SELECT a.*,m.chat_id,m.sender_id FROM message_attachments a INNER JOIN messages m ON m.id=a.message_id WHERE m.id IN (SELECT m.id ' . $visible . ') ORDER BY a.id', [$userId,current_brand_id()]);
     $bytes = 0; $maxBytes = (int)($config['app']['backup_max_bytes'] ?? 25 * 1024 * 1024);
     foreach ($attachments as &$attachment) {
         $path = backup_attachment_path((string)$attachment['storage_path']);
@@ -206,12 +206,12 @@ function restore_backup(int $userId): array {
             $pdo->prepare('INSERT INTO user_privacy_settings(user_id,hide_online_status,media_auto_download,screenshot_alerts) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE hide_online_status=VALUES(hide_online_status),media_auto_download=VALUES(media_auto_download),screenshot_alerts=VALUES(screenshot_alerts)')->execute([$userId, (int)($privacy['hide_online_status'] ?? false), (int)($privacy['media_auto_download'] ?? false), (int)($privacy['screenshot_alerts'] ?? true)]);
             $pdo->prepare('INSERT INTO profile_visibility(user_id,share_email,share_mobile,share_age,share_gender) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE share_email=VALUES(share_email),share_mobile=VALUES(share_mobile),share_age=VALUES(share_age),share_gender=VALUES(share_gender)')->execute([$userId, (int)($privacy['share_email'] ?? false), (int)($privacy['share_mobile'] ?? false), (int)($privacy['share_age'] ?? true), (int)($privacy['share_gender'] ?? true)]);
             foreach ($decoded['blocked_contacts'] ?? [] as $block) {
-                $pdo->prepare('INSERT IGNORE INTO user_blocks(user_id,blocked_user_id) SELECT ?,id FROM users WHERE id=? AND id<>?')->execute([$userId, $block['blocked_user_id'], $userId]);
+                $pdo->prepare('INSERT IGNORE INTO user_blocks(user_id,blocked_user_id) SELECT ?,id FROM users WHERE id=? AND brand_id=? AND id<>?')->execute([$userId, $block['blocked_user_id'], current_brand_id(), $userId]);
             }
             foreach ($decoded['chats'] ?? [] as $chat) {
                 $chatId = (int)$chat['id'];
-                $member = $pdo->prepare("SELECT role FROM chat_members WHERE chat_id=? AND user_id=? AND status='active' FOR UPDATE");
-                $member->execute([$chatId, $userId]);
+                $member = $pdo->prepare("SELECT role FROM chat_members WHERE brand_id=? AND chat_id=? AND user_id=? AND status='active' FOR UPDATE");
+                $member->execute([current_brand_id(),$chatId, $userId]);
                 if (!$member->fetchColumn()) continue;
                 $valid = [];
                 foreach ($decoded['messages'] ?? [] as $message) {
