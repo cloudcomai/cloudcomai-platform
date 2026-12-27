@@ -162,7 +162,9 @@ try {
 
     // Social graph records are partitioned and relationship triggers reject cross-brand edges.
     $admin->exec("INSERT INTO users (brand_id,user_id,email,mobile,password_hash) VALUES (1,'cloud-friend','cloud-friend@example.test','+15550000003','friend-cloud')");
+    $cloudFriendId = (int)$admin->lastInsertId();
     $admin->exec("INSERT INTO users (brand_id,user_id,email,mobile,password_hash) VALUES (2,'text-friend','text-friend@example.test','+15550000004','friend-text')");
+    $textFriendId = (int)$admin->lastInsertId();
     $admin->exec("CREATE TABLE user_blocks (user_id BIGINT UNSIGNED NOT NULL,blocked_user_id BIGINT UNSIGNED NOT NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(user_id,blocked_user_id)) ENGINE=InnoDB");
     $admin->exec("CREATE TABLE friend_requests (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,requester_id BIGINT UNSIGNED NOT NULL,recipient_id BIGINT UNSIGNED NOT NULL,status ENUM('pending','accepted','declined','blocked','cancelled') NOT NULL DEFAULT 'pending',created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,responded_at DATETIME NULL) ENGINE=InnoDB");
     $admin->exec("CREATE TABLE trusted_users (owner_user_id BIGINT UNSIGNED NOT NULL,trusted_user_id BIGINT UNSIGNED NOT NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,PRIMARY KEY(owner_user_id,trusted_user_id),CHECK(owner_user_id<>trusted_user_id)) ENGINE=InnoDB");
@@ -179,18 +181,18 @@ try {
     check((int)$admin->query("SELECT brand_id FROM user_blocks WHERE user_id=1 AND blocked_user_id=3")->fetchColumn()===1,'Legacy blocks must be backfilled to CloudComAI.');
     check((int)$admin->query("SELECT brand_id FROM friend_requests WHERE requester_id=1 AND recipient_id=3")->fetchColumn()===1,'Legacy friend requests must be backfilled to CloudComAI.');
     check((int)$admin->query("SELECT brand_id FROM trusted_users WHERE owner_user_id=1 AND trusted_user_id=3")->fetchColumn()===1,'Legacy trusted-user relationships must be backfilled to CloudComAI.');
-    $admin->exec("INSERT INTO user_blocks(user_id,blocked_user_id) VALUES(2,4)");
-    $admin->exec("INSERT INTO friend_requests(requester_id,recipient_id) VALUES(2,4)");
-    $admin->exec("INSERT INTO trusted_users(owner_user_id,trusted_user_id) VALUES(2,4)");
-    $admin->exec("INSERT INTO user_story_hidden_contacts(user_id,hidden_user_id) VALUES(2,4)");
+    $admin->exec("INSERT INTO user_blocks(user_id,blocked_user_id) VALUES(2,$textFriendId)");
+    $admin->exec("INSERT INTO friend_requests(requester_id,recipient_id) VALUES(2,$textFriendId)");
+    $admin->exec("INSERT INTO trusted_users(owner_user_id,trusted_user_id) VALUES(2,$textFriendId)");
+    $admin->exec("INSERT INTO user_story_hidden_contacts(user_id,hidden_user_id) VALUES(2,$textFriendId)");
     $admin->exec("INSERT INTO public_chat_hidden_users(user_id,hidden_user_id) VALUES(2,4)");
     check((int)$admin->query("SELECT brand_id FROM user_blocks WHERE user_id=2 AND blocked_user_id=4")->fetchColumn()===2,'TextTora blocks must be stored in TextTora.');
     check((int)$admin->query("SELECT brand_id FROM friend_requests WHERE requester_id=2 AND recipient_id=4")->fetchColumn()===2,'TextTora friend requests must be stored in TextTora.');
     $crossBrandRequestRejected=false;
-    try{$admin->exec("INSERT INTO friend_requests(requester_id,recipient_id) VALUES(1,4)");}catch(PDOException $error){$crossBrandRequestRejected=true;}
+    try{$admin->exec("INSERT INTO friend_requests(requester_id,recipient_id) VALUES(1,$textFriendId)");}catch(PDOException $error){$crossBrandRequestRejected=true;}
     check($crossBrandRequestRejected,'Cross-brand friend requests must be rejected.');
     $crossBrandBlockRejected=false;
-    try{$admin->exec("INSERT INTO user_blocks(user_id,blocked_user_id) VALUES(2,3)");}catch(PDOException $error){$crossBrandBlockRejected=true;}
+    try{$admin->exec("INSERT INTO user_blocks(user_id,blocked_user_id) VALUES(2,$cloudFriendId)");}catch(PDOException $error){$crossBrandBlockRejected=true;}
     check($crossBrandBlockRejected,'Cross-brand block relationships must be rejected.');
     // Story owners, viewers and group audiences must share one brand.
     $admin->exec("CREATE TABLE stories (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,type VARCHAR(30) NOT NULL,content TEXT NOT NULL,audience VARCHAR(40) NOT NULL DEFAULT 'friends',created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,expires_at DATETIME NOT NULL,deleted_at DATETIME NULL) ENGINE=InnoDB");
