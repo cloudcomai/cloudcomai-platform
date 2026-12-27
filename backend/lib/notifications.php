@@ -60,7 +60,7 @@ function pending_notification_deliveries(int $limit = 100): array {
     $preview = isset($columns['preview']) ? 'COALESCE(np.preview,1)' : '1';
     $joins = <<<'SQL'
         INNER JOIN notification_devices d ON d.id=q.device_id AND d.brand_id=q.brand_id
-        INNER JOIN notification_history h ON h.id=q.notification_id
+        INNER JOIN notification_history h ON h.id=q.notification_id AND h.brand_id=q.brand_id
         LEFT JOIN user_notification_preferences np ON np.brand_id=h.brand_id AND np.user_id=h.user_id
     SQL;
     $eligible = "d.revoked_at IS NULL AND d.user_id=h.user_id AND h.read_at IS NULL AND COALESCE(np.enabled,1)=1
