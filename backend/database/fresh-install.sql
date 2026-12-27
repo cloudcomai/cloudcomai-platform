@@ -11,8 +11,22 @@ SET NAMES utf8mb4;
 SET time_zone = '+00:00';
 SET FOREIGN_KEY_CHECKS = 0;
 
+CREATE TABLE IF NOT EXISTS brands (
+    id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+    brand_key VARCHAR(40) NOT NULL,
+    display_name VARCHAR(100) NOT NULL,
+    enabled TINYINT(1) NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_brands_key (brand_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO brands (id, brand_key, display_name, enabled)
+VALUES (1, 'cloudcomai', 'CloudComAI', 1), (2, 'texttora', 'TextTora', 0)
+ON DUPLICATE KEY UPDATE brand_key=VALUES(brand_key), display_name=VALUES(display_name);
+
 CREATE TABLE IF NOT EXISTS users (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
     user_id VARCHAR(30) NULL,
     name VARCHAR(120) NOT NULL,
     email VARCHAR(190) NULL,
@@ -25,9 +39,11 @@ CREATE TABLE IF NOT EXISTS users (
     account_status ENUM('active','suspended','deleted') NOT NULL DEFAULT 'active',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NULL,
-    UNIQUE KEY uq_users_user_id (user_id),
-    UNIQUE KEY uq_users_email (email),
-    UNIQUE KEY uq_users_mobile (mobile),
+    UNIQUE KEY uq_users_brand_user_id (brand_id, user_id),
+    UNIQUE KEY uq_users_brand_email (brand_id, email),
+    UNIQUE KEY uq_users_brand_mobile (brand_id, mobile),
+    INDEX idx_users_brand_id (brand_id),
+    CONSTRAINT fk_users_brand FOREIGN KEY (brand_id) REFERENCES brands(id),
     INDEX idx_users_account_status (account_status),
     INDEX idx_users_updated_at (updated_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -730,7 +746,8 @@ VALUES
     ('024_password_recovery_schema.sql', UTC_TIMESTAMP()),
     ('027_message_mentions.sql', UTC_TIMESTAMP()),
     ('028_public_chat_hidden_users.sql', UTC_TIMESTAMP()),
-    ('029_group_description.sql', UTC_TIMESTAMP())
+    ('029_group_description.sql', UTC_TIMESTAMP()),
+    ('042_multi_brand_identity_foundation.sql', UTC_TIMESTAMP())
 ON DUPLICATE KEY UPDATE executed_at = executed_at;
 
 SET FOREIGN_KEY_CHECKS = 1;

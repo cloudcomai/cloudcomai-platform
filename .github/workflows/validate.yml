@@ -100,6 +100,8 @@ jobs:
         env:
           CLOUDCOMAI_RUN_DB_TESTS: '1'
           CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
+      - name: Test brand context and identity isolation
+        run: php backend/tests/brand_context_test.php
       - name: Test API router
         run: php backend/tests/api_router_test.php
       - name: Test MFA configuration
