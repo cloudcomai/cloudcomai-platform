@@ -110,8 +110,8 @@ function user_privacy_settings(int $userId): array {
     ]);
 }
 function users_block_state(int $viewerId, int $otherUserId): array {
-    $st = db()->prepare('SELECT user_id,blocked_user_id FROM user_blocks WHERE (user_id=? AND blocked_user_id=?) OR (user_id=? AND blocked_user_id=?)');
-    $st->execute([$viewerId, $otherUserId, $otherUserId, $viewerId]);
+    $st = db()->prepare('SELECT user_id,blocked_user_id FROM user_blocks WHERE brand_id=? AND ((user_id=? AND blocked_user_id=?) OR (user_id=? AND blocked_user_id=?))');
+    $st->execute([current_brand_id(),$viewerId, $otherUserId, $otherUserId, $viewerId]);
     $blockedByMe = false;
     $blockedMe = false;
     foreach ($st->fetchAll() as $row) {
@@ -123,8 +123,8 @@ function users_block_state(int $viewerId, int $otherUserId): array {
 function is_trusted_user(int $ownerUserId, int $trustedUserId): bool {
     if ($ownerUserId <= 0 || $trustedUserId <= 0 || $ownerUserId === $trustedUserId) return false;
     if (users_block_state($ownerUserId, $trustedUserId)['blocked']) return false;
-    $st = db()->prepare('SELECT 1 FROM trusted_users WHERE owner_user_id=? AND trusted_user_id=? LIMIT 1');
-    $st->execute([$ownerUserId, $trustedUserId]);
+    $st = db()->prepare('SELECT 1 FROM trusted_users WHERE brand_id=? AND owner_user_id=? AND trusted_user_id=? LIMIT 1');
+    $st->execute([current_brand_id(),$ownerUserId, $trustedUserId]);
     return (bool)$st->fetchColumn();
 }
 function assert_chat_allows_messages(int $chatId, int $userId): void {

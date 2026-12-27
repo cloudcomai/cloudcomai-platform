@@ -93,11 +93,11 @@ if ($method === 'GET') {
     $blocked = $pdo->prepare(<<<'SQL'
         SELECT u.id,u.name,u.user_id,b.created_at
         FROM user_blocks b
-        INNER JOIN users u ON u.id=b.blocked_user_id
-        WHERE b.user_id=?
+        INNER JOIN users u ON u.id=b.blocked_user_id AND u.brand_id=b.brand_id
+        WHERE b.brand_id=? AND b.user_id=?
         ORDER BY LOWER(u.name),u.id
     SQL);
-    $blocked->execute([$user['id']]);
+    $blocked->execute([current_brand_id(),$user['id']]);
     $blockedUsers = $blocked->fetchAll();
     foreach ($blockedUsers as &$blockedUser) $blockedUser['id'] = (int)$blockedUser['id'];
     unset($blockedUser);
@@ -151,15 +151,15 @@ if ($method === 'POST') {
     $data = input();
     $blockedUserId = (int)($data['user_id'] ?? 0);
     if ($blockedUserId <= 0 || $blockedUserId === (int)$user['id']) fail('A valid contact is required');
-    $target = $pdo->prepare('SELECT id,name,user_id FROM users WHERE id=? AND account_status="active" LIMIT 1');
-    $target->execute([$blockedUserId]);
+    $target = $pdo->prepare('SELECT id,name,user_id FROM users WHERE id=? AND brand_id=? AND account_status="active" LIMIT 1');
+    $target->execute([$blockedUserId,current_brand_id()]);
     $blockedUser = $target->fetch();
     if (!$blockedUser) fail('Contact not found', 404);
 
     $pdo->beginTransaction();
     try {
         $pdo->prepare('INSERT IGNORE INTO user_blocks(user_id,blocked_user_id,created_at) VALUES(?,?,UTC_TIMESTAMP())')->execute([$user['id'], $blockedUserId]);
-        $pdo->prepare('UPDATE friend_requests SET status="blocked",responded_at=UTC_TIMESTAMP() WHERE status="pending" AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))')->execute([$user['id'],$blockedUserId,$blockedUserId,$user['id']]);
+        $pdo->prepare('UPDATE friend_requests SET status="blocked",responded_at=UTC_TIMESTAMP() WHERE brand_id=? AND status="pending" AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))')->execute([current_brand_id(),$user['id'],$blockedUserId,$blockedUserId,$user['id']]);
         $pdo->commit();
     } catch (Throwable $error) {
         if ($pdo->inTransaction()) $pdo->rollBack();
@@ -176,8 +176,8 @@ if ($method === 'POST') {
 if ($method === 'DELETE') {
     $blockedUserId = (int)($_GET['user_id'] ?? 0);
     if ($blockedUserId <= 0) fail('Blocked contact id is required');
-    $st = $pdo->prepare('DELETE FROM user_blocks WHERE user_id=? AND blocked_user_id=?');
-    $st->execute([$user['id'], $blockedUserId]);
+    $st = $pdo->prepare('DELETE FROM user_blocks WHERE brand_id=? AND user_id=? AND blocked_user_id=?');
+    $st->execute([current_brand_id(),$user['id'], $blockedUserId]);
     out(['message' => 'Contact unblocked', 'user_id' => $blockedUserId]);
 }
 
