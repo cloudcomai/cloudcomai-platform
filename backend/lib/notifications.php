@@ -42,9 +42,10 @@ function notification_visibility_sql(): string {
     SQL;
 }
 
-function notification_unread_count(int $userId): int {
+function notification_unread_count(int $userId, ?int $brandId = null): int {
+    $brandId = $brandId ?? current_brand_id();
     $st = db()->prepare('SELECT COUNT(*) FROM notification_history h WHERE h.brand_id=? AND h.user_id=? AND h.read_at IS NULL AND ' . notification_visibility_sql());
-    $st->execute([current_brand_id(), $userId]);
+    $st->execute([$brandId, $userId]);
     return (int)$st->fetchColumn();
 }
 
@@ -72,7 +73,7 @@ function pending_notification_deliveries(int $limit = 100): array {
     db()->exec("UPDATE notification_delivery_queue q $joins SET q.status='FAILED',q.last_error='No longer eligible for delivery' WHERE q.status='PENDING' AND NOT ($eligible)");
     $rows = db()->query("SELECT q.id,q.brand_id,q.device_id,d.token,h.user_id,h.title,h.body,h.data_json,$sound AS sound,$vibration AS vibration,$preview AS preview FROM notification_delivery_queue q $joins WHERE q.status='PENDING' AND q.available_at<=UTC_TIMESTAMP() AND ($eligible) ORDER BY q.id LIMIT $limit")->fetchAll();
     $counts = [];
-    foreach ($rows as &$row) { $uid=(int)$row['user_id']; if (!isset($counts[$uid])) $counts[$uid]=notification_unread_count($uid); $row['unread_count']=$counts[$uid]; }
+    foreach ($rows as &$row) { $uid=(int)$row['user_id']; if (!isset($counts[$uid])) $counts[$uid]=notification_unread_count($uid,(int)$row['brand_id']); $row['unread_count']=$counts[$uid]; }
     unset($row);
     return $rows;
 }
