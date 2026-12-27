@@ -84,6 +84,19 @@ try {
     $admin->exec($sessionMigration);
     $admin->exec($sessionMigration);
 
+    // Legacy notification data is migrated into the CloudComAI partition.
+    $admin->exec("CREATE TABLE notification_devices (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,platform ENUM('ANDROID','IOS') NOT NULL,token VARCHAR(512) NOT NULL,revoked_at DATETIME NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE KEY uq_notification_device_token (token)) ENGINE=InnoDB");
+    $admin->exec("CREATE TABLE notification_history (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,category ENUM('message','group','attachment','system') NOT NULL,title VARCHAR(160) NOT NULL,body VARCHAR(500) NOT NULL,data_json JSON NULL,read_at DATETIME NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB");
+    $admin->exec("CREATE TABLE notification_delivery_queue (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,notification_id BIGINT UNSIGNED NOT NULL,device_id BIGINT UNSIGNED NOT NULL,status ENUM('PENDING','SENT','FAILED') NOT NULL DEFAULT 'PENDING',attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,ticket_id VARCHAR(128) NULL,last_error VARCHAR(500) NULL,available_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,UNIQUE KEY uq_notification_delivery (notification_id,device_id)) ENGINE=InnoDB");
+    $admin->exec("CREATE TABLE user_notification_preferences (user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,enabled TINYINT(1) NOT NULL DEFAULT 1,message TINYINT(1) NOT NULL DEFAULT 1,`group` TINYINT(1) NOT NULL DEFAULT 1,attachment TINYINT(1) NOT NULL DEFAULT 1,`system` TINYINT(1) NOT NULL DEFAULT 1) ENGINE=InnoDB");
+    $admin->exec("INSERT INTO notification_devices(user_id,platform,token) VALUES(1,'ANDROID','same-push-token')");
+    $admin->exec("INSERT INTO notification_history(user_id,category,title,body) VALUES(1,'system','Legacy','Legacy notification')");
+    $admin->exec("INSERT INTO notification_delivery_queue(notification_id,device_id) VALUES(1,1)");
+    $admin->exec("INSERT INTO user_notification_preferences(user_id,enabled) VALUES(1,0)");
+    $notificationMigration = (string)file_get_contents(__DIR__ . '/../database/migrations/045_brand_scoped_notifications.sql');
+    $admin->exec($notificationMigration);
+    $admin->exec($notificationMigration);
+
     // Legacy notification rows must be backfilled to CloudComAI and remain reusable
     // independently in TextTora after migration.
     $admin->exec("CREATE TABLE notification_devices (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,platform ENUM('ANDROID','IOS') NOT NULL,token VARCHAR(512) NOT NULL,revoked_at DATETIME NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE KEY uq_notification_device_token (token)) ENGINE=InnoDB");
@@ -121,6 +134,14 @@ try {
     $admin->exec("INSERT INTO password_reset_tokens (brand_id,user_id,token_hash,expires_at) VALUES (2,2,REPEAT('f',64),UTC_TIMESTAMP()+INTERVAL 30 MINUTE)");
     check((int)$admin->query("SELECT COUNT(*) FROM otp_challenges WHERE challenge_hash=REPEAT('d',64) AND brand_id=2")->fetchColumn() === 1, 'TextTora OTP challenges must support a separate brand partition.');
     check((int)$admin->query("SELECT COUNT(*) FROM password_reset_tokens WHERE token_hash=REPEAT('f',64) AND brand_id=2")->fetchColumn() === 1, 'TextTora password reset tokens must support a separate brand partition.');
+    check((int)$admin->query("SELECT brand_id FROM notification_devices WHERE token='same-push-token'")->fetchColumn() === 1, 'Legacy push devices must be backfilled to CloudComAI.');
+    check((int)$admin->query("SELECT brand_id FROM notification_history WHERE title='Legacy'")->fetchColumn() === 1, 'Legacy notification history must be backfilled to CloudComAI.');
+    check((int)$admin->query("SELECT brand_id FROM notification_delivery_queue WHERE notification_id=1")->fetchColumn() === 1, 'Legacy notification deliveries must be backfilled to CloudComAI.');
+    check((int)$admin->query("SELECT brand_id FROM user_notification_preferences WHERE user_id=1")->fetchColumn() === 1, 'Legacy notification preferences must be backfilled to CloudComAI.');
+    $admin->exec("INSERT INTO notification_devices (brand_id,user_id,platform,token) VALUES (2,2,'ANDROID','same-push-token')");
+    $admin->exec("INSERT INTO user_notification_preferences (brand_id,user_id,enabled) VALUES (2,2,1)");
+    check((int)$admin->query("SELECT COUNT(*) FROM notification_devices WHERE token='same-push-token'")->fetchColumn() === 2, 'Push token registration must be independently scoped by brand.');
+    check((int)$admin->query("SELECT enabled FROM user_notification_preferences WHERE brand_id=2 AND user_id=2")->fetchColumn() === 1, 'TextTora notification preferences must be independent.');
     check((int)$admin->query("SELECT brand_id FROM notification_devices WHERE token='same-push-token'")->fetchColumn() === 1, 'Legacy push devices must be backfilled to CloudComAI.');
     check((int)$admin->query("SELECT brand_id FROM notification_history WHERE title='Legacy'")->fetchColumn() === 1, 'Legacy notification history must be backfilled to CloudComAI.');
     check((int)$admin->query("SELECT brand_id FROM notification_delivery_queue WHERE notification_id=1")->fetchColumn() === 1, 'Legacy notification deliveries must be backfilled to CloudComAI.');

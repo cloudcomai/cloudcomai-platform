@@ -53,5 +53,9 @@ check(str_contains($migration, 'information_schema.statistics'), 'Migration must
 check(str_contains($fresh, 'idx_otp_challenges_brand_user_purpose'), 'Fresh-install OTP challenges must be brand-scoped.');
 check(str_contains($fresh, 'idx_password_reset_brand_user'), 'Fresh-install password reset tokens must be brand-scoped.');
 check(str_contains($fresh, '043_brand_scoped_recovery_and_otp.sql'), 'Fresh-install schema must baseline brand-scoped recovery migration.');
+check(str_contains($fresh, '045_brand_scoped_notifications.sql'), 'Fresh-install schema must baseline brand-scoped notifications migration.');
+check(str_contains($fresh, 'uq_notification_device_brand_token'), 'Fresh-install push tokens must be unique within each brand.');
+check(str_contains($fresh, 'idx_notification_history_brand_unread'), 'Fresh-install notification history must be indexed by brand.');
+check(str_contains($fresh, 'PRIMARY KEY (brand_id, user_id)'), 'Fresh-install notification preferences must be brand-scoped.');
 
 echo "brand_context_test.php passed\n";
