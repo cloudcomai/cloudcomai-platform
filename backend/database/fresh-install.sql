@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS otp_challenges (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
     challenge_hash CHAR(64) NOT NULL,
     user_id BIGINT UNSIGNED NULL,
     purpose ENUM('registration','first_login','mobile_change') NOT NULL,
@@ -60,6 +61,7 @@ CREATE TABLE IF NOT EXISTS otp_challenges (
     expires_at DATETIME NOT NULL,
     consumed_at DATETIME NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_otp_challenges_brand_user_purpose (brand_id, user_id, purpose, created_at),
     INDEX idx_otp_challenges_user_purpose (user_id, purpose, created_at),
     INDEX idx_otp_challenges_expiry (expires_at),
     UNIQUE KEY uq_otp_challenges_hash (challenge_hash)
@@ -445,6 +447,7 @@ CREATE TABLE IF NOT EXISTS calls (
 
 CREATE TABLE IF NOT EXISTS password_reset_tokens (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
     user_id BIGINT UNSIGNED NOT NULL,
     token_hash CHAR(64) NOT NULL,
     expires_at DATETIME NOT NULL,
@@ -453,6 +456,7 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
     UNIQUE KEY uq_password_reset_token_hash (token_hash),
     INDEX idx_password_reset_user_id (user_id),
     INDEX idx_password_reset_expires_at (expires_at),
+    INDEX idx_password_reset_brand_user (brand_id, user_id, used_at),
     INDEX idx_password_reset_user_used (user_id, used_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -747,7 +751,8 @@ VALUES
     ('027_message_mentions.sql', UTC_TIMESTAMP()),
     ('028_public_chat_hidden_users.sql', UTC_TIMESTAMP()),
     ('029_group_description.sql', UTC_TIMESTAMP()),
-    ('042_multi_brand_identity_foundation.sql', UTC_TIMESTAMP())
+    ('042_multi_brand_identity_foundation.sql', UTC_TIMESTAMP()),
+    ('043_brand_scoped_recovery_and_otp.sql', UTC_TIMESTAMP())
 ON DUPLICATE KEY UPDATE executed_at = executed_at;
 
 SET FOREIGN_KEY_CHECKS = 1;

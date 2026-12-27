@@ -136,8 +136,9 @@ function create_otp_challenge(?int $userId, string $purpose, ?string $email, ?st
         throw new RuntimeException('No verified delivery destination is available');
     }
     $pdo = db();
-    $where = [];
-    $params = [];
+    $brandId = current_brand_id();
+    $where = ['brand_id=?'];
+    $params = [$brandId];
     if ($userId !== null) { $where[] = 'user_id=?'; $params[] = $userId; }
     if ($email) { $where[] = 'destination_email=?'; $params[] = $email; }
     if ($mobile) { $where[] = 'destination_mobile=?'; $params[] = $mobile; }
@@ -160,8 +161,8 @@ function create_otp_challenge(?int $userId, string $purpose, ?string $email, ?st
     $otpHash = otp_hash_code($code);
     $challengeHash = hash('sha256', $challenge);
     $ttl = max(60, min(900, (int)otp_config('ttl_seconds', 300)));
-    $st = $pdo->prepare('INSERT INTO otp_challenges (challenge_hash,user_id,purpose,destination_email,destination_mobile,otp_hash,expires_at,created_at) VALUES (?,?,?,?,?,?,UTC_TIMESTAMP() + INTERVAL ? SECOND,UTC_TIMESTAMP())');
-    $st->execute([$challengeHash, $userId, $purpose, $email ?: null, $mobile ?: null, $otpHash, $ttl]);
+    $st = $pdo->prepare('INSERT INTO otp_challenges (brand_id,challenge_hash,user_id,purpose,destination_email,destination_mobile,otp_hash,expires_at,created_at) VALUES (?,?,?,?,?,?,?,UTC_TIMESTAMP() + INTERVAL ? SECOND,UTC_TIMESTAMP())');
+    $st->execute([$brandId, $challengeHash, $userId, $purpose, $email ?: null, $mobile ?: null, $otpHash, $ttl]);
     mfa_log('OTP challenge stored in database', ['purpose' => $purpose, 'user_id' => $userId, 'challenge_row_id' => (int)$pdo->lastInsertId()]);
     $message = "Your CloudComAI verification code is {$code}. It expires in " . (int)ceil($ttl / 60) . " minutes. Do not share it.";
     $emailSent = $email ? otp_send_email($email, $name, $code) : true;
@@ -169,7 +170,7 @@ function create_otp_challenge(?int $userId, string $purpose, ?string $email, ?st
     $smsSent = $mobile ? otp_send_sms($mobile, $message) : true;
     mfa_log('OTP SMS delivery completed', ['purpose' => $purpose, 'configured_destination' => (bool)$mobile, 'success' => $smsSent]);
     if (!$emailSent || !$smsSent) {
-        $pdo->prepare('UPDATE otp_challenges SET consumed_at=UTC_TIMESTAMP() WHERE challenge_hash=?')->execute([$challengeHash]);
+        $pdo->prepare('UPDATE otp_challenges SET consumed_at=UTC_TIMESTAMP() WHERE brand_id=? AND challenge_hash=?')->execute([$brandId, $challengeHash]);
         mfa_log('OTP challenge marked consumed because a delivery channel failed', ['purpose' => $purpose, 'user_id' => $userId, 'email_sent' => $emailSent, 'sms_sent' => $smsSent]);
         throw new RuntimeException('Unable to deliver the verification code. Check email/SMS configuration and try again.');
     }
@@ -184,8 +185,8 @@ function verify_otp_challenge(string $challenge, string $code, string $purpose):
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $st = $pdo->prepare('SELECT * FROM otp_challenges WHERE challenge_hash=? AND purpose=? LIMIT 1 FOR UPDATE');
-        $st->execute([$hash, $purpose]);
+        $st = $pdo->prepare('SELECT * FROM otp_challenges WHERE brand_id=? AND challenge_hash=? AND purpose=? LIMIT 1 FOR UPDATE');
+        $st->execute([current_brand_id(), $hash, $purpose]);
         $row = $st->fetch();
         if (!$row || $row['consumed_at'] !== null || strtotime((string)$row['expires_at'] . ' UTC') <= time()) {
             $pdo->commit();

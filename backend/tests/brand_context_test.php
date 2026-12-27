@@ -50,5 +50,8 @@ foreach ([$fresh, $schema] as $sql) {
 }
 check(str_contains($fresh, "'042_multi_brand_identity_foundation.sql'"), 'Fresh-install schema must baseline migration 042.');
 check(str_contains($migration, 'information_schema.statistics'), 'Migration must detect existing index names before altering them.');
+check(str_contains($fresh, 'idx_otp_challenges_brand_user_purpose'), 'Fresh-install OTP challenges must be brand-scoped.');
+check(str_contains($fresh, 'idx_password_reset_brand_user'), 'Fresh-install password reset tokens must be brand-scoped.');
+check(str_contains($fresh, '043_brand_scoped_recovery_and_otp.sql'), 'Fresh-install schema must baseline brand-scoped recovery migration.');
 
 echo "brand_context_test.php passed\n";
