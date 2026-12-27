@@ -63,7 +63,7 @@ This is the selected MVP and initial production model. Any future shared identit
   +----------------------------------------------------------+
 ```
 
-The backend is one codebase. A shared database server is acceptable initially, but every customer-owned record must be partitioned by brand and access must be enforced server-side. Physical database separation remains an option if operational, contractual, or regulatory requirements later justify it.
+The backend is one codebase and both brands will use **one shared MySQL database** initially. The selected isolation model is explicit `brand_id` partitioning: every brand-owned record must carry a non-null `brand_id` (or an equivalent immutable, database-enforced parent relationship), and access must be enforced server-side on every operation. Separate databases are not part of the initial implementation. Reconsider physical separation only if operational, contractual, performance, or regulatory requirements later justify it.
 
 ## 4. Brand configuration
 
@@ -126,6 +126,19 @@ Use independent brand-scoped identities. The logical identity key is `(brand_id,
 - Do not reveal whether an email/phone exists in the other brand.
 
 Access and refresh tokens must carry a server-issued brand claim. Validate it against the server-side session and resource on every request. Token audience/client identity should also distinguish the brand applications.
+
+## 7.1 Selected database topology
+
+**Decision D-MB-02: one shared MySQL database with strict `brand_id` isolation.**
+
+- Both brands initially share one MySQL database/schema and one application connection.
+- `brands` is a controlled registry with stable keys such as `cloudcomai` and `texttora`; arbitrary client-provided brand identifiers are never accepted.
+- Add a non-null `brand_id` to every brand-owned root and security-sensitive table. Child tables must either carry `brand_id` directly or use composite foreign keys that prove the parent belongs to the same brand. Prefer direct `brand_id` where it improves query safety and indexability.
+- Replace global uniqueness for login identifiers with brand-scoped uniqueness, e.g. `UNIQUE (brand_id, normalized_email)` and `UNIQUE (brand_id, normalized_mobile)`. Preserve existing CloudComAI identifiers during the migration.
+- All joins between brand-owned records must include matching brand scope; IDs alone are not sufficient authorization.
+- Existing production and development records are backfilled to `cloudcomai`. TextTora starts with an empty partition. No CloudComAI customer data is copied to TextTora.
+- Migrations must be additive and staged: create/register brands, add nullable columns, backfill CloudComAI, add supporting indexes and composite constraints, validate counts/orphans, then enforce `NOT NULL`. Do not deploy until every application query and asynchronous worker is brand-aware.
+- The rollout needs a verified backup, a reversible application rollout plan, and a documented rollback procedure. No production migration is authorized by this decision.
 
 ## 7. Data isolation requirements
 
