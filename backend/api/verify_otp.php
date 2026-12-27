@@ -11,6 +11,7 @@ if (!in_array($purpose, ['registration', 'first_login'], true)) fail('Unsupporte
 $row = verify_otp_challenge($challengeId, $code, $purpose);
 $userId = (int)($row['user_id'] ?? 0);
 if ($userId <= 0) fail('Verification challenge is invalid', 400);
+require_enabled_brand();
 $pdo = db();
 $pdo->beginTransaction();
 try {
@@ -27,8 +28,8 @@ try {
     if ($pdo->inTransaction()) $pdo->rollBack();
     throw $e;
 }
-$st = $pdo->prepare('SELECT u.id,u.name,u.user_id,u.email,u.mobile,u.gender,COALESCE(s.session_version,0) AS session_version FROM users u LEFT JOIN user_session_versions s ON s.user_id=u.id WHERE u.id=? AND u.account_status="active" LIMIT 1');
-$st->execute([$userId]);
+$st = $pdo->prepare('SELECT u.id,u.name,u.user_id,u.email,u.mobile,u.gender,u.brand_id,COALESCE(s.session_version,0) AS session_version FROM users u LEFT JOIN user_session_versions s ON s.user_id=u.id WHERE u.id=? AND u.brand_id=? AND u.account_status="active" LIMIT 1');
+$st->execute([$userId,current_brand_id()]);
 $user = $st->fetch();
 if (!$user) fail('Account unavailable', 403);
 $deviceToken = '';

@@ -28,6 +28,11 @@ return [
                 'device_id' => '',
             ],
         ],
+        // Server-side hostname allowlist. TextTora remains disabled until every data domain is brand-scoped.
+        'brands' => [
+            'cloudcomai' => ['id' => 1, 'enabled' => true, 'hosts' => ['www.cloudcomai.com', 'cloudcomai.com', 'app.cloudcomai.com', 'localhost', '127.0.0.1']],
+            'texttora' => ['id' => 2, 'enabled' => false, 'hosts' => []],
+        ],
         'allowed_origins' => [
             'https://www.cloudcomai.com',
             'https://cloudcomai.com',

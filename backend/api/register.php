@@ -1,6 +1,8 @@
 <?php
 require __DIR__ . '/../lib/bootstrap.php';
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Method not allowed', 405);
+require_enabled_brand();
+$brandId = current_brand_id();
 $d = input();
 mfa_log('Registration request received');
 $name = trim((string)($d['name'] ?? ''));
@@ -22,26 +24,26 @@ try {
     $pdo = db();
 
     if ($email) {
-        $check = $pdo->prepare('SELECT id FROM users WHERE email=? LIMIT 1');
-        $check->execute([$email]);
+        $check = $pdo->prepare('SELECT id FROM users WHERE brand_id=? AND email=? LIMIT 1');
+        $check->execute([$brandId,$email]);
         if ($check->fetch()) fail('Email address is already registered', 409);
     }
 
     if ($mobile) {
-        $check = $pdo->prepare('SELECT id FROM users WHERE mobile=? LIMIT 1');
-        $check->execute([$mobile]);
+        $check = $pdo->prepare('SELECT id FROM users WHERE brand_id=? AND mobile=? LIMIT 1');
+        $check->execute([$brandId,$mobile]);
         if ($check->fetch()) fail('Mobile number is already registered', 409);
     }
 
     if ($userId) {
-        $check = $pdo->prepare('SELECT id FROM users WHERE user_id=? LIMIT 1');
-        $check->execute([$userId]);
+        $check = $pdo->prepare('SELECT id FROM users WHERE brand_id=? AND user_id=? LIMIT 1');
+        $check->execute([$brandId,$userId]);
         if ($check->fetch()) fail('CloudComAI User ID is already registered', 409);
     }
 
     $pdo->beginTransaction();
-    $st = $pdo->prepare('INSERT INTO users (user_id,name,email,mobile,password_hash,dob,gender,email_verified,mobile_verified,account_status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())');
-    $st->execute([$userId ?: null,$name,$email ?: null,$mobile ?: null,password_hash($password,PASSWORD_DEFAULT),$dob,$gender,$email?0:1,$mobile?0:1,'active']);
+    $st = $pdo->prepare('INSERT INTO users (brand_id,user_id,name,email,mobile,password_hash,dob,gender,email_verified,mobile_verified,account_status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())');
+    $st->execute([$brandId,$userId ?: null,$name,$email ?: null,$mobile ?: null,password_hash($password,PASSWORD_DEFAULT),$dob,$gender,$email?0:1,$mobile?0:1,'active']);
     $id = (int)$pdo->lastInsertId();
     $pdo->commit();
     mfa_log('Registration user record created', ['user_id' => $id]);

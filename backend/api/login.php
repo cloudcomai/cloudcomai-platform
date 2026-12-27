@@ -4,8 +4,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Method not allowed',405);
 $d=input(); $identifier=trim((string)($d['identifier']??'')); $mobileIdentifier=normalize_mobile_identifier($identifier); $password=(string)($d['password']??'');
 mfa_log('Login request received', ['identifier_type' => filter_var($identifier, FILTER_VALIDATE_EMAIL) ? 'email' : (preg_match('/^[+0-9() .-]+$/', $identifier) ? 'mobile' : 'user_id')]);
 if ($identifier===''||$password==='') fail('Identifier and password are required');
-$st=db()->prepare('SELECT u.*, COALESCE(s.session_version,0) AS session_version FROM users u LEFT JOIN user_session_versions s ON s.user_id=u.id WHERE u.email=? OR u.mobile=? OR u.user_id=? LIMIT 1');
-$st->execute([strtolower($identifier),$mobileIdentifier,strtolower($identifier)]); $u=$st->fetch();
+require_enabled_brand();
+$brandId = current_brand_id();
+$st=db()->prepare('SELECT u.*, COALESCE(s.session_version,0) AS session_version FROM users u LEFT JOIN user_session_versions s ON s.user_id=u.id WHERE u.brand_id=? AND (u.email=? OR u.mobile=? OR u.user_id=?) LIMIT 1');
+$st->execute([$brandId,strtolower($identifier),$mobileIdentifier,strtolower($identifier)]); $u=$st->fetch();
 if(!$u||!password_verify($password,$u['password_hash'])) {
     mfa_log('Login credentials rejected');
     fail('Invalid credentials',401);
