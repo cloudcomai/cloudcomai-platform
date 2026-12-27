@@ -12,8 +12,8 @@ foreach ($current as $key => $value) {
     $current[$key] = $data[$key];
 }
 $columns = notification_preference_columns();
-$fields = ['user_id','enabled','message','`group`','attachment','`system`'];
-$values = [$user['id'],(int)$current['enabled'],(int)$current['message'],(int)$current['group'],(int)$current['attachment'],(int)$current['system']];
+$fields = ['brand_id','user_id','enabled','message','`group`','attachment','`system`'];
+$values = [current_brand_id(),$user['id'],(int)$current['enabled'],(int)$current['message'],(int)$current['group'],(int)$current['attachment'],(int)$current['system']];
 $updates = ['enabled=VALUES(enabled)','message=VALUES(message)','`group`=VALUES(`group`)','attachment=VALUES(attachment)','`system`=VALUES(`system`)'];
 foreach (['sound','vibration','preview'] as $optional) {
     if (!isset($columns[$optional])) continue;

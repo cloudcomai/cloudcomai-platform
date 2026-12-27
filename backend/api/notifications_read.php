@@ -11,8 +11,8 @@ if (!is_array($ids) || count($ids)>100) fail('notification_ids must be an array 
 foreach ($ids as $id) if (filter_var($id,FILTER_VALIDATE_INT) === false || (int)$id<1) fail('Invalid notification id',422);
 $ids = array_values(array_unique(array_map('intval',$ids)));
 if (!$all && !$ids) out(['updated_count'=>0,'unread_count'=>notification_unread_count((int)$user['id'])]);
-$params = [$user['id']];
-$where = 'user_id=?';
+$params = [current_brand_id(), $user['id']];
+$where = 'brand_id=? AND user_id=?';
 if (!$all) { $where .= ' AND id IN (' . implode(',',array_fill(0,count($ids),'?')) . ')'; $params=array_merge($params,$ids); }
 $pdo = db();
 $pdo->beginTransaction();
@@ -22,8 +22,8 @@ try {
     $changed = $st->rowCount();
     // Keep a mention's unread badge synchronized when its linked notification is
     // explicitly marked read/unread from the notifications surface.
-    $mentionSyncWhere = 'h.user_id=? AND JSON_UNQUOTE(JSON_EXTRACT(h.data_json,"$.event"))="mention"';
-    $mentionSyncParams = [$user['id']];
+    $mentionSyncWhere = 'h.brand_id=? AND h.user_id=? AND JSON_UNQUOTE(JSON_EXTRACT(h.data_json,"$.event"))="mention"';
+    $mentionSyncParams = [current_brand_id(), $user['id']];
     if (!$all) {
         $mentionSyncWhere .= ' AND h.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
         $mentionSyncParams = array_merge($mentionSyncParams, $ids);
