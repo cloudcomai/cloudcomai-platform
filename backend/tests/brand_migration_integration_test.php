@@ -52,6 +52,27 @@ try {
     ) ENGINE=InnoDB");
     $admin->exec("INSERT INTO otp_challenges (challenge_hash,user_id,purpose,otp_hash,expires_at) VALUES (REPEAT('a',64),1,'registration',REPEAT('b',60),UTC_TIMESTAMP()+INTERVAL 5 MINUTE)");
     $admin->exec("INSERT INTO password_reset_tokens (user_id,token_hash,expires_at) VALUES (1,REPEAT('c',64),UTC_TIMESTAMP()+INTERVAL 30 MINUTE)");
+    $admin->exec("CREATE TABLE trusted_login_devices (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        token_hash CHAR(64) NOT NULL,
+        device_label VARCHAR(160) NOT NULL,
+        created_at DATETIME NOT NULL,
+        last_used_at DATETIME NOT NULL,
+        revoked_at DATETIME NULL,
+        UNIQUE KEY uq_trusted_login_devices_token (token_hash)
+    ) ENGINE=InnoDB");
+    $admin->exec("CREATE TABLE user_sessions (
+        id CHAR(32) NOT NULL PRIMARY KEY,
+        token_hash CHAR(64) NOT NULL,
+        user_id BIGINT UNSIGNED NOT NULL,
+        device_label VARCHAR(160) NOT NULL,
+        created_at DATETIME NOT NULL,
+        last_seen_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        expires_at DATETIME NOT NULL,
+        revoked_at DATETIME NULL,
+        UNIQUE KEY uq_user_sessions_token (token_hash)
+    ) ENGINE=InnoDB");
 
     $migration = (string)file_get_contents(__DIR__ . '/../database/migrations/042_multi_brand_identity_foundation.sql');
     $admin->exec($migration);
@@ -59,6 +80,9 @@ try {
     $recoveryMigration = (string)file_get_contents(__DIR__ . '/../database/migrations/043_brand_scoped_recovery_and_otp.sql');
     $admin->exec($recoveryMigration);
     $admin->exec($recoveryMigration);
+    $sessionMigration = (string)file_get_contents(__DIR__ . '/../database/migrations/044_brand_scoped_sessions.sql');
+    $admin->exec($sessionMigration);
+    $admin->exec($sessionMigration);
 
     $legacy = $admin->query("SELECT brand_id FROM users WHERE email='same@example.test'")->fetchColumn();
     check((int)$legacy === 1, 'Existing accounts must be backfilled to CloudComAI.');
@@ -83,6 +107,10 @@ try {
     $admin->exec("INSERT INTO password_reset_tokens (brand_id,user_id,token_hash,expires_at) VALUES (2,2,REPEAT('f',64),UTC_TIMESTAMP()+INTERVAL 30 MINUTE)");
     check((int)$admin->query("SELECT COUNT(*) FROM otp_challenges WHERE challenge_hash=REPEAT('d',64) AND brand_id=2")->fetchColumn() === 1, 'TextTora OTP challenges must support a separate brand partition.');
     check((int)$admin->query("SELECT COUNT(*) FROM password_reset_tokens WHERE token_hash=REPEAT('f',64) AND brand_id=2")->fetchColumn() === 1, 'TextTora password reset tokens must support a separate brand partition.');
+    $admin->exec("INSERT INTO trusted_login_devices (brand_id,user_id,token_hash,device_label,created_at,last_used_at) VALUES (2,2,REPEAT('1',64),'TextTora device',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+    $admin->exec("INSERT INTO user_sessions (id,token_hash,brand_id,user_id,device_label,created_at,expires_at) VALUES (REPEAT('2',32),REPEAT('3',64),2,2,'TextTora session',UTC_TIMESTAMP(),UTC_TIMESTAMP()+INTERVAL 1 DAY)");
+    check((int)$admin->query("SELECT brand_id FROM trusted_login_devices WHERE token_hash=REPEAT('1',64)")->fetchColumn() === 2, 'Trusted login devices must retain their brand partition.');
+    check((int)$admin->query("SELECT brand_id FROM user_sessions WHERE token_hash=REPEAT('3',64)")->fetchColumn() === 2, 'Sessions must retain their brand partition.');
     $brand = $admin->query("SELECT enabled FROM brands WHERE brand_key='texttora'")->fetchColumn();
     check((int)$brand === 0, 'TextTora must remain disabled by default.');
     echo "brand_migration_integration_test.php passed\n";

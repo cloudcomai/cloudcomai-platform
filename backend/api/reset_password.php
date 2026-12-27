@@ -56,7 +56,8 @@ try {
         ->execute([$reset['user_id']]);
     $pdo->prepare('UPDATE notification_devices SET revoked_at=UTC_TIMESTAMP() WHERE user_id=? AND revoked_at IS NULL')
         ->execute([$reset['user_id']]);
-    $pdo->prepare('UPDATE user_sessions SET revoked_at=UTC_TIMESTAMP() WHERE user_id=? AND revoked_at IS NULL')->execute([$reset['user_id']]);
+    $pdo->prepare('UPDATE user_sessions SET revoked_at=UTC_TIMESTAMP() WHERE brand_id=? AND user_id=? AND revoked_at IS NULL')->execute([current_brand_id(), $reset['user_id']]);
+    $pdo->prepare('UPDATE trusted_login_devices SET revoked_at=COALESCE(revoked_at,UTC_TIMESTAMP()) WHERE brand_id=? AND user_id=?')->execute([current_brand_id(), $reset['user_id']]);
     $pdo->commit();
     out(['message' => 'Password has been reset successfully']);
 } catch (Throwable $e) {

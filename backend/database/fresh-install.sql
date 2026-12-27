@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS user_mfa_state (
 -- A device stays trusted across app/browser restarts and is untrusted on explicit logout.
 CREATE TABLE IF NOT EXISTS trusted_login_devices (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
     user_id BIGINT UNSIGNED NOT NULL,
     token_hash CHAR(64) NOT NULL,
     device_label VARCHAR(160) NOT NULL DEFAULT 'Remembered device',
@@ -84,6 +85,7 @@ CREATE TABLE IF NOT EXISTS trusted_login_devices (
     last_used_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     revoked_at DATETIME NULL,
     UNIQUE KEY uq_trusted_login_devices_token (token_hash),
+    INDEX idx_trusted_login_devices_brand_user (brand_id, user_id, revoked_at, last_used_at),
     INDEX idx_trusted_login_devices_user (user_id, revoked_at, last_used_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -626,6 +628,7 @@ CREATE TABLE IF NOT EXISTS message_send_requests (
 CREATE TABLE IF NOT EXISTS user_sessions (
     id CHAR(32) NOT NULL PRIMARY KEY,
     token_hash CHAR(64) NOT NULL,
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
     user_id BIGINT UNSIGNED NOT NULL,
     device_label VARCHAR(160) NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -633,6 +636,7 @@ CREATE TABLE IF NOT EXISTS user_sessions (
     expires_at DATETIME NOT NULL,
     revoked_at DATETIME NULL,
     UNIQUE KEY uq_user_sessions_token (token_hash),
+    INDEX idx_user_sessions_brand_active (brand_id, user_id, revoked_at, expires_at),
     INDEX idx_user_sessions_active (user_id, revoked_at, expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -752,7 +756,8 @@ VALUES
     ('028_public_chat_hidden_users.sql', UTC_TIMESTAMP()),
     ('029_group_description.sql', UTC_TIMESTAMP()),
     ('042_multi_brand_identity_foundation.sql', UTC_TIMESTAMP()),
-    ('043_brand_scoped_recovery_and_otp.sql', UTC_TIMESTAMP())
+    ('043_brand_scoped_recovery_and_otp.sql', UTC_TIMESTAMP()),
+    ('044_brand_scoped_sessions.sql', UTC_TIMESTAMP())
 ON DUPLICATE KEY UPDATE executed_at = executed_at;
 
 SET FOREIGN_KEY_CHECKS = 1;
