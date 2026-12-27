@@ -19,6 +19,6 @@ $items = array_map(static function (array $row): array {
     $row['data'] = is_array($decoded) ? $decoded : [];
     return $row;
 }, $st->fetchAll());
-$count = db()->prepare('SELECT COUNT(*) FROM notification_history h WHERE h.user_id=? AND h.read_at IS NULL AND ' . $alertFilter . ' AND ' . notification_visibility_sql());
+$count = db()->prepare('SELECT COUNT(*) FROM notification_history h WHERE h.brand_id=? AND h.user_id=? AND h.read_at IS NULL AND ' . $alertFilter . ' AND ' . notification_visibility_sql());
 $count->execute([current_brand_id(), $user['id']]);
 out(['notifications'=>$items,'unread_count'=>(int)$count->fetchColumn()]);
