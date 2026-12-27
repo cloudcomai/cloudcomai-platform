@@ -14,7 +14,7 @@ $invitationSql = '
     SELECT gi.id,gi.chat_id,gi.requires_approval,gi.expires_at,gi.max_uses,gi.use_count,
            c.name,c.group_category,c.retention_seconds,c.owner_id
     FROM group_invites gi
-    INNER JOIN chats c ON c.id=gi.chat_id AND c.type="group"
+    INNER JOIN chats c ON c.id=gi.chat_id AND c.brand_id=? AND c.type="group"
     WHERE gi.token_hash=SHA2(?,256) AND gi.active=1
     LIMIT 1
 ';
@@ -32,7 +32,7 @@ $groupPayload = static fn(array $invitation): array => [
 
 if ($method === 'GET') {
     $st = $pdo->prepare($invitationSql);
-    $st->execute([$token]);
+    $st->execute([current_brand_id(),$token]);
     $invitation = $st->fetch();
     if (!$invitation) fail('Invalid or disabled invitation', 404);
     if ($invitation['expires_at'] && strtotime($invitation['expires_at']) < time()) fail('Invitation expired', 410);

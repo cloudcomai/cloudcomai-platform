@@ -24,13 +24,13 @@ if ($method === 'GET') {
     $st = $pdo->prepare('
         SELECT c.id,c.type,c.name,c.group_category,c.group_description,c.owner_id,c.retention_seconds,c.created_at,MAX(m.created_at) AS last_message_at
         FROM chats c
-        INNER JOIN chat_members cm ON cm.chat_id=c.id
-        LEFT JOIN messages m ON m.chat_id=c.id
-        WHERE c.type="group" AND cm.user_id=? AND cm.status="active"
+        INNER JOIN chat_members cm ON cm.chat_id=c.id AND cm.brand_id=c.brand_id
+        LEFT JOIN messages m ON m.chat_id=c.id AND m.brand_id=c.brand_id
+        WHERE c.brand_id=? AND c.type="group" AND cm.user_id=? AND cm.status="active"
         GROUP BY c.id,c.type,c.name,c.group_category,c.group_description,c.owner_id,c.retention_seconds,c.created_at
         ORDER BY COALESCE(MAX(m.created_at),c.created_at) DESC
     ');
-    $st->execute([$user['id']]);
+    $st->execute([current_brand_id(),$user['id']]);
     $groups = $st->fetchAll();
     $folder = dirname(__DIR__) . '/uploads/groups';
     foreach ($groups as &$group) {

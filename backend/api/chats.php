@@ -86,24 +86,25 @@ if ($method === 'GET') {
                   AND (um.expires_at IS NULL OR um.expires_at > UTC_TIMESTAMP())
             ) AS unread
         FROM chats c
-        INNER JOIN chat_members cm ON cm.chat_id=c.id
+        INNER JOIN chat_members cm ON cm.chat_id=c.id AND cm.brand_id=c.brand_id
         LEFT JOIN chat_user_states cus ON cus.chat_id=c.id AND cus.user_id=cm.user_id
         LEFT JOIN chat_members other_cm
           ON c.type="private"
          AND other_cm.chat_id=c.id
+         AND other_cm.brand_id=c.brand_id
          AND other_cm.user_id<>cm.user_id
          AND other_cm.status="active"
-        LEFT JOIN users other_user ON other_user.id=other_cm.user_id
+        LEFT JOIN users other_user ON other_user.id=other_cm.user_id AND other_user.brand_id=c.brand_id
         LEFT JOIN user_privacy_settings other_privacy ON other_privacy.user_id=other_user.id
         LEFT JOIN user_blocks blocked_by_me ON blocked_by_me.user_id=cm.user_id AND blocked_by_me.blocked_user_id=other_user.id
         LEFT JOIN user_blocks blocked_me ON blocked_me.user_id=other_user.id AND blocked_me.blocked_user_id=cm.user_id
-        WHERE cm.user_id = ?
+        WHERE c.brand_id=? AND cm.user_id = ?
           AND cm.status = "active"
           AND (COALESCE(cus.hidden,0) = 0 OR EXISTS (
               SELECT 1
               FROM messages hm
               LEFT JOIN message_user_states hmus ON hmus.message_id=hm.id AND hmus.user_id=cm.user_id
-              WHERE hm.chat_id=c.id
+              WHERE hm.chat_id=c.id AND hm.brand_id=c.brand_id
                 AND hm.id > COALESCE(cus.cleared_through_message_id,0)
                 AND hm.deleted_for_everyone=0
                 AND COALESCE(hmus.hidden,0)=0
@@ -111,7 +112,7 @@ if ($method === 'GET') {
           ))
     ';
 
-    $params = [$user['id']];
+    $params = [current_brand_id(),$user['id']];
     if ($type !== '') {
         if (!in_array($type, ['private', 'group', 'public', 'community'], true)) fail('Invalid chat type');
         $sql .= ' AND c.type = ?';
@@ -192,12 +193,12 @@ if ($method === 'POST') {
         $existing = $pdo->prepare('
             SELECT c.id
             FROM chats c
-            INNER JOIN chat_members a ON a.chat_id=c.id AND a.user_id=? AND a.status="active"
-            INNER JOIN chat_members b ON b.chat_id=c.id AND b.user_id=? AND b.status="active"
-            WHERE c.type="private"
+            INNER JOIN chat_members a ON a.chat_id=c.id AND a.brand_id=c.brand_id AND a.user_id=? AND a.status="active"
+            INNER JOIN chat_members b ON b.chat_id=c.id AND b.brand_id=c.brand_id AND b.user_id=? AND b.status="active"
+            WHERE c.brand_id=? AND c.type="private"
             LIMIT 1
         ');
-        $existing->execute([$user['id'], $targetUserId]);
+        $existing->execute([$user['id'], $targetUserId, current_brand_id()]);
         $chat = $existing->fetch();
 
         if (!$chat) {
@@ -207,7 +208,7 @@ if ($method === 'POST') {
             $insert->execute([$user['id'], $retention]);
             $chatId = (int)$pdo->lastInsertId();
             $member = $pdo->prepare('INSERT INTO chat_members(chat_id,user_id,role,status,joined_at) VALUES(?,?,"member","active",UTC_TIMESTAMP())');
-            $member->execute([$chatId, $user['id']]);
+            $member->execute([$chatId, current_brand_id(), $user['id']]);
             $member->execute([$chatId, $targetUserId]);
             $pdo->commit();
         } else {
@@ -248,7 +249,7 @@ if ($method === 'DELETE') {
         SELECT c.id
         FROM chats c
         INNER JOIN chat_members cm ON cm.chat_id=c.id
-        WHERE c.id=? AND c.type="private" AND cm.user_id=? AND cm.status="active"
+        WHERE c.id=? AND c.brand_id=? AND c.type="private" AND cm.user_id=? AND cm.status="active"
         LIMIT 1
     ');
     $member->execute([$chatId, $user['id']]);
