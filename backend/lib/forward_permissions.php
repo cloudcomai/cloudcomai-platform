@@ -38,7 +38,7 @@ function assert_forward_destination_contacts(int $chatId, int $senderId, string 
           AND cm.user_id<>?
           AND cm.status="active"
     ');
-    $recipients->execute([$senderId, $senderId, current_brand_id(), $senderId, $senderId, current_brand_id(), $chatId, $senderId]);
+    $recipients->execute([current_brand_id(),$senderId,$senderId,current_brand_id(),$senderId,$senderId,current_brand_id(),$chatId,$senderId]);
     $result = $recipients->fetch() ?: [];
     $recipientCount = (int)($result['recipient_count'] ?? 0);
     if ($recipientCount < 1) {
