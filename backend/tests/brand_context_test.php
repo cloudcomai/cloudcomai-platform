@@ -13,7 +13,7 @@ function check(bool $condition, string $message): void {
 $config = ['app' => ['brands' => [
     'cloudcomai' => ['id' => 1, 'enabled' => true, 'hosts' => ['www.cloudcomai.com', 'localhost']],
     'texttora' => ['id' => 2, 'enabled' => false, 'hosts' => ['texttora.example']],
-]]]];
+ ]]];
 
 $_SERVER['HTTP_HOST'] = 'www.cloudcomai.com';
 check(current_brand_key() === 'cloudcomai', 'CloudComAI host did not resolve.');
