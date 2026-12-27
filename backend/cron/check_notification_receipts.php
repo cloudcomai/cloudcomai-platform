@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require __DIR__ . '/../lib/bootstrap.php';
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
-$rows = db()->query("SELECT q.id,q.device_id,q.ticket_id FROM notification_delivery_queue q WHERE q.status='SENT' AND q.ticket_id IS NOT NULL AND q.updated_at<=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 10 MINUTE) ORDER BY q.id ASC LIMIT 100")->fetchAll();
+$rows = db()->query("SELECT q.id,q.brand_id,q.device_id,q.ticket_id FROM notification_delivery_queue q WHERE q.status='SENT' AND q.ticket_id IS NOT NULL AND q.updated_at<=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 10 MINUTE) ORDER BY q.id ASC LIMIT 100")->fetchAll();
 if (!$rows) exit("No receipts pending\n");
 $ids = array_values(array_unique(array_map(static fn(array $row): string => (string)$row['ticket_id'], $rows)));
 $ch = curl_init('https://exp.host/--/api/v2/push/getReceipts');
@@ -15,8 +15,8 @@ foreach ($rows as $row) {
     if (!$receipt || ($receipt['status'] ?? '') === 'ok') continue;
     $providerError = (string)($receipt['details']['error'] ?? $receipt['message'] ?? 'Expo delivery failed');
     if ($providerError === 'DeviceNotRegistered') {
-        db()->prepare('UPDATE notification_devices SET revoked_at=UTC_TIMESTAMP(), updated_at=UTC_TIMESTAMP() WHERE id=?')->execute([(int)$row['device_id']]);
+        db()->prepare('UPDATE notification_devices SET revoked_at=UTC_TIMESTAMP(), updated_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=?')->execute([(int)$row['device_id'], $row['brand_id']]);
     }
-    db()->prepare("UPDATE notification_delivery_queue SET status='FAILED',last_error=? WHERE id=?")->execute([$providerError, (int)$row['id']]);
+    db()->prepare("UPDATE notification_delivery_queue SET status='FAILED',last_error=? WHERE id=? AND brand_id=?")->execute([$providerError, (int)$row['id'], $row['brand_id']]);
 }
 echo 'Checked ' . count($rows) . " Expo receipt(s)\n";
