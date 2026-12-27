@@ -137,7 +137,7 @@ if ($method === 'POST') {
     }
     $roomId=(int)($data['room_id'] ?? 0);
     if($roomId<=0) fail('A valid public chat room is required',422);
-    $roomQuery=$pdo->prepare("SELECT id,name,retention_seconds FROM chats WHERE id=? AND type='public' AND room_type IN ('city','language') LIMIT 1");
+    $roomQuery=$pdo->prepare("SELECT id,name,retention_seconds FROM chats WHERE id=? AND brand_id=? AND type='public' AND room_type IN ('city','language') LIMIT 1");
     $roomQuery->execute([$roomId,current_brand_id()]); $room=$roomQuery->fetch();
     if (!$room) fail('Public chat room not found',404);
     try {
