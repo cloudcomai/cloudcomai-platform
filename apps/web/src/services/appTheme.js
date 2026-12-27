@@ -5,7 +5,7 @@ export const APP_THEMES = {
     id: 'modern-blue', label: 'CloudCom Blue',
     colors: {
       primary: '#0877D1', primaryDark: '#075FA8', primaryLight: '#EAF5FF', background: '#F7FAFC', surface: '#FFFFFF', surfaceSecondary: '#F0F6FB',
-      textPrimary: '#102A43', textSecondary: '#52667A', textMuted: '#718096', textOnPrimary: '#FFFFFF', placeholder: '#718096', disabled: '#A0AEC0',
+      textPrimary: '#102A43', textSecondary: '#52667A', textMuted: '#5B6B7D', textOnPrimary: '#FFFFFF', placeholder: '#5B6B7D', disabled: '#A0AEC0',
       border: '#D7E3EF', divider: '#E7EEF5', incomingBubble: '#FFFFFF', incomingBubbleText: '#102A43', outgoingBubble: '#0877D1', outgoingBubbleText: '#FFFFFF',
       success: '#137333', warning: '#A15C00', error: '#B42318', iconPrimary: '#0877D1', iconSecondary: '#52667A', headerBackground: '#0877D1', headerText: '#FFFFFF',
       navigationBackground: '#FFFFFF', navigationText: '#52667A', navigationActive: '#0877D1', modalBackground: '#FFFFFF', modalText: '#102A43', accent: '#0877D1', highlight: '#138A5B',
@@ -14,18 +14,18 @@ export const APP_THEMES = {
   'teal-green': {
     id: 'teal-green', label: 'Emerald / Teal',
     colors: {
-      primary: '#0F8F83', primaryDark: '#0B6B63', primaryLight: '#E6FFFB', background: '#F5FBFA', surface: '#FFFFFF', surfaceSecondary: '#EDF8F6',
-      textPrimary: '#12302C', textSecondary: '#4E6B66', textMuted: '#718783', textOnPrimary: '#FFFFFF', placeholder: '#718783', disabled: '#A5B8B4',
-      border: '#CFE5E1', divider: '#E0EFEC', incomingBubble: '#FFFFFF', incomingBubbleText: '#12302C', outgoingBubble: '#0F8F83', outgoingBubbleText: '#FFFFFF',
-      success: '#137333', warning: '#A15C00', error: '#B42318', iconPrimary: '#0F8F83', iconSecondary: '#4E6B66', headerBackground: '#0F8F83', headerText: '#FFFFFF',
-      navigationBackground: '#FFFFFF', navigationText: '#4E6B66', navigationActive: '#0F8F83', modalBackground: '#FFFFFF', modalText: '#12302C', accent: '#0F8F83', highlight: '#0C7A4D',
+      primary: '#08786F', primaryDark: '#075F58', primaryLight: '#E6FFFB', background: '#F5FBFA', surface: '#FFFFFF', surfaceSecondary: '#EDF8F6',
+      textPrimary: '#12302C', textSecondary: '#4E6B66', textMuted: '#526B65', textOnPrimary: '#FFFFFF', placeholder: '#526B65', disabled: '#A5B8B4',
+      border: '#CFE5E1', divider: '#E0EFEC', incomingBubble: '#FFFFFF', incomingBubbleText: '#12302C', outgoingBubble: '#08786F', outgoingBubbleText: '#FFFFFF',
+      success: '#137333', warning: '#A15C00', error: '#B42318', iconPrimary: '#08786F', iconSecondary: '#4E6B66', headerBackground: '#08786F', headerText: '#FFFFFF',
+      navigationBackground: '#FFFFFF', navigationText: '#4E6B66', navigationActive: '#08786F', modalBackground: '#FFFFFF', modalText: '#12302C', accent: '#08786F', highlight: '#0C7A4D',
     },
   },
   'purple-accent': {
     id: 'purple-accent', label: 'Purple',
     colors: {
       primary: '#6D3FD1', primaryDark: '#5730AE', primaryLight: '#F3EEFF', background: '#FAF8FE', surface: '#FFFFFF', surfaceSecondary: '#F5F1FC',
-      textPrimary: '#241A3A', textSecondary: '#675C78', textMuted: '#827895', textOnPrimary: '#FFFFFF', placeholder: '#827895', disabled: '#B2A9C0',
+      textPrimary: '#241A3A', textSecondary: '#675C78', textMuted: '#6D617E', textOnPrimary: '#FFFFFF', placeholder: '#6D617E', disabled: '#B2A9C0',
       border: '#DDD3EE', divider: '#ECE6F5', incomingBubble: '#FFFFFF', incomingBubbleText: '#241A3A', outgoingBubble: '#6D3FD1', outgoingBubbleText: '#FFFFFF',
       success: '#137333', warning: '#A15C00', error: '#B42318', iconPrimary: '#6D3FD1', iconSecondary: '#675C78', headerBackground: '#6D3FD1', headerText: '#FFFFFF',
       navigationBackground: '#FFFFFF', navigationText: '#675C78', navigationActive: '#6D3FD1', modalBackground: '#FFFFFF', modalText: '#241A3A', accent: '#6D3FD1', highlight: '#15835E',
@@ -36,7 +36,7 @@ export const APP_THEMES = {
     colors: {
       primary: '#2366A8', primaryDark: '#1B548B', primaryLight: '#173A5F', background: '#0B1220', surface: '#111B2E', surfaceSecondary: '#16233A',
       textPrimary: '#F3F7FC', textSecondary: '#B6C3D6', textMuted: '#8C9BB2', textOnPrimary: '#FFFFFF', placeholder: '#8C9BB2', disabled: '#5F6F86',
-      border: '#2B3B54', divider: '#22314A', incomingBubble: '#16233A', incomingBubbleText: '#F3F7FC', outgoingBubble: '#2366A8', outgoingBubbleText: '#FFFFFF',
+      border: '#3C506D', divider: '#22314A', incomingBubble: '#16233A', incomingBubbleText: '#F3F7FC', outgoingBubble: '#2366A8', outgoingBubbleText: '#FFFFFF',
       success: '#4CCB7A', warning: '#F4B860', error: '#FF7A7A', iconPrimary: '#4DA3FF', iconSecondary: '#B6C3D6', headerBackground: '#102E50', headerText: '#FFFFFF',
       navigationBackground: '#111B2E', navigationText: '#B6C3D6', navigationActive: '#4DA3FF', modalBackground: '#111B2E', modalText: '#F3F7FC', accent: '#4DA3FF', highlight: '#35C98A',
     },

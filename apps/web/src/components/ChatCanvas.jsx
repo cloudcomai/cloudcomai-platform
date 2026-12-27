@@ -29,7 +29,7 @@ const attachmentIconStyle = { fontSize: '24px', flex: '0 0 auto' };
 const attachmentNameStyle = { fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 const attachmentDetailsStyle = { fontSize: '11px', color: 'var(--text-muted)' };
 
-export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMessages, setModal, replyTo, setReplyTo, editing, setEditing, composer, setComposer, onSendMessage, apiBridge, onDeleteChat, onDeleteGroup, onGroupInvite, onAttachmentUploaded, onDeleteMessage, mediaAutoDownload = false, onRead, pendingMessages = [], localMessageError, onRetryPending, onDiscardPending, onToggleSaved, sending = false, onComposerChange = setComposer, onCancelContext, onBeginEdit, onBeginReply, onEditPoll, active = true, focusMessageId = null, onFocusMessageHandled, onLoadMessageContext, fontColor = 'default', onFontColorChange }) {
+export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMessages, setModal, replyTo, setReplyTo, editing, setEditing, composer, setComposer, onSendMessage, apiBridge, onDeleteChat, onDeleteGroup, onGroupInvite, onAttachmentUploaded, onDeleteMessage, mediaAutoDownload = false, onRead, pendingMessages = [], localMessageError, onRetryPending, onDiscardPending, onToggleSaved, sending = false, onComposerChange = setComposer, onCancelContext, onBeginEdit, onBeginReply, onEditPoll, active = true, focusMessageId = null, onFocusMessageHandled, onLoadMessageContext, fontColor = 'default', onFontColorChange, backgroundSettings = {}, onBackgroundSettingsChange }) {
   const historyRef = useRef(null);
   const attachmentActionsRef = useRef({});
   const selectionPressTimerRef = useRef(null);
@@ -51,6 +51,26 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
   const [bulkSelectionMode, setBulkSelectionMode] = useState(false);
   const [selectedMessageIds, setSelectedMessageIds] = useState([]);
   const [chatMuted, setChatMuted] = useState(Boolean(selectedChat?.notifications_muted));
+  const [backgroundPickerOpen, setBackgroundPickerOpen] = useState(false);
+  const chatBackgroundScope = selectedChat?.type === 'group' || selectedChat?.type === 'public' || selectedChat?.isGroup || selectedChat?.isPublic ? 'group' : 'private';
+  const chatBackgroundOverride = selectedChat?.id ? backgroundSettings?.chats?.[String(selectedChat.id)] : null;
+  const [chatBackground, setChatBackground] = useState(null);
+  useEffect(() => {
+    setBackgroundPickerOpen(false);
+    setChatBackground(chatBackgroundOverride || backgroundSettings?.[chatBackgroundScope] || backgroundSettings?.all || null);
+  }, [selectedChat?.id, chatBackgroundScope, chatBackgroundOverride, backgroundSettings]);
+  const saveChatBackground = async value => {
+    if (!selectedChat?.id || typeof onBackgroundSettingsChange !== 'function') return;
+    const chats = { ...(backgroundSettings?.chats || {}) };
+    if (value) chats[String(selectedChat.id)] = value; else delete chats[String(selectedChat.id)];
+    const next = { ...backgroundSettings, chats };
+    try {
+      const saved = await onBackgroundSettingsChange(next);
+      setChatBackground(value || next[chatBackgroundScope] || next.all || null);
+      setBackgroundPickerOpen(false);
+    } catch (error) { alert(error?.message || 'Unable to save this chat background. Please try again.'); }
+  };
+  const chatBackgroundStyle = chatBackground?.type === 'solid' ? { backgroundColor: chatBackground.color } : chatBackground?.type === 'gradient' ? { backgroundImage: 'linear-gradient(180deg, ' + chatBackground.colors.join(', ') + ')' } : chatBackground?.type === 'image' ? { backgroundImage: 'url("' + (chatBackground.dataUrl || chatBackground.uri) + '")', backgroundPosition: 'center', backgroundSize: 'cover', backgroundRepeat: 'no-repeat' } : {};
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [fontColorOpen, setFontColorOpen] = useState(false);
   const [fontColorSaving, setFontColorSaving] = useState(false);
@@ -368,10 +388,19 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
             {selectedChat && <button className="action-utility-btn" style={{ color: '#ef4444' }} onClick={() => onDeleteChat(selectedChat)}><Trash2 size={18}/><span>Delete Chat</span></button>}
           </>}
 
+          {selectedChat && <button type="button" className="action-utility-btn" onClick={() => setBackgroundPickerOpen(value => !value)} aria-expanded={backgroundPickerOpen}><Palette size={17}/><span>Background</span></button>}
           {selectedChat && <button className="action-utility-btn" onClick={async () => { const next = !chatMuted; try { await apiBridge('v1/notifications/chat-state', { method: 'POST', body: JSON.stringify({ chat_id: selectedChat.id, muted: next }) }); setChatMuted(next); } catch (error) { alert(error.message || 'Unable to update mute setting.'); } }}><span>{chatMuted ? '🔕 Unmute' : '🔔 Mute'}</span></button>}
           <div className="vertical-divider" /><button className="icon-utility-only" disabled={!selectedChat} aria-label="Search messages" title="Search messages" onClick={() => setSearchOpen(value => !value)}><Search size={18}/></button>
         </div>
       </header>
+      {backgroundPickerOpen && selectedChat && <div className="chat-search-bar chat-background-picker" role="region" aria-label="Chat background choices">
+        <strong>Chat background</strong>
+        {[['#F7FAFC','Cloud'],['#FFF1F2','Blush'],['#F3EEFF','Lavender'],['#E6FFFB','Mint'],['#0B1220','Midnight']].map(([color,label]) => <button type="button" key={label} onClick={() => saveChatBackground({type:'solid',color})} aria-label={label + ' background'} style={{width:30,height:30,minWidth:30,padding:0,borderRadius:8,border:'2px solid var(--border-color)',background:color}} />)}
+        {[['#080B25','#25106A','#1649A8'],['#052C3B','#087C83','#3B2A91'],['#45204F','#B54D62','#F4A261']].map((colors,index) => <button type="button" key={index} onClick={() => saveChatBackground({type:'gradient',colors})} aria-label={'Gradient background ' + (index+1)} style={{width:42,height:30,minWidth:42,padding:0,borderRadius:8,border:'2px solid var(--border-color)',background:'linear-gradient(135deg,'+colors.join(',')+')'}} />)}
+        <label className="action-utility-btn" style={{cursor:'pointer'}}>Photo<input type="file" accept="image/*" aria-label="Choose chat background photo" hidden onChange={event => { const file=event.target.files?.[0]; if(!file)return; if(file.size>2*1024*1024){alert('Choose an image smaller than 2 MB.');event.target.value='';return;} const reader=new FileReader(); reader.onload=()=>saveChatBackground({type:'image',dataUrl:String(reader.result||'')}); reader.onerror=()=>alert('Unable to read this image.'); reader.readAsDataURL(file); }} /></label>
+        <button type="button" onClick={() => saveChatBackground(null)}>Reset</button>
+      </div>}
+
       {searchOpen && <div className="chat-search-bar"><Search size={18} /><input autoFocus aria-label="Search this conversation" placeholder="Search messages and filenames…" maxLength={120} value={searchQuery} onChange={event => setSearchQuery(event.target.value)} /><span role="status">{searchActive ? searchStatus : 'Search this conversation'}</span><button aria-label="Close search" onClick={() => { setSearchOpen(false); setSearchQuery(''); }}><X size={18} /></button></div>}
 
       {(groupActionMessage || groupInviteUrl) && <div className="group-invite-bar">
@@ -383,7 +412,7 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
         </>}
       </div>}
 
-      <div className="message-history-viewport" ref={historyRef} onScroll={handleHistoryScroll}>
+      <div className="message-history-viewport" ref={historyRef} onScroll={handleHistoryScroll} style={chatBackgroundStyle}>
         {bulkSelectionMode && <div className="message-bulk-toolbar" role="region" aria-label="Selected messages actions">
           <span>{selectedMessageIds.length} selected</span>
           <button type="button" disabled={deleting || !selectedMessageIds.length} onClick={() => deleteSelectedMessages('self')}>Delete for me</button>
@@ -418,7 +447,7 @@ export default function ChatCanvas({ selectedChat, messages, user, onLoadOlderMe
               if (bulkSelectionMode) toggleBulkMessage(msg.id);
               else setSelectedMessageId(current => Number(current) === Number(msg.id) ? null : msg.id);
             }}>
-            {bulkSelectionMode && <label className="message-selection-checkbox" style={{ display: 'inline-flex', alignItems: 'center', padding: '4px', position: 'relative', zIndex: 2 }} onClick={event => event.stopPropagation()}><input type="checkbox" aria-label={selected ? 'Deselect message' : 'Select message'} checked={selected} onChange={() => toggleBulkMessage(msg.id)} /></label>}
+            {bulkSelectionMode && <label className="message-selection-checkbox" onClick={event => event.stopPropagation()}><input type="checkbox" aria-label={selected ? 'Deselect message' : 'Select message'} checked={selected} onChange={() => toggleBulkMessage(msg.id)} /></label>}
             {isPoll ? <div className="poll-bubble-card" style={pollCardStyle}>
               {senderLabel && <div style={senderNameStyle}>{senderLabel}</div>}
               <div style={pollHeaderStyle}><span style={{ fontSize: '18px' }}>📊</span><h4 style={pollTitleStyle}>{poll?.question || 'Poll'}</h4></div>

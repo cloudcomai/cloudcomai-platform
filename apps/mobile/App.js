@@ -8,6 +8,7 @@ import {
   BackHandler,
   FlatList,
   Image,
+  ImageBackground,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -29,24 +30,6 @@ import MomentsScreen from './src/components/MomentsScreen';
 import CreatorClicksScreen from './src/components/CreatorClicksScreen';
 import { extractFirstEmojiGrapheme } from './src/utils/momentReaction';
 
-const chatFontColorCache = new Map();
-const isDarkThemeColor = value => {
-  const match = String(value || '').match(/^#([0-9a-f]{6})$/i);
-  if (!match) return Appearance.getColorScheme() === 'dark';
-  const number = parseInt(match[1], 16);
-  const r = (number >> 16) & 255, g = (number >> 8) & 255, b = number & 255;
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) < 120;
-};
-const CHAT_FONT_COLORS = [
-  { key: 'default', label: 'Default', light: '#172033', dark: '#f1f5f9' },
-  { key: 'blue', label: 'Blue', light: '#1d4ed8', dark: '#93c5fd' },
-  { key: 'green', label: 'Green', light: '#047857', dark: '#6ee7b7' },
-  { key: 'purple', label: 'Purple', light: '#6d28d9', dark: '#c4b5fd' },
-  { key: 'pink', label: 'Pink', light: '#be185d', dark: '#f9a8d4' },
-  { key: 'orange', label: 'Orange', light: '#c2410c', dark: '#fdba74' },
-  { key: 'red', label: 'Red', light: '#b91c1c', dark: '#fca5a5' },
-  { key: 'teal', label: 'Teal', light: '#0f766e', dark: '#5eead4' },
-];
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as ScreenCapture from 'expo-screen-capture';
@@ -73,8 +56,29 @@ import UserProfileModal from './src/components/UserProfileModal';
 import ChatThemeSettings from './src/components/ChatThemeSettings';
 import { getChatThemeSettings, resolveChatTheme } from './src/services/chatTheme';
 import { readableMessageColor } from './src/services/chatThemeDefinitions';
+import { resolveChatBackground } from './src/services/chatBackgroundResolver';
 
 const homeChatCache = new Map();
+
+
+const interpolateChatGradient = (colors, steps = 48) => {
+  if (!Array.isArray(colors) || colors.length < 2) return [];
+  const parse = value => {
+    const match = /^#?([0-9a-f]{6})$/i.exec(String(value || ''));
+    if (!match) return null;
+    const number = Number.parseInt(match[1], 16);
+    return [(number >> 16) & 255, (number >> 8) & 255, number & 255];
+  };
+  const stops = colors.map(parse);
+  if (stops.some(stop => !stop)) return [];
+  return Array.from({ length: steps }, (_, index) => {
+    const progress = index / (steps - 1) * (stops.length - 1);
+    const left = Math.min(stops.length - 2, Math.floor(progress));
+    const fraction = progress - left;
+    const rgb = stops[left].map((channel, channelIndex) => Math.round(channel + (stops[left + 1][channelIndex] - channel) * fraction));
+    return '#' + rgb.map(channel => channel.toString(16).padStart(2, '0')).join('');
+  });
+};
 
 const normalizeChats = (items, isGroup) => (items || []).map(chat => ({
   ...chat,
@@ -312,6 +316,15 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
   const loadingOlderRef = useRef(false);
   const olderLoadThreshold = 450;
   const listRef = useRef(null);
+  const scrollToLatestMessage = (animated = true) => {
+    // Keep the keyboard open while the list finishes its keyboard-resize layout.
+    requestAnimationFrame(() => {
+      listRef.current?.scrollToEnd?.({ animated });
+      requestAnimationFrame(() => listRef.current?.scrollToEnd?.({ animated: false }));
+    });
+    // Android's keyboard resize can finish after the first layout frame.
+    setTimeout(() => listRef.current?.scrollToEnd?.({ animated: false }), 300);
+  };
   const composerInputRef = useRef(null);
   const keyboardVisibleRef = useRef(false);
   const [visibleMessageIds, setVisibleMessageIds] = useState(() => new Set());
@@ -342,9 +355,6 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
   const [groupName, setGroupName] = useState(chat.name || 'Group');
   const [groupOwnerId, setGroupOwnerId] = useState(chat.owner_id);
   const [muted, setMuted] = useState(Boolean(chat.notifications_muted));
-  const [fontColor, setFontColor] = useState('default');
-  const [fontColorOpen, setFontColorOpen] = useState(false);
-  const [fontColorSaving, setFontColorSaving] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [highlightedMessageId, setHighlightedMessageId] = useState(null);
   const [publicManageOpen, setPublicManageOpen] = useState(false);
@@ -359,31 +369,10 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
   const baseTheme = resolveChatTheme(themeSettings, Appearance.getColorScheme());
   const customAccent = themeSettings?.accentColor || baseTheme.colors.accent;
   const theme = { ...baseTheme, colors: { ...baseTheme.colors, accent: customAccent, outgoing: themeSettings?.accentColor || baseTheme.colors.outgoing } };
-  const selectedFontColor = CHAT_FONT_COLORS.find(option => option.key === fontColor) || CHAT_FONT_COLORS[0];
-  const isDarkChatTheme = isDarkThemeColor(theme.colors.background);
-  const fontColorValue = isDarkChatTheme ? selectedFontColor.dark : selectedFontColor.light;
-  const saveFontColor = async key => {
-    const previous = fontColor;
-    setFontColor(key);
-    setFontColorSaving(true);
-    try {
-      await apiClient.request(ApiRoute.CHAT_FONT_COLOR, { method: 'PUT', body: { font_color: key } });
-      chatFontColorCache.set(String(user?.id || ''), key);
-      setFontColorOpen(false);
-    } catch (saveError) {
-      setFontColor(previous);
-      Alert.alert('Unable to save message color', saveError.message || 'Please try again.');
-    } finally { setFontColorSaving(false); }
-  };
-  useEffect(() => {
-    let cancelled = false;
-    const cacheKey = String(user?.id || '');
-    if (chatFontColorCache.has(cacheKey)) { setFontColor(chatFontColorCache.get(cacheKey)); return () => { cancelled = true; }; }
-    apiClient.request(ApiRoute.CHAT_FONT_COLOR, { method: 'GET' })
-      .then(({ data }) => { if (!cancelled) { const value = data?.font_color || 'default'; setFontColor(value); chatFontColorCache.set(cacheKey, value); } })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [user?.id]);
+  const chatScope = chat.isGroup || chat.isPublic || chat.type === 'group' || chat.type === 'public' ? 'group' : 'private';
+  const chatBackgroundOverrides = themeSettings?.backgrounds || {};
+  const chatBackground = resolveChatBackground(chatBackgroundOverrides, chat, themeSettings?.wallpaperUri ? { type: 'image', uri: themeSettings.wallpaperUri } : null);
+  const chatGradientStops = chatBackground?.type === 'gradient' ? interpolateChatGradient(chatBackground.colors) : [];
   const openPollComposer = () => { if (chat.isGroup && !chat.blocked) setPollMenuVisible(true); };
 
   useEffect(() => { setComposer(messaging?.snapshot().drafts[String(chat.id)] || ''); }, [messaging, chat.id]);
@@ -842,7 +831,6 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
 
   return (
     <SafeAreaView style={[styles.appPage, { backgroundColor: theme.colors.background }]} edges={['top', 'bottom', 'left', 'right']}>
-      {themeSettings?.wallpaperUri ? <Image pointerEvents="none" source={{ uri: themeSettings.wallpaperUri }} style={[StyleSheet.absoluteFillObject, { opacity: Math.max(0.2, Math.min(1, 1 - Number(themeSettings.wallpaperOpacity ?? 0.35))) }]} /> : null}
       <KeyboardAvoidingView
         style={styles.chatKeyboard}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -885,10 +873,14 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
         <Pressable disabled={deleting || !selectedMessageIds.length} onPress={deleteSelectedMessages}><Text style={{ color: theme.colors.text, fontWeight: '700' }}>Delete</Text></Pressable>
         <Pressable disabled={deleting} onPress={clearBulkSelection}><Text style={{ color: theme.colors.secondary }}>Cancel</Text></Pressable>
       </View> : null}
-      <View style={styles.messageArea}>
+      <View style={[styles.messageArea, { backgroundColor: chatBackground?.type === 'solid' && chatBackground.color ? chatBackground.color : theme.colors.background }]}>
+        {chatBackground?.type === 'image' && (chatBackground.dataUrl || chatBackground.uri) ? <ImageBackground pointerEvents="none" source={{ uri: chatBackground.dataUrl || chatBackground.uri }} resizeMode="cover" style={[StyleSheet.absoluteFillObject, { zIndex: 0 }]} imageStyle={{ width: '100%', height: '100%' }} /> : chatBackground?.type === 'gradient' && chatGradientStops.length ? <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { zIndex: 0, flexDirection: 'column' }]}>{chatGradientStops.map((color, index) => <View key={index} style={{ flex: 1, backgroundColor: color }} />)}</View> : null}
       {loading ? <ActivityIndicator style={styles.loader} color="#3157d5" /> : (
         <FlatList
+          style={{ flex: 1, backgroundColor: 'transparent', zIndex: 1, elevation: 1 }}
           ref={listRef}
+          keyboardShouldPersistTaps="always"
+          keyboardDismissMode="none"
           onViewableItemsChanged={onMessageViewabilityChanged}
           viewabilityConfig={messageViewabilityConfig}
           onScrollToIndexFailed={({ index, averageItemLength }) => {
@@ -897,7 +889,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
           extraData={visibleMessageIds}
           data={searchActive ? results : messages}
           keyExtractor={item => String(item.id)}
-          contentContainerStyle={styles.messageList}
+          contentContainerStyle={[styles.messageList, { backgroundColor: 'transparent' }]}
           scrollIndicatorInsets={{ bottom: 8 }}
           onLayout={() => { if (keyboardVisibleRef.current) return; if (atBottomRef.current && !searchActive) requestAnimationFrame(() => { if (!keyboardVisibleRef.current) listRef.current?.scrollToEnd?.({ animated: false }); }); }}
           maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
@@ -916,13 +908,12 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
           renderItem={({ item }) => {
             const mine = Number(item.sender_id) === Number(user.id);
             const bubbleColor = mine ? theme.colors.outgoing : theme.colors.incoming;
-            const chosenSenderColor = CHAT_FONT_COLORS.find(option => option.key === item.sender_font_color) || CHAT_FONT_COLORS[0];
-            const messageColors = { ...theme.colors, text: readableMessageColor(bubbleColor, chosenSenderColor.key === 'default' ? theme.colors.text : (isDarkChatTheme || mine ? chosenSenderColor.dark : chosenSenderColor.light)), secondary: readableMessageColor(bubbleColor, theme.colors.secondary) };
+            const messageColors = { ...theme.colors, text: readableMessageColor(bubbleColor, theme.colors.text), secondary: readableMessageColor(bubbleColor, theme.colors.secondary) };
             const selected = bulkSelectionMode ? selectedMessageIds.includes(Number(item.id)) : Number(selectedMessage?.id) === Number(item.id);
             const momentMatch = String(item.body || '').match(/\[moment:(\d+)\]/);
             if (item.type === 'moderation') return <View style={[styles.moderationMessage, highlightedMessageId === Number(item.id) && styles.highlightedMessage]}><Text style={styles.moderationTitle}>Community moderation</Text><Text style={styles.moderationText}>{item.body}</Text><Text style={styles.moderationTime}>{formatMessageTimestamp(item.created_at || item.timestamp || item.time)}</Text></View>;
             return <Pressable onPress={() => { if (longPressSelectionRef.current) { longPressSelectionRef.current = false; return; } if (bulkSelectionMode) setSelectedMessageIds(current => current.includes(Number(item.id)) ? current.filter(id => id !== Number(item.id)) : [...current, Number(item.id)]); else setSelectedMessage(current => Number(current?.id) === Number(item.id) ? null : item); }} onLongPress={() => { longPressSelectionRef.current = true; setSelectedMessage(null); setBulkSelectionMode(true); setSelectedMessageIds(current => current.includes(Number(item.id)) ? current : [...current, Number(item.id)]); }} delayLongPress={350} style={[styles.messageBubble, mine && styles.myMessage, { backgroundColor: mine ? theme.colors.outgoing : theme.colors.incoming, borderColor: theme.colors.border }, selected && styles.selectedMessage, highlightedMessageId === Number(item.id) && styles.highlightedMessage]}>
-              {bulkSelectionMode ? <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: selected }} accessibilityLabel={selected ? 'Deselect message' : 'Select message'} onPress={event => { event.stopPropagation(); setSelectedMessageIds(current => current.includes(Number(item.id)) ? current.filter(id => id !== Number(item.id)) : [...current, Number(item.id)]); }} style={{ alignSelf: 'flex-start', minWidth: 30, minHeight: 30, justifyContent: 'center', paddingHorizontal: 6 }}><Text style={{ color: selected ? theme.colors.accent : theme.colors.secondary, fontSize: 20, fontWeight: '800' }}>{selected ? '☑' : '□'}</Text></Pressable> : null}
+              {bulkSelectionMode ? <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: selected }} accessibilityLabel={selected ? 'Deselect message' : 'Select message'} onPress={event => { event.stopPropagation(); setSelectedMessageIds(current => current.includes(Number(item.id)) ? current.filter(id => id !== Number(item.id)) : [...current, Number(item.id)]); }} style={{ alignSelf: 'flex-start', minWidth: 30, minHeight: 30, justifyContent: 'center', paddingHorizontal: 6 }}><View style={{ width: 22, height: 22, borderRadius: 5, borderWidth: 2, borderColor: selected ? theme.colors.accent : theme.colors.textSecondary, backgroundColor: selected ? theme.colors.accent : theme.colors.surface, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: selected ? theme.colors.textOnPrimary : theme.colors.textSecondary, fontSize: 15, lineHeight: 18, fontWeight: '900' }}>{selected ? '✓' : ''}</Text></View></Pressable> : null}
               {(chat.isGroup || chat.isPublic) && <Text style={[styles.sender, { color: messageColors.text }]}>{mine ? 'You' : (item.sender_name || 'Member')}</Text>}
               {item.reply_to_text ? <Pressable onPress={() => navigateToMessage(item.reply_to_message_id)} accessibilityRole='button' accessibilityLabel='Jump to original message'><View style={[styles.replyPreview, { backgroundColor: theme.colors.background, borderLeftColor: theme.colors.accent }]}><Text style={[styles.replySender, { color: theme.colors.text }]}>{item.reply_to_sender_name || 'Member'}</Text><Text numberOfLines={2} style={[styles.replyText, { color: theme.colors.text }]}>{item.reply_to_text}</Text></View></Pressable> : null}
               {momentMatch ? <Pressable onPress={() => { const replyText = String(item.body || '').replace(/^Replied to your status:\s*/i, '').replace(/\s*\[moment:\d+\]\s*$/, ''); setMomentsTargetStoryId(Number(momentMatch[1])); setMomentsTargetReactionEmoji(extractFirstEmojiGrapheme(replyText)); setMomentsOpen(true); }} accessibilityRole="button" accessibilityLabel="Open the Moment this message replied to" style={{ paddingVertical: 5 }}><Text style={{ color: theme.colors.accent, fontWeight: '700', fontSize: 12 }}>View original Moment ↗</Text></Pressable> : null}
@@ -953,7 +944,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
         accessibilityLabel="Scroll to latest message"
         style={[styles.scrollToBottomButton, { backgroundColor: theme.colors.composer, borderColor: theme.colors.border }]}
         onPress={() => {
-          listRef.current?.scrollToEnd?.({ animated: true });
+          scrollToLatestMessage(true);
           atBottomRef.current = true;
           setShowScrollToBottom(false);
           requestAnimationFrame(markVisibleRead);
@@ -968,28 +959,16 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
             <PollEditModal visible={Boolean(pollEditMessage)} poll={pollEditMessage?.poll} pollId={Number(pollEditMessage?.poll_id || pollEditMessage?.poll?.id || 0)} onClose={closePollEdit} onUpdated={handlePollUpdated} />
       {chat.isPublic ? <PublicChatManagement themeSettings={themeSettings} visible={publicManageOpen} chat={chat} user={user} onClose={() => setPublicManageOpen(false)} onLeave={async () => { try { await platformApi.leavePublicChat(Number(chat.id)); setPublicManageOpen(false); onBack(); } catch (e) { setError(e.message || 'Unable to leave public chat room.'); } }} /> : null}
 {attachmentMenuOpen ? <Modal visible transparent animationType='fade' onRequestClose={() => setAttachmentMenuOpen(false)}><Pressable accessibilityRole="button" accessibilityLabel="Close attachment menu backdrop" style={styles.attachmentMenuOverlay} onPress={() => setAttachmentMenuOpen(false)}><Pressable style={styles.attachmentMenuCard} onPress={event => event.stopPropagation()}><View style={styles.attachmentMenuHeader}><Text style={styles.attachmentTitle}>Add attachment</Text><Pressable accessibilityRole="button" accessibilityLabel="Close attachment menu" hitSlop={8} onPress={() => setAttachmentMenuOpen(false)} style={styles.attachmentMenuClose}><Text style={styles.attachmentMenuCloseText}>×</Text></Pressable></View><Text style={styles.attachmentMenuHint}>Choose where the attachment should come from.</Text><View style={styles.attachmentMenuActions}><Pressable accessibilityRole="button" accessibilityLabel="Voice attachment" style={styles.attachmentMenuOption} onPress={() => { setAttachmentMenuOpen(false); attachmentActionsRef.current.onVoice?.(); }}><View style={styles.attachmentMenuIconWrap}><Text style={styles.attachmentMenuIcon}>♩</Text></View></Pressable><Pressable accessibilityRole="button" accessibilityLabel="Photo gallery attachment" style={styles.attachmentMenuOption} onPress={() => { setAttachmentMenuOpen(false); attachmentActionsRef.current.onPhotos?.(); }}><View style={styles.attachmentMenuIconWrap}><Text style={styles.attachmentMenuIcon}>▧</Text></View></Pressable><Pressable accessibilityRole="button" accessibilityLabel="Video clip attachment" style={styles.attachmentMenuOption} onPress={() => { setAttachmentMenuOpen(false); attachmentActionsRef.current.onVideos?.(); }}><View style={styles.attachmentMenuIconWrap}><Text style={styles.attachmentMenuIcon}>▷</Text></View></Pressable><Pressable accessibilityRole="button" accessibilityLabel="Record video attachment" style={styles.attachmentMenuOption} onPress={() => { setAttachmentMenuOpen(false); attachmentActionsRef.current.onRecordVideo?.(); }}><View style={styles.attachmentMenuIconWrap}><Text style={styles.attachmentMenuIcon}>▣</Text></View></Pressable><Pressable accessibilityRole="button" accessibilityLabel="Document or file attachment" style={styles.attachmentMenuOption} onPress={() => { setAttachmentMenuOpen(false); attachmentActionsRef.current.onDocuments?.(); }}><View style={styles.attachmentMenuIconWrap}><Text style={styles.attachmentMenuIcon}>▤</Text></View></Pressable><Pressable accessibilityRole="button" accessibilityLabel="Location attachment" style={styles.attachmentMenuOption} onPress={() => { setAttachmentMenuOpen(false); attachmentActionsRef.current.onLocation?.(); }}><View style={styles.attachmentMenuIconWrap}><Text style={styles.attachmentMenuIcon}>⌖</Text></View></Pressable></View></Pressable></Pressable></Modal> : null}
-      <MediaComposer chat={chat} onMessage={onMediaMessage} onCreatePoll={openPollComposer} onActionsReady={actions => { attachmentActionsRef.current = actions; }} />
+      <View style={styles.mediaComposerFooter}><MediaComposer chat={chat} onMessage={onMediaMessage} onCreatePoll={openPollComposer} onActionsReady={actions => { attachmentActionsRef.current = actions; }} /></View>
       {attachmentDraft ? <Modal visible transparent animationType='slide' onRequestClose={() => { if(uploading) cancelUpload(); else setAttachmentDraft(null); }} ><View style={styles.overlay}><View style={styles.attachmentCard}><Text style={styles.attachmentTitle}>Preview attachment</Text>{String(attachmentDraft.mimeType||'').startsWith('image/') ? <Image source={{uri:attachmentDraft.uri}} style={styles.attachmentPreview} resizeMode='contain'/> : <View style={styles.documentPreview}><Text style={styles.documentIcon}>📄</Text><Text style={styles.documentName} numberOfLines={2}>{attachmentDraft.name || 'Selected file'}</Text><Text style={styles.documentSize}>{Number(attachmentDraft.fileSize ?? attachmentDraft.size ?? 0) ? Math.round(Number(attachmentDraft.fileSize ?? attachmentDraft.size)/1024)+' KB' : 'File selected'}</Text></View>}{uploading?<View style={styles.attachmentSending}><ActivityIndicator color="#3157d5" /><Text style={styles.attachmentProgress}>Sending attachment… Please wait.</Text></View>:null}{attachmentError?<View style={styles.attachmentError}><Text style={styles.attachmentErrorText}>{attachmentError}</Text><Pressable onPress={() => sendAttachment(attachmentDraft, () => { setAttachmentDraft(null); setAttachmentError(''); })} disabled={uploading}><Text style={styles.retry}>Retry</Text></Pressable></View>:null}<View style={styles.attachmentActions}><Pressable onPress={() => sendAttachment(attachmentDraft, () => { setAttachmentDraft(null); setAttachmentError(''); })} disabled={uploading} style={styles.attachmentSend}><Text style={styles.attachmentSendText}>{uploading?'Sending…':'Send'}</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={uploading ? 'Cancel attachment upload' : 'Cancel attachment'} accessibilityState={{ disabled: false }} hitSlop={8} onPress={() => { if(uploading){ cancelUpload(); } else { setAttachmentDraft(null); setAttachmentError(''); } }}><Text style={[styles.cancelText, uploading && styles.cancelTextActive]}>Cancel</Text></Pressable></View></View></View></Modal> : null}
       {mentionChatEnabled && mentionQuery !== null && mentionCandidates.length > 0 ? <View style={[styles.mentionSuggestions,{backgroundColor:theme.colors.background,borderColor:theme.colors.border}]}>{mentionCandidates.map(candidate=><Pressable key={candidate.id} accessibilityRole="button" onPress={()=>chooseMention(candidate)} style={[styles.mentionSuggestion,{borderBottomColor:theme.colors.border}]}><Text style={[styles.mentionSuggestionName,{color:theme.colors.text}]}>@{candidate.username || candidate.id}</Text><Text style={[styles.mentionSuggestionMeta,{color:theme.colors.secondary}]}>{candidate.name || 'Chat member'}</Text></Pressable>)}</View> : null}
-      <View style={[styles.composer, { backgroundColor: theme.colors.composer, borderTopColor: theme.colors.border }]}><Pressable style={styles.attachButton} onPress={openAttachmentPicker} disabled={uploading || chat.blocked} accessibilityLabel="Add attachment"><Text style={styles.attachText}>{uploading ? '…' : '＋'}</Text></Pressable>{(chat.type === 'private' || (!chat.isGroup && !chat.isPublic && !chat.type)) ? <Pressable accessibilityRole="button" accessibilityLabel="Choose message font color" onPress={() => setFontColorOpen(true)} style={[styles.emojiToggle, { backgroundColor: theme.colors.background, borderWidth: 1, borderColor: theme.colors.border }]}><Text style={{ color: fontColorValue, fontSize: 20, fontWeight: '800' }}>A</Text></Pressable> : null}<TextInput ref={composerInputRef} style={[styles.composerInput, { color: fontColor === 'default' ? theme.colors.text : fontColorValue, borderColor: theme.colors.border, fontSize: 15 * Number(themeSettings?.textScale || 1) }]} value={composer} onChangeText={handleComposerInput} editable={!sending && !chat.blocked} placeholder="Type a message..." placeholderTextColor="#7f8aa3" multiline onFocus={() => { keyboardVisibleRef.current = true; }} onSubmitEditing={sendMessage} /><Pressable style={[styles.sendButton, { backgroundColor: theme.colors.accent }, sending && styles.disabled]} onPress={sendMessage} disabled={sending || chat.blocked || Boolean(editing && mentionChatEnabled && mentionRecipientsLoading)}><Text style={styles.sendText}>Send</Text></Pressable></View>
+      <View style={[styles.composer, { backgroundColor: theme.colors.composer, borderTopColor: theme.colors.border }]}><Pressable style={styles.attachButton} onPress={openAttachmentPicker} disabled={uploading || chat.blocked} accessibilityLabel="Add attachment"><Text style={styles.attachText}>{uploading ? '…' : '＋'}</Text></Pressable><TextInput ref={composerInputRef} style={[styles.composerInput, { color: theme.colors.text, borderColor: theme.colors.border, fontSize: 15 * Number(themeSettings?.textScale || 1) }]} value={composer} onChangeText={handleComposerInput} editable={!sending && !chat.blocked} placeholder="Type a message..." placeholderTextColor="#7f8aa3" multiline onFocus={() => { keyboardVisibleRef.current = true; }} onSubmitEditing={sendMessage} /><Pressable style={[styles.sendButton, { backgroundColor: theme.colors.accent }, sending && styles.disabled]} onPress={sendMessage} disabled={sending || chat.blocked || Boolean(editing && mentionChatEnabled && mentionRecipientsLoading)}><Text style={styles.sendText}>Send</Text></Pressable></View>
       </KeyboardAvoidingView>
       {momentsOpen ? (
         <View style={[StyleSheet.absoluteFill, { zIndex: 1000, elevation: 1000 }]}>
           <MomentsScreen themeSettings={themeSettings} initialStoryId={momentsTargetStoryId} initialReactionEmoji={momentsTargetReactionEmoji} onBack={() => { setMomentsOpen(false); setMomentsTargetStoryId(null); setMomentsTargetReactionEmoji(''); }} />
         </View>
       ) : null}
-      <Modal visible={fontColorOpen && (chat.type === 'private' || (!chat.isGroup && !chat.isPublic && !chat.type))} transparent animationType="fade" onRequestClose={() => setFontColorOpen(false)}>
-        <Pressable onPress={() => setFontColorOpen(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.42)', justifyContent: 'flex-end', padding: 18 }}>
-          <Pressable onPress={event => event.stopPropagation()} style={{ backgroundColor: theme.colors.composer, borderColor: theme.colors.border, borderWidth: 1, borderRadius: 18, padding: 18 }}>
-            <Text style={{ color: theme.colors.text, fontSize: 16, fontWeight: '800', marginBottom: 5 }}>Choose message font color</Text>
-            <Text style={{ color: theme.colors.secondary, fontSize: 12, marginBottom: 14 }}>Your selected color is used in all chats.</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 }}>
-              {CHAT_FONT_COLORS.map(option => <Pressable key={option.key} accessibilityRole="button" accessibilityLabel={option.label} disabled={fontColorSaving} onPress={() => saveFontColor(option.key)} style={{ width: '22%', alignItems: 'center', gap: 5 }}><View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: option.key === 'default' ? theme.colors.background : (isDarkChatTheme ? option.dark : option.light), borderWidth: fontColor === option.key ? 3 : 1, borderColor: fontColor === option.key ? theme.colors.accent : theme.colors.border, alignItems: 'center', justifyContent: 'center' }}>{fontColor === option.key ? <Text style={{ color: option.key === 'default' ? theme.colors.text : '#fff', fontWeight: '900' }}>✓</Text> : null}</View><Text style={{ color: theme.colors.text, fontSize: 11 }}>{option.label}</Text></Pressable>)}
-            </View>
-            <Pressable onPress={() => setFontColorOpen(false)} style={{ marginTop: 16, padding: 11, borderRadius: 10, backgroundColor: theme.colors.background, alignItems: 'center' }}><Text style={{ color: theme.colors.text, fontWeight: '700' }}>Close</Text></Pressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
       {chat.isGroup ? <GroupManagement
         visible={groupManagementOpen}
         group={{ ...chat, name: groupName, owner_id: groupOwnerId }}
@@ -1402,6 +1381,13 @@ function AppContent() {
   }, []);
 
   useEffect(() => {
+    if (!session?.token) return undefined;
+    let active = true;
+    getChatThemeSettings().then(settings => { if (active) setChatThemeSettings(settings); }).catch(() => {});
+    return () => { active = false; };
+  }, [session?.token]);
+
+  useEffect(() => {
     if (!session) { setPrivacySettings({ media_auto_download: false }); return undefined; }
     let active = true;
     platformApi.getPrivacySettings().then(({ data }) => { if (active) setPrivacySettings(data.settings || {}); }).catch(() => {});
@@ -1582,5 +1568,5 @@ const styles = StyleSheet.create({mentionSuggestions:{maxHeight:180,borderTopWid
   bottomNavLabel: { marginTop: 3, color: '#4b5563', fontSize: 10, fontWeight: '600' },
   bottomNavLabelActive: { color: '#3157d5', fontWeight: '800' },
     appPage: { flex: 1, backgroundColor: '#f5f7fb' }, chatKeyboard: { flex: 1 }, header: { paddingHorizontal: 20, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#3157d5' }, headerTitle: { color: '#fff', fontSize: 18, fontWeight: '800', flexShrink: 1 }, headerUser: { marginTop: 2, color: '#dbe4ff', fontSize: 12 }, logout: { color: '#fff', fontWeight: '700' }, back: { color: '#fff', fontWeight: '700', width: 54 }, deleteChat: { color: '#fee2e2', fontWeight: '700', textAlign: 'right', minWidth: 54 }, tabs: { flexDirection: 'row', padding: 8, margin: 14, borderRadius: 12, backgroundColor: '#e5eaf4' }, tab: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 9 }, activeTab: { backgroundColor: '#fff' }, tabText: { color: '#69758b', fontWeight: '700' }, activeTabText: { color: '#3157d5' },
-  scrollToBottomButton: { position: 'absolute', right: 14, bottom: 12, width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } }, scrollToBottomIcon: { fontSize: 22, fontWeight: '800', lineHeight: 24 }, chatHeaderActions: { flexDirection: 'row', alignItems: 'center', gap: 8 }, headerActionText: { fontSize: 18 }, loader: { marginTop: 50 }, messageArea: { flex: 1, minHeight: 0 }, list: { paddingHorizontal: 14, paddingBottom: 24 }, emptyList: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' }, emptyText: { color: '#718096', textAlign: 'center', padding: 18 }, listError: { marginHorizontal: 16, marginBottom: 8, padding: 10, borderRadius: 8, color: '#b91c1c', backgroundColor: '#fee2e2' }, chatRow: { minHeight: 76, marginBottom: 9, padding: 12, flexDirection: 'row', alignItems: 'center', borderRadius: 14, backgroundColor: '#fff' }, avatar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: '#dfe6ff', overflow: 'hidden' }, avatarImage: { ...StyleSheet.absoluteFillObject, width: 48, height: 48, zIndex: 2 }, avatarFallback: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' }, avatarText: { color: '#3157d5', fontSize: 18, fontWeight: '800' }, chatMeta: { flex: 1, marginHorizontal: 12 }, chatName: { color: '#172033', fontWeight: '700', fontSize: 15 }, preview: { marginTop: 5, color: '#778196', fontSize: 12 }, unread: { minWidth: 24, height: 24, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#3157d5' }, unreadText: { color: '#fff', fontSize: 11, fontWeight: '700' }, messageList: { flexGrow: 1, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 18, justifyContent: 'flex-end' }, messageBubble: { alignSelf: 'flex-start', maxWidth: '82%', marginBottom: 9, padding: 11, borderRadius: 14, backgroundColor: '#fff' }, myMessage: { alignSelf: 'flex-end', backgroundColor: '#dfe6ff' }, messageImage: { width: 220, height: 220, maxWidth: '100%', borderRadius: 10, marginBottom: 8, backgroundColor: '#e5eaf4' }, attachmentLabel: { color: '#3157d5', fontSize: 14, fontWeight: '600' }, messageText: { color: '#172033', fontSize: 15 }, messageTime: { alignSelf: 'flex-end', marginTop: 4, color: '#778196', fontSize: 10 }, emojiStrip: { flexGrow: 0, maxHeight: 54, borderTopWidth: 1, borderTopColor: '#edf0f5', backgroundColor: '#fff' }, emojiStripContent: { paddingHorizontal: 8, alignItems: 'center', gap: 4 }, emojiButton: { width: 42, height: 48, alignItems: 'center', justifyContent: 'center' }, emojiText: { fontSize: 26 }, composer: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 10, minHeight: 64, borderTopWidth: 1, borderTopColor: '#dfe4ee', backgroundColor: '#fff' }, emojiToggle: { minHeight: 46, width: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#f3f4f6', flexShrink: 0 }, emojiToggleText: { fontSize: 24 }, attachButton: { minHeight: 46, width: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#e5eaf4', flexShrink: 0 }, attachText: { color: '#3157d5', fontSize: 22 }, composerInput: { flex: 1, minWidth: 0, maxHeight: 100, minHeight: 44, paddingHorizontal: 13, paddingVertical: 11, borderWidth: 1, borderColor: '#d8deea', borderRadius: 12, color: '#172033' }, sendButton: { minHeight: 46, minWidth: 56, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#3157d5', flexShrink: 0 }, sendText: { color: '#fff', fontWeight: '700' },
+  scrollToBottomButton: { position: 'absolute', right: 14, bottom: 12, width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } }, scrollToBottomIcon: { fontSize: 22, fontWeight: '800', lineHeight: 24 }, chatHeaderActions: { flexDirection: 'row', alignItems: 'center', gap: 8 }, headerActionText: { fontSize: 18 }, loader: { marginTop: 50 }, messageArea: { flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden' }, list: { paddingHorizontal: 14, paddingBottom: 24 }, emptyList: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' }, emptyText: { color: '#718096', textAlign: 'center', padding: 18 }, listError: { marginHorizontal: 16, marginBottom: 8, padding: 10, borderRadius: 8, color: '#b91c1c', backgroundColor: '#fee2e2' }, chatRow: { minHeight: 76, marginBottom: 9, padding: 12, flexDirection: 'row', alignItems: 'center', borderRadius: 14, backgroundColor: '#fff' }, avatar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: '#dfe6ff', overflow: 'hidden' }, avatarImage: { ...StyleSheet.absoluteFillObject, width: 48, height: 48, zIndex: 2 }, avatarFallback: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' }, avatarText: { color: '#3157d5', fontSize: 18, fontWeight: '800' }, chatMeta: { flex: 1, marginHorizontal: 12 }, chatName: { color: '#172033', fontWeight: '700', fontSize: 15 }, preview: { marginTop: 5, color: '#778196', fontSize: 12 }, unread: { minWidth: 24, height: 24, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#3157d5' }, unreadText: { color: '#fff', fontSize: 11, fontWeight: '700' }, messageList: { flexGrow: 1, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 18, justifyContent: 'flex-end' }, messageBubble: { alignSelf: 'flex-start', maxWidth: '82%', marginBottom: 9, padding: 11, borderRadius: 14, backgroundColor: '#fff' }, myMessage: { alignSelf: 'flex-end', backgroundColor: '#dfe6ff' }, messageImage: { width: 220, height: 220, maxWidth: '100%', borderRadius: 10, marginBottom: 8, backgroundColor: '#e5eaf4' }, attachmentLabel: { color: '#3157d5', fontSize: 14, fontWeight: '600' }, messageText: { color: '#172033', fontSize: 15 }, messageTime: { alignSelf: 'flex-end', marginTop: 4, color: '#778196', fontSize: 10 }, emojiStrip: { flexGrow: 0, maxHeight: 54, borderTopWidth: 1, borderTopColor: '#edf0f5', backgroundColor: '#fff' }, emojiStripContent: { paddingHorizontal: 8, alignItems: 'center', gap: 4 }, emojiButton: { width: 42, height: 48, alignItems: 'center', justifyContent: 'center' }, emojiText: { fontSize: 26 }, mediaComposerFooter: { flexShrink: 0 }, composer: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 10, minHeight: 64, borderTopWidth: 1, borderTopColor: '#dfe4ee', backgroundColor: '#fff' }, emojiToggle: { minHeight: 46, width: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#f3f4f6', flexShrink: 0 }, emojiToggleText: { fontSize: 24 }, attachButton: { minHeight: 46, width: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#e5eaf4', flexShrink: 0 }, attachText: { color: '#3157d5', fontSize: 22 }, composerInput: { flex: 1, minWidth: 0, maxHeight: 100, minHeight: 44, paddingHorizontal: 13, paddingVertical: 11, borderWidth: 1, borderColor: '#d8deea', borderRadius: 12, color: '#172033' }, sendButton: { minHeight: 46, minWidth: 56, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#3157d5', flexShrink: 0 }, sendText: { color: '#fff', fontWeight: '700' },
 });

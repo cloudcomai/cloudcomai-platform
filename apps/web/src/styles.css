@@ -2326,6 +2326,63 @@ select {
   box-shadow: 0 0 0 2px var(--bg-sidebar, var(--bg-primary));
 }
 
+/* WhatsApp-style square message selection control. */
+.message-selection-checkbox {
+  display: inline-flex;
+  flex: 0 0 30px;
+  width: 30px;
+  min-width: 30px;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  padding: 4px;
+  position: relative;
+  z-index: 2;
+  cursor: pointer;
+}
+.message-selection-checkbox input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-content: center;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  margin: 0;
+  border: 2px solid var(--primary-color, #0877d1);
+  border-radius: 3px;
+  background: var(--bg-primary, #fff);
+  cursor: pointer;
+  transition: background-color .12s ease, border-color .12s ease;
+}
+.message-selection-checkbox input[type="checkbox"]::before {
+  content: "";
+  width: 10px;
+  height: 6px;
+  border: solid #fff;
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg) scale(0);
+  transform-origin: center;
+  margin-top: -2px;
+}
+.message-selection-checkbox input[type="checkbox"]:checked {
+  border-color: var(--primary-color, #0877d1);
+  background: var(--primary-color, #0877d1);
+}
+.message-selection-checkbox input[type="checkbox"]:checked::before {
+  transform: rotate(-45deg) scale(1);
+}
+.message-selection-checkbox input[type="checkbox"]:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primary-color, #0877d1) 35%, transparent);
+  outline-offset: 3px;
+}
+.message-selection-checkbox input[type="checkbox"]:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
 /* Message selection actions */
 .message-bubble-wrapper { cursor: pointer; }
 .message-bubble-wrapper.message-selected .message-data-bubble,
