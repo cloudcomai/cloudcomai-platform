@@ -186,8 +186,8 @@ try {
     $admin->exec("INSERT INTO trusted_users(owner_user_id,trusted_user_id) VALUES(2,$textFriendId)");
     $admin->exec("INSERT INTO user_story_hidden_contacts(user_id,hidden_user_id) VALUES(2,$textFriendId)");
     $admin->exec("INSERT INTO public_chat_hidden_users(user_id,hidden_user_id) VALUES(2,$textFriendId)");
-    check((int)$admin->query("SELECT brand_id FROM user_blocks WHERE user_id=2 AND blocked_user_id=4")->fetchColumn()===2,'TextTora blocks must be stored in TextTora.');
-    check((int)$admin->query("SELECT brand_id FROM friend_requests WHERE requester_id=2 AND recipient_id=4")->fetchColumn()===2,'TextTora friend requests must be stored in TextTora.');
+    check((int)$admin->query("SELECT brand_id FROM user_blocks WHERE user_id=2 AND blocked_user_id=$textFriendId")->fetchColumn()===2,'TextTora blocks must be stored in TextTora.');
+    check((int)$admin->query("SELECT brand_id FROM friend_requests WHERE requester_id=2 AND recipient_id=$textFriendId")->fetchColumn()===2,'TextTora friend requests must be stored in TextTora.');
     $crossBrandRequestRejected=false;
     try{$admin->exec("INSERT INTO friend_requests(requester_id,recipient_id) VALUES(1,$textFriendId)");}catch(PDOException $error){$crossBrandRequestRejected=true;}
     check($crossBrandRequestRejected,'Cross-brand friend requests must be rejected.');
