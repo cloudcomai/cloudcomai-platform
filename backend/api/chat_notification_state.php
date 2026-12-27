@@ -23,7 +23,7 @@ if ($method === 'POST') {
             $latest->execute([$user['id'],$user['id'],$chatId,$through]);
             $messageId = (int)$latest->fetchColumn();
             $pdo->prepare('INSERT INTO chat_user_states(chat_id,user_id,last_read_message_id,updated_at) VALUES(?,?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE last_read_message_id=GREATEST(last_read_message_id,VALUES(last_read_message_id)),updated_at=UTC_TIMESTAMP()')->execute([$chatId,$user['id'],$messageId]);
-            $pdo->prepare('UPDATE notification_history SET read_at=UTC_TIMESTAMP() WHERE user_id=? AND read_at IS NULL AND CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.chat_id")) AS UNSIGNED)=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.message_id")) AS UNSIGNED)<=?')->execute([$user['id'],$chatId,$messageId]);
+            $pdo->prepare('UPDATE notification_history SET read_at=UTC_TIMESTAMP() WHERE brand_id=? AND user_id=? AND read_at IS NULL AND CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.chat_id")) AS UNSIGNED)=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.message_id")) AS UNSIGNED)<=?')->execute([current_brand_id(),$user['id'],$chatId,$messageId]);
             cancel_read_notification_deliveries((int)$user['id']);
             $pdo->commit();
         } catch (Throwable $error) { $pdo->rollBack(); throw $error; }

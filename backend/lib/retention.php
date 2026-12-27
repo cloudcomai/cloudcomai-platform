@@ -30,7 +30,7 @@ function cleanup_expired_content(PDO $pdo, string $backendRoot, int $batchSize =
             $execute("INSERT IGNORE INTO file_cleanup_queue(storage_path) SELECT storage_path FROM message_attachments WHERE message_id IN ($marks)", $ids);
             $execute("DELETE FROM attachment_download_requests WHERE attachment_id IN (SELECT id FROM message_attachments WHERE message_id IN ($marks))", $ids);
             $execute("DELETE FROM message_attachments WHERE message_id IN ($marks)", $ids);
-            $execute("DELETE q FROM notification_delivery_queue q INNER JOIN notification_history n ON n.id=q.notification_id WHERE CAST(JSON_UNQUOTE(JSON_EXTRACT(n.data_json,'$.message_id')) AS UNSIGNED) IN ($marks)", $ids);
+            $execute("DELETE q FROM notification_delivery_queue q INNER JOIN notification_history n ON n.id=q.notification_id AND n.brand_id=q.brand_id WHERE CAST(JSON_UNQUOTE(JSON_EXTRACT(n.data_json,'$.message_id')) AS UNSIGNED) IN ($marks)", $ids);
             $execute("DELETE FROM notification_history WHERE CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,'$.message_id')) AS UNSIGNED) IN ($marks)", $ids);
             $execute("DELETE FROM message_user_states WHERE message_id IN ($marks)", $ids);
             $execute("DELETE FROM saved_messages WHERE message_id IN ($marks)", $ids);

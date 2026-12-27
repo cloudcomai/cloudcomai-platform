@@ -53,8 +53,8 @@ function reconcile_message_mentions(int $messageId, int $chatId, int $senderId, 
         // history remains available while the mention itself is no longer active.
         if ($row['read_at'] === null && $row['notification_id'] !== null) {
             $notificationId = (int)$row['notification_id'];
-            $pdo->prepare('DELETE FROM notification_delivery_queue WHERE notification_id=?')->execute([$notificationId]);
-            $pdo->prepare('DELETE FROM notification_history WHERE id=? AND user_id=? AND read_at IS NULL')->execute([$notificationId, $recipientId]);
+            $pdo->prepare('DELETE FROM notification_delivery_queue WHERE brand_id=? AND notification_id=?')->execute([current_brand_id(),$notificationId]);
+            $pdo->prepare('DELETE FROM notification_history WHERE brand_id=? AND id=? AND user_id=? AND read_at IS NULL')->execute([current_brand_id(),$notificationId, $recipientId]);
         }
     }
 
@@ -95,8 +95,8 @@ function deactivate_message_mentions(int $messageId, ?int $recipientId = null): 
         $pdo->prepare('UPDATE message_mentions SET removed_at=UTC_TIMESTAMP() WHERE id=? AND removed_at IS NULL')->execute([(int)$row['id']]);
         if ($row['read_at'] === null && $row['notification_id'] !== null) {
             $notificationId = (int)$row['notification_id'];
-            $pdo->prepare('DELETE FROM notification_delivery_queue WHERE notification_id=?')->execute([$notificationId]);
-            $pdo->prepare('DELETE FROM notification_history WHERE id=? AND user_id=? AND read_at IS NULL')->execute([$notificationId, (int)$row['recipient_id']]);
+            $pdo->prepare('DELETE FROM notification_delivery_queue WHERE brand_id=? AND notification_id=?')->execute([current_brand_id(),$notificationId]);
+            $pdo->prepare('DELETE FROM notification_history WHERE brand_id=? AND id=? AND user_id=? AND read_at IS NULL')->execute([current_brand_id(),$notificationId, (int)$row['recipient_id']]);
         }
     }
 }
