@@ -108,7 +108,7 @@ if ($action === 'accept' || $action === 'decline' || $action === 'block') {
     }
 
     if ($action === 'decline') {
-        $update = db()->prepare('UPDATE friend_requests SET status="declined",responded_at=UTC_TIMESTAMP() WHERE id=? AND recipient_id=? AND status="pending"');
+        $update = db()->prepare('UPDATE friend_requests SET status="declined",responded_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=? AND recipient_id=? AND status="pending"');
         $update->execute([$requestId,current_brand_id(), $viewerId]);
         out(['relationship' => ['status' => 'declined', 'direction' => 'incoming', 'request_id' => $requestId]]);
     }
@@ -117,8 +117,8 @@ if ($action === 'accept' || $action === 'decline' || $action === 'block') {
     try {
         $block = db()->prepare('INSERT IGNORE INTO user_blocks (user_id,blocked_user_id) VALUES (?,?)');
         $block->execute([$viewerId, (int)$request['requester_id']]);
-        $update = db()->prepare('UPDATE friend_requests SET status="blocked",responded_at=UTC_TIMESTAMP() WHERE id=? AND recipient_id=? AND status="pending"');
-        $update->execute([$requestId, $viewerId]);
+        $update = db()->prepare('UPDATE friend_requests SET status="blocked",responded_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=? AND recipient_id=? AND status="pending"');
+        $update->execute([$requestId,current_brand_id(), $viewerId]);
         db()->commit();
     } catch (Throwable $error) {
         if (db()->inTransaction()) db()->rollBack();
@@ -130,7 +130,7 @@ if ($action === 'accept' || $action === 'decline' || $action === 'block') {
 if ($action === 'cancel') {
     if ((int)$request['requester_id'] !== $viewerId) fail('Only the requester can cancel this friend request', 403);
     if ($request['status'] !== 'pending') fail('This friend request is no longer pending', 409);
-    db()->prepare('UPDATE friend_requests SET status="cancelled",responded_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=? AND requester_id=? AND status="pending"')->execute([$requestId, $viewerId]);
+    db()->prepare('UPDATE friend_requests SET status="cancelled",responded_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=? AND requester_id=? AND status="pending"')->execute([$requestId,current_brand_id(), $viewerId]);
     out(['relationship' => ['status' => 'cancelled', 'direction' => 'outgoing', 'request_id' => $requestId]]);
 }
 
