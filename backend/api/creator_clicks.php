@@ -14,19 +14,19 @@ function cc_length(string $value): int {
     return $length === false ? PHP_INT_MAX : $length;
 }
 function cc_blocked(PDO $pdo, int $a, int $b): bool {
-    $stmt = $pdo->prepare('SELECT 1 FROM creator_clicks_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?) LIMIT 1');
-    $stmt->execute([$a, $b, $b, $a]);
+    $stmt = $pdo->prepare('SELECT 1 FROM creator_clicks_blocks WHERE brand_id=? AND ((blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)) LIMIT 1');
+    $stmt->execute([current_brand_id(),$a, $b, $b, $a]);
     if ($stmt->fetchColumn()) return true;
     $stmt = $pdo->prepare('SELECT 1 FROM user_blocks WHERE brand_id=? AND ((user_id=? AND blocked_user_id=?) OR (user_id=? AND blocked_user_id=?)) LIMIT 1');
     $stmt->execute([current_brand_id(),$a, $b, $b, $a]);
     return (bool)$stmt->fetchColumn();
 }
 function cc_authorized_post(PDO $pdo, int $postId, int $viewerId): array {
-    $stmt=$pdo->prepare('SELECT p.* FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() LIMIT 1');
-    $stmt->execute([$postId]);$post=$stmt->fetch();
+    $stmt=$pdo->prepare('SELECT p.* FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.brand_id=p.brand_id AND c.channel_deleted_at IS NULL WHERE p.id=? AND p.brand_id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() LIMIT 1');
+    $stmt->execute([$postId,current_brand_id()]);$post=$stmt->fetch();
     if(!$post || cc_blocked($pdo,$viewerId,(int)$post['creator_id']))fail('Creator Clicks post is unavailable',404);
     $owner=(int)$post['creator_id']===$viewerId;$follower=$owner;
-    if(!$follower){$follow=$pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=? LIMIT 1');$follow->execute([$viewerId,(int)$post['creator_id']]);$follower=(bool)$follow->fetchColumn();}
+    if(!$follower){$follow=$pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE brand_id=? AND follower_id=? AND creator_id=? LIMIT 1');$follow->execute([current_brand_id(),$viewerId,(int)$post['creator_id']]);$follower=(bool)$follow->fetchColumn();}
     $audience=(string)($post['audience'] ?? 'public');
     if(!$owner && !($audience==='public' || ($audience==='followers' && $follower)))fail('Creator Clicks post is unavailable',404);
     $post['_owner']=$owner;$post['_follower']=$follower;return $post;
@@ -37,15 +37,15 @@ function cc_interaction_allowed(array $post, string $kind): bool {
 }
 function cc_profile(PDO $pdo, int $ownerId, int $viewerId): array {
     $stmt = $pdo->prepare('SELECT p.user_id,p.channel_id,p.channel_recovery_incomplete,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.platform_verified_at,p.created_at,p.updated_at,u.name,
-        (SELECT COUNT(*) FROM creator_clicks_follows f WHERE f.creator_id=p.user_id) AS follower_count,
+        (SELECT COUNT(*) FROM creator_clicks_follows f WHERE f.brand_id=p.brand_id AND f.creator_id=p.user_id) AS follower_count,
         p.follow_policy,
-        EXISTS(SELECT 1 FROM creator_clicks_follow_requests r WHERE r.creator_id=p.user_id AND r.follower_id=? AND r.status="pending") AS follow_request_pending,
-        (SELECT COUNT(*) FROM creator_clicks_posts x WHERE x.creator_id=p.user_id AND x.deleted_at IS NULL AND x.expires_at>UTC_TIMESTAMP()
-            AND (p.user_id=? OR x.audience="public" OR (x.audience="followers" AND EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=x.creator_id AND f.follower_id=?)))) AS post_count,
-        EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.user_id AND f.follower_id=?) AS is_following
-        FROM creator_clicks_profiles p INNER JOIN users u ON u.id=p.user_id AND u.account_status="active"
-        WHERE p.user_id=? AND p.channel_deleted_at IS NULL LIMIT 1');
-    $stmt->execute([$viewerId, $viewerId, $viewerId, $viewerId, $ownerId]);
+        EXISTS(SELECT 1 FROM creator_clicks_follow_requests r WHERE r.brand_id=p.brand_id AND r.creator_id=p.user_id AND r.follower_id=? AND r.status="pending") AS follow_request_pending,
+        (SELECT COUNT(*) FROM creator_clicks_posts x WHERE x.brand_id=p.brand_id AND x.creator_id=p.user_id AND x.deleted_at IS NULL AND x.expires_at>UTC_TIMESTAMP()
+            AND (p.user_id=? OR x.audience="public" OR (x.audience="followers" AND EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.brand_id=x.brand_id AND f.creator_id=x.creator_id AND f.follower_id=?)))) AS post_count,
+        EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.brand_id=p.brand_id AND f.creator_id=p.user_id AND f.follower_id=?) AS is_following
+        FROM creator_clicks_profiles p INNER JOIN users u ON u.id=p.user_id AND u.brand_id=p.brand_id AND u.account_status="active"
+        WHERE p.user_id=? AND p.brand_id=? AND p.channel_deleted_at IS NULL LIMIT 1');
+    $stmt->execute([$viewerId, $viewerId, $viewerId, $viewerId, $ownerId,current_brand_id()]);
     $row = $stmt->fetch();
     if (!$row) fail('Creator profile not found', 404);
     if (cc_blocked($pdo, $viewerId, $ownerId) && $viewerId !== $ownerId) fail('Creator profile is unavailable', 404);
@@ -112,13 +112,13 @@ if ($method === 'GET') {
         if($postId<=0)fail('Post is required',422);
         cc_authorized_post($pdo,$postId,$userId);
         $stmt=$pdo->prepare('SELECT p.id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.updated_at,p.expires_at,c.display_name,u.name,
-            (SELECT COUNT(*) FROM creator_clicks_reactions r WHERE r.post_id=p.id) AS reaction_count,
-            (SELECT COUNT(*) FROM creator_clicks_post_views v WHERE v.post_id=p.id) AS view_count,
-            (SELECT r.reaction FROM creator_clicks_reactions r WHERE r.post_id=p.id AND r.user_id=? LIMIT 1) AS my_reaction,
+            (SELECT COUNT(*) FROM creator_clicks_reactions r WHERE r.brand_id=p.brand_id AND r.post_id=p.id) AS reaction_count,
+            (SELECT COUNT(*) FROM creator_clicks_post_views v WHERE v.brand_id=p.brand_id AND v.post_id=p.id) AS view_count,
+            (SELECT r.reaction FROM creator_clicks_reactions r WHERE r.brand_id=p.brand_id AND r.post_id=p.id AND r.user_id=? LIMIT 1) AS my_reaction,
             CASE WHEN p.creator_id=? THEN 1 ELSE 0 END AS is_owner,
             EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.creator_id AND f.follower_id=?) AS is_following
-            FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.channel_deleted_at IS NULL INNER JOIN users u ON u.id=p.creator_id WHERE p.id=? LIMIT 1');
-        $stmt->execute([$userId,$userId,$userId,$postId]);$row=$stmt->fetch();
+            FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.brand_id=p.brand_id AND c.channel_deleted_at IS NULL INNER JOIN users u ON u.id=p.creator_id AND u.brand_id=p.brand_id WHERE p.id=? AND p.brand_id=? LIMIT 1');
+        $stmt->execute([$userId,$userId,$userId,$postId,current_brand_id()]);$row=$stmt->fetch();
         if(!$row)fail('Creator Clicks post is unavailable',404);
         out(['post'=>cc_post_row($row)]);
     }
@@ -188,8 +188,8 @@ if ($method === 'GET') {
     }
     if ($action === 'comments') {
         $postId=(int)($_GET['post_id'] ?? 0);$post=cc_authorized_post($pdo,$postId,$userId);
-        $stmt=$pdo->prepare('SELECT c.id,c.post_id,c.parent_comment_id,c.author_id,c.body,c.edited_at,c.created_at,u.name FROM creator_clicks_comments c INNER JOIN users u ON u.id=c.author_id WHERE c.post_id=? AND c.deleted_at IS NULL ORDER BY COALESCE(c.parent_comment_id,c.id) ASC,(c.parent_comment_id IS NOT NULL) ASC,c.id ASC LIMIT 200');
-        $stmt->execute([$postId]);out(['comments'=>$stmt->fetchAll(),'can_comment'=>cc_interaction_allowed($post,'comment'),'is_owner'=>!empty($post['_owner'])]);
+        $stmt=$pdo->prepare('SELECT c.id,c.post_id,c.parent_comment_id,c.author_id,c.body,c.edited_at,c.created_at,u.name FROM creator_clicks_comments c INNER JOIN users u ON u.id=c.author_id WHERE c.brand_id=? AND c.post_id=? AND c.deleted_at IS NULL ORDER BY COALESCE(c.parent_comment_id,c.id) ASC,(c.parent_comment_id IS NOT NULL) ASC,c.id ASC LIMIT 200');
+        $stmt->execute([current_brand_id(),$postId]);out(['comments'=>$stmt->fetchAll(),'can_comment'=>cc_interaction_allowed($post,'comment'),'is_owner'=>!empty($post['_owner'])]);
     }
     if ($action === 'directory') {
         $search = trim((string)($_GET['q'] ?? ''));
