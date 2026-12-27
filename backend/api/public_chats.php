@@ -173,7 +173,7 @@ if ($method === 'DELETE') {
         $pdo->beginTransaction();
         $pdo->prepare("UPDATE chat_members SET status='removed' WHERE chat_id=? AND user_id=? AND status='active'")->execute([$roomId,$user['id']]);
         $pdo->prepare("INSERT INTO chat_user_states(chat_id,user_id,hidden,notifications_muted,updated_at) VALUES(?,?,1,1,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE hidden=1,notifications_muted=1,updated_at=UTC_TIMESTAMP()")->execute([$roomId,$user['id']]);
-        $pdo->prepare("UPDATE notification_delivery_queue q INNER JOIN notification_history h ON h.id=q.notification_id SET q.status='FAILED',q.last_error='Left public room' WHERE h.user_id=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(h.data_json,'$.chat_id')) AS UNSIGNED)=? AND q.status='PENDING'")->execute([$user['id'],$roomId]);
+        $pdo->prepare("UPDATE notification_delivery_queue q INNER JOIN notification_history h ON h.id=q.notification_id AND h.brand_id=q.brand_id SET q.status='FAILED',q.last_error='Left public room' WHERE q.brand_id=? AND h.user_id=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(h.data_json,'$.chat_id')) AS UNSIGNED)=? AND q.status='PENDING'")->execute([current_brand_id(),$user['id'],$roomId]);
         $pdo->commit();
         out(['message'=>'You left the public chat room','chat_id'=>$roomId,'status'=>'removed']);
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); error_log('public_chats.php DELETE error: '.$e->getMessage()); fail('Unable to leave public chat room',500); }

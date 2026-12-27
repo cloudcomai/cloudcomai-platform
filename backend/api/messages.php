@@ -137,8 +137,8 @@ if ($method === 'GET') {
     hydrate_message_polls($messages, (int)$user['id']);
     $screenshotAlerts = [];
     if ($search === '' && user_privacy_settings((int)$user['id'])['screenshot_alerts']) {
-        $alerts = db()->prepare('SELECT id,body FROM notification_history WHERE user_id=? AND read_at IS NULL AND created_at>=? AND JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.event"))="screenshot" AND CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.chat_id")) AS UNSIGNED)=? ORDER BY id LIMIT 20');
-        $alerts->execute([$user['id'], $since, $chatId]);
+        $alerts = db()->prepare('SELECT id,body FROM notification_history WHERE brand_id=? AND user_id=? AND read_at IS NULL AND created_at>=? AND JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.event"))="screenshot" AND CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.chat_id")) AS UNSIGNED)=? ORDER BY id LIMIT 20');
+        $alerts->execute([current_brand_id(), $user['id'], $since, $chatId]);
         $screenshotAlerts = $alerts->fetchAll();
     }
     out(['messages' => $messages, 'removed_ids' => $removedIds, 'synced_at' => $syncedAt, 'search_query' => $search, 'screenshot_alerts' => $screenshotAlerts, 'has_more_older' => $hasMoreOlder, 'oldest_message_id' => $messages ? (int)$messages[0]['id'] : 0]);
@@ -224,7 +224,7 @@ if ($method === 'POST') {
     }
 
     $created = db()->prepare('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body,m.reply_to_message_id,m.edit_count,m.edited_at,m.created_at,m.expires_at,u.name AS sender_name,COALESCE(ucp.font_color,\'default\') AS sender_font_color,r.body AS reply_to_text,ru.name AS reply_to_sender_name FROM messages m INNER JOIN users u ON u.id=m.sender_id LEFT JOIN user_chat_preferences ucp ON ucp.user_id=m.sender_id LEFT JOIN messages r ON r.id=m.reply_to_message_id AND r.deleted_for_everyone=0 LEFT JOIN users ru ON ru.id=r.sender_id WHERE m.id=?');
-    $created->execute([$messageId]);
+    $created->execute([current_brand_id(),$messageId]);
     $message = $created->fetch();
     out(['message' => [
         'client_message_id'=>$clientId,'id'=>(int)$message['id'],'chat_id'=>(int)$message['chat_id'],'sender_id'=>(int)$message['sender_id'],'sender_name'=>$message['sender_name'],'sender_font_color'=>$message['sender_font_color'] ?? 'default',
@@ -248,9 +248,9 @@ if ($method === 'DELETE') {
         deactivate_message_mentions($messageId, (int)$user['id']);
         $st = db()->prepare('INSERT INTO message_user_states(message_id,user_id,hidden) VALUES(?,?,1) ON DUPLICATE KEY UPDATE hidden=1');
         $st->execute([$messageId, $user['id']]);
-        db()->prepare('DELETE FROM saved_messages WHERE user_id=? AND message_id=?')->execute([$user['id'],$messageId]);
-        db()->prepare('DELETE q FROM notification_delivery_queue q INNER JOIN notification_history n ON n.id=q.notification_id WHERE n.user_id=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(n.data_json,"$.message_id")) AS UNSIGNED)=?')->execute([$user['id'],$messageId]);
-        db()->prepare('DELETE FROM notification_history WHERE user_id=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.message_id")) AS UNSIGNED)=?')->execute([$user['id'],$messageId]);
+        db()->prepare('DELETE FROM saved_messages WHERE user_id=? AND message_id=?')->execute([current_brand_id(),$user['id'],$messageId]);
+        db()->prepare('DELETE q FROM notification_delivery_queue q INNER JOIN notification_history n ON n.id=q.notification_id AND n.brand_id=q.brand_id WHERE n.brand_id=? AND n.user_id=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(n.data_json,"$.message_id")) AS UNSIGNED)=?')->execute([current_brand_id(),$user['id'],$messageId]);
+        db()->prepare('DELETE FROM notification_history WHERE brand_id=? AND user_id=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.message_id")) AS UNSIGNED)=?')->execute([$user['id'],$messageId]);
         out(['message' => 'Message deleted for you', 'message_id' => $messageId, 'scope' => 'self']);
     }
 
@@ -281,8 +281,8 @@ if ($method === 'DELETE') {
             $pdo->prepare('DELETE FROM polls WHERE id=?')->execute([$pollId]);
         }
         $pdo->prepare('UPDATE messages SET body=?,deleted_for_everyone=1,edited_at=UTC_TIMESTAMP() WHERE id=?')->execute(['Text has been deleted by sender', $messageId]);
-        $pdo->prepare('DELETE q FROM notification_delivery_queue q INNER JOIN notification_history n ON n.id=q.notification_id WHERE CAST(JSON_UNQUOTE(JSON_EXTRACT(n.data_json,"$.message_id")) AS UNSIGNED)=?')->execute([$messageId]);
-        $pdo->prepare('DELETE FROM notification_history WHERE CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.message_id")) AS UNSIGNED)=?')->execute([$messageId]);
+        $pdo->prepare('DELETE q FROM notification_delivery_queue q INNER JOIN notification_history n ON n.id=q.notification_id AND n.brand_id=q.brand_id WHERE q.brand_id=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(n.data_json,"$.message_id")) AS UNSIGNED)=?')->execute([$messageId]);
+        $pdo->prepare('DELETE FROM notification_history WHERE brand_id=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.message_id")) AS UNSIGNED)=?')->execute([$messageId]);
         $pdo->commit();
     } catch (Throwable $error) {
         if ($pdo->inTransaction()) $pdo->rollBack();

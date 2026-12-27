@@ -271,17 +271,17 @@ if ($method === 'DELETE') {
         $deleteDeliveries = $pdo->prepare('
             DELETE q
             FROM notification_delivery_queue q
-            INNER JOIN notification_history n ON n.id=q.notification_id
-            WHERE n.user_id=?
+            INNER JOIN notification_history n ON n.id=q.notification_id AND n.brand_id=q.brand_id
+            WHERE n.brand_id=? AND n.user_id=?
               AND CAST(JSON_UNQUOTE(JSON_EXTRACT(n.data_json,"$.chat_id")) AS UNSIGNED)=?
         ');
-        $deleteDeliveries->execute([$user['id'], $chatId]);
+        $deleteDeliveries->execute([current_brand_id(), $user['id'], $chatId]);
         $deleteNotifications = $pdo->prepare('
             DELETE FROM notification_history
-            WHERE user_id=?
+            WHERE brand_id=? AND user_id=?
               AND CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.chat_id")) AS UNSIGNED)=?
         ');
-        $deleteNotifications->execute([$user['id'], $chatId]);
+        $deleteNotifications->execute([current_brand_id(), $user['id'], $chatId]);
         $pdo->commit();
         out([
             'message' => 'Chat deleted from your account',
