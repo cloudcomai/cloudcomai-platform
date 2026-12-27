@@ -14,8 +14,8 @@ function notification_preferences(int $userId): array {
     $columns = notification_preference_columns();
     $select = ['enabled','message','`group`','attachment','`system`'];
     foreach (['sound','vibration','preview'] as $optional) if (isset($columns[$optional])) $select[] = $optional;
-    $st = db()->prepare('SELECT ' . implode(',', $select) . ' FROM user_notification_preferences WHERE user_id=?');
-    $st->execute([$userId]);
+    $st = db()->prepare('SELECT ' . implode(',', $select) . ' FROM user_notification_preferences WHERE brand_id=? AND user_id=?');
+    $st->execute([current_brand_id(), $userId]);
     return array_map('boolval', array_merge($defaults, $st->fetch() ?: []));
 }
 
@@ -43,13 +43,13 @@ function notification_visibility_sql(): string {
 }
 
 function notification_unread_count(int $userId): int {
-    $st = db()->prepare('SELECT COUNT(*) FROM notification_history h WHERE h.user_id=? AND h.read_at IS NULL AND ' . notification_visibility_sql());
-    $st->execute([$userId]);
+    $st = db()->prepare('SELECT COUNT(*) FROM notification_history h WHERE h.brand_id=? AND h.user_id=? AND h.read_at IS NULL AND ' . notification_visibility_sql());
+    $st->execute([current_brand_id(), $userId]);
     return (int)$st->fetchColumn();
 }
 
 function cancel_read_notification_deliveries(int $userId): void {
-    db()->prepare("UPDATE notification_delivery_queue q INNER JOIN notification_history h ON h.id=q.notification_id SET q.status='FAILED',q.last_error='Already read' WHERE h.user_id=? AND h.read_at IS NOT NULL AND q.status='PENDING'")->execute([$userId]);
+    db()->prepare("UPDATE notification_delivery_queue q INNER JOIN notification_history h ON h.id=q.notification_id AND h.brand_id=q.brand_id SET q.status='FAILED',q.last_error='Already read' WHERE q.brand_id=h.brand_id AND h.brand_id=? AND h.user_id=? AND h.read_at IS NOT NULL AND q.status='PENDING'")->execute([current_brand_id(), $userId]);
 }
 
 function pending_notification_deliveries(int $limit = 100): array {
@@ -59,9 +59,9 @@ function pending_notification_deliveries(int $limit = 100): array {
     $vibration = isset($columns['vibration']) ? 'COALESCE(np.vibration,1)' : '1';
     $preview = isset($columns['preview']) ? 'COALESCE(np.preview,1)' : '1';
     $joins = <<<'SQL'
-        INNER JOIN notification_devices d ON d.id=q.device_id
+        INNER JOIN notification_devices d ON d.id=q.device_id AND d.brand_id=q.brand_id
         INNER JOIN notification_history h ON h.id=q.notification_id
-        LEFT JOIN user_notification_preferences np ON np.user_id=h.user_id
+        LEFT JOIN user_notification_preferences np ON np.brand_id=h.brand_id AND np.user_id=h.user_id
     SQL;
     $eligible = "d.revoked_at IS NULL AND d.user_id=h.user_id AND h.read_at IS NULL AND COALESCE(np.enabled,1)=1
         AND CASE h.category WHEN 'message' THEN COALESCE(np.message,1) WHEN 'group' THEN COALESCE(np.`group`,1) WHEN 'attachment' THEN COALESCE(np.attachment,1) ELSE COALESCE(np.`system`,1) END=1
@@ -70,7 +70,7 @@ function pending_notification_deliveries(int $limit = 100): array {
         AND NOT EXISTS (SELECT 1 FROM chat_user_states read_state WHERE read_state.user_id=h.user_id AND read_state.chat_id=CAST(JSON_UNQUOTE(JSON_EXTRACT(h.data_json,'$.chat_id')) AS UNSIGNED) AND read_state.last_read_message_id>=CAST(JSON_UNQUOTE(JSON_EXTRACT(h.data_json,'$.message_id')) AS UNSIGNED))
         AND " . notification_visibility_sql();
     db()->exec("UPDATE notification_delivery_queue q $joins SET q.status='FAILED',q.last_error='No longer eligible for delivery' WHERE q.status='PENDING' AND NOT ($eligible)");
-    $rows = db()->query("SELECT q.id,q.device_id,d.token,h.user_id,h.title,h.body,h.data_json,$sound AS sound,$vibration AS vibration,$preview AS preview FROM notification_delivery_queue q $joins WHERE q.status='PENDING' AND q.available_at<=UTC_TIMESTAMP() AND ($eligible) ORDER BY q.id LIMIT $limit")->fetchAll();
+    $rows = db()->query("SELECT q.id,q.brand_id,q.device_id,d.token,h.user_id,h.title,h.body,h.data_json,$sound AS sound,$vibration AS vibration,$preview AS preview FROM notification_delivery_queue q $joins WHERE q.status='PENDING' AND q.available_at<=UTC_TIMESTAMP() AND ($eligible) ORDER BY q.id LIMIT $limit")->fetchAll();
     $counts = [];
     foreach ($rows as &$row) { $uid=(int)$row['user_id']; if (!isset($counts[$uid])) $counts[$uid]=notification_unread_count($uid); $row['unread_count']=$counts[$uid]; }
     unset($row);

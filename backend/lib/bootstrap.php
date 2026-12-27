@@ -54,15 +54,16 @@ function queue_user_notification(int $userId, string $category, string $title, s
     $pdo = db();
     $text = trim($body);
     $text = function_exists('mb_substr') ? mb_substr($text, 0, 500) : substr($text, 0, 500);
-    $insert = $pdo->prepare('INSERT INTO notification_history (user_id, category, title, body, data_json, created_at) VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP())');
-    $insert->execute([$userId, $category, $title, $text, json_encode($data, JSON_UNESCAPED_SLASHES)]);
+    $insert = $pdo->prepare('INSERT INTO notification_history (brand_id, user_id, category, title, body, data_json, created_at) VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())');
+    $brandId = current_brand_id();
+    $insert->execute([$brandId, $userId, $category, $title, $text, json_encode($data, JSON_UNESCAPED_SLASHES)]);
     $notificationId = (int)$pdo->lastInsertId();
     $preferences = notification_preferences($userId);
     if ($deliverPush && $preferences['enabled'] && ($preferences[$category] ?? true) && (($data['chat_type'] ?? '') !== 'group' || $preferences['group'])) {
-        $devices = $pdo->prepare('SELECT id FROM notification_devices WHERE user_id=? AND revoked_at IS NULL');
-        $devices->execute([$userId]);
-        $queue = $pdo->prepare('INSERT IGNORE INTO notification_delivery_queue (notification_id, device_id) VALUES (?, ?)');
-        foreach ($devices->fetchAll(PDO::FETCH_COLUMN) as $deviceId) $queue->execute([$notificationId, (int)$deviceId]);
+        $devices = $pdo->prepare('SELECT id FROM notification_devices WHERE brand_id=? AND user_id=? AND revoked_at IS NULL');
+        $devices->execute([$brandId, $userId]);
+        $queue = $pdo->prepare('INSERT IGNORE INTO notification_delivery_queue (brand_id, notification_id, device_id) VALUES (?, ?, ?)');
+        foreach ($devices->fetchAll(PDO::FETCH_COLUMN) as $deviceId) $queue->execute([$brandId, $notificationId, (int)$deviceId]);
     }
     return $notificationId;
 }
