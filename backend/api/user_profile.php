@@ -18,26 +18,29 @@ if ($targetUserId !== (int)$viewer['id']) {
         FROM chat_members viewer_membership
         INNER JOIN chats shared_chat
             ON shared_chat.id=viewer_membership.chat_id
+           AND shared_chat.brand_id=?
            AND shared_chat.type IN ("private","public","group")
         INNER JOIN chat_members target_membership
             ON target_membership.chat_id=viewer_membership.chat_id
+           AND target_membership.brand_id=shared_chat.brand_id
            AND target_membership.user_id=?
            AND target_membership.status="active"
-        WHERE viewer_membership.user_id=?
+        WHERE viewer_membership.brand_id=shared_chat.brand_id
+          AND viewer_membership.user_id=?
           AND viewer_membership.status="active"
         LIMIT 1
     ');
-    $sharedConversation->execute([$targetUserId, $viewer['id']]);
+    $sharedConversation->execute([current_brand_id(),$targetUserId, $viewer['id']]);
     if (!$sharedConversation->fetchColumn()) fail('This profile is unavailable', 403);
 }
 
 $query = db()->prepare('
     SELECT id,name,user_id,email,mobile,dob,gender,updated_at
     FROM users
-    WHERE id=? AND account_status="active"
+    WHERE id=? AND brand_id=? AND account_status="active"
     LIMIT 1
 ');
-$query->execute([$targetUserId]);
+$query->execute([$targetUserId,current_brand_id()]);
 $profile = $query->fetch();
 if (!$profile) fail('User not found', 404);
 
@@ -61,10 +64,10 @@ if (!$self) {
         THEN 1 ELSE 0 END
         FROM users u
         LEFT JOIN user_privacy_settings ups ON ups.user_id=u.id
-        WHERE u.id=?
+        WHERE u.id=? AND u.brand_id=?
         LIMIT 1
     ');
-    $onlineQuery->execute([$targetUserId]);
+    $onlineQuery->execute([$targetUserId,current_brand_id()]);
     $online = (bool)$onlineQuery->fetchColumn();
 }
 
@@ -73,11 +76,11 @@ if (!$self) {
     $relationshipStmt = db()->prepare('
         SELECT id,status,requester_id,recipient_id
         FROM friend_requests
-        WHERE (requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?)
+        WHERE brand_id=? AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))
         ORDER BY id DESC
         LIMIT 1
     ');
-    $relationshipStmt->execute([(int)$viewer['id'], $targetUserId, $targetUserId, (int)$viewer['id']]);
+    $relationshipStmt->execute([current_brand_id(),(int)$viewer['id'], $targetUserId, $targetUserId, (int)$viewer['id']]);
     if ($request = $relationshipStmt->fetch()) {
         $status = (string)$request['status'];
         if ($status === 'blocked' && !users_block_state((int)$viewer['id'], $targetUserId)['blocked']) {
