@@ -10,8 +10,8 @@ $userId = (int)$user['id'];
 $kind = strtolower(trim((string)($_POST['kind'] ?? 'creator')));
 if (!in_array($kind, ['creator','channel','background'], true)) fail('Invalid Creator Clicks picture type', 422);
 $column = $kind === 'channel' ? 'channel_avatar_path' : ($kind === 'background' ? 'background_path' : 'avatar_path');
-$profile = db()->prepare('SELECT user_id,' . $column . ' AS old_path FROM creator_clicks_profiles WHERE user_id=? AND channel_deleted_at IS NULL LIMIT 1');
-$profile->execute([$userId]);
+$profile = db()->prepare('SELECT user_id,' . $column . ' AS old_path FROM creator_clicks_profiles WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL LIMIT 1');
+$profile->execute([$userId,current_brand_id()]);
 $current = $profile->fetch();
 if (!$current) fail('Create an active Creator Clicks channel first', 409);
 $file = $_FILES['file'] ?? null;
@@ -33,7 +33,7 @@ if (!move_uploaded_file($tmp, $folder . DIRECTORY_SEPARATOR . $filename)) fail('
 $pdo = db();
 $pdo->beginTransaction();
 try {
-    $pdo->prepare('UPDATE creator_clicks_profiles SET ' . $column . '=?,updated_at=UTC_TIMESTAMP() WHERE user_id=? AND channel_deleted_at IS NULL')->execute([$filename, $userId]);
+    $pdo->prepare('UPDATE creator_clicks_profiles SET ' . $column . '=?,updated_at=UTC_TIMESTAMP() WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL')->execute([$filename, $userId,current_brand_id()]);
     $old = (string)($current['old_path'] ?? '');
     if ($old !== '' && basename($old) === $old && preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/i', $old)) {
         $pdo->prepare('INSERT IGNORE INTO creator_clicks_media_cleanup(creator_id,filename,status,created_at) VALUES(?,?,"pending",UTC_TIMESTAMP())')->execute([$userId, $old]);

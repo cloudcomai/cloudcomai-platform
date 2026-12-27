@@ -22,7 +22,7 @@ if ($method === 'DELETE') {
         $current = $select->fetch();
         if (!$current) fail('Creator Clicks channel not found', 404);
         $filename = (string)($current['filename'] ?? '');
-        $pdo->prepare('UPDATE creator_clicks_profiles SET ' . $column . '=NULL,updated_at=UTC_TIMESTAMP() WHERE user_id=? AND channel_deleted_at IS NULL')->execute([$viewerId]);
+        $pdo->prepare('UPDATE creator_clicks_profiles SET ' . $column . '=NULL,updated_at=UTC_TIMESTAMP() WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL')->execute([$viewerId,current_brand_id()]);
         if ($filename !== '' && basename($filename) === $filename && preg_match('/^[a-f0-9]{32}\\.(jpg|png|webp)$/i', $filename)) {
             $pdo->prepare('INSERT IGNORE INTO creator_clicks_media_cleanup(creator_id,filename,status,created_at) VALUES(?,?,"pending",UTC_TIMESTAMP())')->execute([$viewerId, $filename]);
         }
@@ -34,7 +34,7 @@ if ($method === 'DELETE') {
     out(['kind'=>$kind,'removed'=>true]);
 }
 $stmt = db()->prepare('SELECT ' . $column . ' AS filename FROM creator_clicks_profiles WHERE user_id=? AND channel_deleted_at IS NULL LIMIT 1');
-$stmt->execute([$ownerId]);
+$stmt->execute([$ownerId,current_brand_id()]);
 $filename = basename((string)$stmt->fetchColumn());
 if ($filename === '' || !preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/i', $filename)) fail('Creator picture not found', 404);
 if ($viewerId !== $ownerId) {
