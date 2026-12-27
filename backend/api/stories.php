@@ -198,7 +198,7 @@ if ($method === 'GET') {
         AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.brand_id=? AND ((b.user_id=? AND b.blocked_user_id=s.user_id) OR (b.blocked_user_id=? AND b.user_id=s.user_id)))
         AND (s.user_id=? OR NOT EXISTS (SELECT 1 FROM user_story_hidden_contacts h WHERE h.brand_id=? AND h.user_id=s.user_id AND h.hidden_user_id=?))
         ORDER BY watched ASC,s.created_at DESC,s.id DESC LIMIT 200');
-    $stmt->execute([$userId,current_brand_id(),$userId,$userId,current_brand_id(),$userId,$userId]);
+    $stmt->execute([$userId,current_brand_id(),$userId,current_brand_id(),$userId,$userId,$userId,current_brand_id(),$userId]);
     $stories = [];
     foreach ($stmt->fetchAll() as $row) {
         if (!can_view_story((int)$row['id'], $userId)) continue;
