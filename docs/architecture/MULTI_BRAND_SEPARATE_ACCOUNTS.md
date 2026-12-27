@@ -1,0 +1,292 @@
+# CloudComAI + TextTora Multi-Brand Architecture
+
+**Status:** Proposed architecture; decision A approved for account separation  
+**Scope:** Architecture and staged implementation plan only  
+**Brands:** CloudComAI and TextTora  
+**Codebase:** `cloudcomai/cloudcomai-platform`
+
+## 1. Decision record
+
+### D-MB-01 — Separate accounts per brand
+
+CloudComAI and TextTora are independent products delivered from one shared codebase.
+
+- A person using both products has two independent accounts.
+- Registration, login identifiers, passwords, password recovery, email/mobile verification, MFA enrollment, sessions, and account lifecycle are brand-scoped.
+- An account created in one brand does not automatically exist in the other.
+- No cross-brand account linking, SSO, shared profile, or account discovery is included.
+- Users, conversations, groups, contacts, files, calls, notifications, settings, and audit events remain isolated by brand.
+- Shared application code and infrastructure do not imply shared customer data.
+
+This is the selected MVP and initial production model. Any future shared identity capability requires a separate decision and security review.
+
+## 2. Goals and non-goals
+
+### Goals
+
+1. Build and maintain one web/mobile/backend codebase.
+2. Produce separately branded CloudComAI and TextTora web and mobile applications.
+3. Keep each brand's identity, accounts, data, configuration, and release artifacts distinct.
+4. Preserve existing CloudComAI behavior and data while introducing TextTora safely.
+5. Make brand selection explicit, validated, and server-controlled.
+6. Keep hosting-provider-specific concerns behind existing deployment/configuration boundaries.
+
+### Non-goals for this phase
+
+- Shared login or cross-brand identity.
+- Cross-brand messaging, contacts, groups, search, file sharing, or calling.
+- A full tenant administration portal or customer self-service brand creation.
+- A production hosting migration or infrastructure purchase.
+- Enabling private calling or changing its existing fail-closed feature flags.
+- Running production database migrations or deploying either brand.
+
+## 3. Target architecture
+
+```text
+                 Shared repository / shared code
+  +----------------------------------------------------------+
+  | Web app | Mobile app | Shared packages | PHP API         |
+  | Auth engine | Chat | Notifications | Storage | Calling   |
+  +----------------------------------------------------------+
+                 |                         |
+          CloudComAI build           TextTora build
+          cloudcomai.com             texttora.com
+          CloudComAI app             TextTora app
+                 |                         |
+          validated brand context at API boundary
+                 |                         |
+  +----------------------------------------------------------+
+  | Shared backend code and database infrastructure         |
+  |                                                          |
+  | CloudComAI account/data partition | TextTora partition   |
+  | CloudComAI files/notifications    | TextTora equivalents |
+  +----------------------------------------------------------+
+```
+
+The backend is one codebase. A shared database server is acceptable initially, but every customer-owned record must be partitioned by brand and access must be enforced server-side. Physical database separation remains an option if operational, contractual, or regulatory requirements later justify it.
+
+## 4. Brand configuration
+
+Create a typed, validated brand registry rather than scattering brand-name conditionals throughout the apps.
+
+Suggested structure:
+
+```text
+packages/brand-config/
+  schema/
+  registry/
+    cloudcomai/
+      brand.json
+      theme.*
+      assets/
+    texttora/
+      brand.json
+      theme.*
+      assets/
+  resolve-brand.*
+```
+
+Each brand definition should cover:
+
+- Stable immutable key: `cloudcomai` or `texttora`.
+- Display name, legal/product name, website, and allowed web hostnames.
+- Theme tokens, logos, app icon, splash screen, favicon, and PWA assets.
+- Android application ID and iOS bundle identifier.
+- URL/deep-link scheme and app display name.
+- Support contact, terms URL, privacy URL, and store metadata.
+- Email/SMS sender identity and notification templates.
+- Brand-specific public feature availability and API environment configuration.
+
+Secrets, signing credentials, database credentials, and private provider keys must not be stored in brand JSON or committed to the repository. Build-time configuration selects a known brand definition; arbitrary values supplied by a browser or mobile client must not create a brand.
+
+## 5. Brand resolution and trust boundary
+
+The backend must determine the effective brand from a trusted, allowlisted application context:
+
+1. Web: map the normalized request host to a registered brand.
+2. Mobile: identify the registered app/client using a server-configured application identifier or a brand-specific API audience/key. Do not trust a free-form `brand_id` request field.
+3. Validate the resolved brand on every authenticated request.
+4. Bind the authenticated session/token to exactly one brand.
+5. Reject requests when host, client identity, token brand, or requested resource brand disagree.
+6. Never allow a client to switch an existing session into another brand.
+
+If a reverse proxy supplies the original host, only trust forwarded-host headers from explicitly trusted proxy infrastructure. Normalize hostnames and reject unknown hosts.
+
+## 6. Account and authentication model
+
+Use independent brand-scoped identities. The logical identity key is `(brand_id, user_id)`; user-facing login identifiers must be unique within a brand, not globally across both brands.
+
+- Separate registration and invitation flows.
+- Separate email/mobile verification state.
+- Separate password hashes and password reset tokens.
+- Separate MFA settings, recovery flows, remembered-device state, and sessions.
+- Separate account status, profile, preferences, and consent records.
+- A user may use the same email address or phone number in both brands, but must complete each brand's account setup independently.
+- Password reset or account deletion in one brand must not affect the other.
+- Do not reveal whether an email/phone exists in the other brand.
+
+Access and refresh tokens must carry a server-issued brand claim. Validate it against the server-side session and resource on every request. Token audience/client identity should also distinguish the brand applications.
+
+## 7. Data isolation requirements
+
+Every brand-owned table must carry a non-null `brand_id` (or an equivalent immutable brand partition key), directly or through a rigorously enforced parent relationship. Prefer explicit `brand_id` on security-sensitive and frequently queried tables.
+
+Required controls:
+
+- Composite uniqueness, such as `(brand_id, normalized_email)`, where uniqueness is brand-scoped.
+- Composite foreign keys where supported, such as `(brand_id, conversation_id)`, to prevent cross-brand references.
+- Every read, write, update, delete, search, export, and background job must apply the authenticated brand scope.
+- Derive brand scope from trusted authentication/request context, never from a client-selected filter alone.
+- Cache keys, search indexes, queue payloads, temporary files, and analytics dimensions must include brand scope.
+- Admin/support tools must require explicit brand context and record access in audit logs.
+- Avoid unscoped ORM/repository methods; provide brand-scoped data access helpers and tests.
+
+Apply isolation to at least:
+
+| Domain | Isolation requirement |
+|---|---|
+| Users and authentication | Independent accounts, credentials, sessions, MFA |
+| Contacts and invitations | Brand-local visibility and invitation lifecycle |
+| Chats, messages, groups | No cross-brand membership or lookup |
+| Attachments and media | Brand-scoped authorization and storage namespace |
+| Notifications | Brand-specific sender, templates, preferences, delivery history |
+| Calling | Brand-scoped authorization and call records; keep disabled flags unchanged |
+| Settings and consent | Brand-specific values and policy acceptance |
+| Reports, exports, imports | Brand-scoped queries and files |
+| Audit/security events | Brand context on every event |
+
+## 8. Database and existing CloudComAI data
+
+Use an additive migration strategy.
+
+1. Add a brand registry/reference table with stable keys and an enabled/disabled status.
+2. Add `brand_id` to existing CloudComAI-owned tables with a safe migration default/backfill of `cloudcomai`.
+3. Add indexes and brand-scoped unique constraints after validating existing duplicates.
+4. Add composite relationships/constraints where practical.
+5. Ensure new writes always set brand scope in the backend.
+6. Introduce TextTora only after isolation tests pass.
+7. Keep rollback scripts and a verified backup/restore procedure.
+
+Do not infer brand from user-controlled fields during backfill. Existing production rows belong to CloudComAI unless an audited data review proves otherwise. TextTora must start with a clean, independent account/data partition. Do not copy CloudComAI customer records into TextTora.
+
+A shared MySQL database is the initial operational recommendation, not a requirement. If the schema or current hosting constraints make robust row-level partitioning impractical, use separate databases/schemas rather than weakening isolation.
+
+## 9. Files, jobs, and external services
+
+- Use brand-specific object-storage buckets or immutable prefixes and verify brand ownership on every download/upload.
+- Include `brand_id` in queue/job payloads and revalidate it when the job executes.
+- Keep email/SMS sender names, templates, callback URLs, and credentials brand-specific.
+- Scope push notification credentials, app registrations, and deep links to the relevant brand.
+- Keep API base URLs and CORS allowlists explicit per deployment.
+- Keep provider integrations behind adapters; brand configuration chooses a registered provider configuration, not arbitrary endpoints or secrets.
+
+## 10. Web, mobile, and release strategy
+
+### Web
+
+Build two independently configured web artifacts from the same source:
+
+- CloudComAI: its own domain, metadata, theme, assets, legal links, and API audience.
+- TextTora: its own domain, metadata, theme, assets, legal links, and API audience.
+
+Unknown hosts must fail closed rather than silently showing a default brand. Avoid changing brand at runtime after a user is authenticated.
+
+### Mobile
+
+Maintain two distinct store identities and build profiles:
+
+- Separate Android application IDs and iOS bundle identifiers.
+- Separate app names, icons, splash screens, URL schemes, push credentials, and store listings.
+- Separate release channels and signing secrets.
+- Same shared React Native source and shared feature implementation.
+
+Do not change the existing CloudComAI production identity as part of introducing TextTora. Confirm final package IDs, bundle IDs, domains, sender identities, and legal URLs before release configuration is finalized.
+
+## 11. Authorization and security acceptance criteria
+
+The implementation is not complete until automated tests prove:
+
+1. A CloudComAI token cannot read or mutate TextTora data, and vice versa.
+2. Changing a client-supplied brand field or URL cannot change the authenticated brand.
+3. Cross-brand IDs cannot be used to access messages, users, groups, files, calls, or exports.
+4. Password reset, verification, MFA, logout, and account deletion affect only the selected brand.
+5. Unknown hosts, app identities, token audiences, and mismatched token brand claims are rejected.
+6. Background jobs and notification delivery cannot cross brand boundaries.
+7. Search, caches, reports, imports, and admin tools remain scoped.
+8. Existing CloudComAI account login and core chat flows continue to work after migration.
+9. Tests include same email/phone registered independently in both brands.
+10. No secrets or production customer data are included in the repository or test fixtures.
+
+## 12. Implementation phases and gates
+
+### Phase 0 — Architecture (this document)
+
+- Record separate-account decision.
+- Agree on brand configuration and data-isolation model.
+- Inventory existing brand assumptions, tables, auth flows, storage, notifications, and release settings.
+
+**Exit:** architecture reviewed; no production behavior changed.
+
+### Phase 1 — Brand foundation
+
+- Add brand schema/registry and validation.
+- Extract hard-coded brand labels, themes, assets, legal/support links, and metadata.
+- Restore CloudComAI as an explicit brand alongside TextTora.
+- Add deterministic build selection for web and mobile.
+
+**Exit:** both brands build independently; existing CloudComAI identity remains unchanged.
+
+### Phase 2 — Backend brand context
+
+- Add trusted brand resolution middleware.
+- Bind sessions/tokens to one brand.
+- Add brand-scoped repository/query boundaries and authorization tests.
+
+**Exit:** unknown/mismatched brand requests fail closed.
+
+### Phase 3 — Database isolation
+
+- Inventory tables and relationships.
+- Add/backfill CloudComAI brand scope using additive migrations.
+- Add indexes/constraints and brand-scoped access paths.
+- Create a clean TextTora partition.
+
+**Exit:** isolation and migration/rollback tests pass against disposable databases.
+
+### Phase 4 — Integrations and operations
+
+- Scope files, jobs, search, caches, notifications, imports, exports, and admin tooling.
+- Configure independent service credentials and sender identities.
+
+**Exit:** cross-brand isolation tests pass across asynchronous and external workflows.
+
+### Phase 5 — Release readiness
+
+- Build/install both mobile identities and deploy both web artifacts to non-production environments.
+- Run multi-account and cross-brand negative tests.
+- Complete privacy/legal/store metadata review, backup/restore rehearsal, monitoring, and rollback rehearsal.
+
+**Exit:** explicit product/security approval for each brand before any production release.
+
+## 13. Relationship to current PR #288
+
+PR #288 currently consolidates TextTora branding/artwork with private-calling foundation work. It is a draft and is not yet a complete dual-brand implementation.
+
+- Do not treat the current TextTora-only branding as the final multi-brand architecture.
+- Review/rework its branding changes so CloudComAI remains a first-class brand and TextTora is selected through the registry/build configuration.
+- Keep private calling disabled by default; this architecture does not authorize enabling it.
+- Do not merge PR #288 or run its migration in production until the branding/data-isolation approach is implemented and reviewed.
+- This architecture document is independent of PR #288 and does not merge, close, or modify that PR.
+
+## 14. Decisions still required before release implementation
+
+The separate-account decision is final for this plan. These operational values can be confirmed during the relevant implementation phase:
+
+- Final TextTora web domain and CloudComAI/TextTora hostname mapping.
+- Final Android application ID and iOS bundle identifier for each brand.
+- Whether both brands initially share one MySQL database server or use separate databases.
+- Per-brand email/SMS sender identities and provider credentials.
+- Final support, terms, and privacy URLs for each brand.
+- Whether both brands launch together or TextTora follows CloudComAI after a staged pilot.
+
+Minor implementation details should follow existing repository conventions. Any change that weakens brand isolation, shares identity, copies customer data, changes production hosting, or enables calling requires a separate explicit decision.
