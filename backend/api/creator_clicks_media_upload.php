@@ -7,8 +7,8 @@ require_once __DIR__ . '/../lib/media_upload.php';
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('Method not allowed', 405);
 $user = auth_user();
 $userId = (int)$user['id'];
-$profile = db()->prepare('SELECT user_id FROM creator_clicks_profiles WHERE user_id=? AND channel_deleted_at IS NULL LIMIT 1');
-$profile->execute([$userId]);
+$profile = db()->prepare('SELECT user_id FROM creator_clicks_profiles WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL LIMIT 1');
+$profile->execute([$userId,current_brand_id()]);
 if (!$profile->fetchColumn()) fail('Create an active Creator Clicks channel before uploading media', 409);
 
 $file = $_FILES['file'] ?? null;

@@ -17,8 +17,8 @@ if ($method === 'DELETE') {
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $select = $pdo->prepare('SELECT ' . $column . ' AS filename FROM creator_clicks_profiles WHERE user_id=? AND channel_deleted_at IS NULL FOR UPDATE');
-        $select->execute([$viewerId]);
+        $select = $pdo->prepare('SELECT ' . $column . ' AS filename FROM creator_clicks_profiles WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL FOR UPDATE');
+        $select->execute([$viewerId,current_brand_id()]);
         $current = $select->fetch();
         if (!$current) fail('Creator Clicks channel not found', 404);
         $filename = (string)($current['filename'] ?? '');
@@ -38,8 +38,8 @@ $stmt->execute([$ownerId]);
 $filename = basename((string)$stmt->fetchColumn());
 if ($filename === '' || !preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/i', $filename)) fail('Creator picture not found', 404);
 if ($viewerId !== $ownerId) {
-    $blocked = db()->prepare('SELECT 1 FROM creator_clicks_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?) LIMIT 1');
-    $blocked->execute([$viewerId,$ownerId,$ownerId,$viewerId]);
+    $blocked = db()->prepare('SELECT 1 FROM creator_clicks_blocks WHERE brand_id=? AND ((blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)) LIMIT 1');
+    $blocked->execute([current_brand_id(),$viewerId,$ownerId,$ownerId,$viewerId]);
     if ($blocked->fetchColumn()) fail('Creator picture is unavailable', 404);
     $userBlocked = db()->prepare('SELECT 1 FROM user_blocks WHERE brand_id=? AND ((user_id=? AND blocked_user_id=?) OR (user_id=? AND blocked_user_id=?)) LIMIT 1');
     $userBlocked->execute([current_brand_id(),$viewerId,$ownerId,$ownerId,$viewerId]);
