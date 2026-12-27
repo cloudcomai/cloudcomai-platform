@@ -27,10 +27,38 @@ try {
         UNIQUE KEY mobile (mobile)
     ) ENGINE=InnoDB");
     $admin->exec("INSERT INTO users (user_id,email,mobile,password_hash) VALUES ('same-id','same@example.test','+15550000001','test-hash')");
+    $admin->exec("CREATE TABLE otp_challenges (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        challenge_hash CHAR(64) NOT NULL,
+        user_id BIGINT UNSIGNED NULL,
+        purpose VARCHAR(40) NOT NULL,
+        destination_email VARCHAR(190) NULL,
+        destination_mobile VARCHAR(30) NULL,
+        otp_hash CHAR(64) NOT NULL,
+        attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        expires_at DATETIME NOT NULL,
+        consumed_at DATETIME NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_otp_challenges_hash (challenge_hash)
+    ) ENGINE=InnoDB");
+    $admin->exec("CREATE TABLE password_reset_tokens (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        token_hash CHAR(64) NOT NULL,
+        expires_at DATETIME NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        used_at DATETIME NULL,
+        UNIQUE KEY uq_password_reset_token_hash (token_hash)
+    ) ENGINE=InnoDB");
+    $admin->exec("INSERT INTO otp_challenges (challenge_hash,user_id,purpose,otp_hash,expires_at) VALUES (REPEAT('a',64),1,'registration',REPEAT('b',60),UTC_TIMESTAMP()+INTERVAL 5 MINUTE)");
+    $admin->exec("INSERT INTO password_reset_tokens (user_id,token_hash,expires_at) VALUES (1,REPEAT('c',64),UTC_TIMESTAMP()+INTERVAL 30 MINUTE)");
 
     $migration = (string)file_get_contents(__DIR__ . '/../database/migrations/042_multi_brand_identity_foundation.sql');
     $admin->exec($migration);
     $admin->exec($migration); // Re-running must not duplicate columns, indexes, or constraints.
+    $recoveryMigration = (string)file_get_contents(__DIR__ . '/../database/migrations/043_brand_scoped_recovery_and_otp.sql');
+    $admin->exec($recoveryMigration);
+    $admin->exec($recoveryMigration);
 
     $legacy = $admin->query("SELECT brand_id FROM users WHERE email='same@example.test'")->fetchColumn();
     check((int)$legacy === 1, 'Existing accounts must be backfilled to CloudComAI.');
@@ -47,6 +75,14 @@ try {
     }
     check($duplicateRejected, 'Duplicate account identifiers within one brand must be rejected.');
 
+    $otpBrand = (int)$admin->query("SELECT brand_id FROM otp_challenges WHERE challenge_hash=REPEAT('a',64)")->fetchColumn();
+    $resetBrand = (int)$admin->query("SELECT brand_id FROM password_reset_tokens WHERE token_hash=REPEAT('c',64)")->fetchColumn();
+    check($otpBrand === 1, 'Existing OTP challenges must be backfilled to CloudComAI.');
+    check($resetBrand === 1, 'Existing password reset tokens must be backfilled to CloudComAI.');
+    $admin->exec("INSERT INTO otp_challenges (brand_id,challenge_hash,user_id,purpose,otp_hash,expires_at) VALUES (2,REPEAT('d',64),2,'registration',REPEAT('e',60),UTC_TIMESTAMP()+INTERVAL 5 MINUTE)");
+    $admin->exec("INSERT INTO password_reset_tokens (brand_id,user_id,token_hash,expires_at) VALUES (2,2,REPEAT('f',64),UTC_TIMESTAMP()+INTERVAL 30 MINUTE)");
+    check((int)$admin->query("SELECT COUNT(*) FROM otp_challenges WHERE challenge_hash=REPEAT('d',64) AND brand_id=2")->fetchColumn() === 1, 'TextTora OTP challenges must support a separate brand partition.');
+    check((int)$admin->query("SELECT COUNT(*) FROM password_reset_tokens WHERE token_hash=REPEAT('f',64) AND brand_id=2")->fetchColumn() === 1, 'TextTora password reset tokens must support a separate brand partition.');
     $brand = $admin->query("SELECT enabled FROM brands WHERE brand_key='texttora'")->fetchColumn();
     check((int)$brand === 0, 'TextTora must remain disabled by default.');
     echo "brand_migration_integration_test.php passed\n";

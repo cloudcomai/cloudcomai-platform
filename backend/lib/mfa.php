@@ -198,11 +198,11 @@ function verify_otp_challenge(string $challenge, string $code, string $purpose):
             fail('Too many incorrect attempts. Request a new code.', 429);
         }
         if (!otp_code_matches($code, (string)$row['otp_hash'])) {
-            $pdo->prepare('UPDATE otp_challenges SET attempts=attempts+1 WHERE id=?')->execute([$row['id']]);
+            $pdo->prepare('UPDATE otp_challenges SET attempts=attempts+1 WHERE brand_id=? AND id=?')->execute([current_brand_id(), $row['id']]);
             $pdo->commit();
             fail('Invalid verification code', 400);
         }
-        $pdo->prepare('UPDATE otp_challenges SET consumed_at=UTC_TIMESTAMP() WHERE id=?')->execute([$row['id']]);
+        $pdo->prepare('UPDATE otp_challenges SET consumed_at=UTC_TIMESTAMP() WHERE brand_id=? AND id=?')->execute([current_brand_id(), $row['id']]);
         $pdo->commit();
         return $row;
     } catch (Throwable $e) {

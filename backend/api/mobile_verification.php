@@ -24,8 +24,8 @@ if ($action === 'verify') {
     $challengeId = trim((string)($d['challenge_id'] ?? ''));
     $code = trim((string)($d['code'] ?? ''));
     if ($challengeId === '' || $code === '') fail('Challenge ID and verification code are required');
-    $ownership = db()->prepare('SELECT user_id FROM otp_challenges WHERE challenge_hash=? AND purpose=? LIMIT 1');
-    $ownership->execute([hash('sha256', $challengeId), 'mobile_change']);
+    $ownership = db()->prepare('SELECT user_id FROM otp_challenges WHERE brand_id=? AND challenge_hash=? AND purpose=? LIMIT 1');
+    $ownership->execute([current_brand_id(), hash('sha256', $challengeId), 'mobile_change']);
     if ((int)$ownership->fetchColumn() !== (int)$user['id']) fail('Verification challenge does not belong to this account', 403);
     $row = verify_otp_challenge($challengeId, $code, 'mobile_change');
     if (!$row['destination_mobile']) fail('Verification challenge is invalid', 400);
