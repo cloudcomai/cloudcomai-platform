@@ -47,6 +47,8 @@ try {
     $chatCountBefore = (int)$admin->query('SELECT COUNT(*) FROM chats')->fetchColumn();
     $admin->exec(file_get_contents($root . '/database/migrations/038_creator_clicks_integrity.sql'));
     $admin->exec(file_get_contents($root . '/database/migrations/039_creator_clicks_comment_replies.sql'));
+    $admin->exec(file_get_contents($root . '/database/migrations/040_creator_clicks_post_editing.sql'));
+    $admin->exec(file_get_contents($root . '/database/migrations/041_creator_clicks_safety_controls.sql'));
 
     $approved = (int)$admin->query('SELECT COUNT(*) FROM creator_clicks_follows WHERE follower_id=2 AND creator_id=1')->fetchColumn();
     cc_migration_check($approved === 1, 'Approved follow requests were not reconciled into follower relationships');
