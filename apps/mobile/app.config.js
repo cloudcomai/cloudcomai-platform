@@ -7,6 +7,7 @@ if (!['cloudcomai', 'texttora'].includes(brandId) || !fs.existsSync(brandPath)) 
   throw new Error(`Unknown mobile brand "${brandId}".`);
 }
 const brand = JSON.parse(fs.readFileSync(brandPath, 'utf8'));
+process.env.EXPO_PUBLIC_APP_BRAND = brandId;
 
 module.exports = ({ config }) => {
   const variant = process.env.CLOUDCOMAI_NATIVE_BUILD;
