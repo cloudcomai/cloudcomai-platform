@@ -6,6 +6,9 @@ require_once __DIR__ . '/../lib/brand_context.php';
 function fail(string $message, int $status = 400): never {
     throw new RuntimeException($status . ':' . $message);
 }
+function check(bool $condition, string $message): void {
+    if (!$condition) throw new RuntimeException($message);
+}
 
 $config = ['app' => ['brands' => [
     'cloudcomai' => ['id' => 1, 'enabled' => true, 'hosts' => ['www.cloudcomai.com', 'localhost']],
@@ -13,8 +16,8 @@ $config = ['app' => ['brands' => [
 ]]]];
 
 $_SERVER['HTTP_HOST'] = 'www.cloudcomai.com';
-assert(current_brand_key() === 'cloudcomai');
-assert(current_brand_id() === 1);
+check(current_brand_key() === 'cloudcomai', 'CloudComAI host did not resolve.');
+check(current_brand_id() === 1, 'CloudComAI brand ID did not resolve.');
 require_enabled_brand();
 
 $_SERVER['HTTP_HOST'] = 'texttora.example';
@@ -22,7 +25,7 @@ try {
     require_enabled_brand();
     throw new RuntimeException('Disabled TextTora brand unexpectedly passed the release gate.');
 } catch (RuntimeException $error) {
-    assert(str_contains($error->getMessage(), '503:This application is not available yet'));
+    check(str_contains($error->getMessage(), '503:This application is not available yet'), 'Disabled brand returned the wrong failure.');
 }
 
 $_SERVER['HTTP_HOST'] = 'attacker.example';
@@ -30,11 +33,11 @@ try {
     current_brand_key();
     throw new RuntimeException('Unregistered host unexpectedly resolved a brand.');
 } catch (RuntimeException $error) {
-    assert(str_contains($error->getMessage(), '421:Unknown application host'));
+    check(str_contains($error->getMessage(), '421:Unknown application host'), 'Unknown host returned the wrong failure.');
 }
 
 $_SERVER['HTTP_HOST'] = 'www.cloudcomai.com';
 $_SERVER['HTTP_X_BRAND'] = 'texttora';
-assert(current_brand_key() === 'cloudcomai', 'Client brand headers must be ignored.');
+check(current_brand_key() === 'cloudcomai', 'Client brand headers must be ignored.');
 
 echo "brand_context_test.php passed\n";

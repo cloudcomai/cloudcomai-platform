@@ -1,6 +1,6 @@
 -- Multi-brand identity foundation (D-MB-02).
--- Safe first slice: only identity rows are brand-scoped here. TextTora remains
--- disabled until every customer-data table and workflow has equivalent isolation.
+-- Existing rows are backfilled to CloudComAI. TextTora stays disabled until
+-- every customer-data table and workflow has equivalent isolation.
 CREATE TABLE IF NOT EXISTS brands (
     id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
     brand_key VARCHAR(40) NOT NULL,
@@ -18,19 +18,80 @@ ON DUPLICATE KEY UPDATE
     brand_key = VALUES(brand_key),
     display_name = VALUES(display_name);
 
-ALTER TABLE users
-    ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 AFTER id;
+-- Make this migration safe for fresh-install schemas and partially prepared
+-- databases. The legacy index names differ between the original schema and
+-- the consolidated fresh-install schema.
+SET @brand_column_exists = (
+    SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'users' AND column_name = 'brand_id'
+);
+SET @brand_sql = IF(@brand_column_exists = 0,
+    'ALTER TABLE users ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 AFTER id',
+    'SELECT 1');
+PREPARE brand_stmt FROM @brand_sql;
+EXECUTE brand_stmt;
+DEALLOCATE PREPARE brand_stmt;
 
-ALTER TABLE users
-    DROP INDEX user_id,
-    DROP INDEX email,
-    DROP INDEX mobile,
-    ADD KEY idx_users_brand_id (brand_id),
-    ADD UNIQUE KEY uq_users_brand_user_id (brand_id, user_id),
-    ADD UNIQUE KEY uq_users_brand_email (brand_id, email),
-    ADD UNIQUE KEY uq_users_brand_mobile (brand_id, mobile),
-    ADD CONSTRAINT fk_users_brand FOREIGN KEY (brand_id) REFERENCES brands(id);
+SET @drop_user_id = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='users' AND index_name='uq_users_user_id') > 0,
+    'ALTER TABLE users DROP INDEX uq_users_user_id',
+    IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='users' AND index_name='user_id') > 0,
+       'ALTER TABLE users DROP INDEX user_id', 'SELECT 1'));
+PREPARE brand_stmt FROM @drop_user_id;
+EXECUTE brand_stmt;
+DEALLOCATE PREPARE brand_stmt;
 
--- Existing rows are assigned to CloudComAI by the DEFAULT 1 backfill.
--- Do not enable TextTora until the remaining user-owned tables, tokens,
--- sessions, jobs, files, caches, search, exports and admin queries are scoped.
+SET @drop_email = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='users' AND index_name='uq_users_email') > 0,
+    'ALTER TABLE users DROP INDEX uq_users_email',
+    IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='users' AND index_name='email') > 0,
+       'ALTER TABLE users DROP INDEX email', 'SELECT 1'));
+PREPARE brand_stmt FROM @drop_email;
+EXECUTE brand_stmt;
+DEALLOCATE PREPARE brand_stmt;
+
+SET @drop_mobile = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='users' AND index_name='uq_users_mobile') > 0,
+    'ALTER TABLE users DROP INDEX uq_users_mobile',
+    IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='users' AND index_name='mobile') > 0,
+       'ALTER TABLE users DROP INDEX mobile', 'SELECT 1'));
+PREPARE brand_stmt FROM @drop_mobile;
+EXECUTE brand_stmt;
+DEALLOCATE PREPARE brand_stmt;
+
+SET @add_brand_index = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='users' AND index_name='idx_users_brand_id') = 0,
+    'ALTER TABLE users ADD KEY idx_users_brand_id (brand_id)', 'SELECT 1');
+PREPARE brand_stmt FROM @add_brand_index;
+EXECUTE brand_stmt;
+DEALLOCATE PREPARE brand_stmt;
+
+SET @add_user_id_index = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='users' AND index_name='uq_users_brand_user_id') = 0,
+    'ALTER TABLE users ADD UNIQUE KEY uq_users_brand_user_id (brand_id, user_id)', 'SELECT 1');
+PREPARE brand_stmt FROM @add_user_id_index;
+EXECUTE brand_stmt;
+DEALLOCATE PREPARE brand_stmt;
+
+SET @add_email_index = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='users' AND index_name='uq_users_brand_email') = 0,
+    'ALTER TABLE users ADD UNIQUE KEY uq_users_brand_email (brand_id, email)', 'SELECT 1');
+PREPARE brand_stmt FROM @add_email_index;
+EXECUTE brand_stmt;
+DEALLOCATE PREPARE brand_stmt;
+
+SET @add_mobile_index = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='users' AND index_name='uq_users_brand_mobile') = 0,
+    'ALTER TABLE users ADD UNIQUE KEY uq_users_brand_mobile (brand_id, mobile)', 'SELECT 1');
+PREPARE brand_stmt FROM @add_mobile_index;
+EXECUTE brand_stmt;
+DEALLOCATE PREPARE brand_stmt;
+
+SET @brand_fk_exists = (
+    SELECT COUNT(*) FROM information_schema.table_constraints
+    WHERE constraint_schema=DATABASE() AND table_name='users'
+      AND constraint_name='fk_users_brand' AND constraint_type='FOREIGN KEY'
+);
+SET @add_brand_fk = IF(@brand_fk_exists = 0,
+    'ALTER TABLE users ADD CONSTRAINT fk_users_brand FOREIGN KEY (brand_id) REFERENCES brands(id)',
+    'SELECT 1');
+PREPARE brand_stmt FROM @add_brand_fk;
+EXECUTE brand_stmt;
+DEALLOCATE PREPARE brand_stmt;
+
+-- Existing rows receive brand_id=1. Do not enable TextTora until the remaining
+-- user-owned tables, tokens, sessions, jobs, files, caches, search, exports,
+-- reports, imports and admin queries are fully scoped and security-tested.
