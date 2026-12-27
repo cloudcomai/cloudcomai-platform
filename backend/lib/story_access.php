@@ -48,8 +48,8 @@ function story_contact_relationship(int $ownerId, int $viewerId): bool
 function can_view_story(int $storyId, int $viewerId): bool
 {
     ensure_story_privacy_tables();
-    $stmt = db()->prepare('SELECT id,user_id,audience,expires_at,deleted_at FROM stories WHERE id=? LIMIT 1');
-    $stmt->execute([$storyId]);
+    $stmt = db()->prepare('SELECT id,user_id,audience,expires_at,deleted_at FROM stories WHERE id=? AND brand_id=? LIMIT 1');
+    $stmt->execute([$storyId,current_brand_id()]);
     $story = $stmt->fetch();
     if (!$story || $story['deleted_at'] !== null || strtotime((string)$story['expires_at'] . ' UTC') <= time()) return false;
     $ownerId = (int)$story['user_id'];
@@ -68,11 +68,11 @@ function can_view_story(int $storyId, int $viewerId): bool
     if ($audience === 'contacts') return story_contact_relationship($ownerId, $viewerId);
     if ($audience === 'groups') {
         $group = db()->prepare('SELECT 1 FROM story_groups sg
+            INNER JOIN chats c ON c.id=sg.chat_id AND c.brand_id=? AND sg.brand_id=c.brand_id AND c.type="group"
             INNER JOIN chat_members viewer ON viewer.chat_id=sg.chat_id AND viewer.brand_id=c.brand_id AND viewer.user_id=? AND viewer.status="active"
             INNER JOIN chat_members owner_member ON owner_member.chat_id=sg.chat_id AND owner_member.brand_id=c.brand_id AND owner_member.user_id=? AND owner_member.status="active"
-            INNER JOIN chats c ON c.id=sg.chat_id AND c.brand_id=? AND c.type="group"
-            WHERE sg.story_id=? LIMIT 1');
-        $group->execute([$viewerId, $ownerId, current_brand_id(), $storyId]);
+            WHERE sg.brand_id=? AND sg.story_id=? LIMIT 1');
+        $group->execute([current_brand_id(),$viewerId, $ownerId, current_brand_id(), $storyId]);
         return (bool)$group->fetchColumn();
     }
     // Backwards-compatible visibility for legacy stories.
