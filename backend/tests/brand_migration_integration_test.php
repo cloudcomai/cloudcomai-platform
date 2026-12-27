@@ -192,6 +192,32 @@ try {
     $crossBrandBlockRejected=false;
     try{$admin->exec("INSERT INTO user_blocks(user_id,blocked_user_id) VALUES(2,3)");}catch(PDOException $error){$crossBrandBlockRejected=true;}
     check($crossBrandBlockRejected,'Cross-brand block relationships must be rejected.');
+    // Story owners, viewers and group audiences must share one brand.
+    $admin->exec("CREATE TABLE stories (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,type VARCHAR(30) NOT NULL,content TEXT NOT NULL,audience VARCHAR(40) NOT NULL DEFAULT 'friends',created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,expires_at DATETIME NOT NULL,deleted_at DATETIME NULL) ENGINE=InnoDB");
+    $admin->exec("CREATE TABLE story_views (story_id BIGINT UNSIGNED NOT NULL,viewer_id BIGINT UNSIGNED NOT NULL,viewed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(story_id,viewer_id)) ENGINE=InnoDB");
+    $admin->exec("CREATE TABLE story_groups (story_id BIGINT UNSIGNED NOT NULL,chat_id BIGINT UNSIGNED NOT NULL,PRIMARY KEY(story_id,chat_id)) ENGINE=InnoDB");
+    $admin->exec("INSERT INTO stories(id,user_id,type,content,audience,expires_at) VALUES(1,1,'text','Legacy story','contacts',DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY))");
+    $admin->exec("INSERT INTO story_views(story_id,viewer_id) VALUES(1,1)");
+    $admin->exec("INSERT INTO story_groups(story_id,chat_id) VALUES(1,1)");
+    $storyMigration=(string)file_get_contents(__DIR__.'/../database/migrations/048_brand_scoped_stories.sql');
+    $admin->exec($storyMigration);
+    $admin->exec($storyMigration);
+    check((int)$admin->query("SELECT brand_id FROM stories WHERE id=1")->fetchColumn()===1,'Legacy stories must be backfilled to CloudComAI.');
+    check((int)$admin->query("SELECT brand_id FROM story_views WHERE story_id=1")->fetchColumn()===1,'Legacy story views must be backfilled to CloudComAI.');
+    check((int)$admin->query("SELECT brand_id FROM story_groups WHERE story_id=1")->fetchColumn()===1,'Legacy story groups must be backfilled to CloudComAI.');
+    $admin->exec("INSERT INTO stories(id,user_id,type,content,audience,expires_at) VALUES(2,2,'text','TextTora story','contacts',DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY))");
+    $admin->exec("INSERT INTO story_views(story_id,viewer_id) VALUES(2,4)");
+    $admin->exec("INSERT INTO story_groups(story_id,chat_id) VALUES(2,2)");
+    check((int)$admin->query("SELECT brand_id FROM stories WHERE id=2")->fetchColumn()===2,'New TextTora stories must inherit the owner brand.');
+    check((int)$admin->query("SELECT brand_id FROM story_views WHERE story_id=2")->fetchColumn()===2,'TextTora story views must remain in TextTora.');
+    check((int)$admin->query("SELECT brand_id FROM story_groups WHERE story_id=2")->fetchColumn()===2,'TextTora story audiences must remain in TextTora.');
+    $crossBrandStoryViewRejected=false;
+    try{$admin->exec("INSERT INTO story_views(story_id,viewer_id) VALUES(2,1)");}catch(PDOException $error){$crossBrandStoryViewRejected=true;}
+    check($crossBrandStoryViewRejected,'A user from another brand must not view a story.');
+    $crossBrandStoryGroupRejected=false;
+    try{$admin->exec("INSERT INTO story_groups(story_id,chat_id) VALUES(2,1)");}catch(PDOException $error){$crossBrandStoryGroupRejected=true;}
+    check($crossBrandStoryGroupRejected,'A story must not target a group from another brand.');
+
     $admin->exec("INSERT INTO trusted_login_devices (brand_id,user_id,token_hash,device_label,created_at,last_used_at) VALUES (2,2,REPEAT('1',64),'TextTora device',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
     $admin->exec("INSERT INTO user_sessions (id,token_hash,brand_id,user_id,device_label,created_at,expires_at) VALUES (REPEAT('2',32),REPEAT('3',64),2,2,'TextTora session',UTC_TIMESTAMP(),UTC_TIMESTAMP()+INTERVAL 1 DAY)");
     check((int)$admin->query("SELECT brand_id FROM trusted_login_devices WHERE token_hash=REPEAT('1',64)")->fetchColumn() === 2, 'Trusted login devices must retain their brand partition.');
