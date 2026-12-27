@@ -53,6 +53,6 @@ module.exports = ({ config }) => {
       appBrand: brandId,
       ...(brandId === 'texttora' ? { eas: { ...(config.extra?.eas || {}), projectId: easProjectId } } : {}),
     },
-    plugins: [...plugins, ...permissionPlugins],
+    plugins: brandId === 'cloudcomai' && !variant ? (config.plugins || []) : [...plugins, ...permissionPlugins],
   };
 };

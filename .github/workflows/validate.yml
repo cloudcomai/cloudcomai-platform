@@ -59,6 +59,11 @@ jobs:
         run: pnpm build:web
         env:
           VITE_API_BASE_URL: https://api.example.invalid/apiapp/api
+      - name: Build TextTora web application
+        run: pnpm build:web
+        env:
+          VITE_APP_BRAND: texttora
+          VITE_API_BASE_URL: https://api.example.invalid/apiapp/api
       - name: Build mobile application
         run: pnpm build:mobile
         env:
