@@ -1,0 +1,40 @@
+{
+  "id": "cloudcomai",
+  "name": "CloudComAI",
+  "shortName": "CloudComAI",
+  "tagline": "Secure Chats. Smart Features. Total Control.",
+  "description": "CloudComAI brings private chats, groups, registered-contact discovery, controlled sharing and mobile-ready notifications into one focused experience.",
+  "themeColor": "#3157d5",
+  "backgroundColor": "#000000",
+  "web": {
+    "hosts": [],
+    "title": "CloudComAI — Secure Chats. Smart Features. Total Control.",
+    "manifestName": "CloudComAI Messenger",
+    "manifestShortName": "CloudComAI",
+    "icons": {
+      "favicon": "/favicon.ico",
+      "favicon16": "/brand/icons/favicon-16x16.png",
+      "favicon32": "/brand/icons/favicon-32x32.png",
+      "favicon48": "/brand/icons/favicon-48x48.png",
+      "apple": "/brand/icons/apple-touch-icon.png",
+      "icon192": "/brand/icons/icon-192x192.png",
+      "icon512": "/brand/icons/icon-512x512.png"
+    },
+    "socialImage": "/brand/cloudcomai-social-black.png"
+  },
+  "mobile": {
+    "slug": "cloudcomai",
+    "scheme": "cloudcomai",
+    "androidPackage": "com.cloudcomai.mobile",
+    "iosBundleIdentifier": "com.cloudcomai.mobile",
+    "easProjectId": "8b5d2701-7628-494f-8d43-6df16f026fab",
+    "icon": "./assets/app-icon.png",
+    "splash": "./assets/splash-logo.png",
+    "adaptiveIcon": "./assets/app-icon.png"
+  },
+  "legal": {
+    "termsUrl": null,
+    "privacyUrl": null,
+    "supportEmail": null
+  }
+}

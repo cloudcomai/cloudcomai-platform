@@ -1,4 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { resolveBrand } from '../../packages/brand-config/src/index.js';
+
+const AUTH_BRAND_LOGO = resolveBrand(process.env.EXPO_PUBLIC_APP_BRAND || 'cloudcomai').id === 'texttora' ? require('./assets/brands/texttora/splash-logo.png') : require('./assets/splash-logo.png');
 import { ApiRoute } from '@cloudcomai/api-client';
 import {
   ActivityIndicator,
@@ -214,7 +217,7 @@ function AuthScreen({ onAuthenticated }) {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.loginCard}>
-            <Image source={require('./assets/splash-logo.png')} style={styles.authLogo} resizeMode="contain" />
+            <Image source={AUTH_BRAND_LOGO} style={styles.authLogo} resizeMode="contain" />
             <Text style={styles.title}>{mode === 'login' ? 'Welcome back' : mode === 'forgot' ? 'Reset your password' : mode === 'verify' ? 'Verify your account' : 'Create your account'}</Text>
             <Text style={styles.subtitle}>
               {mode === 'login'
