@@ -321,20 +321,25 @@ CREATE TABLE IF NOT EXISTS user_privacy_settings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS user_blocks (
-    user_id BIGINT UNSIGNED NOT NULL,
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
+    user_id BIGINT UNSIGNED NOT NULL, 
     blocked_user_id BIGINT UNSIGNED NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, blocked_user_id),
+    INDEX idx_user_blocks_brand_pair (brand_id,user_id,blocked_user_id),
     INDEX idx_user_blocks_blocked_user (blocked_user_id, user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS friend_requests (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
     requester_id BIGINT UNSIGNED NOT NULL,
     recipient_id BIGINT UNSIGNED NOT NULL,
     status ENUM('pending','accepted','declined','blocked','cancelled') NOT NULL DEFAULT 'pending',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     responded_at DATETIME NULL,
+    INDEX idx_friend_requests_brand_requester (brand_id,requester_id,status,id),
+    INDEX idx_friend_requests_brand_recipient (brand_id,recipient_id,status,id),
     INDEX idx_friend_requests_recipient_status (recipient_id, status, id),
     INDEX idx_friend_requests_requester_status (requester_id, status, id),
     INDEX idx_friend_requests_pair (requester_id, recipient_id, id)
@@ -425,10 +430,12 @@ CREATE TABLE IF NOT EXISTS story_groups (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS user_story_hidden_contacts (
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
     user_id BIGINT UNSIGNED NOT NULL,
     hidden_user_id BIGINT UNSIGNED NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, hidden_user_id),
+    INDEX idx_story_hidden_brand_pair (brand_id,user_id,hidden_user_id),
     INDEX idx_story_hidden_contact (hidden_user_id, user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -739,11 +746,13 @@ CREATE TABLE IF NOT EXISTS message_read_receipts (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS trusted_users (
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
     owner_user_id BIGINT UNSIGNED NOT NULL,
     trusted_user_id BIGINT UNSIGNED NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (owner_user_id, trusted_user_id),
+    INDEX idx_trusted_users_brand_pair (brand_id,owner_user_id,trusted_user_id),
     INDEX idx_trusted_users_trusted_user (trusted_user_id, owner_user_id),
     CONSTRAINT chk_trusted_users_not_self CHECK (owner_user_id <> trusted_user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -775,7 +784,8 @@ VALUES
     ('042_multi_brand_identity_foundation.sql', UTC_TIMESTAMP()),
     ('043_brand_scoped_recovery_and_otp.sql', UTC_TIMESTAMP()),
     ('044_brand_scoped_sessions.sql', UTC_TIMESTAMP()),
-    ('045_brand_scoped_notifications.sql', UTC_TIMESTAMP())
+    ('045_brand_scoped_notifications.sql', UTC_TIMESTAMP()),
+    ('047_brand_scoped_social_graph.sql', UTC_TIMESTAMP())
 ON DUPLICATE KEY UPDATE executed_at = executed_at;
 
 SET FOREIGN_KEY_CHECKS = 1;
@@ -800,10 +810,12 @@ CREATE TABLE IF NOT EXISTS public_chat_reports (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS public_chat_hidden_users (
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
     user_id BIGINT UNSIGNED NOT NULL,
     hidden_user_id BIGINT UNSIGNED NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id,hidden_user_id),
+    INDEX idx_public_chat_hidden_brand_pair (brand_id,user_id,hidden_user_id),
     INDEX idx_public_chat_hidden_target (hidden_user_id,user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
