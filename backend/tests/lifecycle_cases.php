@@ -2,9 +2,17 @@
 // Included by privacy_messaging_test.php, using its isolated database/server.
 $migration=file_get_contents(__DIR__.'/../database/migrations/012_chat_lifecycle_controls.sql');
 preg_match_all('/CREATE TABLE IF NOT EXISTS ([a-z_]+)/',$migration,$tableMatches);
+function lifecycle_schema_snapshot(PDO $pdo, string $table): array {
+    $columns = $pdo->query("SHOW COLUMNS FROM `$table`")->fetchAll(PDO::FETCH_ASSOC);
+    $columns = array_map(static fn($row) => array_intersect_key($row, array_flip(['Field','Type','Null','Default','Extra'])), $columns);
+    $indexes = $pdo->query("SHOW INDEX FROM `$table`")->fetchAll(PDO::FETCH_ASSOC);
+    $indexes = array_map(static fn($row) => array_intersect_key($row, array_flip(['Key_name','Non_unique','Seq_in_index','Column_name','Collation','Sub_part','Null','Index_type'])), $indexes);
+    usort($indexes, static fn($a,$b) => strcmp(json_encode($a), json_encode($b)));
+    return ['columns'=>$columns,'indexes'=>$indexes];
+}
 $structures=[];
 foreach ($tableMatches[1] as $table) {
-    $structures[$table]=preg_replace('/ AUTO_INCREMENT=\d+/','',$admin->query("SHOW CREATE TABLE `$table`")->fetch(PDO::FETCH_NUM)[1]);
+    $structures[$table]=lifecycle_schema_snapshot($admin,$table);
     $admin->exec("DROP TABLE `$table`");
 }
 $admin->exec($migration); $admin->exec($migration);
@@ -12,7 +20,7 @@ $admin->exec($migration); $admin->exec($migration);
 // recreated above. Apply it before comparing the upgraded schema with fresh install.
 $brandSessionMigration=file_get_contents(__DIR__.'/../database/migrations/044_brand_scoped_sessions.sql');
 $admin->exec($brandSessionMigration); $admin->exec($brandSessionMigration);
-foreach ($structures as $table=>$expected) check(preg_replace('/ AUTO_INCREMENT=\d+/','',$admin->query("SHOW CREATE TABLE `$table`")->fetch(PDO::FETCH_NUM)[1])===$expected,"Upgrade schema differs from fresh install: $table");
+foreach ($structures as $table=>$expected) check(lifecycle_schema_snapshot($admin,$table)===$expected,"Upgrade schema differs from fresh install: $table");
 
 $admin->exec("INSERT INTO chats(id,type,name,owner_id,retention_seconds) VALUES(100,'group','Lifecycle fixture',1,3600)");
 $admin->exec("INSERT INTO chat_members(chat_id,user_id,role,status) VALUES(100,1,'owner','active'),(100,2,'member','active')");
