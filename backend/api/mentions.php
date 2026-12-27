@@ -81,7 +81,7 @@ if ($method === 'POST') {
         if (!$mention) { $pdo->rollBack(); fail('Mention is no longer available or access has been revoked', 404); }
         $pdo->prepare('UPDATE message_mentions SET read_at=COALESCE(read_at,UTC_TIMESTAMP()) WHERE id=?')->execute([$mentionId]);
         if ($mention['notification_id'] !== null) {
-            $pdo->prepare('UPDATE notification_history SET read_at=COALESCE(read_at,UTC_TIMESTAMP()) WHERE id=? AND user_id=?')->execute([(int)$mention['notification_id'], $userId]);
+            $pdo->prepare('UPDATE notification_history SET read_at=COALESCE(read_at,UTC_TIMESTAMP()) WHERE brand_id=? AND id=? AND user_id=?')->execute([current_brand_id(), (int)$mention['notification_id'], $userId]);
         }
         cancel_read_notification_deliveries($userId);
         $pdo->commit();
