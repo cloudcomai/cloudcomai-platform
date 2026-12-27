@@ -20,6 +20,8 @@ $admin->exec($migration); $admin->exec($migration);
 // recreated above. Apply it before comparing the upgraded schema with fresh install.
 $brandSessionMigration=file_get_contents(__DIR__.'/../database/migrations/044_brand_scoped_sessions.sql');
 $admin->exec($brandSessionMigration); $admin->exec($brandSessionMigration);
+$brandNotificationMigration=file_get_contents(__DIR__.'/../database/migrations/045_brand_scoped_notifications.sql');
+$admin->exec($brandNotificationMigration); $admin->exec($brandNotificationMigration);
 foreach ($structures as $table=>$expected) check(lifecycle_schema_snapshot($admin,$table)===$expected,"Upgrade schema differs from fresh install: $table");
 
 $admin->exec("INSERT INTO chats(id,type,name,owner_id,retention_seconds) VALUES(100,'group','Lifecycle fixture',1,3600)");
