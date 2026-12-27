@@ -52,6 +52,8 @@ try {
     $admin->exec('DROP TABLE user_blocks, user_privacy_settings');
     $migration = file_get_contents(__DIR__ . '/../database/migrations/006_privacy_and_security.sql');
     $admin->exec($migration); $admin->exec($migration);
+    $brandSocialMigration = file_get_contents(__DIR__ . '/../database/migrations/047_brand_scoped_social_graph.sql');
+    $admin->exec($brandSocialMigration); $admin->exec($brandSocialMigration);
     $admin->exec("INSERT INTO users(id,user_id,name,email,password_hash,dob,gender,updated_at) VALUES (1,'alice','Alice','alice@example.test','not-exported','1990-01-01','Female',UTC_TIMESTAMP()),(2,'bob','Bob','bob@example.test','not-exported','1990-01-01','Male',UTC_TIMESTAMP()),(3,'outsider','Outsider','outsider@example.test','not-exported','1990-01-01','Male',UTC_TIMESTAMP())");
     $admin->exec("INSERT INTO chats(id,type,owner_id) VALUES(1,'private',1)");
     $admin->exec("INSERT INTO chat_members(chat_id,user_id,role,status) VALUES(1,1,'member','active'),(1,2,'member','active')");
@@ -59,7 +61,6 @@ try {
     copy_backend(dirname(__DIR__), $root);
     $config = ['db' => ['host'=>'127.0.0.1','name'=>$database,'user'=>'root','pass'=>$password,'charset'=>'utf8mb4'], 'app'=>['token_secret'=>'integration-test-secret','backup_encryption_key'=>'integration-test-backup-key-32-bytes-only','backup_cron_secret'=>'integration-test-retired-cron-secret','allowed_origins'=>[]]];
     file_put_contents($root . '/config/config.php', '<?php return ' . var_export($config, true) . ';');
-    putenv('CLOUDCOMAI_API_DEBUG=1');
     $process = proc_open([PHP_BINARY, '-S', '127.0.0.1:18765', '-t', $root . '/api', $root . '/api/index.php'], [0=>['pipe','r'],1=>['file',$root.'/server.log','a'],2=>['file',$root.'/server.log','a']], $pipes);
     check(is_resource($process), 'Unable to start local test API');
     for ($attempt=0; $attempt<50; $attempt++) {
