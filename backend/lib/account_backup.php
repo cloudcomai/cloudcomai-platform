@@ -4,8 +4,8 @@ declare(strict_types=1);
 final class AccountBackupException extends RuntimeException {}
 
 function backup_account(int $userId, bool $requireVerified = false): array {
-    $st = db()->prepare('SELECT id,email,email_verified,account_status FROM users WHERE id=?');
-    $st->execute([$userId]);
+    $st = db()->prepare('SELECT id,email,email_verified,account_status FROM users WHERE id=? AND brand_id=?');
+    $st->execute([$userId,current_brand_id()]);
     $account = $st->fetch();
     if (!$account || $account['account_status'] !== 'active') throw new AccountBackupException('Account unavailable', 404);
     if ($requireVerified && (!$account['email_verified'] || trim((string)$account['email']) === '')) {
@@ -104,15 +104,15 @@ function backup_attachment_allowed(array $attachment, int $userId): bool {
 
 function build_backup_payload(int $userId, bool $includeVideos = false, bool $includeFiles = false): array {
     global $config;
-    $profile = backup_rows('SELECT id,user_id,name,email,mobile,dob,gender,email_verified,mobile_verified,account_status,created_at,updated_at FROM users WHERE id=?', [$userId])[0];
+    $profile = backup_rows('SELECT id,user_id,name,email,mobile,dob,gender,email_verified,mobile_verified,account_status,created_at,updated_at FROM users WHERE id=? AND brand_id=?', [$userId])[0];
     $visible = <<<'SQL'
-        FROM messages m INNER JOIN chat_members cm ON cm.chat_id=m.chat_id AND cm.user_id=? AND cm.status='active'
+        FROM messages m INNER JOIN chat_members cm ON cm.chat_id=m.chat_id AND cm.brand_id=m.brand_id AND cm.user_id=? AND cm.status='active'
         LEFT JOIN chat_user_states cus ON cus.chat_id=m.chat_id AND cus.user_id=cm.user_id
         LEFT JOIN message_user_states mus ON mus.message_id=m.id AND mus.user_id=cm.user_id
-        WHERE COALESCE(cus.hidden,0)=0 AND m.id>COALESCE(cus.cleared_through_message_id,0) AND m.deleted_for_everyone=0
+        WHERE m.brand_id=? AND COALESCE(cus.hidden,0)=0 AND m.id>COALESCE(cus.cleared_through_message_id,0) AND m.deleted_for_everyone=0
           AND COALESCE(mus.hidden,0)=0 AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP())
     SQL;
-    $messages = backup_rows('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body,m.reply_to_message_id,m.edit_count,m.edited_at,m.expires_at,m.created_at ' . $visible . ' ORDER BY m.chat_id,m.id', [$userId]);
+    $messages = backup_rows('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body,m.reply_to_message_id,m.edit_count,m.edited_at,m.expires_at,m.created_at ' . $visible . ' ORDER BY m.chat_id,m.id', [$userId,current_brand_id()]);
     $attachments = backup_rows('SELECT a.*,m.chat_id,m.sender_id FROM message_attachments a INNER JOIN messages m ON m.id=a.message_id WHERE m.id IN (SELECT m.id ' . $visible . ') ORDER BY a.id', [$userId]);
     $bytes = 0; $maxBytes = (int)($config['app']['backup_max_bytes'] ?? 25 * 1024 * 1024);
     foreach ($attachments as &$attachment) {
@@ -133,10 +133,10 @@ function build_backup_payload(int $userId, bool $includeVideos = false, bool $in
         'format' => 'cloudcomai-chat-backup', 'version' => 2, 'account_id' => $userId, 'created_at' => gmdate('Y-m-d\TH:i:s\Z'),
         'profile' => $profile, 'privacy_settings' => user_privacy_settings($userId),
         'preferences' => backup_rows('SELECT interest,display_order,pinned,hidden,updated_at FROM user_interests WHERE user_id=? ORDER BY display_order,interest', [$userId]),
-        'blocked_contacts' => backup_rows('SELECT blocked_user_id,created_at FROM user_blocks WHERE user_id=? ORDER BY created_at', [$userId]),
+        'blocked_contacts' => backup_rows('SELECT blocked_user_id,created_at FROM user_blocks WHERE brand_id=? AND user_id=? ORDER BY created_at', [current_brand_id(),$userId]),
         'phone_contacts' => backup_rows('SELECT contact_key,display_name,email,phone,created_at,updated_at FROM phone_contacts WHERE user_id=? ORDER BY id', [$userId]),
         'google_contacts' => backup_rows('SELECT display_name,given_name,family_name,email,phone,resource_name,updated_at FROM google_contacts WHERE user_id=? AND deleted_at IS NULL ORDER BY id', [$userId]),
-        'chats' => backup_rows("SELECT c.id,c.type,c.name,c.group_category,c.owner_id,c.retention_seconds,c.created_at,cm.role,cm.joined_at,COALESCE(cus.cleared_through_message_id,0) AS cleared_through_message_id FROM chats c INNER JOIN chat_members cm ON cm.chat_id=c.id AND cm.user_id=? AND cm.status='active' LEFT JOIN chat_user_states cus ON cus.chat_id=c.id AND cus.user_id=cm.user_id WHERE COALESCE(cus.hidden,0)=0 ORDER BY c.id", [$userId]),
+        'chats' => backup_rows("SELECT c.id,c.type,c.name,c.group_category,c.owner_id,c.retention_seconds,c.created_at,cm.role,cm.joined_at,COALESCE(cus.cleared_through_message_id,0) AS cleared_through_message_id FROM chats c INNER JOIN chat_members cm ON cm.chat_id=c.id AND cm.brand_id=c.brand_id AND cm.user_id=? AND cm.status='active' LEFT JOIN chat_user_states cus ON cus.chat_id=c.id AND cus.user_id=cm.user_id WHERE c.brand_id=? AND COALESCE(cus.hidden,0)=0 ORDER BY c.id", [$userId,current_brand_id()]),
         'messages' => $messages, 'attachments' => $attachments,
         'notes' => ['Restore preserves current membership, original senders and deletion/expiration rules. Attachment bytes are included only when the account can download them.'],
     ];
