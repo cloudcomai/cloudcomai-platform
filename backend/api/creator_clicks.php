@@ -17,8 +17,8 @@ function cc_blocked(PDO $pdo, int $a, int $b): bool {
     $stmt = $pdo->prepare('SELECT 1 FROM creator_clicks_blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?) LIMIT 1');
     $stmt->execute([$a, $b, $b, $a]);
     if ($stmt->fetchColumn()) return true;
-    $stmt = $pdo->prepare('SELECT 1 FROM user_blocks WHERE (user_id=? AND blocked_user_id=?) OR (user_id=? AND blocked_user_id=?) LIMIT 1');
-    $stmt->execute([$a, $b, $b, $a]);
+    $stmt = $pdo->prepare('SELECT 1 FROM user_blocks WHERE brand_id=? AND ((user_id=? AND blocked_user_id=?) OR (user_id=? AND blocked_user_id=?)) LIMIT 1');
+    $stmt->execute([current_brand_id(),$a, $b, $b, $a]);
     return (bool)$stmt->fetchColumn();
 }
 function cc_authorized_post(PDO $pdo, int $postId, int $viewerId): array {
