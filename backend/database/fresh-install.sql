@@ -240,18 +240,21 @@ CREATE TABLE IF NOT EXISTS messages (
 
 CREATE TABLE IF NOT EXISTS notification_devices (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
     user_id BIGINT UNSIGNED NOT NULL,
     platform ENUM('ANDROID','IOS') NOT NULL,
     token VARCHAR(512) NOT NULL,
     revoked_at DATETIME NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_notification_device_token (token),
+    UNIQUE KEY uq_notification_device_brand_token (brand_id, token),
+    INDEX idx_notification_devices_brand_user (brand_id, user_id, revoked_at),
     INDEX idx_notification_devices_user (user_id, revoked_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS notification_history (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
     user_id BIGINT UNSIGNED NOT NULL,
     category ENUM('message','group','attachment','system') NOT NULL,
     title VARCHAR(160) NOT NULL,
@@ -259,12 +262,15 @@ CREATE TABLE IF NOT EXISTS notification_history (
     data_json JSON NULL,
     read_at DATETIME NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_notification_history_brand_cursor (brand_id, user_id, id),
+    INDEX idx_notification_history_brand_unread (brand_id, user_id, read_at, id),
     INDEX idx_notification_history_user_cursor (user_id, id),
     INDEX idx_notification_history_user_unread (user_id, read_at, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS notification_delivery_queue (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
     notification_id BIGINT UNSIGNED NOT NULL,
     device_id BIGINT UNSIGNED NOT NULL,
     status ENUM('PENDING','SENT','FAILED') NOT NULL DEFAULT 'PENDING',
@@ -274,6 +280,7 @@ CREATE TABLE IF NOT EXISTS notification_delivery_queue (
     available_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_notification_delivery (notification_id, device_id),
+    INDEX idx_notification_delivery_brand_pending (brand_id, status, available_at, id),
     INDEX idx_notification_delivery_pending (status, available_at, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -580,12 +587,14 @@ CREATE TABLE IF NOT EXISTS file_cleanup_queue (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS user_notification_preferences (
-    user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
+    user_id BIGINT UNSIGNED NOT NULL,
     enabled TINYINT(1) NOT NULL DEFAULT 1,
     message TINYINT(1) NOT NULL DEFAULT 1,
     `group` TINYINT(1) NOT NULL DEFAULT 1,
     attachment TINYINT(1) NOT NULL DEFAULT 1,
-    `system` TINYINT(1) NOT NULL DEFAULT 1
+    `system` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (brand_id, user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS profile_visibility (
@@ -757,7 +766,8 @@ VALUES
     ('029_group_description.sql', UTC_TIMESTAMP()),
     ('042_multi_brand_identity_foundation.sql', UTC_TIMESTAMP()),
     ('043_brand_scoped_recovery_and_otp.sql', UTC_TIMESTAMP()),
-    ('044_brand_scoped_sessions.sql', UTC_TIMESTAMP())
+    ('044_brand_scoped_sessions.sql', UTC_TIMESTAMP()),
+    ('045_brand_scoped_notifications.sql', UTC_TIMESTAMP())
 ON DUPLICATE KEY UPDATE executed_at = executed_at;
 
 SET FOREIGN_KEY_CHECKS = 1;
