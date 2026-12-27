@@ -44,7 +44,7 @@ $user = auth_user();
 try {
     $pdo->beginTransaction();
     $st = $pdo->prepare($invitationSql . ' FOR UPDATE');
-    $st->execute([$token]);
+    $st->execute([current_brand_id(),$token]);
     $invitation = $st->fetch();
     if (!$invitation) {
         $pdo->rollBack();
@@ -59,8 +59,8 @@ try {
         fail('Invitation usage limit reached', 410);
     }
 
-    $memberQuery = $pdo->prepare('SELECT role,status FROM chat_members WHERE chat_id=? AND user_id=? LIMIT 1');
-    $memberQuery->execute([$invitation['chat_id'], $user['id']]);
+    $memberQuery = $pdo->prepare('SELECT role,status FROM chat_members WHERE brand_id=? AND chat_id=? AND user_id=? LIMIT 1');
+    $memberQuery->execute([current_brand_id(),$invitation['chat_id'], $user['id']]);
     $membership = $memberQuery->fetch();
     if ($membership && $membership['status'] === 'active') {
         $pdo->commit();
@@ -77,8 +77,8 @@ try {
 
     $nextStatus = (bool)$invitation['requires_approval'] ? 'pending' : 'active';
     if ($membership) {
-        $update = $pdo->prepare('UPDATE chat_members SET role="member",status=?,joined_at=UTC_TIMESTAMP() WHERE chat_id=? AND user_id=?');
-        $update->execute([$nextStatus, $invitation['chat_id'], $user['id']]);
+        $update = $pdo->prepare('UPDATE chat_members SET role="member",status=?,joined_at=UTC_TIMESTAMP() WHERE brand_id=? AND chat_id=? AND user_id=?');
+        $update->execute([$nextStatus, current_brand_id(), $invitation['chat_id'], $user['id']]);
     } else {
         $insert = $pdo->prepare('INSERT INTO chat_members(chat_id,user_id,role,status,joined_at) VALUES(?,?,"member",?,UTC_TIMESTAMP())');
         $insert->execute([$invitation['chat_id'], $user['id'], $nextStatus]);

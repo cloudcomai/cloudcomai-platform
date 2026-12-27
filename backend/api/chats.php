@@ -185,8 +185,8 @@ if ($method === 'POST') {
 
     try {
         if (users_block_state((int)$user['id'], $targetUserId)['blocked']) fail('This contact is blocked', 403);
-        $target = $pdo->prepare('SELECT u.id,u.name,u.user_id,u.account_status,u.updated_at,CASE WHEN u.updated_at IS NOT NULL AND u.updated_at>=UTC_TIMESTAMP()-INTERVAL 90 SECOND AND COALESCE(ups.hide_online_status,0)=0 THEN 1 ELSE 0 END AS online,CASE WHEN u.updated_at IS NOT NULL AND u.updated_at>=UTC_TIMESTAMP()-INTERVAL 90 SECOND AND COALESCE(ups.hide_online_status,0)=0 THEN "ONLINE" WHEN u.updated_at IS NOT NULL AND u.updated_at>=UTC_TIMESTAMP()-INTERVAL 300 SECOND AND COALESCE(ups.hide_online_status,0)=0 THEN "AWAY" ELSE "OFFLINE" END AS presence_status FROM users u LEFT JOIN user_privacy_settings ups ON ups.user_id=u.id WHERE u.id=? LIMIT 1');
-        $target->execute([$targetUserId]);
+        $target = $pdo->prepare('SELECT u.id,u.name,u.user_id,u.account_status,u.updated_at,CASE WHEN u.updated_at IS NOT NULL AND u.updated_at>=UTC_TIMESTAMP()-INTERVAL 90 SECOND AND COALESCE(ups.hide_online_status,0)=0 THEN 1 ELSE 0 END AS online,CASE WHEN u.updated_at IS NOT NULL AND u.updated_at>=UTC_TIMESTAMP()-INTERVAL 90 SECOND AND COALESCE(ups.hide_online_status,0)=0 THEN "ONLINE" WHEN u.updated_at IS NOT NULL AND u.updated_at>=UTC_TIMESTAMP()-INTERVAL 300 SECOND AND COALESCE(ups.hide_online_status,0)=0 THEN "AWAY" ELSE "OFFLINE" END AS presence_status FROM users u LEFT JOIN user_privacy_settings ups ON ups.user_id=u.id WHERE u.id=? AND u.brand_id=? LIMIT 1');
+        $target->execute([$targetUserId,current_brand_id()]);
         $targetUser = $target->fetch();
         if (!$targetUser || $targetUser['account_status'] !== 'active') fail('Target user is unavailable', 404);
 
@@ -249,7 +249,7 @@ if ($method === 'DELETE') {
         SELECT c.id
         FROM chats c
         INNER JOIN chat_members cm ON cm.chat_id=c.id
-        WHERE c.id=? AND c.brand_id=? AND c.type="private" AND cm.user_id=? AND cm.status="active"
+        WHERE c.id=? AND c.brand_id=? AND c.type="private" AND cm.brand_id=c.brand_id AND cm.user_id=? AND cm.status="active"
         LIMIT 1
     ');
     $member->execute([$chatId, $user['id']]);
