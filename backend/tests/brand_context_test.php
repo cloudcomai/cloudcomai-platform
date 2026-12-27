@@ -40,4 +40,15 @@ $_SERVER['HTTP_HOST'] = 'www.cloudcomai.com';
 $_SERVER['HTTP_X_BRAND'] = 'texttora';
 check(current_brand_key() === 'cloudcomai', 'Client brand headers must be ignored.');
 
+$root = dirname(__DIR__);
+$fresh = (string)file_get_contents($root . '/database/fresh-install.sql');
+$schema = (string)file_get_contents($root . '/sql/schema.sql');
+$migration = (string)file_get_contents($root . '/database/migrations/042_multi_brand_identity_foundation.sql');
+foreach ([$fresh, $schema] as $sql) {
+    check(str_contains($sql, 'uq_users_brand_email'), 'Fresh-install schema must enforce brand-scoped account uniqueness.');
+    check(str_contains($sql, 'brand_id BIGINT UNSIGNED NOT NULL'), 'Fresh-install users must have a brand_id.');
+}
+check(str_contains($fresh, "'042_multi_brand_identity_foundation.sql'"), 'Fresh-install schema must baseline migration 042.');
+check(str_contains($migration, 'information_schema.statistics'), 'Migration must detect existing index names before altering them.');
+
 echo "brand_context_test.php passed\n";
