@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ApiRoute } from '@cloudcomai/api-client';
 import { createPollingMessageTransport, mergeMessageBatch } from '@cloudcomai/chat-core';
 import './styles.css';
+import { APP_BRAND } from './brand.js';
 import Sidebar from './components/Sidebar';
 import ChatDirectory from './components/ChatDirectory';
 import ChatCanvas from './components/ChatCanvas';
@@ -250,12 +251,12 @@ function App() {
 
     useEffect(() => {
         const pageTitles = {
-            home: 'CloudComAI — Secure Chats. Smart Features. Total Control.',
-            login: 'Sign in | CloudComAI',
-            register: 'Create an account | CloudComAI',
-            app: 'CloudComAI Messenger',
-            interests: 'Interests | CloudComAI',
-            invite: 'Group invitation | CloudComAI',
+            home: `${APP_BRAND.name} — ${APP_BRAND.tagline}`,
+            login: `Sign in | ${APP_BRAND.name}`,
+            register: `Create an account | ${APP_BRAND.name}`,
+            app: `${APP_BRAND.name} Messenger`,
+            interests: `Interests | ${APP_BRAND.name}`,
+            invite: `Group invitation | ${APP_BRAND.name}`,
         };
         document.title = pageTitles[screen] || pageTitles.home;
     }, [screen]);
@@ -779,7 +780,7 @@ function App() {
 
     if (token && !appTheme && !isDesktopViewport) return <div className="theme-onboarding"><ThemePicker required value={DEFAULT_APP_THEME_ID} onChange={chooseAppTheme} /></div>;
 
-    if (!authReady) return <div className="auth-page"><div className="auth-card">Loading CloudComAI...</div></div>;
+    if (!authReady) return <div className="auth-page"><div className="auth-card">Loading {APP_BRAND.name}...</div></div>;
     if (screen === 'home') {
         return (
             <HomePage

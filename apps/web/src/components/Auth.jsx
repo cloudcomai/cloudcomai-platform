@@ -162,7 +162,7 @@ export default function Auth({ onAuth, authApi, initialMode = 'login', resetToke
             </div>
             <div style={{ textAlign: 'center', fontSize: '12px', color: 'var(--text-light)', marginBottom: '12px' }}>Profile image (optional, max 2 MB)</div>
             <input required placeholder="Full name" value={form.name} onChange={e => setForm({...form, name:e.target.value})}/>
-            <input placeholder="CloudComAI User ID" value={form.user_id} onChange={e => setForm({...form, user_id:e.target.value})}/>
+            <input placeholder={`${APP_BRAND.name} User ID`} value={form.user_id} onChange={e => setForm({...form, user_id:e.target.value})}/>
             <input type="date" required value={form.dob} onChange={e => setForm({...form, dob:e.target.value})}/>
             <select value={form.gender} onChange={e => setForm({...form, gender:e.target.value})}><option value="Male">Male</option><option value="Female">Female</option></select>
             <input required placeholder="Mobile number" value={form.mobile} onChange={e => setForm({...form, mobile:e.target.value})}/>

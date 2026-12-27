@@ -22,6 +22,7 @@ import BrandLogo from './BrandLogo';
 import PrivacyPolicyModal from './PrivacyPolicyModal';
 import TermsModal from './TermsModal';
 import './home.css';
+import { APP_BRAND } from '../brand.js';
 
 const availableFeatures = [
   {
@@ -97,6 +98,62 @@ export default function HomePage({ user, onLogin, onRegister, onOpenApp, onLogou
   const [legalDocument, setLegalDocument] = useState(null);
 
   const closeMenu = () => setMobileMenuOpen(false);
+
+  if (APP_BRAND.id === 'texttora') {
+    return (
+      <div className="landing-page" id="top">
+        <header className="landing-header">
+          <div className="landing-container landing-nav-row">
+            <a className="landing-logo" href="#top" aria-label="TextTora home">
+              <span className="landing-logo-text">TextTora</span>
+            </a>
+            <div className="landing-nav-actions">
+              {user ? (
+                <button className="landing-button landing-button-primary landing-button-small" type="button" onClick={onOpenApp}>Open TextTora</button>
+              ) : (
+                <>
+                  <button className="landing-button landing-button-small" type="button" onClick={onLogin}>Log in</button>
+                  <button className="landing-button landing-button-primary landing-button-small" type="button" onClick={onRegister}>Create your account</button>
+                </>
+              )}
+            </div>
+          </div>
+        </header>
+        <main className="landing-container" style={{ paddingTop: 72, paddingBottom: 88 }}>
+          <section className="landing-hero">
+            <div className="landing-hero-copy">
+              <span className="landing-eyebrow">A more focused way to communicate</span>
+              <h1>Secure Chats.<br />Smart Features.<br /><span>Total Control.</span></h1>
+              <p>{APP_BRAND.description}</p>
+              <div className="landing-hero-actions">
+                {user ? (
+                  <button className="landing-button landing-button-primary" type="button" onClick={onOpenApp}>Open TextTora <ArrowRight size={18} /></button>
+                ) : (
+                  <>
+                    <button className="landing-button landing-button-primary" type="button" onClick={onRegister}>Create your account <ArrowRight size={18} /></button>
+                    <button className="landing-button" type="button" onClick={onLogin}>Log in</button>
+                  </>
+                )}
+              </div>
+            </div>
+          </section>
+          <section className="landing-proof-strip" aria-label="TextTora principles">
+            <div className="landing-container landing-proof-grid">
+              <div><strong>Private</strong><span>Separate accounts and conversations</span></div>
+              <div><strong>Connected</strong><span>One shared app experience across devices</span></div>
+              <div><strong>In control</strong><span>Privacy and sharing controls</span></div>
+            </div>
+          </section>
+          <p className="landing-eyebrow" style={{ textAlign: 'center', marginTop: 36 }}>TextTora legal and support details will be published before public launch.</p>
+        </main>
+        <footer className="landing-footer">
+          <div className="landing-container landing-footer-bottom">
+            <span>© 2026 TextTora. All rights reserved.</span>
+          </div>
+        </footer>
+      </div>
+    );
+  }
 
   return (
     <div className="landing-page" id="top">
