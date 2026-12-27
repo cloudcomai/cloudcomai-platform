@@ -484,6 +484,13 @@
         "POST"
       ],
       "auth": true
+    },
+    "v1/calls/secure": {
+      "handler": "secure_calls.php",
+      "methods": [
+        "POST"
+      ],
+      "auth": true
     }
   }
 }
