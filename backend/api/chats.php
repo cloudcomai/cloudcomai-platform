@@ -208,7 +208,7 @@ if ($method === 'POST') {
             $insert->execute([$user['id'], $retention]);
             $chatId = (int)$pdo->lastInsertId();
             $member = $pdo->prepare('INSERT INTO chat_members(chat_id,user_id,role,status,joined_at) VALUES(?,?,"member","active",UTC_TIMESTAMP())');
-            $member->execute([$chatId, current_brand_id(), $user['id']]);
+            $member->execute([$chatId, $user['id']]);
             $member->execute([$chatId, $targetUserId]);
             $pdo->commit();
         } else {
@@ -252,7 +252,7 @@ if ($method === 'DELETE') {
         WHERE c.id=? AND c.brand_id=? AND c.type="private" AND cm.brand_id=c.brand_id AND cm.user_id=? AND cm.status="active"
         LIMIT 1
     ');
-    $member->execute([$chatId, $user['id']]);
+    $member->execute([$chatId, current_brand_id(), $user['id']]);
     if (!$member->fetch()) fail('Private chat not found', 404);
 
     try {
