@@ -29,20 +29,20 @@ $ok = $http >= 200 && $http < 300;
 foreach ($rows as $index => $row) {
     $ticket = $tickets[$index] ?? [];
     if ($ok && ($ticket['status'] ?? '') === 'ok') {
-        $st = db()->prepare("UPDATE notification_delivery_queue SET status='SENT',ticket_id=?,attempts=attempts+1,updated_at=UTC_TIMESTAMP() WHERE id=?");
-        $st->execute([$ticket['id'] ?? null, $row['id']]);
+        $st = db()->prepare("UPDATE notification_delivery_queue SET status='SENT',ticket_id=?,attempts=attempts+1,updated_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=?");
+        $st->execute([$ticket['id'] ?? null, $row['id'], $row['brand_id']]);
         continue;
     }
 
     $error = $curlError ?: (string)($ticket['message'] ?? substr((string)$raw, 0, 500));
     $deviceError = (string)($ticket['details']['error'] ?? '');
     if ($deviceError === 'DeviceNotRegistered') {
-        db()->prepare('UPDATE notification_devices SET revoked_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE id=?')->execute([(int)$row['device_id']]);
-        db()->prepare("UPDATE notification_delivery_queue SET status='FAILED',last_error=?,attempts=attempts+1,updated_at=UTC_TIMESTAMP() WHERE id=?")->execute([$error ?: 'Device is no longer registered', $row['id']]);
+        db()->prepare('UPDATE notification_devices SET revoked_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=?')->execute([(int)$row['device_id'], $row['brand_id']]);
+        db()->prepare("UPDATE notification_delivery_queue SET status='FAILED',last_error=?,attempts=attempts+1,updated_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=?")->execute([$error ?: 'Device is no longer registered', $row['id'], $row['brand_id']]);
         continue;
     }
 
-    $st = db()->prepare("UPDATE notification_delivery_queue SET status=IF(attempts>=4,'FAILED','PENDING'),last_error=?,attempts=attempts+1,available_at=DATE_ADD(UTC_TIMESTAMP(), INTERVAL LEAST(POW(2,attempts+1),60) SECOND),updated_at=UTC_TIMESTAMP() WHERE id=?");
-    $st->execute([$error, $row['id']]);
+    $st = db()->prepare("UPDATE notification_delivery_queue SET status=IF(attempts>=4,'FAILED','PENDING'),last_error=?,attempts=attempts+1,available_at=DATE_ADD(UTC_TIMESTAMP(), INTERVAL LEAST(POW(2,attempts+1),60) SECOND),updated_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=?");
+    $st->execute([$error, $row['id'], $row['brand_id']]);
 }
 echo 'Processed ' . count($rows) . " notification(s)\n";
