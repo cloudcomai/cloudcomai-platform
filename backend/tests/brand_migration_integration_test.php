@@ -130,6 +130,35 @@ try {
     $admin->exec("INSERT INTO user_notification_preferences (brand_id,user_id,enabled) VALUES (2,2,1)");
     check((int)$admin->query("SELECT COUNT(*) FROM notification_devices WHERE token='same-push-token'")->fetchColumn() === 2, 'Push token registration must be independently scoped by brand.');
     check((int)$admin->query("SELECT enabled FROM user_notification_preferences WHERE brand_id=2 AND user_id=2")->fetchColumn() === 1, 'TextTora notification preferences must be independent.');
+
+    // Core chat tables are brand-aware and reject cross-brand membership/sending.
+    $admin->exec("CREATE TABLE chats (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,type VARCHAR(20) NOT NULL,owner_id BIGINT UNSIGNED NULL,name VARCHAR(160) NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB");
+    $admin->exec("CREATE TABLE chat_members (chat_id BIGINT UNSIGNED NOT NULL,user_id BIGINT UNSIGNED NOT NULL,status VARCHAR(20) NOT NULL DEFAULT 'active',PRIMARY KEY(chat_id,user_id)) ENGINE=InnoDB");
+    $admin->exec("CREATE TABLE messages (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,chat_id BIGINT UNSIGNED NOT NULL,sender_id BIGINT UNSIGNED NOT NULL,body TEXT NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB");
+    $admin->exec("INSERT INTO chats(id,type,owner_id,name) VALUES(1,'group',1,'Legacy CloudComAI chat')");
+    $admin->exec("INSERT INTO chat_members(chat_id,user_id,status) VALUES(1,1,'active')");
+    $admin->exec("INSERT INTO messages(id,chat_id,sender_id,body) VALUES(1,1,1,'legacy message')");
+    $chatMigration = (string)file_get_contents(__DIR__ . '/../database/migrations/046_brand_scoped_chat_core.sql');
+    $admin->exec($chatMigration);
+    $admin->exec($chatMigration);
+    check((int)$admin->query("SELECT brand_id FROM chats WHERE id=1")->fetchColumn() === 1, 'Legacy chats must be backfilled to CloudComAI.');
+    check((int)$admin->query("SELECT brand_id FROM chat_members WHERE chat_id=1 AND user_id=1")->fetchColumn() === 1, 'Legacy chat memberships must be backfilled to CloudComAI.');
+    check((int)$admin->query("SELECT brand_id FROM messages WHERE id=1")->fetchColumn() === 1, 'Legacy messages must be backfilled to CloudComAI.');
+    $admin->exec("INSERT INTO chats(id,type,owner_id,name) VALUES(2,'group',2,'TextTora chat')");
+    $admin->exec("INSERT INTO chat_members(chat_id,user_id,status) VALUES(2,2,'active')");
+    $admin->exec("INSERT INTO messages(id,chat_id,sender_id,body) VALUES(2,2,2,'TextTora message')");
+    check((int)$admin->query("SELECT brand_id FROM chats WHERE id=2")->fetchColumn() === 2, 'New chats must inherit their owner brand.');
+    check((int)$admin->query("SELECT brand_id FROM chat_members WHERE chat_id=2 AND user_id=2")->fetchColumn() === 2, 'Memberships must inherit the chat brand.');
+    check((int)$admin->query("SELECT brand_id FROM messages WHERE id=2")->fetchColumn() === 2, 'Messages must inherit the chat brand.');
+    $crossBrandMemberRejected = false;
+    try { $admin->exec("INSERT INTO chat_members(chat_id,user_id,status) VALUES(2,1,'active')"); } catch (PDOException $error) { $crossBrandMemberRejected = true; }
+    check($crossBrandMemberRejected, 'A user from another brand must not join a chat.');
+    $crossBrandMessageRejected = false;
+    try { $admin->exec("INSERT INTO messages(id,chat_id,sender_id,body) VALUES(3,2,1,'cross-brand message')"); } catch (PDOException $error) { $crossBrandMessageRejected = true; }
+    check($crossBrandMessageRejected, 'A user from another brand must not send a chat message.');
+    $admin->exec("SET @cloudcomai_brand_id=2");
+    $admin->exec("INSERT INTO chats(id,type,owner_id,name) VALUES(3,'public',NULL,'TextTora public room')");
+    check((int)$admin->query("SELECT brand_id FROM chats WHERE id=3")->fetchColumn() === 2, 'Ownerless public rooms must use the request brand context.');
     $admin->exec("INSERT INTO trusted_login_devices (brand_id,user_id,token_hash,device_label,created_at,last_used_at) VALUES (2,2,REPEAT('1',64),'TextTora device',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
     $admin->exec("INSERT INTO user_sessions (id,token_hash,brand_id,user_id,device_label,created_at,expires_at) VALUES (REPEAT('2',32),REPEAT('3',64),2,2,'TextTora session',UTC_TIMESTAMP(),UTC_TIMESTAMP()+INTERVAL 1 DAY)");
     check((int)$admin->query("SELECT brand_id FROM trusted_login_devices WHERE token_hash=REPEAT('1',64)")->fetchColumn() === 2, 'Trusted login devices must retain their brand partition.');
