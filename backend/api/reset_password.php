@@ -53,8 +53,8 @@ try {
     $pdo->prepare('UPDATE password_reset_tokens SET used_at=UTC_TIMESTAMP() WHERE brand_id=? AND user_id=? AND used_at IS NULL')
         ->execute([current_brand_id(), $reset['user_id']]);
     $pdo->prepare('INSERT INTO user_session_versions(user_id,session_version) VALUES (?,1) ON DUPLICATE KEY UPDATE session_version=session_version+1')
-        ->execute([$reset['user_id']]);
-    $pdo->prepare('UPDATE notification_devices SET revoked_at=UTC_TIMESTAMP() WHERE user_id=? AND revoked_at IS NULL')
+        ->execute([current_brand_id(),$reset['user_id']]);
+    $pdo->prepare('UPDATE notification_devices SET revoked_at=UTC_TIMESTAMP() WHERE brand_id=? AND user_id=? AND revoked_at IS NULL')
         ->execute([$reset['user_id']]);
     $pdo->prepare('UPDATE user_sessions SET revoked_at=UTC_TIMESTAMP() WHERE brand_id=? AND user_id=? AND revoked_at IS NULL')->execute([current_brand_id(), $reset['user_id']]);
     $pdo->prepare('UPDATE trusted_login_devices SET revoked_at=COALESCE(revoked_at,UTC_TIMESTAMP()) WHERE brand_id=? AND user_id=?')->execute([current_brand_id(), $reset['user_id']]);
