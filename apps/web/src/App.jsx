@@ -89,7 +89,7 @@ const parseEditTimestamp = value => {
 
 const conversationListCache = new Map();
 
-function App() {
+function CloudComAIWebApp() {
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [screen, setScreen] = useState(screenFromLocation);
     const [resetToken, setResetToken] = useState(() => passwordResetLink(window.location.href).token);
@@ -866,6 +866,13 @@ function App() {
             )}
         </div>
     );
+}
+
+function App() {
+    if (APP_BRAND.id === 'texttora') {
+        return <HomePage user={null} onLogin={() => {}} onRegister={() => {}} onOpenApp={() => {}} />;
+    }
+    return <CloudComAIWebApp />;
 }
 
 export default App;

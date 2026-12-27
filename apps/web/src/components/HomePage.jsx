@@ -108,14 +108,7 @@ export default function HomePage({ user, onLogin, onRegister, onOpenApp, onLogou
               <span className="landing-logo-text">TextTora</span>
             </a>
             <div className="landing-nav-actions">
-              {user ? (
-                <button className="landing-button landing-button-primary landing-button-small" type="button" onClick={onOpenApp}>Open TextTora</button>
-              ) : (
-                <>
-                  <button className="landing-button landing-button-small" type="button" onClick={onLogin}>Log in</button>
-                  <button className="landing-button landing-button-primary landing-button-small" type="button" onClick={onRegister}>Create your account</button>
-                </>
-              )}
+              <span className="landing-account-chip">Coming soon</span>
             </div>
           </div>
         </header>
@@ -126,14 +119,7 @@ export default function HomePage({ user, onLogin, onRegister, onOpenApp, onLogou
               <h1>Secure Chats.<br />Smart Features.<br /><span>Total Control.</span></h1>
               <p>{APP_BRAND.description}</p>
               <div className="landing-hero-actions">
-                {user ? (
-                  <button className="landing-button landing-button-primary" type="button" onClick={onOpenApp}>Open TextTora <ArrowRight size={18} /></button>
-                ) : (
-                  <>
-                    <button className="landing-button landing-button-primary" type="button" onClick={onRegister}>Create your account <ArrowRight size={18} /></button>
-                    <button className="landing-button" type="button" onClick={onLogin}>Log in</button>
-                  </>
-                )}
+                <span className="landing-account-chip">Sign-in and registration will be enabled after separate account services are ready.</span>
               </div>
             </div>
           </section>
