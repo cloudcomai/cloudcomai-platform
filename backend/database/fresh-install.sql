@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS users (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NULL,
     UNIQUE KEY uq_users_brand_user_id (brand_id, user_id),
+    UNIQUE KEY uq_users_brand_id_id (brand_id, id),
     UNIQUE KEY uq_users_brand_email (brand_id, email),
     UNIQUE KEY uq_users_brand_mobile (brand_id, mobile),
     INDEX idx_users_brand_id (brand_id),
@@ -103,6 +104,7 @@ CREATE TABLE IF NOT EXISTS user_session_versions (
 
 CREATE TABLE IF NOT EXISTS chats (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
     type ENUM('private','group','public','community') NOT NULL,
     name VARCHAR(160) NULL,
     group_category VARCHAR(80) NULL,
@@ -113,6 +115,8 @@ CREATE TABLE IF NOT EXISTS chats (
     retention_seconds INT UNSIGNED NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NULL,
+    UNIQUE KEY uq_chats_brand_id_id (brand_id,id),
+    INDEX idx_chats_brand_type (brand_id,type,id),
     INDEX idx_chats_owner_id (owner_id),
     INDEX idx_chats_group_category (group_category),
     INDEX idx_chats_room_type_language (room_type, language_code)
@@ -210,17 +214,20 @@ WHERE NOT EXISTS (
 
 CREATE TABLE IF NOT EXISTS chat_members (
     chat_id BIGINT UNSIGNED NOT NULL,
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
     user_id BIGINT UNSIGNED NOT NULL,
     role ENUM('owner','admin','moderator','member','readonly') NOT NULL DEFAULT 'member',
     status ENUM('active','pending','removed','banned') NOT NULL DEFAULT 'active',
     joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (chat_id, user_id),
+    INDEX idx_chat_members_brand_user (brand_id,user_id,status,chat_id),
     INDEX idx_chat_members_user_status (user_id, status),
     INDEX idx_chat_members_user_status_chat (user_id, status, chat_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS messages (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
     chat_id BIGINT UNSIGNED NOT NULL,
     sender_id BIGINT UNSIGNED NOT NULL,
     type VARCHAR(40) NOT NULL DEFAULT 'text',
@@ -231,6 +238,7 @@ CREATE TABLE IF NOT EXISTS messages (
     deleted_for_everyone TINYINT(1) NOT NULL DEFAULT 0,
     expires_at DATETIME NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_messages_brand_chat (brand_id,chat_id,id),
     INDEX idx_messages_chat_id_id (chat_id, id),
     INDEX idx_messages_chat_created_id (chat_id, created_at, id),
     INDEX idx_messages_sender_id (sender_id),

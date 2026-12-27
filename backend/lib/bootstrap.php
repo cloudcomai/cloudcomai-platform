@@ -36,6 +36,8 @@ function db(): PDO {
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
         ]);
+        $brandScope = $pdo->prepare('SET @cloudcomai_brand_id = ?');
+        $brandScope->execute([current_brand_id()]);
     }
     return $pdo;
 }
