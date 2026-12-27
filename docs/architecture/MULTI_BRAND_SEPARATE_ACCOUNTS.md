@@ -182,7 +182,7 @@ Use an additive migration strategy.
 
 Do not infer brand from user-controlled fields during backfill. Existing production rows belong to CloudComAI unless an audited data review proves otherwise. TextTora must start with a clean, independent account/data partition. Do not copy CloudComAI customer records into TextTora.
 
-A shared MySQL database is the initial operational recommendation, not a requirement. If the schema or current hosting constraints make robust row-level partitioning impractical, use separate databases/schemas rather than weakening isolation.
+One shared MySQL database with `brand_id` isolation is the approved initial and launch topology (D-MB-02). If a later technical, contractual, regulatory, or operational requirement makes this topology unsuitable, propose a separately reviewed architecture decision; do not silently switch database topology or weaken isolation.
 
 ## 9. Files, jobs, and external services
 
@@ -249,22 +249,27 @@ The implementation is not complete until automated tests prove:
 
 **Exit:** both brands build independently; existing CloudComAI identity remains unchanged.
 
-### Phase 2 — Backend brand context
+### Phase 2 — Backend brand context and account identity (in progress)
 
-- Add trusted brand resolution middleware.
-- Bind sessions/tokens to one brand.
-- Add brand-scoped repository/query boundaries and authorization tests.
+- Add trusted host-based brand resolution; ignore client-supplied brand identifiers.
+- Add a controlled `brands` registry and brand-scoped uniqueness for account email, mobile, and user ID.
+- Bind newly issued tokens to one brand; accept legacy tokens only for CloudComAI during transition.
+- Keep TextTora disabled until all customer-data domains and workflows are scoped.
+- Continue with brand-scoped sessions, MFA/recovery, repositories, and authorization tests.
 
-**Exit:** unknown/mismatched brand requests fail closed.
+**Current implementation slice:** PR #296 adds the host resolver, a fail-closed TextTora gate, brand-bound token claims, brand-scoped login/registration/OTP account lookup, migration `042_multi_brand_identity_foundation.sql`, and fresh-install schema updates. This is not yet full data isolation.
 
-### Phase 3 — Database isolation
+**Exit:** unknown/mismatched brand requests fail closed and every account/session operation is brand-bound.
 
-- Inventory tables and relationships.
-- Add/backfill CloudComAI brand scope using additive migrations.
-- Add indexes/constraints and brand-scoped access paths.
-- Create a clean TextTora partition.
+### Phase 3 — Database isolation (not complete)
 
-**Exit:** isolation and migration/rollback tests pass against disposable databases.
+- Inventory every customer-owned table, relationship, index, and query path.
+- Add/backfill CloudComAI brand scope using additive migrations; enforce composite relationships/constraints.
+- Scope all chats, messages, groups, contacts, files, notifications, calls, preferences, audit data, jobs, imports/exports, search, caches, reports, and admin operations.
+- Add cross-brand negative tests for every domain and migration/rollback tests against disposable databases.
+- Create a clean TextTora partition only after the full isolation gate passes.
+
+**Exit:** no unscoped data path remains and all cross-brand isolation tests pass.
 
 ### Phase 4 — Integrations and operations
 
@@ -297,7 +302,7 @@ The separate-account decision is final for this plan. These operational values c
 
 - Final TextTora web domain and CloudComAI/TextTora hostname mapping.
 - Final Android application ID and iOS bundle identifier for each brand.
-- Whether both brands initially share one MySQL database server or use separate databases.
+- Shared MySQL with strict `brand_id` isolation is decided. Any future move to physical database separation requires a new architecture decision.
 - Per-brand email/SMS sender identities and provider credentials.
 - Final support, terms, and privacy URLs for each brand.
 - Whether both brands launch together or TextTora follows CloudComAI after a staged pilot.
