@@ -21,8 +21,8 @@ function normalize_mention_user_ids(mixed $raw): array {
  */
 function reconcile_message_mentions(int $messageId, int $chatId, int $senderId, array $recipientIds): void {
     $pdo = db();
-    $chatQuery = $pdo->prepare('SELECT c.type,m.body,u.name AS sender_name FROM chats c INNER JOIN messages m ON m.chat_id=c.id INNER JOIN users u ON u.id=m.sender_id WHERE c.id=? AND m.id=? AND m.sender_id=? AND m.deleted_for_everyone=0');
-    $chatQuery->execute([$chatId, $messageId, $senderId]);
+    $chatQuery = $pdo->prepare('SELECT c.type,m.body,u.name AS sender_name FROM chats c INNER JOIN messages m ON m.chat_id=c.id AND m.brand_id=c.brand_id INNER JOIN users u ON u.id=m.sender_id AND u.brand_id=m.brand_id WHERE c.id=? AND m.id=? AND m.sender_id=? AND c.brand_id=? AND m.deleted_for_everyone=0');
+    $chatQuery->execute([$chatId, $messageId, $senderId,current_brand_id()]);
     $message = $chatQuery->fetch();
     if (!$message) fail('Message is unavailable for mentions', 409);
     $chatType = (string)$message['type'];
@@ -34,13 +34,13 @@ function reconcile_message_mentions(int $messageId, int $chatId, int $senderId, 
     $recipientIds = array_values(array_unique(array_map('intval', $recipientIds)));
     foreach ($recipientIds as $recipientId) {
         if ($recipientId <= 0 || $recipientId === $senderId) fail('Choose another eligible member to mention', 422);
-        $eligible = $pdo->prepare('SELECT 1 FROM chat_members cm INNER JOIN users u ON u.id=cm.user_id WHERE cm.chat_id=? AND cm.user_id=? AND cm.status="active" AND u.account_status="active" LIMIT 1');
-        $eligible->execute([$chatId, $recipientId]);
+        $eligible = $pdo->prepare('SELECT 1 FROM chat_members cm INNER JOIN users u ON u.id=cm.user_id AND u.brand_id=cm.brand_id WHERE cm.chat_id=? AND cm.brand_id=? AND cm.user_id=? AND cm.status="active" AND u.account_status="active" LIMIT 1');
+        $eligible->execute([$chatId,current_brand_id(), $recipientId]);
         if (!$eligible->fetchColumn()) fail('A mentioned user is not an eligible active member of this chat', 422);
     }
 
-    $activeQuery = $pdo->prepare('SELECT id,recipient_id,notification_id,read_at FROM message_mentions WHERE message_id=? AND removed_at IS NULL FOR UPDATE');
-    $activeQuery->execute([$messageId]);
+    $activeQuery = $pdo->prepare('SELECT id,recipient_id,notification_id,read_at FROM message_mentions WHERE brand_id=? AND message_id=? AND removed_at IS NULL FOR UPDATE');
+    $activeQuery->execute([current_brand_id(),$messageId]);
     $activeRows = $activeQuery->fetchAll();
     $activeByRecipient = [];
     foreach ($activeRows as $row) $activeByRecipient[(int)$row['recipient_id']] = $row;
@@ -48,7 +48,7 @@ function reconcile_message_mentions(int $messageId, int $chatId, int $senderId, 
     foreach ($activeRows as $row) {
         $recipientId = (int)$row['recipient_id'];
         if (in_array($recipientId, $recipientIds, true)) continue;
-        $pdo->prepare('UPDATE message_mentions SET removed_at=UTC_TIMESTAMP() WHERE id=? AND removed_at IS NULL')->execute([(int)$row['id']]);
+        $pdo->prepare('UPDATE message_mentions SET removed_at=UTC_TIMESTAMP() WHERE brand_id=? AND id=? AND removed_at IS NULL')->execute([current_brand_id(),(int)$row['id']]);
         // Remove an unread notification from active surfaces. Read notification
         // history remains available while the mention itself is no longer active.
         if ($row['read_at'] === null && $row['notification_id'] !== null) {
@@ -64,11 +64,11 @@ function reconcile_message_mentions(int $messageId, int $chatId, int $senderId, 
     $preview = function_exists('mb_substr') ? mb_substr($preview, 0, 420) : substr($preview, 0, 420);
     foreach ($recipientIds as $recipientId) {
         if (isset($activeByRecipient[$recipientId])) continue; // retained mention: do not re-notify
-        $insert = $pdo->prepare('INSERT INTO message_mentions(message_id,chat_id,sender_id,recipient_id,chat_type,created_at) VALUES(?,?,?,?,?,UTC_TIMESTAMP())');
-        $insert->execute([$messageId, $chatId, $senderId, $recipientId, $chatType]);
+        $insert = $pdo->prepare('INSERT INTO message_mentions(brand_id,message_id,chat_id,sender_id,recipient_id,chat_type,created_at) VALUES(?,?,?,?,?,?,UTC_TIMESTAMP())');
+        $insert->execute([current_brand_id(),$messageId, $chatId, $senderId, $recipientId, $chatType]);
         $mentionId = (int)$pdo->lastInsertId();
-        $mute = $pdo->prepare('SELECT notifications_muted FROM chat_user_states WHERE chat_id=? AND user_id=? LIMIT 1');
-        $mute->execute([$chatId, $recipientId]);
+        $mute = $pdo->prepare('SELECT notifications_muted FROM chat_user_states WHERE chat_id=? AND brand_id=? AND user_id=? LIMIT 1');
+        $mute->execute([$chatId,current_brand_id(), $recipientId]);
         $deliverPush = !(bool)$mute->fetchColumn();
         $notificationId = queue_user_notification(
             $recipientId,
@@ -78,15 +78,15 @@ function reconcile_message_mentions(int $messageId, int $chatId, int $senderId, 
             ['event'=>'mention','mention_id'=>$mentionId,'chat_id'=>$chatId,'chat_type'=>$chatType,'message_id'=>$messageId],
             $deliverPush
         );
-        $pdo->prepare('UPDATE message_mentions SET notification_id=? WHERE id=?')->execute([$notificationId, $mentionId]);
+        $pdo->prepare('UPDATE message_mentions SET notification_id=? WHERE brand_id=? AND id=?')->execute([$notificationId,current_brand_id(), $mentionId]);
     }
 }
 
 /** Deactivate mention inbox entries when a message becomes invisible to a user. */
 function deactivate_message_mentions(int $messageId, ?int $recipientId = null): void {
     $pdo = db();
-    $sql = 'SELECT id,recipient_id,notification_id,read_at FROM message_mentions WHERE message_id=? AND removed_at IS NULL';
-    $params = [$messageId];
+    $sql = 'SELECT id,recipient_id,notification_id,read_at FROM message_mentions WHERE brand_id=? AND message_id=? AND removed_at IS NULL';
+    $params = [current_brand_id(),$messageId];
     if ($recipientId !== null) { $sql .= ' AND recipient_id=?'; $params[] = $recipientId; }
     $sql .= ' FOR UPDATE';
     $st = $pdo->prepare($sql);
