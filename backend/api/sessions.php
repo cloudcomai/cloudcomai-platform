@@ -35,7 +35,7 @@ if ($method === 'POST') {
             if ($deviceToken !== '') {
                 $pdo->prepare('UPDATE trusted_login_devices SET revoked_at=COALESCE(revoked_at,UTC_TIMESTAMP()) WHERE brand_id=? AND user_id=? AND token_hash=?')->execute([current_brand_id(),$user['id'],hash('sha256',$deviceToken)]);
             }
-            $pdo->prepare('UPDATE notification_devices d INNER JOIN user_session_devices sd ON sd.device_id=d.id SET d.revoked_at=UTC_TIMESTAMP() WHERE sd.session_id=? AND d.brand_id=? AND d.user_id=?')->execute([$currentId,current_brand_id(),current_brand_id(),$user['id']]);
+            $pdo->prepare('UPDATE notification_devices d INNER JOIN user_session_devices sd ON sd.device_id=d.id AND sd.brand_id=d.brand_id SET d.revoked_at=UTC_TIMESTAMP() WHERE sd.session_id=? AND sd.brand_id=? AND d.brand_id=? AND d.user_id=?')->execute([$currentId,current_brand_id(),current_brand_id(),$user['id']]);
             $pdo->commit();
         } catch (Throwable $error) { $pdo->rollBack(); throw $error; }
         out(['logged_out'=>true]);
