@@ -8,3 +8,9 @@ test('TextTora mounts the shared authenticated application after backend release
   assert.match(app, /function App\(\)\s*\{\s*return <CloudComAIWebApp \/>;\s*\}/);
   assert.doesNotMatch(app, /APP_BRAND\.id === 'texttora'/);
 });
+
+test('Google Contacts callback listener follows the active brand', () => {
+  const panel = fs.readFileSync(new URL('../src/components/GoogleContactsPanel.jsx', import.meta.url), 'utf8');
+  assert.match(panel, /\$\{APP_BRAND\.id\}-google/);
+  assert.match(panel, /APP_BRAND\.name/);
+});
