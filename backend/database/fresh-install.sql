@@ -801,7 +801,9 @@ VALUES
     ('044_brand_scoped_sessions.sql', UTC_TIMESTAMP()),
     ('045_brand_scoped_notifications.sql', UTC_TIMESTAMP()),
     ('047_brand_scoped_social_graph.sql', UTC_TIMESTAMP()),
-    ('048_brand_scoped_stories.sql', UTC_TIMESTAMP())
+    ('048_brand_scoped_stories.sql', UTC_TIMESTAMP()),
+    ('049_brand_scoped_creator_clicks.sql', UTC_TIMESTAMP()),
+    ('050_brand_scope_remaining_account_data.sql', UTC_TIMESTAMP())
 ON DUPLICATE KEY UPDATE executed_at = executed_at;
 
 SET FOREIGN_KEY_CHECKS = 1;
