@@ -11,10 +11,20 @@ return [
         'base_url' => 'https://www.cloudcomai.com/apiapp/api',
         // Full web URL, including /app if installed there. Used by recovery emails.
         'web_url' => 'https://www.cloudcomai.com',
-        // Per-brand web return destinations for OAuth and other browser callbacks.
+        // Per-brand public URLs. www.texttora.com is canonical; the apex domain is an accepted alias.
         'brands' => [
-            'cloudcomai' => ['name' => 'CloudComAI', 'web_url' => 'https://www.cloudcomai.com'],
-            'texttora' => ['name' => 'TextTora', 'web_url' => 'https://YOUR_TEXTTORA_DOMAIN'],
+            'cloudcomai' => [
+                'id' => 1, 'enabled' => true,
+                'name' => 'CloudComAI',
+                'web_url' => 'https://www.cloudcomai.com',
+                'base_url' => 'https://www.cloudcomai.com/apiapp/api',
+            ],
+            'texttora' => [
+                'id' => 2, 'enabled' => false,
+                'name' => 'TextTora',
+                'web_url' => 'https://www.texttora.com',
+                'base_url' => 'https://www.texttora.com/apiapp/api',
+            ],
         ],
         // A real sender mailbox accepted by this hosting account's PHP mail transport.
         'mail_from' => 'support@cloudcomai.com',
@@ -36,12 +46,14 @@ return [
         // Server-side hostname allowlist. TextTora remains disabled until every data domain is brand-scoped.
         'brands' => [
             'cloudcomai' => ['id' => 1, 'enabled' => true, 'hosts' => ['www.cloudcomai.com', 'cloudcomai.com', 'app.cloudcomai.com', 'localhost', '127.0.0.1']],
-            'texttora' => ['id' => 2, 'enabled' => false, 'hosts' => []],
+            'texttora' => ['id' => 2, 'enabled' => false, 'hosts' => ['www.texttora.com', 'texttora.com']],
         ],
         'allowed_origins' => [
             'https://www.cloudcomai.com',
             'https://cloudcomai.com',
             'https://app.cloudcomai.com',
+            'https://www.texttora.com',
+            'https://texttora.com',
         ],
         'token_secret' => 'GENERATE_ONCE_AND_KEEP_THIS_PRODUCTION_SECRET_STABLE',
         // Keep these values outside source control in production. backup_dir must not be web-readable.
@@ -71,7 +83,7 @@ return [
             'texttora' => [
                 'client_id' => 'YOUR_TEXTTORA_GOOGLE_OAUTH_CLIENT_ID',
                 'client_secret' => 'YOUR_TEXTTORA_GOOGLE_OAUTH_CLIENT_SECRET',
-                'redirect_uri' => 'https://YOUR_TEXTTORA_DOMAIN/apiapp/api/v1/integrations/google/callback',
+                'redirect_uri' => 'https://www.texttora.com/apiapp/api/v1/integrations/google/callback',
             ],
         ],
     ],

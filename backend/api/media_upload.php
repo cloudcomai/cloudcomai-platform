@@ -62,7 +62,8 @@ $filename = $id . '.' . $extensions[$mime];
 $destination = $folder . '/' . $filename;
 if (!move_uploaded_file($file['tmp_name'], $destination)) fail('Unable to save uploaded image', 500);
 
-$baseUrl = rtrim((string)($config['app']['base_url'] ?? ''), '/');
+$brandSettings = $config['app']['brands'][current_brand_key()] ?? [];
+$baseUrl = rtrim((string)($brandSettings['base_url'] ?? ($config['app']['base_url'] ?? '')), '/');
 $imageUrl = $baseUrl . '/media.php?type=' . urlencode($type) . '&id=' . $id;
 $imageVersion = sprintf('%.6f', microtime(true));
 

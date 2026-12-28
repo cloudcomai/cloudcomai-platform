@@ -7,7 +7,10 @@
   "themeColor": "#3157d5",
   "backgroundColor": "#000000",
   "web": {
-    "hosts": [],
+    "hosts": [
+      "www.texttora.com",
+      "texttora.com"
+    ],
     "title": "TextTora — Secure Chats. Smart Features. Total Control.",
     "manifestName": "TextTora",
     "manifestShortName": "TextTora",

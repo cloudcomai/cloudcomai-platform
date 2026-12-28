@@ -46,3 +46,13 @@ A client build brand is presentation/build configuration only. It is not trusted
 The shared web application now mounts the authenticated UI for either selected brand. Backend authorization remains the release gate: TextTora requests are rejected until the configured host and database brand registry both mark it enabled.
 
 Before enabling TextTora, configure its production hostname in the backend brand host allowlist and CORS origins, set its brand-specific web return URL, register its own Google OAuth client/secret/redirect URI if Google Contacts is offered, and provide final legal/support URLs. Configure independent Android package, iOS bundle ID, EAS project ID, API base URL, and signing credentials before native builds. Do not reuse CloudComAI credentials or identifiers.
+
+
+## TextTora production domain
+
+Canonical public web/API origin: `https://www.texttora.com`.
+Accepted apex alias: `https://texttora.com`. Configure DNS and HTTPS for both names; configure the hosting provider to redirect the apex web site to the canonical www host. Both hosts are accepted by backend brand resolution, and both HTTPS origins are allowed by CORS.
+
+TextTora API base URL: `https://www.texttora.com/apiapp/api`.
+Google OAuth callback (register this exact URI in the TextTora Google OAuth client): `https://www.texttora.com/apiapp/api/v1/integrations/google/callback`.
+The backend example configuration keeps TextTora disabled. The live server configuration and database brand registry must be updated only during an approved release after domain, TLS, OAuth, email, legal and rollback checks.
