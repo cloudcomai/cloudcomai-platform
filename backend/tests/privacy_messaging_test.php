@@ -54,6 +54,15 @@ try {
     $admin->exec($migration); $admin->exec($migration);
     $brandSocialMigration = file_get_contents(__DIR__ . '/../database/migrations/047_brand_scoped_social_graph.sql');
     $admin->exec($brandSocialMigration); $admin->exec($brandSocialMigration);
+    // Apply the remaining brand partition to the legacy test schema as production migrations do.
+    foreach (["user_mfa_state","user_chat_preferences","user_session_versions","message_user_states","chat_user_states","user_privacy_settings","group_invites","group_shortcuts","user_interests","polls","poll_options","poll_votes","live_locations","calls","group_attachment_access","message_attachments","attachment_download_requests","google_oauth_states","google_accounts","google_contacts","message_deletions","file_cleanup_queue","profile_visibility","saved_messages","group_role_events","message_send_requests","user_session_devices","phone_contacts","account_backup_settings","account_backups","account_backup_versions","message_mentions","message_read_receipts","public_chat_reports","public_chat_restrictions","user_chat_backgrounds"] as $table) {
+        $exists = $admin->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?');
+        $exists->execute([$table]);
+        if (!(int)$exists->fetchColumn()) $admin->exec("CREATE TABLE `$table` (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY) ENGINE=InnoDB");
+    }
+    $remainingBrandMigration = file_get_contents(__DIR__ . '/../database/migrations/050_brand_scope_remaining_account_data.sql');
+    $admin->exec($remainingBrandMigration); $admin->exec($remainingBrandMigration);
+    $admin->exec('SET @cloudcomai_brand_id=1');
     $admin->exec("INSERT INTO users(id,user_id,name,email,password_hash,dob,gender,updated_at) VALUES (1,'alice','Alice','alice@example.test','not-exported','1990-01-01','Female',UTC_TIMESTAMP()),(2,'bob','Bob','bob@example.test','not-exported','1990-01-01','Male',UTC_TIMESTAMP()),(3,'outsider','Outsider','outsider@example.test','not-exported','1990-01-01','Male',UTC_TIMESTAMP())");
     $admin->exec("INSERT INTO chats(id,type,owner_id) VALUES(1,'private',1)");
     $admin->exec("INSERT INTO chat_members(chat_id,user_id,role,status) VALUES(1,1,'member','active'),(1,2,'member','active')");
