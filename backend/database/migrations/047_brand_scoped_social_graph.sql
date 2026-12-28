@@ -39,35 +39,35 @@ PREPARE brand_stmt FROM @public_hidden_brand_idx_sql; EXECUTE brand_stmt; DEALLO
 
 DROP TRIGGER IF EXISTS bi_friend_requests_brand_scope;
 CREATE TRIGGER bi_friend_requests_brand_scope BEFORE INSERT ON friend_requests FOR EACH ROW
-SET NEW.brand_id=IF((SELECT brand_id FROM users WHERE id=NEW.requester_id LIMIT 1)=(SELECT brand_id FROM users WHERE id=NEW.recipient_id LIMIT 1),(SELECT brand_id FROM users WHERE id=NEW.requester_id LIMIT 1),NULL);
+SET NEW.brand_id=IF(((SELECT brand_id FROM users WHERE id=NEW.requester_id LIMIT 1)=(SELECT brand_id FROM users WHERE id=NEW.recipient_id LIMIT 1)) AND (@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=((SELECT brand_id FROM users WHERE id=NEW.requester_id LIMIT 1))),(SELECT brand_id FROM users WHERE id=NEW.requester_id LIMIT 1),NULL);
 DROP TRIGGER IF EXISTS bu_friend_requests_brand_scope;
 CREATE TRIGGER bu_friend_requests_brand_scope BEFORE UPDATE ON friend_requests FOR EACH ROW
-SET NEW.brand_id=IF(NEW.brand_id=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.requester_id LIMIT 1)=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.recipient_id LIMIT 1)=OLD.brand_id,OLD.brand_id,NULL);
+SET NEW.brand_id=IF((NEW.brand_id=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.requester_id LIMIT 1)=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.recipient_id LIMIT 1)=OLD.brand_id) AND (@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id),OLD.brand_id,NULL);
 
 DROP TRIGGER IF EXISTS bi_user_blocks_brand_scope;
 CREATE TRIGGER bi_user_blocks_brand_scope BEFORE INSERT ON user_blocks FOR EACH ROW
-SET NEW.brand_id=IF((SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1)=(SELECT brand_id FROM users WHERE id=NEW.blocked_user_id LIMIT 1),(SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1),NULL);
+SET NEW.brand_id=IF(((SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1)=(SELECT brand_id FROM users WHERE id=NEW.blocked_user_id LIMIT 1)) AND (@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=((SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1))),(SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1),NULL);
 DROP TRIGGER IF EXISTS bu_user_blocks_brand_scope;
 CREATE TRIGGER bu_user_blocks_brand_scope BEFORE UPDATE ON user_blocks FOR EACH ROW
-SET NEW.brand_id=IF(NEW.brand_id=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1)=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.blocked_user_id LIMIT 1)=OLD.brand_id,OLD.brand_id,NULL);
+SET NEW.brand_id=IF((NEW.brand_id=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1)=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.blocked_user_id LIMIT 1)=OLD.brand_id) AND (@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id),OLD.brand_id,NULL);
 
 DROP TRIGGER IF EXISTS bi_trusted_users_brand_scope;
 CREATE TRIGGER bi_trusted_users_brand_scope BEFORE INSERT ON trusted_users FOR EACH ROW
-SET NEW.brand_id=IF((SELECT brand_id FROM users WHERE id=NEW.owner_user_id LIMIT 1)=(SELECT brand_id FROM users WHERE id=NEW.trusted_user_id LIMIT 1),(SELECT brand_id FROM users WHERE id=NEW.owner_user_id LIMIT 1),NULL);
+SET NEW.brand_id=IF(((SELECT brand_id FROM users WHERE id=NEW.owner_user_id LIMIT 1)=(SELECT brand_id FROM users WHERE id=NEW.trusted_user_id LIMIT 1)) AND (@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=((SELECT brand_id FROM users WHERE id=NEW.owner_user_id LIMIT 1))),(SELECT brand_id FROM users WHERE id=NEW.owner_user_id LIMIT 1),NULL);
 DROP TRIGGER IF EXISTS bu_trusted_users_brand_scope;
 CREATE TRIGGER bu_trusted_users_brand_scope BEFORE UPDATE ON trusted_users FOR EACH ROW
-SET NEW.brand_id=IF(NEW.brand_id=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.owner_user_id LIMIT 1)=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.trusted_user_id LIMIT 1)=OLD.brand_id,OLD.brand_id,NULL);
+SET NEW.brand_id=IF((NEW.brand_id=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.owner_user_id LIMIT 1)=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.trusted_user_id LIMIT 1)=OLD.brand_id) AND (@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id),OLD.brand_id,NULL);
 
 DROP TRIGGER IF EXISTS bi_user_story_hidden_brand_scope;
 CREATE TRIGGER bi_user_story_hidden_brand_scope BEFORE INSERT ON user_story_hidden_contacts FOR EACH ROW
-SET NEW.brand_id=IF((SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1)=(SELECT brand_id FROM users WHERE id=NEW.hidden_user_id LIMIT 1),(SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1),NULL);
+SET NEW.brand_id=IF(((SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1)=(SELECT brand_id FROM users WHERE id=NEW.hidden_user_id LIMIT 1)) AND (@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=((SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1))),(SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1),NULL);
 DROP TRIGGER IF EXISTS bu_user_story_hidden_brand_scope;
 CREATE TRIGGER bu_user_story_hidden_brand_scope BEFORE UPDATE ON user_story_hidden_contacts FOR EACH ROW
-SET NEW.brand_id=IF(NEW.brand_id=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1)=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.hidden_user_id LIMIT 1)=OLD.brand_id,OLD.brand_id,NULL);
+SET NEW.brand_id=IF((NEW.brand_id=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1)=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.hidden_user_id LIMIT 1)=OLD.brand_id) AND (@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id),OLD.brand_id,NULL);
 
 DROP TRIGGER IF EXISTS bi_public_chat_hidden_brand_scope;
 CREATE TRIGGER bi_public_chat_hidden_brand_scope BEFORE INSERT ON public_chat_hidden_users FOR EACH ROW
-SET NEW.brand_id=IF((SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1)=(SELECT brand_id FROM users WHERE id=NEW.hidden_user_id LIMIT 1),(SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1),NULL);
+SET NEW.brand_id=IF(((SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1)=(SELECT brand_id FROM users WHERE id=NEW.hidden_user_id LIMIT 1)) AND (@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=((SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1))),(SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1),NULL);
 DROP TRIGGER IF EXISTS bu_public_chat_hidden_brand_scope;
 CREATE TRIGGER bu_public_chat_hidden_brand_scope BEFORE UPDATE ON public_chat_hidden_users FOR EACH ROW
-SET NEW.brand_id=IF(NEW.brand_id=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1)=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.hidden_user_id LIMIT 1)=OLD.brand_id,OLD.brand_id,NULL);
+SET NEW.brand_id=IF((NEW.brand_id=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1)=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.hidden_user_id LIMIT 1)=OLD.brand_id) AND (@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id),OLD.brand_id,NULL);
