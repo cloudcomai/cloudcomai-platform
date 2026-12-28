@@ -201,6 +201,19 @@ try {
     $admin->exec("INSERT INTO stories(id,user_id,type,content,audience,expires_at) VALUES(1,1,'text','Legacy story','contacts',DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY))");
     $admin->exec("INSERT INTO story_views(story_id,viewer_id) VALUES(1,1)");
     $admin->exec("INSERT INTO story_groups(story_id,chat_id) VALUES(1,1)");
+    // Minimal legacy fixtures for remaining brand-scoped account-owned tables.
+    foreach (["user_mfa_state","user_chat_preferences","user_session_versions","message_user_states","chat_user_states","user_privacy_settings","group_invites","group_shortcuts","user_interests","polls","poll_options","poll_votes","live_locations","calls","group_attachment_access","message_attachments","attachment_download_requests","google_oauth_states","google_accounts","google_contacts","message_deletions","file_cleanup_queue","profile_visibility","saved_messages","group_role_events","message_send_requests","user_session_devices","phone_contacts","account_backup_settings","account_backups","account_backup_versions","message_mentions","message_read_receipts","public_chat_reports","public_chat_restrictions","user_chat_backgrounds"] as $table) {
+        $admin->exec("CREATE TABLE `$table` (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY) ENGINE=InnoDB");
+    }
+    $remainingMigration=(string)file_get_contents(__DIR__.'/../database/migrations/050_brand_scope_remaining_account_data.sql');
+    $admin->exec($remainingMigration);
+    $admin->exec($remainingMigration);
+    $admin->exec("SET @cloudcomai_brand_id=2");
+    $admin->exec("INSERT INTO user_chat_preferences () VALUES ()");
+    check((int)$admin->query("SELECT brand_id FROM user_chat_preferences LIMIT 1")->fetchColumn()===2,'Remaining account-owned writes must inherit the active brand.');
+    $admin->exec("UPDATE user_chat_preferences SET brand_id=1");
+    check((int)$admin->query("SELECT brand_id FROM user_chat_preferences LIMIT 1")->fetchColumn()===2,'Remaining account-owned rows must not be reassigned across brands.');
+    $admin->exec("SET @cloudcomai_brand_id=1");
     $storyMigration=(string)file_get_contents(__DIR__.'/../database/migrations/048_brand_scoped_stories.sql');
     $admin->exec($storyMigration);
     $admin->exec($storyMigration);
