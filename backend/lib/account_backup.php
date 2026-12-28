@@ -236,7 +236,7 @@ function restore_backup(int $userId): array {
                     $newCutoff = min($oldCutoff, min($valid) - 1);
                     // Lowering a cleared-chat watermark must not reveal messages absent from this backup.
                     if ($newCutoff < $oldCutoff) {
-                        $pdo->prepare('INSERT INTO message_user_states(brand_id,message_id,user_id,hidden) SELECT brand_id,id,?,1 FROM messages WHERE brand_id=? AND chat_id=? AND id>? AND id<=? ON DUPLICATE KEY UPDATE hidden=1')->execute([current_brand_id(),$userId,current_brand_id(),$chatId, $newCutoff, $oldCutoff]);
+                        $pdo->prepare('INSERT INTO message_user_states(brand_id,message_id,user_id,hidden) SELECT brand_id,id,?,1 FROM messages WHERE brand_id=? AND chat_id=? AND id>? AND id<=? ON DUPLICATE KEY UPDATE hidden=1')->execute([$userId,current_brand_id(),$chatId, $newCutoff, $oldCutoff]);
                     }
                     $pdo->prepare('UPDATE chat_user_states SET cleared_through_message_id=? WHERE brand_id=? AND chat_id=? AND user_id=?')->execute([$newCutoff,current_brand_id(),$chatId, $userId]);
                     $unhide = $pdo->prepare('UPDATE message_user_states SET hidden=0 WHERE brand_id=? AND user_id=? AND message_id=?');
