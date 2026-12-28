@@ -89,10 +89,13 @@ function backup_rows(string $sql, array $params): array {
 function backup_attachment_path(string $relative): ?string {
     $root = realpath(dirname(__DIR__) . '/storage/attachments');
     if (!$root || !preg_match('#^storage/attachments/(?:brand-[1-9][0-9]*/)?[^/\\\\]+$#D', $relative)) return null;
-    $path = $root . '/' . basename($relative);
+    $path = dirname(__DIR__) . '/' . $relative;
     if (is_link($path)) return null;
     $resolved = realpath($path);
-    return $resolved === false ? $path : (str_starts_with($resolved, $root . DIRECTORY_SEPARATOR) ? $resolved : null);
+    if ($resolved !== false) return str_starts_with($resolved, $root . DIRECTORY_SEPARATOR) ? $resolved : null;
+    $parent = realpath(dirname($path));
+    if ($parent !== false && !str_starts_with($parent, $root)) return null;
+    return $path;
 }
 
 function backup_attachment_allowed(array $attachment, int $userId): bool {
