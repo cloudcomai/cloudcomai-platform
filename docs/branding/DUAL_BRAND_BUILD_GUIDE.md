@@ -34,7 +34,7 @@ The TextTora native build intentionally fails if any separate identity value is 
 
 ## Deferred release inputs
 
-The following are deliberately unset pending confirmation: TextTora app identifiers, EAS project ID, support email, terms/privacy URLs, sender identities, and final brand theme colors. Production domains are configured below. The brand registry must not be treated as proof that backend account/data isolation is implemented.
+The following are deliberately unset pending confirmation: TextTora app identifiers, EAS project ID, terms/privacy URLs, sender identities, and final brand theme colors. Both brands use the single shared support-email setting; no separate TextTora support-email variable is required. Production domains are configured below. The brand registry must not be treated as proof that backend account/data isolation is implemented.
 
 ## Security boundary
 
