@@ -340,7 +340,41 @@ try {
     $admin->exec("SET @cloudcomai_brand_id=1");
     $brand = $admin->query("SELECT enabled FROM brands WHERE brand_key='texttora'")->fetchColumn();
     check((int)$brand === 0, 'TextTora must remain disabled by default.');
+
+    // Exercise the consolidated fresh-install schema followed by the same
+    // ordered migration discovery used by backend/scripts/migrate.php.
+    $freshDatabase='cloudcomai_fresh_' . bin2hex(random_bytes(6));
+    $admin->exec("CREATE DATABASE `$freshDatabase` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    $admin->exec("USE `$freshDatabase`");
+    $freshInstall=(string)file_get_contents(__DIR__.'/../database/fresh-install.sql');
+    $admin->exec($freshInstall);
+    $migrationFiles=glob(__DIR__.'/../database/migrations/*.sql');
+    sort($migrationFiles,SORT_STRING);
+    foreach($migrationFiles as $migrationFile){
+        $version=basename($migrationFile);
+        $applied=$admin->prepare('SELECT COUNT(*) FROM schema_migrations WHERE version=?');
+        $applied->execute([$version]);
+        if((int)$applied->fetchColumn()===1) continue;
+        $admin->exec((string)file_get_contents($migrationFile));
+        $record=$admin->prepare('INSERT INTO schema_migrations(version,executed_at) VALUES(?,UTC_TIMESTAMP())');
+        $record->execute([$version]);
+    }
+    foreach(range(42,52) as $number){
+        $version=sprintf('%03d_', $number);
+        $applied=$admin->prepare('SELECT COUNT(*) FROM schema_migrations WHERE version LIKE ?');
+        $applied->execute([$version.'%']);
+        check((int)$applied->fetchColumn()===1,"Fresh install must record migration $version after ordered upgrade.");
+    }
+    $freshTriggers=(int)$admin->query("SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema=DATABASE() AND trigger_name LIKE '%_brand_scope'")->fetchColumn();
+    check($freshTriggers===50,'Fresh install plus migrations must install all 50 brand relationship triggers.');
+    $freshRegistryFks=(int)$admin->query("SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND constraint_type='FOREIGN KEY' AND constraint_name LIKE 'fk_brand_scope_%'")->fetchColumn();
+    check($freshRegistryFks>=60,'Fresh install plus migrations must install the brand registry foreign keys.');
+    $freshRelationshipFks=(int)$admin->query("SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND constraint_type='FOREIGN KEY' AND constraint_name LIKE 'fk_bscope_%'")->fetchColumn();
+    check($freshRelationshipFks===11,'Fresh install plus migrations must install all 11 same-brand relationship foreign keys.');
+    check((int)$admin->query("SELECT enabled FROM brands WHERE brand_key='texttora'")->fetchColumn()===0,'Fresh install must keep TextTora disabled.');
+
     echo "brand_migration_integration_test.php passed\n";
 } finally {
     $admin->exec("DROP DATABASE IF EXISTS `$database`");
+    if(isset($freshDatabase)) $admin->exec("DROP DATABASE IF EXISTS `$freshDatabase`");
 }
