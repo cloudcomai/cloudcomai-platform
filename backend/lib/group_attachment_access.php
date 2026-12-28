@@ -36,12 +36,12 @@ function group_attachment_permission(int $chatId, int $userId, string $action): 
     }
 
     $pdo = db();
-    $member = $pdo->prepare('SELECT download_enabled,forward_enabled,expires_at,revoked_at FROM group_attachment_access WHERE chat_id=? AND grant_scope="member" AND member_id=? LIMIT 1');
-    $member->execute([$chatId, $userId]);
+    $member = $pdo->prepare('SELECT download_enabled,forward_enabled,expires_at,revoked_at FROM group_attachment_access WHERE chat_id=? AND brand_id=? AND grant_scope="member" AND member_id=? LIMIT 1');
+    $member->execute([$chatId, current_brand_id(), $userId]);
     $memberGrant = $member->fetch() ?: null;
 
-    $global = $pdo->prepare('SELECT download_enabled,forward_enabled,expires_at,revoked_at FROM group_attachment_access WHERE chat_id=? AND grant_scope="group" AND member_id=0 LIMIT 1');
-    $global->execute([$chatId]);
+    $global = $pdo->prepare('SELECT download_enabled,forward_enabled,expires_at,revoked_at FROM group_attachment_access WHERE chat_id=? AND brand_id=? AND grant_scope="group" AND member_id=0 LIMIT 1');
+    $global->execute([$chatId, current_brand_id()]);
     $groupGrant = $global->fetch() ?: null;
 
     return group_attachment_permission_from_rows($memberGrant, $groupGrant, $action);
@@ -50,7 +50,7 @@ function group_attachment_permission(int $chatId, int $userId, string $action): 
 /** Active group owners and admins bypass per-attachment sender approval for group attachments. */
 function group_attachment_is_admin_or_owner(int $chatId, int $userId): bool
 {
-    $stmt = db()->prepare('SELECT 1 FROM chat_members WHERE chat_id=? AND user_id=? AND status="active" AND role IN ("owner","admin") LIMIT 1');
-    $stmt->execute([$chatId, $userId]);
+    $stmt = db()->prepare('SELECT 1 FROM chat_members WHERE chat_id=? AND brand_id=? AND user_id=? AND status="active" AND role IN ("owner","admin") LIMIT 1');
+    $stmt->execute([$chatId, current_brand_id(), $userId]);
     return (bool)$stmt->fetchColumn();
 }
