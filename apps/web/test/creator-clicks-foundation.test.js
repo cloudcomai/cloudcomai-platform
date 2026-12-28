@@ -152,7 +152,7 @@ test('Creator Clicks blocks prevent channel and media access in both directions'
 
 test('Creator Clicks follow action checks the follow relationship without an undefined helper', () => {
   assert.doesNotMatch(api, /cc_is_follower\s*\(/);
-  assert.match(api, /followingCheck\s*=\s*\$pdo->prepare\('SELECT 1 FROM creator_clicks_follows WHERE follower_id=\? AND creator_id=\? LIMIT 1'\)/);
+  assert.match(api, /followingCheck\s*=\s*\$pdo->prepare\('SELECT 1 FROM creator_clicks_follows WHERE brand_id=\? AND follower_id=\? AND creator_id=\? LIMIT 1'\)/);
   assert.match(api, /followingCheck->execute\(\[\$userId,\$creatorId\]\)/);
 });
 
