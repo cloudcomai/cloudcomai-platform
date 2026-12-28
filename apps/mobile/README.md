@@ -67,3 +67,8 @@ Actions artifacts for 30 days.
 The first build made after `expo-updates` is enabled is the baseline that can
 receive compatible over-the-air updates. Older APK/IPA installations cannot
 receive them.
+
+
+### TextTora release credentials and permissions
+
+TextTora must have its own credentials in its separate EAS project. Before enabling push notifications or distributing native builds, configure Android app signing and FCM v1 credentials, Apple signing/provisioning and APNs credentials, and verify that the selected TextTora EAS environment contains its own API URL and project configuration. Do not reuse CloudComAI signing or push credentials. Native permission prompts are generated from the selected brand name; review the final Android and iOS permission strings before store submission.

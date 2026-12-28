@@ -114,3 +114,14 @@ test('mobile preview and production workflows require an explicit brand and sele
   assert.ok(preview.includes('cloudcomai:https://cloudcomai.freedev.app/apiapp/api'));
   assert.ok(production.includes('refs/heads/main'));
 });
+
+
+test('TextTora native permission prompts use TextTora branding', () => {
+  withEnv({ CLOUDCOMAI_BRAND: 'texttora', EXPO_PUBLIC_APP_BRAND: null, EAS_PROJECT_ID: null, TEXTTORA_ANDROID_PACKAGE: 'com.example.texttora', TEXTTORA_IOS_BUNDLE_ID: 'com.example.texttora', TEXTTORA_EAS_PROJECT_ID: '22222222-2222-4222-8222-222222222222', CLOUDCOMAI_NATIVE_BUILD: 'preview' }, appConfig => {
+    const base = JSON.parse(fs.readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo;
+    const result = appConfig({ config: base });
+    const serializedPlugins = JSON.stringify(result.plugins);
+    assert.match(serializedPlugins, /TextTora/);
+    assert.doesNotMatch(serializedPlugins, /CloudComAI/);
+  });
+});

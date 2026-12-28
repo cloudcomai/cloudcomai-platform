@@ -33,11 +33,20 @@ module.exports = ({ config }) => {
 
   const permissionPlugins = [
     ['expo-contacts', { contactsPermission: `Allow ${brand.name} to access your contacts so you can find registered friends.` }],
+    ['expo-audio', { microphonePermission: `Allow ${brand.name} to record voice messages.` }],
+    ['expo-image-picker', {
+      cameraPermission: `Allow ${brand.name} to take photos and record video messages.`,
+      microphonePermission: `Allow ${brand.name} to record sound for video messages.`,
+      photosPermission: `Allow ${brand.name} to choose photos and videos to share.`,
+    }],
+    ['expo-location', { locationWhenInUsePermission: `Allow ${brand.name} to share your current location when you choose.` }],
     ['./plugins/with-gradle-signing.cjs'],
   ];
-  const plugins = (config.plugins || []).filter(plugin => !(
-    Array.isArray(plugin) && ['expo-contacts', './plugins/with-gradle-signing.cjs'].includes(plugin[0])
-  ) && plugin !== 'expo-contacts' && plugin !== './plugins/with-gradle-signing.cjs');
+  const replacedPermissionPlugins = ['expo-contacts', 'expo-audio', 'expo-image-picker', 'expo-location', './plugins/with-gradle-signing.cjs'];
+  const plugins = (config.plugins || []).filter(plugin => {
+    const pluginName = Array.isArray(plugin) ? plugin[0] : plugin;
+    return !replacedPermissionPlugins.includes(pluginName);
+  });
 
   return {
     ...config,
