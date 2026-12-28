@@ -73,6 +73,8 @@ try {
         revoked_at DATETIME NULL,
         UNIQUE KEY uq_user_sessions_token (token_hash)
     ) ENGINE=InnoDB");
+    $admin->exec("INSERT INTO trusted_login_devices(user_id,token_hash,device_label,created_at,last_used_at) VALUES(1,REPEAT('1',64),'Legacy device',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+    $admin->exec("INSERT INTO user_sessions(id,token_hash,user_id,device_label,created_at,last_seen_at,expires_at) VALUES(REPEAT('2',32),REPEAT('2',64),1,'Legacy session',UTC_TIMESTAMP(),UTC_TIMESTAMP(),UTC_TIMESTAMP()+INTERVAL 1 DAY)");
 
     $migration = (string)file_get_contents(__DIR__ . '/../database/migrations/042_multi_brand_identity_foundation.sql');
     $admin->exec($migration);
@@ -83,6 +85,8 @@ try {
     $sessionMigration = (string)file_get_contents(__DIR__ . '/../database/migrations/044_brand_scoped_sessions.sql');
     $admin->exec($sessionMigration);
     $admin->exec($sessionMigration);
+    check((int)$admin->query("SELECT brand_id FROM trusted_login_devices WHERE token_hash=REPEAT('1',64)")->fetchColumn()===1,'Legacy trusted login devices must be backfilled to CloudComAI.');
+    check((int)$admin->query("SELECT brand_id FROM user_sessions WHERE id=REPEAT('2',32)")->fetchColumn()===1,'Legacy sessions must be backfilled to CloudComAI.');
 
     // Legacy notification data is migrated into the CloudComAI partition.
     $admin->exec("CREATE TABLE notification_devices (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,platform ENUM('ANDROID','IOS') NOT NULL,token VARCHAR(512) NOT NULL,revoked_at DATETIME NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE KEY uq_notification_device_token (token)) ENGINE=InnoDB");
