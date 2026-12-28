@@ -80,7 +80,7 @@ if ($method === 'POST' && $action === 'invite') {
     try {
         $pdo->beginTransaction();
         $raw = random_token();
-        $pdo->prepare('UPDATE group_invites SET active=0 WHERE chat_id=?')->execute([$chatId,current_brand_id()]);
+        $pdo->prepare('UPDATE group_invites SET active=0 WHERE chat_id=? AND brand_id=?')->execute([$chatId,current_brand_id()]);
         $pdo->prepare('INSERT INTO group_invites(brand_id,chat_id,token_hash,created_by,active,created_at) VALUES(?,?,SHA2(?,256),?,1,UTC_TIMESTAMP())')->execute([current_brand_id(),$chatId,$raw,$user['id']]);
         $pdo->commit();
         out(group_invite_payload($raw));
@@ -104,7 +104,7 @@ if ($method === 'POST') {
         $chatId=(int)$pdo->lastInsertId();
         $pdo->prepare('INSERT INTO chat_members(chat_id,user_id,role,status,joined_at) VALUES(?,?,"owner","active",UTC_TIMESTAMP())')->execute([$chatId,$user['id']]);
         $raw=random_token();
-        $pdo->prepare('INSERT INTO group_invites(chat_id,token_hash,created_by,active,created_at) VALUES(?,SHA2(?,256),?,1,UTC_TIMESTAMP())')->execute([$chatId,$raw,$user['id']]);
+        $pdo->prepare('INSERT INTO group_invites(brand_id,chat_id,token_hash,created_by,active,created_at) VALUES(?,?,SHA2(?,256),?,1,UTC_TIMESTAMP())')->execute([current_brand_id(),$chatId,$raw,$user['id']]);
         $pdo->commit();
         out(array_merge([
             'group'=>['id'=>$chatId,'type'=>'group','name'=>$name,'group_category'=>$type,'owner_id'=>(int)$user['id'],'retention_seconds'=>$retention,'isGroup'=>true,'image_version'=>null]
@@ -132,7 +132,7 @@ if ($method === 'PUT') {
         $st = $pdo->prepare('UPDATE chats SET name=?, group_category=?, group_description=?, updated_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=? AND type="group"');
         $st->execute([$name, $type, $description, $chatId,current_brand_id()]);
     } else {
-        $st = $pdo->prepare('UPDATE chats SET name=?, group_category=?, updated_at=UTC_TIMESTAMP() WHERE id=? AND type="group"');
+        $st = $pdo->prepare('UPDATE chats SET name=?, group_category=?, updated_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=? AND type="group"');
         $st->execute([$name, $type, $chatId,current_brand_id()]);
     }
     $owner=$pdo->prepare('SELECT owner_id,group_description FROM chats WHERE id=? AND brand_id=?'); $owner->execute([$chatId,current_brand_id()]); $saved=$owner->fetch();
@@ -142,13 +142,13 @@ if ($method === 'PUT') {
 if ($method === 'DELETE') {
     $chatId=(int)($_GET['id'] ?? 0);
     if ($chatId <= 0) fail('Group id is required');
-    $owner=$pdo->prepare('SELECT id FROM chats WHERE id=? AND type="group" AND owner_id=? LIMIT 1');
-    $owner->execute([$chatId,$user['id']]);
+    $owner=$pdo->prepare('SELECT id FROM chats WHERE id=? AND brand_id=? AND type="group" AND owner_id=? LIMIT 1');
+    $owner->execute([$chatId,current_brand_id(),$user['id']]);
     if (!$owner->fetch()) fail('Only the group owner can delete this group',403);
     $pdo->beginTransaction();
     try {
-        $pdo->prepare('UPDATE chat_members SET status="removed" WHERE chat_id=? AND brand_id=?')->execute([$chatId]);
-        $pdo->prepare('UPDATE group_invites SET active=0 WHERE chat_id=?')->execute([$chatId]);
+        $pdo->prepare('UPDATE chat_members SET status="removed" WHERE chat_id=? AND brand_id=?')->execute([$chatId,current_brand_id()]);
+        $pdo->prepare('UPDATE group_invites SET active=0 WHERE chat_id=? AND brand_id=?')->execute([$chatId,current_brand_id()]);
         $pdo->commit();
         out(['message'=>'Group deleted','group_id'=>$chatId]);
     } catch(Throwable $e){ $pdo->rollBack(); error_log('groups.php DELETE error: '.$e->getMessage()); fail('Group deletion failed',500); }
