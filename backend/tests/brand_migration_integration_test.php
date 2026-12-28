@@ -372,6 +372,33 @@ try {
     $freshRelationshipFks=(int)$admin->query("SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND constraint_type='FOREIGN KEY' AND constraint_name LIKE 'fk_bscope_%'")->fetchColumn();
     check($freshRelationshipFks===11,'Fresh install plus migrations must install all 11 same-brand relationship foreign keys.');
     check((int)$admin->query("SELECT enabled FROM brands WHERE brand_key='texttora'")->fetchColumn()===0,'Fresh install must keep TextTora disabled.');
+    // Polls, options and votes must reference same-brand parents and users.
+    $admin->exec("INSERT INTO users (brand_id,name,email,password_hash,dob,gender) VALUES (1,'Cloud poll owner','poll-cloud@example.test','hash-cloud','1990-01-01','Male'),(2,'Text poll owner','poll-text@example.test','hash-text','1990-01-01','Male')");
+    $cloudPollUser=(int)$admin->query("SELECT id FROM users WHERE email='poll-cloud@example.test'")->fetchColumn();
+    $textPollUser=(int)$admin->query("SELECT id FROM users WHERE email='poll-text@example.test'")->fetchColumn();
+    $admin->exec("INSERT INTO chats (brand_id,type,owner_id) VALUES (1,'group',$cloudPollUser),(2,'group',$textPollUser)");
+    $cloudPollChat=(int)$admin->query("SELECT id FROM chats WHERE owner_id=$cloudPollUser ORDER BY id DESC LIMIT 1")->fetchColumn();
+    $textPollChat=(int)$admin->query("SELECT id FROM chats WHERE owner_id=$textPollUser ORDER BY id DESC LIMIT 1")->fetchColumn();
+    $admin->exec("SET @cloudcomai_brand_id=2");
+    $admin->exec("INSERT INTO polls (chat_id,creator_id,question) VALUES ($textPollChat,$textPollUser,'TextTora poll')");
+    $textPollId=(int)$admin->lastInsertId();
+    $admin->exec("INSERT INTO poll_options (poll_id,option_text,display_order) VALUES ($textPollId,'Yes',1)");
+    $textOptionId=(int)$admin->lastInsertId();
+    $admin->exec("INSERT INTO poll_votes (poll_id,option_id,user_id) VALUES ($textPollId,$textOptionId,$textPollUser)");
+    check((int)$admin->query("SELECT brand_id FROM poll_votes WHERE poll_id=$textPollId AND option_id=$textOptionId AND user_id=$textPollUser")->fetchColumn()===2,'TextTora poll votes must inherit the poll brand.');
+    $crossBrandPollRejected=false;
+    try{$admin->exec("INSERT INTO polls (chat_id,creator_id,question) VALUES ($cloudPollChat,$textPollUser,'Cross-brand poll')");}catch(PDOException $error){$crossBrandPollRejected=true;}
+    check($crossBrandPollRejected,'A poll must not reference a chat from another brand.');
+    $crossBrandOptionRejected=false;
+    try{$admin->exec("INSERT INTO poll_options (poll_id,option_text,display_order) VALUES (1,'Wrong brand',1)");}catch(PDOException $error){$crossBrandOptionRejected=true;}
+    check($crossBrandOptionRejected,'A poll option must not reference a poll from another brand.');
+    $crossBrandVoteRejected=false;
+    try{$admin->exec("INSERT INTO poll_votes (poll_id,option_id,user_id) VALUES ($textPollId,$textOptionId,$cloudPollUser)");}catch(PDOException $error){$crossBrandVoteRejected=true;}
+    check($crossBrandVoteRejected,'A poll vote must not reference a voter from another brand.');
+    $admin->exec("SET @cloudcomai_brand_id=1");
+    $wrongContextPollRejected=false;
+    try{$admin->exec("UPDATE polls SET question='wrong context' WHERE id=$textPollId");}catch(PDOException $error){$wrongContextPollRejected=true;}
+    check($wrongContextPollRejected,'Poll updates must reject a different active brand.');
 
     echo "brand_migration_integration_test.php passed\n";
 } finally {
