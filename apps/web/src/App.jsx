@@ -869,9 +869,6 @@ function CloudComAIWebApp() {
 }
 
 function App() {
-    if (APP_BRAND.id === 'texttora') {
-        return <HomePage user={null} onLogin={() => {}} onRegister={() => {}} onOpenApp={() => {}} />;
-    }
     return <CloudComAIWebApp />;
 }
 

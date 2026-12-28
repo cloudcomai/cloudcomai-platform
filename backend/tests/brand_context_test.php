@@ -114,6 +114,12 @@ check(str_contains($remainingMigration, '@cloudcomai_brand_id=OLD.brand_id'), 'R
 check(str_contains($registryFkMigration, 'FOREIGN KEY (brand_id) REFERENCES brands(id)'), 'All customer-owned tables must reference the registered brand.');
 check(!str_contains($fresh, "('051_brand_registry_foreign_keys.sql'"), 'Fresh installs must execute brand registry foreign keys after all scoped tables exist.');
 
+$googleConfigSource = (string)file_get_contents($root . '/lib/google_contacts.php');
+$googleCallbackSource = (string)file_get_contents($root . '/api/google/callback.php');
+check(str_contains($googleConfigSource, "\$googleRoot['brands'][\$brandKey]") || str_contains($googleConfigSource, "\$googleRoot['brands'][\$brandKey]"), 'Google OAuth must resolve a separate client configuration for each brand.');
+check(str_contains($googleConfigSource, "\$brandKey === 'cloudcomai'"), 'Only CloudComAI may fall back to legacy top-level Google OAuth configuration.');
+check(str_contains($googleCallbackSource, "\$config['app']['brands'][\$brandKey]"), 'Google OAuth callback must return to the active brand web URL.');
+check(str_contains($googleCallbackSource, "\$brandKey . '-google'"), 'Google OAuth postMessage event must be brand-specific.');
 $googleStatus = (string)file_get_contents($root . '/api/google/status.php');
 $googleContacts = (string)file_get_contents($root . '/api/google/contacts.php');
 $friendRequests = (string)file_get_contents($root . '/api/friend_requests.php');

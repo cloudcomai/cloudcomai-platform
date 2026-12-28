@@ -4,7 +4,11 @@ declare(strict_types=1);
 function google_config(): array
 {
     global $config;
-    $google = $config['google'] ?? [];
+    $googleRoot = $config['google'] ?? [];
+    $brandKey = current_brand_key();
+    // CloudComAI keeps its legacy top-level settings. Additional brands must
+    // explicitly configure their own OAuth client and callback URI.
+    $google = $googleRoot['brands'][$brandKey] ?? ($brandKey === 'cloudcomai' ? $googleRoot : []);
     foreach (['client_id', 'client_secret', 'redirect_uri'] as $key) {
         if (empty($google[$key])) {
             fail('Google integration is not configured', 503);

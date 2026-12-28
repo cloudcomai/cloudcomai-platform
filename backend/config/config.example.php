@@ -11,6 +11,11 @@ return [
         'base_url' => 'https://www.cloudcomai.com/apiapp/api',
         // Full web URL, including /app if installed there. Used by recovery emails.
         'web_url' => 'https://www.cloudcomai.com',
+        // Per-brand web return destinations for OAuth and other browser callbacks.
+        'brands' => [
+            'cloudcomai' => ['name' => 'CloudComAI', 'web_url' => 'https://www.cloudcomai.com'],
+            'texttora' => ['name' => 'TextTora', 'web_url' => 'https://YOUR_TEXTTORA_DOMAIN'],
+        ],
         // A real sender mailbox accepted by this hosting account's PHP mail transport.
         'mail_from' => 'support@cloudcomai.com',
         // Master switch for registration and first-login OTP. Keep false until delivery is configured.
@@ -52,8 +57,22 @@ return [
         ],
     ],
     'google' => [
+        // CloudComAI legacy top-level values remain supported. New brands must
+        // have their own OAuth client, secret, and exact registered redirect URI.
         'client_id' => 'YOUR_PRODUCTION_GOOGLE_OAUTH_CLIENT_ID',
         'client_secret' => 'YOUR_PRODUCTION_GOOGLE_OAUTH_CLIENT_SECRET',
         'redirect_uri' => 'https://www.cloudcomai.com/apiapp/api/v1/integrations/google/callback',
+        'brands' => [
+            'cloudcomai' => [
+                'client_id' => 'YOUR_CLOUDCOMAI_GOOGLE_OAUTH_CLIENT_ID',
+                'client_secret' => 'YOUR_CLOUDCOMAI_GOOGLE_OAUTH_CLIENT_SECRET',
+                'redirect_uri' => 'https://www.cloudcomai.com/apiapp/api/v1/integrations/google/callback',
+            ],
+            'texttora' => [
+                'client_id' => 'YOUR_TEXTTORA_GOOGLE_OAUTH_CLIENT_ID',
+                'client_secret' => 'YOUR_TEXTTORA_GOOGLE_OAUTH_CLIENT_SECRET',
+                'redirect_uri' => 'https://YOUR_TEXTTORA_DOMAIN/apiapp/api/v1/integrations/google/callback',
+            ],
+        ],
     ],
 ];
