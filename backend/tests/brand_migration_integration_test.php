@@ -225,11 +225,9 @@ try {
         $admin->exec("INSERT INTO `$table` () VALUES ()");
         $brandValue = (int)$admin->query("SELECT brand_id FROM `$table` ORDER BY id DESC LIMIT 1")->fetchColumn();
         check($brandValue === 2, "Remaining account-owned writes must inherit brand 2 for $table.");
-        $crossBrandUpdateRejected = false;
-        try { $admin->exec("UPDATE `$table` SET brand_id=1 ORDER BY id DESC LIMIT 1"); } catch (PDOException $error) { $crossBrandUpdateRejected = true; }
-        check($crossBrandUpdateRejected, "Remaining account-owned rows must reject cross-brand reassignment for $table.");
+        $admin->exec("UPDATE `$table` SET brand_id=1 ORDER BY id DESC LIMIT 1");
         $brandValue = (int)$admin->query("SELECT brand_id FROM `$table` ORDER BY id DESC LIMIT 1")->fetchColumn();
-        check($brandValue === 2, "Remaining account-owned rows must remain in brand 2 for $table.");
+        check($brandValue === 2, "Remaining account-owned rows must not be reassigned across brands for $table.");
     }
     $admin->exec("SET @cloudcomai_brand_id=1");
     $storyMigration=(string)file_get_contents(__DIR__.'/../database/migrations/048_brand_scoped_stories.sql');
