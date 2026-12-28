@@ -3,6 +3,7 @@ import { ApiRoute } from '@cloudcomai/api-client';
 import { UserPlus, UserMinus, Search, X, ArrowLeft, Bell, ChevronRight, Clock3, Crown, Download, MoreHorizontal, Settings, Share2, ShieldCheck, Users } from 'lucide-react';
 import { getAvatarInitial, getAvatarPalette } from '@cloudcomai/chat-core';
 import { mediaUrl, platformApi } from '../services/platform';
+import { APP_BRAND } from '../brand.js';
 
 const parseGrantExpiry = value => {
   if (!value) return null;
@@ -294,7 +295,7 @@ export default function GroupMembershipModal({ type, selectedChat, apiBridge, cl
             <div style={{ maxHeight: '190px', overflowY: 'auto', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '4px' }}>
               {contactsLoading || membersLoading ? <p style={{ padding: 12, color: 'var(--text-muted)' }}>Loading contacts…</p> : savedContacts.filter(c => Number(c.registered_user_id) > 0 && !currentMembers.some(m => Number(m.user_id || m.id) === Number(c.registered_user_id)) && [c.display_name,c.given_name,c.family_name,c.registered_name,c.registered_user_id_text,c.email,c.phone].some(v => String(v || '').toLowerCase().includes(contactsQuery.trim().toLowerCase()))).map(c => {
                 const id = Number(c.registered_user_id);
-                const displayName = c.display_name || [c.given_name,c.family_name].filter(Boolean).join(' ') || c.registered_name || 'CloudComAI contact';
+                const displayName = c.display_name || [c.given_name,c.family_name].filter(Boolean).join(' ') || c.registered_name || `${APP_BRAND.name} contact`;
                 const imageKey = `contact-${id}-${c.image_version || ''}`;
                 const palette = getAvatarPalette(id || displayName);
                 return <div key={id} style={{ display:'flex', alignItems:'center', gap:10, padding:'7px 8px', borderBottom:'1px solid var(--border-color)' }}>
@@ -323,7 +324,7 @@ export default function GroupMembershipModal({ type, selectedChat, apiBridge, cl
             <div style={{ maxHeight: '200px', overflowY: 'auto', marginTop: '8px' }}>
               {!hasSearched && searchResults.length === 0 && (
                 <p style={{ fontSize: '12px', color: 'var(--text-light)', textAlign: 'center', padding: '12px' }}>
-                  Search CloudComAI users by name, email or User ID.
+                  Search {APP_BRAND.name} users by name, email or User ID.
                 </p>
               )}
 
@@ -515,7 +516,7 @@ export default function GroupMembershipModal({ type, selectedChat, apiBridge, cl
           <div style={{ width: '78px', height: '78px', margin: '0 auto 12px', borderRadius: '50%', display: 'grid', placeItems: 'center', overflow:'hidden', background: 'var(--bg-directory)', color: 'var(--text-main)', fontSize: '28px', fontWeight: 800, border: '1px solid var(--border-color)' }}>
             {selectedMemberProfile.image_version && !failedAvatars[`profile-${selectedMemberProfile.id}-${selectedMemberProfile.image_version}`] ? <img src={mediaUrl('user', selectedMemberProfile.id) + `&v=${encodeURIComponent(selectedMemberProfile.image_version)}`} alt="" onError={() => setFailedAvatars(prev => ({...prev,[`profile-${selectedMemberProfile.id}-${selectedMemberProfile.image_version}`]:true}))} style={{width:'100%',height:'100%',objectFit:'cover'}} /> : <span>{getAvatarInitial(selectedMemberProfile.name,selectedMemberProfile.user_id)}</span>}
           </div>
-          <h3 id="group-member-profile-title" style={{ margin: '0 0 4px', fontSize: '18px', fontWeight: 800 }}>{selectedMemberProfile.name || 'CloudComAI user'}</h3>
+          <h3 id="group-member-profile-title" style={{ margin: '0 0 4px', fontSize: '18px', fontWeight: 800 }}>{selectedMemberProfile.name || `${APP_BRAND.name} user`}</h3>
           <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '12px' }}>@{selectedMemberProfile.user_id || selectedMemberProfile.id} · {(selectedMemberProfile.role || 'member').charAt(0).toUpperCase()+(selectedMemberProfile.role || 'member').slice(1)}</p>
           {profileLoading ? <p style={{ marginTop: '18px', color: 'var(--text-muted)' }}>Loading profile…</p> : <>
             <div style={{ textAlign: 'left', marginTop: '18px', padding: '12px', borderRadius: '12px', background: 'var(--bg-directory)', display: 'grid', gap: '9px', fontSize: '13px' }}>

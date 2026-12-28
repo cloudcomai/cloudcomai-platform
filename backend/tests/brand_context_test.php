@@ -141,6 +141,7 @@ $phoneContactsApi = (string)file_get_contents($root . '/api/phone_contacts.php')
 $publicChatsApi = (string)file_get_contents($root . '/api/public_chats.php');
 $storyAccess = (string)file_get_contents($root . '/lib/story_access.php');
 $backupSource = (string)file_get_contents($root . '/lib/account_backup.php');
+$backupApiSource = (string)file_get_contents($root . '/api/backup.php');
 $retentionSource = (string)file_get_contents($root . '/lib/retention.php');
 $accountBackupCron = (string)file_get_contents($root . '/cron/account_backups.php');
 $rotateLogsCron = (string)file_get_contents($root . '/cron/rotate_logs.php');
@@ -161,6 +162,8 @@ check(str_contains($storyAccess, 'brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1'),
 check(str_contains($backupSource, 'cloudcomai-backup:v2:'), 'New backup encryption must authenticate the active brand.');
 check(str_contains($backupSource, "'format' => current_brand_key() . '-chat-backup'"), 'Backup payload format must be brand-specific.');
 check(str_contains($backupSource, "!== (current_brand_key() . '-chat-backup')"), 'Restore must reject backup payloads from another brand.');
+check(str_contains($backupApiSource, "\$payload['format'] = current_brand_key() . '-account-backup'"), 'Downloadable JSON export format must be brand-specific.');
+check(str_contains($backupApiSource, "current_brand_key() . '-account-backup-'"), 'Downloadable JSON filename must be brand-specific.');
 check(str_contains($backupSource, 'current_brand_id() === 1'), 'Legacy backup decryption must remain CloudComAI-only.');
 check(str_contains($backupSource, "DIRECTORY_SEPARATOR . 'brands'"), 'Additional brands must use isolated backup directories.');
 check(str_contains($backupSource, 'brand_attachment_path_is_current($relative)'), 'Backup attachment reads must validate the active brand namespace.');

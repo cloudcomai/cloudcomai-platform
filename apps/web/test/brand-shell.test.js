@@ -14,3 +14,11 @@ test('Google Contacts callback listener follows the active brand', () => {
   assert.match(panel, /\$\{APP_BRAND\.id\}-google/);
   assert.match(panel, /APP_BRAND\.name/);
 });
+
+test('The public landing page uses active-brand copy and never borrows CloudComAI support details', () => {
+  const home = fs.readFileSync(new URL('../src/components/HomePage.jsx', import.meta.url), 'utf8');
+  assert.match(home, /APP_BRAND\.name/);
+  assert.match(home, /APP_BRAND\.description/);
+  assert.match(home, /APP_BRAND\.legal\.supportEmail/);
+  assert.doesNotMatch(home, /support@cloudcomai\.com/);
+});
