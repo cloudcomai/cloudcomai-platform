@@ -249,7 +249,7 @@ The implementation is not complete until automated tests prove:
 
 **Exit:** both brands build independently; existing CloudComAI identity remains unchanged.
 
-### Phase 2 — Backend brand context and account identity (in progress)
+### Phase 2 — Backend brand context and account identity (implementation in progress)
 
 - Add trusted host-based brand resolution; ignore client-supplied brand identifiers.
 - Add a controlled `brands` registry and brand-scoped uniqueness for account email, mobile, and user ID.
@@ -257,19 +257,20 @@ The implementation is not complete until automated tests prove:
 - Keep TextTora disabled until all customer-data domains and workflows are scoped.
 - Continue with brand-scoped sessions, MFA/recovery, repositories, and authorization tests.
 
-**Current implementation slice:** PR #296 adds the host resolver, a fail-closed TextTora gate, brand-bound token claims, brand-scoped login/registration/OTP account lookup, migration `042_multi_brand_identity_foundation.sql`, and fresh-install schema updates. This is not yet full data isolation.
+**Current implementation slice:** Draft PR #296 adds the host resolver, a fail-closed TextTora gate, brand-bound token claims, brand-scoped registration/login, OTP/MFA, password recovery, session lifecycle, remembered devices, and additive schema/migration coverage. Migrations `042`–`050` are being validated on disposable MySQL databases. The implementation also scopes notification delivery, chat/message state, social relationships, stories, Creator Clicks, attachments, privacy/preferences, Google Contacts, backups, polls, live locations, and supporting account-owned records. This is still under audit and is not yet an approval to enable TextTora.
 
 **Exit:** unknown/mismatched brand requests fail closed and every account/session operation is brand-bound.
 
-### Phase 3 — Database isolation (not complete)
+### Phase 3 — Database isolation (in progress)
 
 - Inventory every customer-owned table, relationship, index, and query path.
 - Add/backfill CloudComAI brand scope using additive migrations; enforce composite relationships/constraints.
-- Scope all chats, messages, groups, contacts, files, notifications, calls, preferences, audit data, jobs, imports/exports, search, caches, reports, and admin operations.
+- Migration sequence currently under implementation: `042` account identity, `043` OTP/recovery, `044` sessions/remembered devices, `045` notifications, `046` chat core, `047` social graph, `048` stories, `049` Creator Clicks, and `050` remaining account-owned data.
+- Scope chats, messages, groups, contacts, files, notifications, calls, preferences, audit data, jobs, imports/exports, search, caches, reports, and admin operations. CLI cleanup and backup jobs must iterate enabled brands using trusted server-side context.
 - Add cross-brand negative tests for every domain and migration/rollback tests against disposable databases.
 - Create a clean TextTora partition only after the full isolation gate passes.
 
-**Exit:** no unscoped data path remains and all cross-brand isolation tests pass.
+**Exit:** no unscoped data path remains and all cross-brand isolation tests pass. This gate has not yet been declared complete; CI, migration backfill tests, API query audits, storage path checks, and async-job isolation tests must all pass before TextTora can be enabled.
 
 ### Phase 4 — Integrations and operations
 
