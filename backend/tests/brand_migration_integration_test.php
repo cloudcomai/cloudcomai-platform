@@ -160,6 +160,7 @@ try {
     $crossBrandMessageRejected = false;
     try { $admin->exec("INSERT INTO messages(id,chat_id,sender_id,body) VALUES(3,2,1,'cross-brand message')"); } catch (PDOException $error) { $crossBrandMessageRejected = true; }
     check($crossBrandMessageRejected, 'A user from another brand must not send a chat message.');
+    $admin->exec("SET @cloudcomai_brand_id=2");
     $wrongContextChatUpdateRejected=false;
     try{$admin->exec("UPDATE chats SET name='wrong-brand update' WHERE id=1");}catch(PDOException $error){$wrongContextChatUpdateRejected=true;}
     check($wrongContextChatUpdateRejected,'Chat updates must reject a different active brand even when the chat remains internally consistent.');
