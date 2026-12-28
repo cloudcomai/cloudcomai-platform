@@ -110,13 +110,13 @@ if (isset($_FILES['files'])) {
         $messageBody = $body !== '' ? $body : 'Media message';
         $pdo = db();
         $pdo->beginTransaction();
-        $st = $pdo->prepare('INSERT INTO messages(chat_id,sender_id,type,body,reply_to_message_id,expires_at,created_at) VALUES(?,?,?,?,?,?,?)');
-        $st->execute([$chat, $user['id'], 'attachment', $messageBody, $reply ?: null, $expires, $createdAt]);
+        $st = $pdo->prepare('INSERT INTO messages(brand_id,chat_id,sender_id,type,body,reply_to_message_id,expires_at,created_at) VALUES(?,?,?,?,?,?,?,?)');
+        $st->execute([current_brand_id(),$chat, $user['id'], 'attachment', $messageBody, $reply ?: null, $expires, $createdAt]);
         $messageId = (int)$pdo->lastInsertId();
-        $attachmentInsert = $pdo->prepare('INSERT INTO message_attachments(message_id,original_filename,stored_filename,storage_path,thumbnail_filename,thumbnail_path,mime_type,file_size,width,height,duration_seconds,download_policy,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $attachmentInsert = $pdo->prepare('INSERT INTO message_attachments(brand_id,message_id,original_filename,stored_filename,storage_path,thumbnail_filename,thumbnail_path,mime_type,file_size,width,height,duration_seconds,download_policy,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $attachmentIds = [];
         foreach ($prepared as $item) {
-            $attachmentInsert->execute([$messageId, $item['name'], $item['stored'], $item['path'], null, null, $item['mime'], $item['size'], null, null, null, $policy, $createdAt]);
+            $attachmentInsert->execute([current_brand_id(),$messageId, $item['name'], $item['stored'], $item['path'], null, null, $item['mime'], $item['size'], null, null, null, $policy, $createdAt]);
             $attachmentIds[] = (int)$pdo->lastInsertId();
         }
         $pdo->prepare('UPDATE chat_user_states SET hidden=0,updated_at=UTC_TIMESTAMP() WHERE chat_id=? AND brand_id=? AND user_id=?')->execute([$chat, current_brand_id(), $user['id']]);
@@ -198,7 +198,7 @@ if ($requestedType === 'voice') {
 
 if ($reply) {
  if ($reply <= (int)$row['cleared_through_message_id']) fail('Invalid reply target');
- $r = db()->prepare('SELECT m.id FROM messages m LEFT JOIN message_user_states mus ON mus.message_id=m.id AND mus.user_id=? WHERE m.id=? AND m.chat_id=? AND m.deleted_for_everyone=0 AND COALESCE(mus.hidden,0)=0 AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP())');
+ $r = db()->prepare('SELECT m.id FROM messages m LEFT JOIN message_user_states mus ON mus.message_id=m.id AND mus.brand_id=m.brand_id AND mus.user_id=? WHERE m.brand_id=? AND m.id=? AND m.chat_id=? AND m.deleted_for_everyone=0 AND COALESCE(mus.hidden,0)=0 AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP())');
  $r->execute([$user['id'], current_brand_id(), $reply, $chat]);
  if (!$r->fetch()) fail('Invalid reply target');
 }
@@ -245,13 +245,13 @@ $messageBody = $body !== '' ? $body : $defaultBody;
 $pdo = db();
 try {
  $pdo->beginTransaction();
- $st = $pdo->prepare('INSERT INTO messages(chat_id,sender_id,type,body,reply_to_message_id,expires_at,created_at) VALUES(?,?,?,?,?,?,?)');
- $st->execute([$chat,$user['id'],$messageType,$messageBody,$reply ?: null,$expires,$createdAt]);
+ $st = $pdo->prepare('INSERT INTO messages(brand_id,chat_id,sender_id,type,body,reply_to_message_id,expires_at,created_at) VALUES(?,?,?,?,?,?,?,?)');
+ $st->execute([current_brand_id(),$chat,$user['id'],$messageType,$messageBody,$reply ?: null,$expires,$createdAt]);
  $messageId = (int)$pdo->lastInsertId();
- $st = $pdo->prepare('INSERT INTO message_attachments(message_id,original_filename,stored_filename,storage_path,thumbnail_filename,thumbnail_path,mime_type,file_size,width,height,duration_seconds,download_policy,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)');
- $st->execute([$messageId, $originalFilename, $stored, 'storage/attachments/brand-' . current_brand_id() . '/' . $stored, $thumbnailFilename, $thumbnailPath ? 'storage/attachments/brand-' . current_brand_id() . '/' . $thumbnailFilename : null, $mime, (int)$file['size'], $width ?: null, $height ?: null, $duration ?: null, $policy, $createdAt]);
+ $st = $pdo->prepare('INSERT INTO message_attachments(brand_id,message_id,original_filename,stored_filename,storage_path,thumbnail_filename,thumbnail_path,mime_type,file_size,width,height,duration_seconds,download_policy,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+ $st->execute([current_brand_id(),$messageId, $originalFilename, $stored, 'storage/attachments/brand-' . current_brand_id() . '/' . $stored, $thumbnailFilename, $thumbnailPath ? 'storage/attachments/brand-' . current_brand_id() . '/' . $thumbnailFilename : null, $mime, (int)$file['size'], $width ?: null, $height ?: null, $duration ?: null, $policy, $createdAt]);
  $attachmentId = (int)$pdo->lastInsertId();
- $pdo->prepare('UPDATE chat_user_states SET hidden=0,updated_at=UTC_TIMESTAMP() WHERE chat_id=? AND user_id=?')->execute([$chat, $user['id']]);
+ $pdo->prepare('UPDATE chat_user_states SET hidden=0,updated_at=UTC_TIMESTAMP() WHERE brand_id=? AND chat_id=? AND user_id=?')->execute([current_brand_id(),$chat, $user['id']]);
  $pdo->commit();
 } catch (Throwable $e) {
  if ($pdo->inTransaction()) $pdo->rollBack();
