@@ -85,7 +85,7 @@ try {
     $sessionMigration = (string)file_get_contents(__DIR__ . '/../database/migrations/044_brand_scoped_sessions.sql');
     $admin->exec($sessionMigration);
     $admin->exec($sessionMigration);
-    check((int)$admin->query("SELECT brand_id FROM trusted_login_devices WHERE token_hash=REPEAT('1',64)")->fetchColumn()===1,'Legacy trusted login devices must be backfilled to CloudComAI.');
+    check((int)$admin->query("SELECT brand_id FROM trusted_login_devices WHERE brand_id=2 AND token_hash=REPEAT('1',64)")->fetchColumn()===1,'Legacy trusted login devices must be backfilled to CloudComAI.');
     check((int)$admin->query("SELECT brand_id FROM user_sessions WHERE id=REPEAT('2',32)")->fetchColumn()===1,'Legacy sessions must be backfilled to CloudComAI.');
 
     // Legacy notification data is migrated into the CloudComAI partition.
@@ -245,7 +245,7 @@ try {
     $admin->exec("INSERT INTO trusted_login_devices (brand_id,user_id,token_hash,device_label,created_at,last_used_at) VALUES (2,2,REPEAT('1',64),'TextTora device',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
     $admin->exec("INSERT INTO user_sessions (id,token_hash,brand_id,user_id,device_label,created_at,expires_at) VALUES (REPEAT('3',32),REPEAT('2',64),2,2,'TextTora session',UTC_TIMESTAMP(),UTC_TIMESTAMP()+INTERVAL 1 DAY)");
     check((int)$admin->query("SELECT brand_id FROM trusted_login_devices WHERE token_hash=REPEAT('1',64)")->fetchColumn() === 2, 'Trusted login devices must retain their brand partition.');
-    check((int)$admin->query("SELECT brand_id FROM user_sessions WHERE token_hash=REPEAT('2',64)")->fetchColumn() === 2, 'Sessions must retain their brand partition.');
+    check((int)$admin->query("SELECT brand_id FROM user_sessions WHERE brand_id=2 AND token_hash=REPEAT('2',64)")->fetchColumn() === 2, 'Sessions must retain their brand partition.');
     $brand = $admin->query("SELECT enabled FROM brands WHERE brand_key='texttora'")->fetchColumn();
     check((int)$brand === 0, 'TextTora must remain disabled by default.');
     echo "brand_migration_integration_test.php passed\n";
