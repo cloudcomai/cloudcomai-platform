@@ -25,5 +25,5 @@ test('poll editing is creator-only, group-only, and limited to two edits', () =>
   assert.match(backend, /strtotime\(\(string\)\$poll\['created_at'\]\).*3 \* 60 \* 60/);
   assert.match(backend, /DELETE FROM poll_votes WHERE poll_id=\? AND option_id IN/);
   assert.match(backend, /UPDATE poll_options SET option_text/);
-  assert.match(backend, /INSERT INTO poll_options/);
+  assert.match(backend, /INSERT INTO poll_options\\(brand_id,poll_id,option_text,display_order\\)/);
 });
