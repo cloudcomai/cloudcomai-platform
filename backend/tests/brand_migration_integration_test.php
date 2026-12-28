@@ -283,6 +283,22 @@ try {
     $admin->exec("INSERT INTO user_sessions (id,token_hash,brand_id,user_id,device_label,created_at,expires_at) VALUES (REPEAT('3',32),REPEAT('2',64),2,2,'TextTora session',UTC_TIMESTAMP(),UTC_TIMESTAMP()+INTERVAL 1 DAY)");
     check((int)$admin->query("SELECT brand_id FROM trusted_login_devices WHERE brand_id=2 AND token_hash=REPEAT('1',64)")->fetchColumn() === 2, 'Trusted login devices must retain their brand partition.');
     check((int)$admin->query("SELECT brand_id FROM user_sessions WHERE brand_id=2 AND token_hash=REPEAT('2',64)")->fetchColumn() === 2, 'Sessions must retain their brand partition.');
+    $admin->exec("SET @cloudcomai_brand_id=1");
+    $registryFkMigration=(string)file_get_contents(__DIR__.'/../database/migrations/051_brand_registry_foreign_keys.sql');
+    $admin->exec($registryFkMigration);
+    $admin->exec($registryFkMigration);
+    preg_match_all("/table_name='([^']+)'/", $registryFkMigration, $fkTables);
+    foreach (array_unique($fkTables[1]) as $table) {
+        $fkName = 'fk_brand_scope_' . $table;
+        $fkCheck = $admin->prepare("SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND table_name=? AND constraint_name=? AND constraint_type='FOREIGN KEY'");
+        $fkCheck->execute([$table,$fkName]);
+        check((int)$fkCheck->fetchColumn() === 1, "Brand registry foreign key must exist for $table.");
+    }
+    $admin->exec("SET @cloudcomai_brand_id=99");
+    $unknownBrandRejected=false;
+    try{$admin->exec("INSERT INTO user_mfa_state () VALUES ()");}catch(PDOException $error){$unknownBrandRejected=true;}
+    check($unknownBrandRejected,'Customer data must not reference an unregistered brand.');
+    $admin->exec("SET @cloudcomai_brand_id=1");
     $brand = $admin->query("SELECT enabled FROM brands WHERE brand_key='texttora'")->fetchColumn();
     check((int)$brand === 0, 'TextTora must remain disabled by default.');
     echo "brand_migration_integration_test.php passed\n";

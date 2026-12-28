@@ -100,11 +100,14 @@ $chatMigration = (string)file_get_contents($root . '/database/migrations/046_bra
 $socialMigration = (string)file_get_contents($root . '/database/migrations/047_brand_scoped_social_graph.sql');
 $storyMigration = (string)file_get_contents($root . '/database/migrations/048_brand_scoped_stories.sql');
 $creatorMigration = (string)file_get_contents($root . '/database/migrations/049_brand_scoped_creator_clicks.sql');
+$registryFkMigration = (string)file_get_contents($root . '/database/migrations/051_brand_registry_foreign_keys.sql');
 check(str_contains($chatMigration, '@cloudcomai_brand_id=OLD.brand_id'), 'Chat updates must enforce the active brand context.');
 check(str_contains($socialMigration, '@cloudcomai_brand_id='), 'Social relationship triggers must enforce the active brand context.');
 check(str_contains($storyMigration, '@cloudcomai_brand_id='), 'Story triggers must enforce the active brand context.');
 check(str_contains($creatorMigration, '@cloudcomai_brand_id='), 'Creator Clicks triggers must enforce the active brand context.');
 check(str_contains($remainingMigration, '@cloudcomai_brand_id=OLD.brand_id'), 'Remaining account-data updates must enforce the active brand context.');
+check(str_contains($registryFkMigration, 'FOREIGN KEY (brand_id) REFERENCES brands(id)'), 'All customer-owned tables must reference the registered brand.');
+check(!str_contains($fresh, "('051_brand_registry_foreign_keys.sql'"), 'Fresh installs must execute brand registry foreign keys after all scoped tables exist.');
 
 
 echo "brand_context_test.php passed\n";
