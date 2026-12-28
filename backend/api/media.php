@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/../lib/bootstrap.php';
+require_enabled_brand();
 
 $map = [
     'user' => 'users',
