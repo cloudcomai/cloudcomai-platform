@@ -376,10 +376,14 @@ try {
     $admin->exec("INSERT INTO users (brand_id,name,email,password_hash,dob,gender) VALUES (1,'Cloud poll owner','poll-cloud@example.test','hash-cloud','1990-01-01','Male'),(2,'Text poll owner','poll-text@example.test','hash-text','1990-01-01','Male')");
     $cloudPollUser=(int)$admin->query("SELECT id FROM users WHERE email='poll-cloud@example.test'")->fetchColumn();
     $textPollUser=(int)$admin->query("SELECT id FROM users WHERE email='poll-text@example.test'")->fetchColumn();
-    $admin->exec("INSERT INTO chats (brand_id,type,owner_id) VALUES (1,'group',$cloudPollUser),(2,'group',$textPollUser)");
-    $cloudPollChat=(int)$admin->query("SELECT id FROM chats WHERE owner_id=$cloudPollUser ORDER BY id DESC LIMIT 1")->fetchColumn();
-    $textPollChat=(int)$admin->query("SELECT id FROM chats WHERE owner_id=$textPollUser ORDER BY id DESC LIMIT 1")->fetchColumn();
+    $admin->exec("SET @cloudcomai_brand_id=1");
+    $admin->exec("INSERT INTO chats (brand_id,type,owner_id) VALUES (1,'group',$cloudPollUser)");
+    $cloudPollChat=(int)$admin->lastInsertId();
+    $admin->exec("INSERT INTO polls (chat_id,creator_id,question) VALUES ($cloudPollChat,$cloudPollUser,'CloudComAI poll')");
+    $cloudPollId=(int)$admin->lastInsertId();
     $admin->exec("SET @cloudcomai_brand_id=2");
+    $admin->exec("INSERT INTO chats (brand_id,type,owner_id) VALUES (2,'group',$textPollUser)");
+    $textPollChat=(int)$admin->lastInsertId();
     $admin->exec("INSERT INTO polls (chat_id,creator_id,question) VALUES ($textPollChat,$textPollUser,'TextTora poll')");
     $textPollId=(int)$admin->lastInsertId();
     $admin->exec("INSERT INTO poll_options (poll_id,option_text,display_order) VALUES ($textPollId,'Yes',1)");
