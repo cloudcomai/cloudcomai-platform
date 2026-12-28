@@ -34,7 +34,7 @@ foreach (is_array($files) ? $files : [] as $item) {
     if (is_array($item) && ($item['filename'] ?? '') === $filename) { $allowed = true; break; }
 }
 if (!$allowed) fail('Creator Clicks media not found', 404);
-$path = dirname(__DIR__) . '/uploads/creator-clicks/' . $creatorId . '/' . $filename;
+$path = dirname(__DIR__) . '/uploads/creator-clicks/brand-' . current_brand_id() . '/' . $creatorId . '/' . $filename;
 if (!is_file($path)) fail('Creator Clicks media is unavailable', 404);
 $mime = cloudcomai_detect_mime_type($path);
 if ($mime === '') fail('Creator Clicks media type could not be determined', 500);

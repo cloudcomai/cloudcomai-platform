@@ -24,7 +24,7 @@ if ($method === 'DELETE') {
         $filename = (string)($current['filename'] ?? '');
         $pdo->prepare('UPDATE creator_clicks_profiles SET ' . $column . '=NULL,updated_at=UTC_TIMESTAMP() WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL')->execute([$viewerId,current_brand_id()]);
         if ($filename !== '' && basename($filename) === $filename && preg_match('/^[a-f0-9]{32}\\.(jpg|png|webp)$/i', $filename)) {
-            $pdo->prepare('INSERT IGNORE INTO creator_clicks_media_cleanup(creator_id,filename,status,created_at) VALUES(?,?,"pending",UTC_TIMESTAMP())')->execute([$viewerId, $filename]);
+            $pdo->prepare('INSERT IGNORE INTO creator_clicks_media_cleanup(brand_id,creator_id,filename,status,created_at) VALUES(?,?,?,"pending",UTC_TIMESTAMP())')->execute([current_brand_id(),$viewerId, $filename]);
         }
         $pdo->commit();
     } catch (Throwable $error) {
@@ -33,7 +33,7 @@ if ($method === 'DELETE') {
     }
     out(['kind'=>$kind,'removed'=>true]);
 }
-$stmt = db()->prepare('SELECT ' . $column . ' AS filename FROM creator_clicks_profiles WHERE user_id=? AND channel_deleted_at IS NULL LIMIT 1');
+$stmt = db()->prepare('SELECT ' . $column . ' AS filename FROM creator_clicks_profiles WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL LIMIT 1');
 $stmt->execute([$ownerId,current_brand_id()]);
 $filename = basename((string)$stmt->fetchColumn());
 if ($filename === '' || !preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/i', $filename)) fail('Creator picture not found', 404);
@@ -45,7 +45,7 @@ if ($viewerId !== $ownerId) {
     $userBlocked->execute([current_brand_id(),$viewerId,$ownerId,$ownerId,$viewerId]);
     if ($userBlocked->fetchColumn()) fail('Creator picture is unavailable', 404);
 }
-$path = dirname(__DIR__) . '/uploads/creator-clicks/' . $ownerId . '/' . $filename;
+$path = dirname(__DIR__) . '/uploads/creator-clicks/brand-' . current_brand_id() . '/' . $ownerId . '/' . $filename;
 if (!is_file($path)) fail('Creator picture is unavailable', 404);
 $mime = cloudcomai_detect_mime_type($path);
 if (!in_array($mime, ['image/jpeg','image/png','image/webp'], true)) fail('Creator picture type is invalid', 500);

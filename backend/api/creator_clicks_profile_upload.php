@@ -25,7 +25,7 @@ $extensions = ['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];
 if (!isset($extensions[$mime])) fail('Only JPG, PNG and WebP images are supported', 422);
 $dimensions = @getimagesize($tmp);
 if (!$dimensions || (int)$dimensions[0] > 6000 || (int)$dimensions[1] > 6000) fail('The selected picture is invalid or exceeds 6000 x 6000 pixels', 422);
-$folder = dirname(__DIR__) . '/uploads/creator-clicks/' . $userId;
+$folder = dirname(__DIR__) . '/uploads/creator-clicks/brand-' . current_brand_id() . '/' . $userId;
 if (!is_dir($folder) && !mkdir($folder, 0755, true) && !is_dir($folder)) fail('Unable to prepare Creator Clicks picture storage', 500);
 try { $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mime]; }
 catch (Throwable $exception) { fail('Unable to generate a secure picture filename', 500); }
@@ -36,7 +36,7 @@ try {
     $pdo->prepare('UPDATE creator_clicks_profiles SET ' . $column . '=?,updated_at=UTC_TIMESTAMP() WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL')->execute([$filename, $userId,current_brand_id()]);
     $old = (string)($current['old_path'] ?? '');
     if ($old !== '' && basename($old) === $old && preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/i', $old)) {
-        $pdo->prepare('INSERT IGNORE INTO creator_clicks_media_cleanup(creator_id,filename,status,created_at) VALUES(?,?,"pending",UTC_TIMESTAMP())')->execute([$userId, $old]);
+        $pdo->prepare('INSERT IGNORE INTO creator_clicks_media_cleanup(brand_id,creator_id,filename,status,created_at) VALUES(?,?,?,"pending",UTC_TIMESTAMP())')->execute([current_brand_id(),$userId, $old]);
     }
     $pdo->commit();
 } catch (Throwable $exception) {

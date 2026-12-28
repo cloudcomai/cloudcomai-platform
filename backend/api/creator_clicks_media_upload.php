@@ -45,7 +45,7 @@ if ($kind === 'image') {
     if ($duration > 60) fail('Each Creator Clicks video must be 60 seconds or shorter', 422);
 }
 
-$folder = dirname(__DIR__) . '/uploads/creator-clicks/' . $userId;
+$folder = dirname(__DIR__) . '/uploads/creator-clicks/brand-' . current_brand_id() . '/' . $userId;
 if (!is_dir($folder) && !mkdir($folder, 0755, true) && !is_dir($folder)) fail('Unable to prepare Creator Clicks media storage', 500);
 if (!is_writable($folder)) fail('Creator Clicks media storage is not writable', 500);
 try {
