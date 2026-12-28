@@ -81,7 +81,7 @@ const roadmapFeatures = [
   },
 ];
 
-const assetUrl = path => `${import.meta.env.BASE_URL}${path}`;
+const assetUrl = path => `${import.meta.env.BASE_URL}${String(path || '').replace(/^\/+/, '')}`;
 
 function SectionHeading({ id, eyebrow, title, description, inverse = false }) {
   return (
