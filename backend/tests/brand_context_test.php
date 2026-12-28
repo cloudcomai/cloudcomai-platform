@@ -18,9 +18,11 @@ $config = ['app' => ['brands' => [
 $_SERVER['HTTP_HOST'] = 'www.cloudcomai.com';
 check(current_brand_key() === 'cloudcomai', 'CloudComAI host did not resolve.');
 check(current_brand_id() === 1, 'CloudComAI brand ID did not resolve.');
+check(str_ends_with(brand_upload_directory('users'), '/uploads/users'), 'CloudComAI must preserve its legacy profile-media path.');
 require_enabled_brand();
 
 $_SERVER['HTTP_HOST'] = 'texttora.example';
+check(str_ends_with(brand_upload_directory('users'), '/uploads/brands/texttora/users'), 'TextTora profile media must use a separate storage directory.');
 try {
     require_enabled_brand();
     throw new RuntimeException('Disabled TextTora brand unexpectedly passed the release gate.');
