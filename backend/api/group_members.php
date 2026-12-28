@@ -48,7 +48,7 @@ try {
     if (!$group) fail('Group not found or access denied', 403);
     $ownerId = (int)$group['owner_id'];
     $groupName = trim((string)($group['name'] ?? ''));
-    $membership->execute([$chatId, $userId]);
+    $membership->execute([$chatId,current_brand_id(), $userId]);
     $member = $membership->fetch();
     if (!$member) fail('Group not found or access denied', 403);
     $target = $pdo->prepare('SELECT cm.role,cm.status,u.name,u.user_id AS username FROM chat_members cm INNER JOIN users u ON u.id=cm.user_id AND u.brand_id=cm.brand_id WHERE cm.chat_id=? AND cm.brand_id=? AND cm.user_id=?');
@@ -101,7 +101,7 @@ try {
         if (!$isSelfAction && !in_array($member['role'], ['owner', 'admin'], true)) {
             fail('Only the group owner or an admin can remove other members', 403);
         }
-        $pdo->prepare('UPDATE chat_members SET status="removed" WHERE chat_id=? AND brand_id=? AND user_id=? AND status="active"')->execute([$chatId, $targetId]);
+        $pdo->prepare('UPDATE chat_members SET status="removed" WHERE chat_id=? AND brand_id=? AND user_id=? AND status="active"')->execute([$chatId,current_brand_id(), $targetId]);
 
         // Publish the membership change as a normal group system message and
         // notify the remaining active members within the same transaction.
