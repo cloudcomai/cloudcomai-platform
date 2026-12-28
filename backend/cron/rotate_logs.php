@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 
 $config=require dirname(__DIR__).'/config/logging.php';
 $directory=rtrim((string)$config['directory'],DIRECTORY_SEPARATOR);

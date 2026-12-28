@@ -29,6 +29,11 @@ function backup_key(): string {
 function backup_dir(): string {
     global $config;
     $dir = (string)($config['app']['backup_dir'] ?? dirname(__DIR__) . '/storage/backups');
+    if (current_brand_id() !== 1) {
+        $brandKey = current_brand_key();
+        if (!preg_match('/^[a-z0-9_-]+$/D', $brandKey)) throw new AccountBackupException('Invalid backup brand namespace', 500);
+        $dir = rtrim($dir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'brands' . DIRECTORY_SEPARATOR . $brandKey;
+    }
     if (!is_dir($dir) && !mkdir($dir, 0700, true) && !is_dir($dir)) throw new AccountBackupException('Backup storage is unavailable', 500);
     @chmod($dir, 0700);
     $resolved = realpath($dir);
@@ -38,16 +43,28 @@ function backup_dir(): string {
 
 function encrypt_backup(string $plain, int $userId): string {
     $iv = random_bytes(12); $tag = '';
-    $cipher = openssl_encrypt($plain, 'aes-256-gcm', backup_key(), OPENSSL_RAW_DATA, $iv, $tag, 'cloudcomai-backup:' . $userId, 16);
+    $aad = 'cloudcomai-backup:v2:' . current_brand_key() . ':' . $userId;
+    $cipher = openssl_encrypt($plain, 'aes-256-gcm', backup_key(), OPENSSL_RAW_DATA, $iv, $tag, $aad, 16);
     if ($cipher === false) throw new AccountBackupException('Unable to encrypt backup', 500);
-    return "CCAI-BACKUP-1\0" . $iv . $tag . $cipher;
+    return "CCAI-BACKUP-2\0" . $iv . $tag . $cipher;
 }
 
 function decrypt_backup(string $payload, int $userId): string {
-    $prefix = "CCAI-BACKUP-1\0";
-    if (!str_starts_with($payload, $prefix) || strlen($payload) <= strlen($prefix) + 28) throw new AccountBackupException('Backup format is invalid', 422);
+    $v2Prefix = "CCAI-BACKUP-2\0";
+    $v1Prefix = "CCAI-BACKUP-1\0";
+    if (str_starts_with($payload, $v2Prefix)) {
+        $prefix = $v2Prefix;
+        $aad = 'cloudcomai-backup:v2:' . current_brand_key() . ':' . $userId;
+    } elseif (str_starts_with($payload, $v1Prefix) && current_brand_id() === 1) {
+        // Existing unscoped backups are accepted only in their original CloudComAI brand.
+        $prefix = $v1Prefix;
+        $aad = 'cloudcomai-backup:' . $userId;
+    } else {
+        throw new AccountBackupException('Backup format is invalid or belongs to another brand', 422);
+    }
+    if (strlen($payload) <= strlen($prefix) + 28) throw new AccountBackupException('Backup format is invalid', 422);
     $offset = strlen($prefix);
-    $plain = openssl_decrypt(substr($payload, $offset + 28), 'aes-256-gcm', backup_key(), OPENSSL_RAW_DATA, substr($payload, $offset, 12), substr($payload, $offset + 12, 16), 'cloudcomai-backup:' . $userId);
+    $plain = openssl_decrypt(substr($payload, $offset + 28), 'aes-256-gcm', backup_key(), OPENSSL_RAW_DATA, substr($payload, $offset, 12), substr($payload, $offset + 12, 16), $aad);
     if ($plain === false) throw new AccountBackupException('Backup could not be decrypted', 422);
     return $plain;
 }
@@ -94,7 +111,7 @@ function backup_rows(string $sql, array $params): array {
 
 function backup_attachment_path(string $relative): ?string {
     $root = realpath(dirname(__DIR__) . '/storage/attachments');
-    if (!$root || !preg_match('#^storage/attachments/(?:brand-[1-9][0-9]*/)?[^/\\\\]+$#D', $relative)) return null;
+    if (!$root || !brand_attachment_path_is_current($relative)) return null;
     $path = dirname(__DIR__) . '/' . $relative;
     if (is_link($path)) return null;
     $resolved = realpath($path);
@@ -153,7 +170,7 @@ function build_backup_payload(int $userId, bool $includeVideos = false, bool $in
 
 function with_backup_lock(int $userId, callable $action): array {
     global $config;
-    $lock = 'ccai-backup-' . hash('sha256', $config['db']['name'] . ':' . $userId);
+    $lock = 'ccai-backup-' . hash('sha256', $config['db']['name'] . ':' . current_brand_key() . ':' . $userId);
     $lock = substr($lock, 0, 64);
     $st = db()->prepare('SELECT GET_LOCK(?,0)'); $st->execute([$lock]);
     if ((int)$st->fetchColumn() !== 1) throw new AccountBackupException('A backup or restore is already running for this account', 409);

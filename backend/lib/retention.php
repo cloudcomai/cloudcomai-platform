@@ -62,7 +62,7 @@ function cleanup_expired_content(PDO $pdo, string $backendRoot, int $batchSize =
         $paths = $pathQuery->fetchAll(PDO::FETCH_COLUMN);
         foreach ($paths as $relative) {
             try {
-                if (!preg_match('~^storage/attachments/(?:brand-[1-9][0-9]*/)?[a-zA-Z0-9_.-]+$~D', $relative)) throw new RuntimeException('Invalid attachment path');
+                if (!brand_attachment_path_is_current((string)$relative)) throw new RuntimeException('Attachment path does not belong to the active brand');
                 $path = $backendRoot . '/' . $relative;
                 $resolved = realpath($path);
                 if ($resolved !== false && (!$storageRoot || !str_starts_with($resolved, $storageRoot . DIRECTORY_SEPARATOR))) throw new RuntimeException('Attachment path is outside storage');

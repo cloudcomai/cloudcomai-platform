@@ -78,7 +78,7 @@ $tampered=$cipher; $tampered[strlen($tampered)-1]=chr(ord($tampered[strlen($tamp
 file_put_contents($path,$tampered);
 request('POST','v1/users/backup',2,['action'=>'restore'],422);
 file_put_contents($path,$cipher);
-$lock=substr('ccai-backup-'.hash('sha256',$database.':2'),0,64);
+$lock=substr('ccai-backup-'.hash('sha256',$database.':cloudcomai:2'),0,64);
 $lockStmt=$admin->prepare('SELECT GET_LOCK(?,0)'); $lockStmt->execute([$lock]);
 try { request('POST','v1/users/backup',2,['action'=>'backup'],409); }
 finally { $release=$admin->prepare('SELECT RELEASE_LOCK(?)'); $release->execute([$lock]); }

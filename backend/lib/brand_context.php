@@ -45,6 +45,15 @@ function set_cli_brand_context(string $brandKey): void {
     }
 }
 
+function brand_attachment_path_is_current(string $relativePath): bool {
+    if (!preg_match('~^storage/attachments/(?:brand-([1-9][0-9]*)/)?[a-zA-Z0-9_.-]+$~D', $relativePath, $matches)) return false;
+    $pathBrandId = isset($matches[1]) && $matches[1] !== '' ? (int)$matches[1] : null;
+    $activeBrandId = current_brand_id();
+    // CloudComAI keeps its historical un-namespaced attachment paths.
+    if ($pathBrandId === null) return $activeBrandId === 1;
+    return $pathBrandId === $activeBrandId;
+}
+
 function current_brand_id(): int {
     $brands = configured_brands();
     $id = (int)($brands[current_brand_key()]['id'] ?? 0);

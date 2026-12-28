@@ -116,6 +116,10 @@ $contactsApi = (string)file_get_contents($root . '/api/contacts.php');
 $creatorClicksApi = (string)file_get_contents($root . '/api/creator_clicks.php');
 $publicChatsApi = (string)file_get_contents($root . '/api/public_chats.php');
 $storyAccess = (string)file_get_contents($root . '/lib/story_access.php');
+$backupSource = (string)file_get_contents($root . '/lib/account_backup.php');
+$retentionSource = (string)file_get_contents($root . '/lib/retention.php');
+$accountBackupCron = (string)file_get_contents($root . '/cron/account_backups.php');
+$rotateLogsCron = (string)file_get_contents($root . '/cron/rotate_logs.php');
 check(substr_count($googleStatus, "execute([current_brand_id(),(int)\$user['id']])") === 2, 'Google status queries must bind both brand and account IDs.');
 check(str_contains($googleContacts, "execute([current_brand_id(),(int)\$user['id']])"), 'Google contacts count must bind brand and account IDs.');
 check(str_contains($googleContacts, 'bindValue(4, $offset, PDO::PARAM_INT)'), 'Google contacts pagination must bind brand, account, page size and offset.');
@@ -125,6 +129,13 @@ check(str_contains($contactsApi, '$friendStmt->execute([$userId,current_brand_id
 check(str_contains($creatorClicksApi, 'WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL'), 'Creator Clicks publishing must verify the profile in the active brand.');
 check(str_contains($publicChatsApi, "brand_upload_directory('users')"), 'Public room avatars must resolve from the active brand storage namespace.');
 check(str_contains($storyAccess, 'brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1'), 'Runtime story-group table creation must include brand ownership.');
+check(str_contains($backupSource, 'cloudcomai-backup:v2:'), 'New backup encryption must authenticate the active brand.');
+check(str_contains($backupSource, 'current_brand_id() === 1'), 'Legacy backup decryption must remain CloudComAI-only.');
+check(str_contains($backupSource, "DIRECTORY_SEPARATOR . 'brands'"), 'Additional brands must use isolated backup directories.');
+check(str_contains($backupSource, 'brand_attachment_path_is_current($relative)'), 'Backup attachment reads must validate the active brand namespace.');
+check(str_contains($retentionSource, 'brand_attachment_path_is_current((string)$relative)'), 'Retention cleanup must validate the active brand namespace.');
+check(str_contains($accountBackupCron, "PHP_SAPI !== 'cli'"), 'Account backup cron must reject HTTP execution.');
+check(str_contains($rotateLogsCron, "PHP_SAPI !== 'cli'"), 'Log rotation cron must reject HTTP execution.');
 
 
 echo "brand_context_test.php passed\n";
