@@ -32,23 +32,23 @@ if (!preg_match('/^[a-f0-9]{64}$/', $state) || $code === '') {
 }
 
 $stateStmt = db()->prepare(
-    'SELECT state, user_id FROM google_oauth_states WHERE state = ? AND expires_at > UTC_TIMESTAMP() LIMIT 1'
+    'SELECT state, user_id FROM google_oauth_states WHERE brand_id=? AND state = ? AND expires_at > UTC_TIMESTAMP() LIMIT 1'
 );
-$stateStmt->execute([$state]);
+$stateStmt->execute([current_brand_id(),$state]);
 $oauthState = $stateStmt->fetch();
 if (!$oauthState) {
     google_callback_page($webUrl, false, 'Google authorization session expired. Please try again.');
 }
 
-db()->prepare('DELETE FROM google_oauth_states WHERE state = ?')->execute([$state]);
+db()->prepare('DELETE FROM google_oauth_states WHERE brand_id=? AND state = ?')->execute([current_brand_id(),$state]);
 
 try {
     $tokens = google_exchange_code($code);
     $accessToken = (string)$tokens['access_token'];
     $refreshToken = (string)($tokens['refresh_token'] ?? '');
 
-    $existingStmt = db()->prepare('SELECT * FROM google_accounts WHERE user_id = ? LIMIT 1');
-    $existingStmt->execute([(int)$oauthState['user_id']]);
+    $existingStmt = db()->prepare('SELECT * FROM google_accounts WHERE brand_id=? AND user_id = ? LIMIT 1');
+    $existingStmt->execute([current_brand_id(),(int)$oauthState['user_id']]);
     $existing = $existingStmt->fetch();
 
     if ($refreshToken === '' && $existing) {
@@ -62,12 +62,13 @@ try {
     $encryptedRefreshToken = google_encrypt($refreshToken);
 
     $sql = 'INSERT INTO google_accounts
-        (user_id, google_subject, google_email, refresh_token_encrypted, scope)
-        VALUES (?, ?, ?, ?, ?)
+        (brand_id,user_id, google_subject, google_email, refresh_token_encrypted, scope)
+        VALUES (?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE
             google_subject=VALUES(google_subject), google_email=VALUES(google_email),
             refresh_token_encrypted=VALUES(refresh_token_encrypted), scope=VALUES(scope), updated_at=UTC_TIMESTAMP()';
     db()->prepare($sql)->execute([
+        current_brand_id(),
         (int)$oauthState['user_id'],
         $googleUser['sub'] ?? null,
         $googleUser['email'] ?? null,
