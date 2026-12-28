@@ -88,7 +88,7 @@ function backup_rows(string $sql, array $params): array {
 
 function backup_attachment_path(string $relative): ?string {
     $root = realpath(dirname(__DIR__) . '/storage/attachments');
-    if (!$root || !preg_match('#^storage/attachments/[^/\\\\]+$#D', $relative)) return null;
+    if (!$root || !preg_match('#^storage/attachments/(?:brand-[1-9][0-9]*/)?[^/\\\\]+$#D', $relative)) return null;
     $path = $root . '/' . basename($relative);
     if (is_link($path)) return null;
     $resolved = realpath($path);
