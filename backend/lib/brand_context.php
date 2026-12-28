@@ -130,10 +130,11 @@ function current_brand_web_url(): string {
 function current_brand_mail_from(): string {
     global $config;
     $brandKey = current_brand_key();
-    $value = current_brand_config()['mail_from'] ?? null;
-    // Legacy app.mail_from remains a CloudComAI-only compatibility fallback.
-    if ((!is_string($value) || trim($value) === '') && $brandKey === 'cloudcomai') {
-        $value = $config['app']['mail_from'] ?? '';
-    }
+    $brandEnv = $brandKey === 'texttora' ? 'TEXTTORA_SUPPORT_EMAIL' : 'CLOUDCOMAI_SUPPORT_EMAIL';
+    $value = getenv($brandEnv);
+    if (!is_string($value) || trim($value) === '') $value = getenv('CLOUDCOMAI_SUPPORT_EMAIL');
+    if (!is_string($value) || trim($value) === '') $value = current_brand_config()['mail_from'] ?? null;
+    // Preserve the legacy CloudComAI config fallback only for CloudComAI.
+    if ((!is_string($value) || trim($value) === '') && $brandKey === 'cloudcomai') $value = $config['app']['mail_from'] ?? '';
     return is_string($value) ? trim($value) : '';
 }

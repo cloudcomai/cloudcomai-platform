@@ -30,3 +30,10 @@ test('web metadata is applied from the selected brand registry', () => {
   assert.equal(doc.title, 'TextTora — Secure Chats. Smart Features. Total Control.');
   assert.equal(elements.get('meta[name="theme-color"]:content'), '#3157d5');
 });
+
+test('TextTora inherits the shared support email and supports a brand-specific override', () => {
+  const shared = getBuildBrand({ VITE_APP_BRAND: 'texttora', VITE_CLOUDCOMAI_SUPPORT_EMAIL: 'support@cloudcomai.com' });
+  assert.equal(shared.legal.supportEmail, 'support@cloudcomai.com');
+  const overridden = getBuildBrand({ VITE_APP_BRAND: 'texttora', VITE_CLOUDCOMAI_SUPPORT_EMAIL: 'support@cloudcomai.com', VITE_TEXTTORA_SUPPORT_EMAIL: 'help@texttora.com' });
+  assert.equal(overridden.legal.supportEmail, 'help@texttora.com');
+});

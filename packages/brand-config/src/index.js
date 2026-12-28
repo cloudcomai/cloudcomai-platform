@@ -12,7 +12,11 @@ export function resolveBrand(value = DEFAULT_BRAND_ID) {
 }
 
 export function getBuildBrand(env = {}) {
-  return resolveBrand(env.VITE_APP_BRAND || env.EXPO_PUBLIC_APP_BRAND || env.CLOUDCOMAI_BRAND || DEFAULT_BRAND_ID);
+  const brand = resolveBrand(env.VITE_APP_BRAND || env.EXPO_PUBLIC_APP_BRAND || env.CLOUDCOMAI_BRAND || DEFAULT_BRAND_ID);
+  const brandEmail = env['VITE_' + brand.id.toUpperCase() + '_SUPPORT_EMAIL'];
+  const sharedEmail = env.VITE_CLOUDCOMAI_SUPPORT_EMAIL || env.VITE_SUPPORT_EMAIL;
+  const fallbackEmail = brand.id === 'texttora' ? (sharedEmail || BRANDS.cloudcomai.legal.supportEmail) : sharedEmail;
+  return { ...brand, legal: { ...brand.legal, supportEmail: String(brandEmail || fallbackEmail || brand.legal.supportEmail || '').trim() } };
 }
 
 export function applyWebBrandMetadata(brand, documentRef = globalThis.document, baseUrl = '/') {

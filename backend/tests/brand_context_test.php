@@ -28,10 +28,15 @@ check(current_brand_mail_from() === 'legacy-support@cloudcomai.example', 'CloudC
 check(str_ends_with(brand_upload_directory('users'), '/uploads/users'), 'CloudComAI must preserve its legacy profile-media path.');
 require_enabled_brand();
 
+putenv('CLOUDCOMAI_SUPPORT_EMAIL=shared-support@cloudcomai.example');
+putenv('TEXTTORA_SUPPORT_EMAIL=');
 $_SERVER['HTTP_HOST'] = 'texttora.example';
 check(current_brand_name() === 'TextTora', 'TextTora display name did not resolve.');
 check(current_brand_web_url() === 'https://www.texttora.example', 'TextTora web URL must come from its own brand configuration.');
-check(current_brand_mail_from() === '', 'TextTora must not inherit CloudComAI mail sender configuration.');
+check(current_brand_mail_from() === 'shared-support@cloudcomai.example', 'TextTora must use the explicitly shared support-email environment setting.');
+putenv('TEXTTORA_SUPPORT_EMAIL=texttora-support@example.com');
+check(current_brand_mail_from() === 'texttora-support@example.com', 'TextTora must allow an independent support-email override.');
+putenv('TEXTTORA_SUPPORT_EMAIL=');
 check(str_ends_with(brand_upload_directory('users'), '/uploads/brands/texttora/users'), 'TextTora profile media must use a separate storage directory.');
 try {
     require_enabled_brand();

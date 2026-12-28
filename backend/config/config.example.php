@@ -12,7 +12,7 @@ return [
         // Full web URL, including /app if installed there. Used by recovery emails.
         'web_url' => 'https://www.cloudcomai.com',
         // A real sender mailbox accepted by this hosting account's PHP mail transport.
-        'mail_from' => 'support@cloudcomai.com',
+        'mail_from' => getenv('CLOUDCOMAI_SUPPORT_EMAIL') ?: 'support@cloudcomai.com',
         // Master switch for registration and first-login OTP. Keep false until delivery is configured.
         'mfa_enabled' => false,
         // OTP policy and provider credentials. Keep real credentials only in config.php on the server.
@@ -42,8 +42,8 @@ return [
                 'id' => 2, 'enabled' => false,
                 'name' => 'TextTora',
                 'web_url' => 'https://www.texttora.com',
-                // Set a real TextTora sender before enabling email-based OTP or recovery.
-                'mail_from' => '',
+                // Defaults to the shared mailbox; set TEXTTORA_SUPPORT_EMAIL to override independently.
+                'mail_from' => getenv('TEXTTORA_SUPPORT_EMAIL') ?: (getenv('CLOUDCOMAI_SUPPORT_EMAIL') ?: 'support@cloudcomai.com'),
                 'base_url' => 'https://www.texttora.com/apiapp/api',
                 'hosts' => ['www.texttora.com', 'texttora.com'],
             ],

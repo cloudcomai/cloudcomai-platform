@@ -130,11 +130,17 @@ export default function HomePage({ user, onLogin, onRegister, onOpenApp, onLogou
               <div><strong>In control</strong><span>Privacy and sharing controls</span></div>
             </div>
           </section>
-          <p className="landing-eyebrow" style={{ textAlign: 'center', marginTop: 36 }}>TextTora legal and support details will be published before public launch.</p>
+          <div className="landing-container" style={{ textAlign: 'center', marginTop: 36 }}>
+            {APP_BRAND.legal.supportEmail && <a href={'mailto:' + APP_BRAND.legal.supportEmail}>{APP_BRAND.legal.supportEmail}</a>}
+            <button type="button" onClick={() => setLegalDocument('terms')}>Terms of Service</button>
+            <button type="button" onClick={() => setLegalDocument('privacy')}>Privacy Policy</button>
+            {legalDocument === 'terms' && <TermsModal onClose={() => setLegalDocument(null)} />}
+            {legalDocument === 'privacy' && <PrivacyPolicyModal onClose={() => setLegalDocument(null)} />}
+          </div>
         </main>
         <footer className="landing-footer">
           <div className="landing-container landing-footer-bottom">
-            <span>© 2026 TextTora. All rights reserved.</span>
+            <span>© 2026 {APP_BRAND.name}. All rights reserved.</span>
           </div>
         </footer>
       </div>
