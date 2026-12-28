@@ -19,10 +19,10 @@ try {
         $pdo->prepare('UPDATE users SET email_verified=IF(email IS NULL,1,IF(? IS NULL,0,1)), mobile_verified=IF(mobile IS NULL,1,IF(? IS NULL,0,1)), updated_at=UTC_TIMESTAMP() WHERE id=?')
             ->execute([$row['destination_email'], $row['destination_mobile'], $userId]);
     } else {
-        if ($row['destination_email']) $pdo->prepare('UPDATE users SET email_verified=1,updated_at=UTC_TIMESTAMP() WHERE id=?')->execute([$userId]);
-        if ($row['destination_mobile']) $pdo->prepare('UPDATE users SET mobile_verified=1,updated_at=UTC_TIMESTAMP() WHERE id=?')->execute([$userId]);
+        if ($row['destination_email']) $pdo->prepare('UPDATE users SET email_verified=1,updated_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=?')->execute([$userId,current_brand_id()]);
+        if ($row['destination_mobile']) $pdo->prepare('UPDATE users SET mobile_verified=1,updated_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=?')->execute([current_brand_id(),$userId]);
     }
-    $pdo->prepare('INSERT INTO user_mfa_state(user_id,first_login_verified_at) VALUES(?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE first_login_verified_at=COALESCE(first_login_verified_at,UTC_TIMESTAMP())')->execute([$userId]);
+    $pdo->prepare('INSERT INTO user_mfa_state(brand_id,user_id,first_login_verified_at) VALUES(?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE first_login_verified_at=COALESCE(first_login_verified_at,UTC_TIMESTAMP())')->execute([$userId]);
     $pdo->commit();
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
