@@ -131,8 +131,8 @@ if ($method === 'POST') {
         $roomId=(int)($data['room_id']??0);if($roomId<=0)fail('A valid public chat room is required',422);
         $role=public_room_role($roomId,(int)$user['id']);if(!in_array($role,['owner','admin','moderator'],true))fail('Moderator access is required',403);
         $target=(int)($data['user_id']??0);$moderationAction=strtolower(trim((string)($data['moderation_action']??'')));if($target<=0)fail('A valid user is required',422);
-        if($moderationAction==='remove'){$pdo->prepare("UPDATE public_chat_restrictions SET blocked_until=UTC_TIMESTAMP(),status='removed',updated_at=UTC_TIMESTAMP() WHERE chat_id=? AND user_id=?")->execute([$roomId,$target]);$pdo->prepare("UPDATE chat_members SET status='active' WHERE brand_id=? AND chat_id=? AND user_id=? AND status='banned'")->execute([current_brand_id(),$roomId,$target]);$pdo->prepare("UPDATE public_chat_reports SET status='reviewed',reviewed_at=UTC_TIMESTAMP(),reviewed_by=? WHERE chat_id=? AND reported_user_id=? AND status='valid'")->execute([(int)$user['id'],$roomId,$target]);out(['status'=>'removed']);}
-        if($moderationAction==='extend'){$days=max(1,min(30,(int)($data['days']??7)));$st=$pdo->prepare('SELECT blocked_until FROM public_chat_restrictions WHERE chat_id=? AND user_id=? LIMIT 1');$st->execute([$roomId,$target]);$until=$st->fetchColumn();$base=$until&&strtotime($until)>time()?strtotime($until):time();$newUntil=gmdate('Y-m-d H:i:s',$base+$days*86400);$pdo->prepare("UPDATE public_chat_restrictions SET blocked_until=?,status='extended',updated_at=UTC_TIMESTAMP() WHERE chat_id=? AND user_id=?")->execute([$newUntil,$roomId,$target]);$pdo->prepare("UPDATE chat_members SET status='banned' WHERE chat_id=? AND user_id=?")->execute([$roomId,$target]);$pdo->prepare("UPDATE public_chat_reports SET status='reviewed',reviewed_at=UTC_TIMESTAMP(),reviewed_by=? WHERE chat_id=? AND reported_user_id=? AND status='valid'")->execute([(int)$user['id'],$roomId,$target]);out(['status'=>'extended','blocked_until'=>$newUntil]);}
+        if($moderationAction==='remove'){$pdo->prepare("UPDATE public_chat_restrictions SET blocked_until=UTC_TIMESTAMP(),status='removed',updated_at=UTC_TIMESTAMP() WHERE brand_id=? AND chat_id=? AND user_id=?")->execute([current_brand_id(),$roomId,$target]);$pdo->prepare("UPDATE chat_members SET status='active' WHERE brand_id=? AND chat_id=? AND user_id=? AND status='banned'")->execute([current_brand_id(),$roomId,$target]);$pdo->prepare("UPDATE public_chat_reports SET status='reviewed',reviewed_at=UTC_TIMESTAMP(),reviewed_by=? WHERE brand_id=? AND chat_id=? AND reported_user_id=? AND status='valid'")->execute([(int)$user['id'],current_brand_id(),$roomId,$target]);out(['status'=>'removed']);}
+        if($moderationAction==='extend'){$days=max(1,min(30,(int)($data['days']??7)));$st=$pdo->prepare('SELECT blocked_until FROM public_chat_restrictions WHERE brand_id=? AND chat_id=? AND user_id=? LIMIT 1');$st->execute([current_brand_id(),$roomId,$target]);$until=$st->fetchColumn();$base=$until&&strtotime($until)>time()?strtotime($until):time();$newUntil=gmdate('Y-m-d H:i:s',$base+$days*86400);$pdo->prepare("UPDATE public_chat_restrictions SET blocked_until=?,status='extended',updated_at=UTC_TIMESTAMP() WHERE brand_id=? AND chat_id=? AND user_id=?")->execute([$newUntil,current_brand_id(),$roomId,$target]);$pdo->prepare("UPDATE chat_members SET status='banned' WHERE brand_id=? AND chat_id=? AND user_id=?")->execute([current_brand_id(),$roomId,$target]);$pdo->prepare("UPDATE public_chat_reports SET status='reviewed',reviewed_at=UTC_TIMESTAMP(),reviewed_by=? WHERE chat_id=? AND reported_user_id=? AND status='valid'")->execute([(int)$user['id'],$roomId,$target]);out(['status'=>'extended','blocked_until'=>$newUntil]);}
         fail('Unsupported moderation action',422);
     }
     $roomId=(int)($data['room_id'] ?? 0);
@@ -142,22 +142,22 @@ if ($method === 'POST') {
     if (!$room) fail('Public chat room not found',404);
     try {
         $pdo->beginTransaction();
-    $restriction=$pdo->prepare('SELECT blocked_until,status FROM public_chat_restrictions WHERE chat_id=? AND user_id=? FOR UPDATE');
-    $restriction->execute([$roomId,$user['id']]);$restrictionRow=$restriction->fetch();
+    $restriction=$pdo->prepare('SELECT blocked_until,status FROM public_chat_restrictions WHERE brand_id=? AND chat_id=? AND user_id=? FOR UPDATE');
+    $restriction->execute([current_brand_id(),$roomId,$user['id']]);$restrictionRow=$restriction->fetch();
     $activeRestriction=$restrictionRow&&in_array($restrictionRow['status'],['active','extended'],true)&&$restrictionRow['blocked_until']&&strtotime($restrictionRow['blocked_until'])>time();
     if($activeRestriction){$pdo->rollBack();fail('You are temporarily restricted from this public chat room until '.$restrictionRow['blocked_until'].' UTC.',403);}
-    if($restrictionRow&&$restrictionRow['blocked_until']&&strtotime($restrictionRow['blocked_until'])<=time())$pdo->prepare("UPDATE public_chat_restrictions SET status='expired',updated_at=UTC_TIMESTAMP() WHERE chat_id=? AND user_id=?")->execute([$roomId,$user['id']]);
+    if($restrictionRow&&$restrictionRow['blocked_until']&&strtotime($restrictionRow['blocked_until'])<=time())$pdo->prepare("UPDATE public_chat_restrictions SET status='expired',updated_at=UTC_TIMESTAMP() WHERE brand_id=? AND chat_id=? AND user_id=?")->execute([current_brand_id(),$roomId,$user['id']]);
         $existing = $pdo->prepare('SELECT status FROM chat_members WHERE brand_id=? AND chat_id=? AND user_id=? FOR UPDATE');
         $existing->execute([current_brand_id(),$roomId, $user['id']]);
         $existingStatus=$existing->fetchColumn();
         if ($existingStatus === 'banned') {
-            $restrictionCheck=$pdo->prepare('SELECT blocked_until,status FROM public_chat_restrictions WHERE chat_id=? AND user_id=? LIMIT 1');
-            $restrictionCheck->execute([$roomId,$user['id']]); $currentRestriction=$restrictionCheck->fetch();
+            $restrictionCheck=$pdo->prepare('SELECT blocked_until,status FROM public_chat_restrictions WHERE brand_id=? AND chat_id=? AND user_id=? LIMIT 1');
+            $restrictionCheck->execute([current_brand_id(),$roomId,$user['id']]); $currentRestriction=$restrictionCheck->fetch();
             $expired=$currentRestriction && $currentRestriction['blocked_until'] && strtotime($currentRestriction['blocked_until'])<=time();
             if (!$expired) { $pdo->rollBack(); fail('You cannot join this public chat room',403); }
         }
-        $pdo->prepare("INSERT INTO chat_members(chat_id,user_id,role,status,joined_at) VALUES(?,?,'member','active',UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE status='active',joined_at=COALESCE(joined_at,UTC_TIMESTAMP())")->execute([$roomId,$user['id']]);
-        $pdo->prepare("INSERT INTO chat_user_states(chat_id,user_id,hidden,cleared_through_message_id,updated_at,notifications_muted) VALUES(?,?,0,0,UTC_TIMESTAMP(),0) ON DUPLICATE KEY UPDATE hidden=0,notifications_muted=0,updated_at=UTC_TIMESTAMP()")->execute([$roomId,$user['id']]);
+        $pdo->prepare("INSERT INTO chat_members(brand_id,chat_id,user_id,role,status,joined_at) VALUES(?,?,?, 'member','active',UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE status='active',joined_at=COALESCE(joined_at,UTC_TIMESTAMP())")->execute([current_brand_id(),$roomId,$user['id']]);
+        $pdo->prepare("INSERT INTO chat_user_states(brand_id,chat_id,user_id,hidden,cleared_through_message_id,updated_at,notifications_muted) VALUES(?,?,?,0,0,UTC_TIMESTAMP(),0) ON DUPLICATE KEY UPDATE hidden=0,notifications_muted=0,updated_at=UTC_TIMESTAMP()")->execute([$roomId,$user['id']]);
         $pdo->commit();
         out(['chat'=>['id'=>$roomId,'type'=>'public','name'=>$room['name'],'isPublic'=>true,'retention_seconds'=>$room['retention_seconds'] !== null ? (int)$room['retention_seconds'] : null]]);
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); error_log('public_chats.php POST error: '.$e->getMessage()); fail('Unable to join public chat room',500); }
@@ -172,7 +172,7 @@ if ($method === 'DELETE') {
     try {
         $pdo->beginTransaction();
         $pdo->prepare("UPDATE chat_members SET status='removed' WHERE brand_id=? AND chat_id=? AND user_id=? AND status='active'")->execute([current_brand_id(),$roomId,$user['id']]);
-        $pdo->prepare("INSERT INTO chat_user_states(chat_id,user_id,hidden,notifications_muted,updated_at) VALUES(?,?,1,1,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE hidden=1,notifications_muted=1,updated_at=UTC_TIMESTAMP()")->execute([$roomId,$user['id']]);
+        $pdo->prepare("INSERT INTO chat_user_states(brand_id,chat_id,user_id,hidden,notifications_muted,updated_at) VALUES(?,?,?,1,1,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE hidden=1,notifications_muted=1,updated_at=UTC_TIMESTAMP()")->execute([$roomId,$user['id']]);
         $pdo->prepare("UPDATE notification_delivery_queue q INNER JOIN notification_history h ON h.id=q.notification_id AND h.brand_id=q.brand_id SET q.status='FAILED',q.last_error='Left public room' WHERE q.brand_id=? AND h.user_id=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(h.data_json,'$.chat_id')) AS UNSIGNED)=? AND q.status='PENDING'")->execute([current_brand_id(),$user['id'],$roomId]);
         $pdo->commit();
         out(['message'=>'You left the public chat room','chat_id'=>$roomId,'status'=>'removed']);
