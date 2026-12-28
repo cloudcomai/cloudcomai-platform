@@ -56,8 +56,8 @@ if ($method === 'GET') {
             (
                 SELECT MAX(m.created_at)
                 FROM messages m
-                LEFT JOIN message_user_states mus ON mus.message_id=m.id AND mus.user_id=cm.user_id
-                WHERE m.chat_id=c.id
+                LEFT JOIN message_user_states mus ON mus.message_id=m.id AND mus.brand_id=m.brand_id AND mus.user_id=cm.user_id
+                WHERE m.brand_id=c.brand_id AND m.chat_id=c.id
                   AND m.id > COALESCE(cus.cleared_through_message_id,0)
                   AND m.deleted_for_everyone=0
                   AND COALESCE(mus.hidden,0)=0
@@ -66,8 +66,8 @@ if ($method === 'GET') {
             (
                 SELECT CASE WHEN lm.body LIKE "Replied to your status:% [moment:%" THEN CONCAT("Replied to your status with ", TRIM(SUBSTRING_INDEX(SUBSTRING_INDEX(lm.body,"[moment:",1),": ",-1))) ELSE lm.body END
                 FROM messages lm
-                LEFT JOIN message_user_states lmus ON lmus.message_id=lm.id AND lmus.user_id=cm.user_id
-                WHERE lm.chat_id=c.id
+                LEFT JOIN message_user_states lmus ON lmus.message_id=lm.id AND lmus.brand_id=lm.brand_id AND lmus.user_id=cm.user_id
+                WHERE lm.brand_id=c.brand_id AND lm.chat_id=c.id
                   AND lm.id > COALESCE(cus.cleared_through_message_id,0)
                   AND lm.deleted_for_everyone=0
                   AND COALESCE(lmus.hidden,0)=0
@@ -77,8 +77,8 @@ if ($method === 'GET') {
             (
                 SELECT COUNT(*)
                 FROM messages um
-                LEFT JOIN message_user_states umus ON umus.message_id=um.id AND umus.user_id=cm.user_id
-                WHERE um.chat_id=c.id
+                LEFT JOIN message_user_states umus ON umus.message_id=um.id AND umus.brand_id=um.brand_id AND umus.user_id=cm.user_id
+                WHERE um.brand_id=c.brand_id AND um.chat_id=c.id
                   AND um.id > GREATEST(COALESCE(cus.last_read_message_id,0), COALESCE(cus.cleared_through_message_id,0))
                   AND um.sender_id <> cm.user_id
                   AND um.deleted_for_everyone=0
@@ -87,7 +87,7 @@ if ($method === 'GET') {
             ) AS unread
         FROM chats c
         INNER JOIN chat_members cm ON cm.chat_id=c.id AND cm.brand_id=c.brand_id
-        LEFT JOIN chat_user_states cus ON cus.chat_id=c.id AND cus.user_id=cm.user_id
+        LEFT JOIN chat_user_states cus ON cus.chat_id=c.id AND cus.brand_id=c.brand_id AND cus.user_id=cm.user_id
         LEFT JOIN chat_members other_cm
           ON c.type="private"
          AND other_cm.chat_id=c.id
@@ -96,14 +96,14 @@ if ($method === 'GET') {
          AND other_cm.status="active"
         LEFT JOIN users other_user ON other_user.id=other_cm.user_id AND other_user.brand_id=c.brand_id
         LEFT JOIN user_privacy_settings other_privacy ON other_privacy.user_id=other_user.id
-        LEFT JOIN user_blocks blocked_by_me ON blocked_by_me.user_id=cm.user_id AND blocked_by_me.blocked_user_id=other_user.id
-        LEFT JOIN user_blocks blocked_me ON blocked_me.user_id=other_user.id AND blocked_me.blocked_user_id=cm.user_id
+        LEFT JOIN user_blocks blocked_by_me ON blocked_by_me.brand_id=c.brand_id AND blocked_by_me.user_id=cm.user_id AND blocked_by_me.blocked_user_id=other_user.id
+        LEFT JOIN user_blocks blocked_me ON blocked_me.brand_id=c.brand_id AND blocked_me.user_id=other_user.id AND blocked_me.blocked_user_id=cm.user_id
         WHERE c.brand_id=? AND cm.user_id = ?
           AND cm.status = "active"
           AND (COALESCE(cus.hidden,0) = 0 OR EXISTS (
               SELECT 1
               FROM messages hm
-              LEFT JOIN message_user_states hmus ON hmus.message_id=hm.id AND hmus.user_id=cm.user_id
+              LEFT JOIN message_user_states hmus ON hmus.message_id=hm.id AND hmus.brand_id=hm.brand_id AND hmus.user_id=cm.user_id
               WHERE hm.chat_id=c.id AND hm.brand_id=c.brand_id
                 AND hm.id > COALESCE(cus.cleared_through_message_id,0)
                 AND hm.deleted_for_everyone=0
@@ -204,11 +204,11 @@ if ($method === 'POST') {
         if (!$chat) {
             $pdo->beginTransaction();
             $retention = chat_retention_seconds('private');
-            $insert = $pdo->prepare('INSERT INTO chats(type,name,owner_id,retention_seconds,created_at) VALUES("private",NULL,?,?,UTC_TIMESTAMP())');
-            $insert->execute([$user['id'], $retention]);
+            $insert = $pdo->prepare('INSERT INTO chats(brand_id,type,name,owner_id,retention_seconds,created_at) VALUES(?,"private",NULL,?,?,UTC_TIMESTAMP())');
+            $insert->execute([current_brand_id(),$user['id'], $retention]);
             $chatId = (int)$pdo->lastInsertId();
             $member = $pdo->prepare('INSERT INTO chat_members(chat_id,user_id,role,status,joined_at) VALUES(?,?,"member","active",UTC_TIMESTAMP())');
-            $member->execute([$chatId, $user['id']]);
+            $member->execute([current_brand_id(),$chatId, $user['id']]);
             $member->execute([$chatId, $targetUserId]);
             $pdo->commit();
         } else {
@@ -216,8 +216,8 @@ if ($method === 'POST') {
         }
 
         $pdo->prepare('
-            INSERT INTO chat_user_states(chat_id,user_id,hidden,cleared_through_message_id,updated_at)
-            VALUES(?,?,0,0,UTC_TIMESTAMP())
+            INSERT INTO chat_user_states(brand_id,chat_id,user_id,hidden,cleared_through_message_id,updated_at)
+            VALUES(?,?,?,0,0,UTC_TIMESTAMP())
             ON DUPLICATE KEY UPDATE hidden=0, updated_at=UTC_TIMESTAMP()
         ')->execute([$chatId, $user['id']]);
 
@@ -257,18 +257,18 @@ if ($method === 'DELETE') {
 
     try {
         $pdo->beginTransaction();
-        $latest = $pdo->prepare('SELECT COALESCE(MAX(id),0) FROM messages WHERE chat_id=?');
-        $latest->execute([$chatId]);
+        $latest = $pdo->prepare('SELECT COALESCE(MAX(id),0) FROM messages WHERE brand_id=? AND chat_id=?');
+        $latest->execute([current_brand_id(),$chatId]);
         $clearedThrough = (int)$latest->fetchColumn();
         $state = $pdo->prepare('
-            INSERT INTO chat_user_states(chat_id,user_id,hidden,cleared_through_message_id,updated_at)
-            VALUES(?,?,1,?,UTC_TIMESTAMP())
+            INSERT INTO chat_user_states(brand_id,chat_id,user_id,hidden,cleared_through_message_id,updated_at)
+            VALUES(?,?,?,1,?,UTC_TIMESTAMP())
             ON DUPLICATE KEY UPDATE
                 hidden=1,
                 cleared_through_message_id=GREATEST(cleared_through_message_id,VALUES(cleared_through_message_id)),
                 updated_at=UTC_TIMESTAMP()
         ');
-        $state->execute([$chatId, $user['id'], $clearedThrough]);
+        $state->execute([current_brand_id(),$chatId, $user['id'], $clearedThrough]);
         $deleteDeliveries = $pdo->prepare('
             DELETE q
             FROM notification_delivery_queue q
