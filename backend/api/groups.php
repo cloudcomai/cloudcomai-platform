@@ -54,18 +54,18 @@ if ($method === 'POST' && $action === 'transfer') {
     if ($targetId<1 || $targetId===(int)$user['id']) fail('Choose another active group member',422);
     $pdo->beginTransaction();
     try {
-        $lock=$pdo->prepare('SELECT owner_id FROM chats WHERE id=? AND type="group" FOR UPDATE');
-        $lock->execute([$chatId]);
+        $lock=$pdo->prepare('SELECT owner_id FROM chats WHERE id=? AND brand_id=? AND type="group" FOR UPDATE');
+        $lock->execute([$chatId,current_brand_id()]);
         if ((int)$lock->fetchColumn()!==(int)$user['id']) { $pdo->rollBack(); fail('Only the current owner can transfer ownership',403); }
-        $members=$pdo->prepare('SELECT cm.user_id FROM chat_members cm INNER JOIN users u ON u.id=cm.user_id AND u.account_status="active" WHERE cm.chat_id=? AND cm.user_id IN (?,?) AND cm.status="active" FOR UPDATE');
-        $members->execute([$chatId,$user['id'],$targetId]);
+        $members=$pdo->prepare('SELECT cm.user_id FROM chat_members cm INNER JOIN users u ON u.id=cm.user_id AND u.brand_id=cm.brand_id AND u.account_status="active" WHERE cm.chat_id=? AND cm.brand_id=? AND u.brand_id=? AND cm.user_id IN (?,?) AND cm.status="active" FOR UPDATE');
+        $members->execute([$chatId,current_brand_id(),current_brand_id(),$user['id'],$targetId]);
         if (count($members->fetchAll())!==2) { $pdo->rollBack(); fail('Both owners must be active group members',422); }
-        $pdo->prepare('UPDATE chat_members SET role="admin" WHERE chat_id=? AND user_id=?')->execute([$chatId,$user['id']]);
-        $pdo->prepare('UPDATE chat_members SET role="owner" WHERE chat_id=? AND user_id=?')->execute([$chatId,$targetId]);
-        $pdo->prepare('UPDATE chats SET owner_id=?,updated_at=UTC_TIMESTAMP() WHERE id=?')->execute([$targetId,$chatId]);
-        $pdo->prepare('INSERT INTO group_role_events(chat_id,actor_id,previous_owner_id,new_owner_id) VALUES(?,?,?,?)')->execute([$chatId,$user['id'],$user['id'],$targetId]);
+        $pdo->prepare('UPDATE chat_members SET role="admin" WHERE chat_id=? AND brand_id=? AND user_id=?')->execute([$chatId,current_brand_id(),$user['id']]);
+        $pdo->prepare('UPDATE chat_members SET role="owner" WHERE chat_id=? AND brand_id=? AND user_id=?')->execute([$chatId,current_brand_id(),$targetId]);
+        $pdo->prepare('UPDATE chats SET owner_id=?,updated_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=?')->execute([$targetId,$chatId,current_brand_id()]);
+        $pdo->prepare('INSERT INTO group_role_events(brand_id,chat_id,actor_id,previous_owner_id,new_owner_id) VALUES(?,?,?,?,?)')->execute([current_brand_id(),$chatId,$user['id'],$user['id'],$targetId]);
         // Old owner-generated invitations cannot grant access after transfer.
-        $pdo->prepare('UPDATE group_invites SET active=0 WHERE chat_id=?')->execute([$chatId]);
+        $pdo->prepare('UPDATE group_invites SET active=0 WHERE chat_id=? AND brand_id=?')->execute([$chatId,current_brand_id()]);
         $pdo->commit();
         out(['group_id'=>$chatId,'owner_id'=>$targetId]);
     } catch (Throwable $error) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $error; }
@@ -74,14 +74,14 @@ if ($method === 'POST' && $action === 'transfer') {
 if ($method === 'POST' && $action === 'invite') {
     $chatId = (int)($_GET['id'] ?? 0);
     if ($chatId <= 0) fail('Group id is required');
-    $owner = $pdo->prepare('SELECT id FROM chats WHERE id=? AND type="group" AND owner_id=? LIMIT 1');
-    $owner->execute([$chatId,$user['id']]);
+    $owner = $pdo->prepare('SELECT id FROM chats WHERE id=? AND brand_id=? AND type="group" AND owner_id=? LIMIT 1');
+    $owner->execute([$chatId,current_brand_id(),$user['id']]);
     if (!$owner->fetch()) fail('Only the group owner can generate an invite link',403);
     try {
         $pdo->beginTransaction();
         $raw = random_token();
-        $pdo->prepare('UPDATE group_invites SET active=0 WHERE chat_id=?')->execute([$chatId]);
-        $pdo->prepare('INSERT INTO group_invites(chat_id,token_hash,created_by,active,created_at) VALUES(?,SHA2(?,256),?,1,UTC_TIMESTAMP())')->execute([$chatId,$raw,$user['id']]);
+        $pdo->prepare('UPDATE group_invites SET active=0 WHERE chat_id=?')->execute([$chatId,current_brand_id()]);
+        $pdo->prepare('INSERT INTO group_invites(brand_id,chat_id,token_hash,created_by,active,created_at) VALUES(?,?,SHA2(?,256),?,1,UTC_TIMESTAMP())')->execute([current_brand_id(),$chatId,$raw,$user['id']]);
         $pdo->commit();
         out(group_invite_payload($raw));
     } catch(Throwable $e){ if ($pdo->inTransaction()) $pdo->rollBack(); error_log('groups.php invite error: '.$e->getMessage()); fail('Unable to generate invite link',500); }
@@ -115,8 +115,8 @@ if ($method === 'POST') {
 if ($method === 'PUT') {
     $chatId = (int)($_GET['id'] ?? 0);
     if ($chatId <= 0) fail('Group id is required');
-    $member = $pdo->prepare('SELECT role FROM chat_members WHERE chat_id=? AND user_id=? AND status="active" LIMIT 1');
-    $member->execute([$chatId, $user['id']]);
+    $member = $pdo->prepare('SELECT role FROM chat_members WHERE chat_id=? AND brand_id=? AND user_id=? AND status="active" LIMIT 1');
+    $member->execute([$chatId,current_brand_id(), $user['id']]);
     $memberRow = $member->fetch();
     if (!$memberRow || !in_array($memberRow['role'], ['owner','admin'], true)) fail('Only group owners or admins can edit this group', 403);
 
@@ -129,13 +129,13 @@ if ($method === 'PUT') {
     if ($descriptionProvided && mb_strlen($description, 'UTF-8') > 256) fail('Group description must be 256 characters or fewer.', 422);
     if ($descriptionProvided && $memberRow['role'] !== 'owner') fail('Only the group owner can edit the group description.', 403);
     if ($descriptionProvided) {
-        $st = $pdo->prepare('UPDATE chats SET name=?, group_category=?, group_description=?, updated_at=UTC_TIMESTAMP() WHERE id=? AND type="group"');
-        $st->execute([$name, $type, $description, $chatId]);
+        $st = $pdo->prepare('UPDATE chats SET name=?, group_category=?, group_description=?, updated_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=? AND type="group"');
+        $st->execute([$name, $type, $description, $chatId,current_brand_id()]);
     } else {
         $st = $pdo->prepare('UPDATE chats SET name=?, group_category=?, updated_at=UTC_TIMESTAMP() WHERE id=? AND type="group"');
-        $st->execute([$name, $type, $chatId]);
+        $st->execute([$name, $type, $chatId,current_brand_id()]);
     }
-    $owner=$pdo->prepare('SELECT owner_id,group_description FROM chats WHERE id=?'); $owner->execute([$chatId]); $saved=$owner->fetch();
+    $owner=$pdo->prepare('SELECT owner_id,group_description FROM chats WHERE id=? AND brand_id=?'); $owner->execute([$chatId,current_brand_id()]); $saved=$owner->fetch();
     out(['group'=>['id'=>$chatId,'type'=>'group','name'=>$name,'group_category'=>$type,'group_description'=>$saved['group_description'] ?? '', 'owner_id'=>(int)$saved['owner_id'],'isGroup'=>true]]);
 }
 
@@ -147,7 +147,7 @@ if ($method === 'DELETE') {
     if (!$owner->fetch()) fail('Only the group owner can delete this group',403);
     $pdo->beginTransaction();
     try {
-        $pdo->prepare('UPDATE chat_members SET status="removed" WHERE chat_id=?')->execute([$chatId]);
+        $pdo->prepare('UPDATE chat_members SET status="removed" WHERE chat_id=? AND brand_id=?')->execute([$chatId]);
         $pdo->prepare('UPDATE group_invites SET active=0 WHERE chat_id=?')->execute([$chatId]);
         $pdo->commit();
         out(['message'=>'Group deleted','group_id'=>$chatId]);
