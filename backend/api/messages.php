@@ -61,7 +61,7 @@ if ($method === 'GET') {
         $targetFound=false;foreach($older as $row){if((int)$row['id']===$aroundId){$targetFound=true;break;}}
         if(!$targetFound){$target=$pdo->prepare(str_replace('m.id>?','m.id=?',$contextSql));$target->execute([$user['id'],$user['id'],$user['id'],$user['id'],$user['id'],$user['id'],current_brand_id(),$chatId,$aroundId,$user['id']]);$targetRow=$target->fetch();if(!$targetRow)fail('Message not found',404);$older[]=$targetRow;}
         $older=array_reverse($older);
-        $newerSql=str_replace(['m.id>?','ORDER BY m.id DESC LIMIT 101'],['m.id>?','ORDER BY m.id ASC LIMIT 101'],$contextSql);$newer=$pdo->prepare($newerSql);$newer->execute([$user['id'],$user['id'],$user['id'],$user['id'],$user['id'],$user['id'],$chatId,$aroundId,$user['id']]);
+        $newerSql=str_replace(['m.id>?','ORDER BY m.id DESC LIMIT 101'],['m.id>?','ORDER BY m.id ASC LIMIT 101'],$contextSql);$newer=$pdo->prepare($newerSql);$newer->execute([$user['id'],$user['id'],$user['id'],$user['id'],$user['id'],$user['id'],current_brand_id(),$chatId,$aroundId,$user['id']]);
         $messages=array_merge($older,$newer->fetchAll());$unique=[];foreach($messages as $row)$unique[(int)$row['id']]=$row;$messages=array_values($unique);usort($messages,static fn($a,$b)=>(int)$a['id']<=>(int)$b['id']);
         hydrate_message_state($messages,(int)$user['id']);hydrate_message_attachments($messages);hydrate_message_polls($messages,(int)$user['id']);out(['messages'=>$messages,'removed_ids'=>[],'synced_at'=>$syncedAt,'search_query'=>'','screenshot_alerts'=>[]]);
     }
@@ -223,7 +223,7 @@ if ($method === 'POST') {
         fail('Unable to send message', 500);
     }
 
-    $created = db()->prepare('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body,m.reply_to_message_id,m.edit_count,m.edited_at,m.created_at,m.expires_at,u.name AS sender_name,COALESCE(ucp.font_color,\'default\') AS sender_font_color,r.body AS reply_to_text,ru.name AS reply_to_sender_name FROM messages m INNER JOIN users u ON u.id=m.sender_id LEFT JOIN user_chat_preferences ucp ON ucp.user_id=m.sender_id AND ucp.brand_id=m.brand_id LEFT JOIN messages r ON r.id=m.reply_to_message_id AND r.brand_id=m.brand_id AND r.deleted_for_everyone=0 LEFT JOIN users ru ON ru.id=r.sender_id AND ru.brand_id=r.brand_id WHERE m.id=? AND m.brand_id=?');
+    $created = db()->prepare('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body,m.reply_to_message_id,m.edit_count,m.edited_at,m.created_at,m.expires_at,u.name AS sender_name,COALESCE(ucp.font_color,\'default\') AS sender_font_color,r.body AS reply_to_text,ru.name AS reply_to_sender_name FROM messages m INNER JOIN users u ON u.id=m.sender_id AND u.brand_id=m.brand_id LEFT JOIN user_chat_preferences ucp ON ucp.user_id=m.sender_id AND ucp.brand_id=m.brand_id LEFT JOIN messages r ON r.id=m.reply_to_message_id AND r.brand_id=m.brand_id AND r.deleted_for_everyone=0 LEFT JOIN users ru ON ru.id=r.sender_id AND ru.brand_id=r.brand_id WHERE m.id=? AND m.brand_id=?');
     $created->execute([$messageId,current_brand_id()]);
     $message = $created->fetch();
     out(['message' => [
@@ -271,14 +271,14 @@ if ($method === 'DELETE') {
     try {
         $pdo->beginTransaction();
         $pdo->prepare('DELETE FROM attachment_download_requests WHERE brand_id=? AND attachment_id IN (SELECT id FROM message_attachments WHERE brand_id=? AND message_id=?)')->execute([current_brand_id(),current_brand_id(),$messageId]);
-        $pdo->prepare('DELETE FROM message_attachments WHERE brand_id=? AND message_id=?')->execute([$messageId]);
-        $pdo->prepare('DELETE FROM saved_messages WHERE message_id=?')->execute([$messageId]);
-        $pdo->prepare('DELETE FROM message_user_states WHERE brand_id=? AND message_id=?')->execute([$messageId]);
+        $pdo->prepare('DELETE FROM message_attachments WHERE brand_id=? AND message_id=?')->execute([current_brand_id(),$messageId]);
+        $pdo->prepare('DELETE FROM saved_messages WHERE brand_id=? AND message_id=?')->execute([current_brand_id(),$messageId]);
+        $pdo->prepare('DELETE FROM message_user_states WHERE brand_id=? AND message_id=?')->execute([current_brand_id(),$messageId]);
         deactivate_message_mentions($messageId);
         if ($pollId > 0) {
-            $pdo->prepare('DELETE FROM poll_votes WHERE brand_id=? AND poll_id=?')->execute([$pollId]);
-            $pdo->prepare('DELETE FROM poll_options WHERE brand_id=? AND poll_id=?')->execute([$pollId]);
-            $pdo->prepare('DELETE FROM polls WHERE brand_id=? AND id=?')->execute([$pollId]);
+            $pdo->prepare('DELETE FROM poll_votes WHERE brand_id=? AND poll_id=?')->execute([current_brand_id(),$pollId]);
+            $pdo->prepare('DELETE FROM poll_options WHERE brand_id=? AND poll_id=?')->execute([current_brand_id(),$pollId]);
+            $pdo->prepare('DELETE FROM polls WHERE brand_id=? AND id=?')->execute([current_brand_id(),$pollId]);
         }
         $pdo->prepare('UPDATE messages SET body=?,deleted_for_everyone=1,edited_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=?')->execute(['Text has been deleted by sender', $messageId,current_brand_id()]);
         $pdo->prepare('DELETE q FROM notification_delivery_queue q INNER JOIN notification_history n ON n.id=q.notification_id AND n.brand_id=q.brand_id WHERE q.brand_id=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(n.data_json,"$.message_id")) AS UNSIGNED)=?')->execute([current_brand_id(),$messageId]);
