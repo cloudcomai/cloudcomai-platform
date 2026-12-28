@@ -107,8 +107,8 @@ function build_backup_payload(int $userId, bool $includeVideos = false, bool $in
     $profile = backup_rows('SELECT id,user_id,name,email,mobile,dob,gender,email_verified,mobile_verified,account_status,created_at,updated_at FROM users WHERE id=? AND brand_id=?', [$userId,current_brand_id()])[0];
     $visible = <<<'SQL'
         FROM messages m INNER JOIN chat_members cm ON cm.chat_id=m.chat_id AND cm.brand_id=m.brand_id AND cm.user_id=? AND cm.status='active'
-        LEFT JOIN chat_user_states cus ON cus.chat_id=m.chat_id AND cus.user_id=cm.user_id
-        LEFT JOIN message_user_states mus ON mus.message_id=m.id AND mus.user_id=cm.user_id
+        LEFT JOIN chat_user_states cus ON cus.chat_id=m.chat_id AND cus.brand_id=m.brand_id AND cus.user_id=cm.user_id
+        LEFT JOIN message_user_states mus ON mus.message_id=m.id AND mus.brand_id=m.brand_id AND mus.user_id=cm.user_id
         WHERE m.brand_id=? AND COALESCE(cus.hidden,0)=0 AND m.id>COALESCE(cus.cleared_through_message_id,0) AND m.deleted_for_everyone=0
           AND COALESCE(mus.hidden,0)=0 AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP())
     SQL;
@@ -136,7 +136,7 @@ function build_backup_payload(int $userId, bool $includeVideos = false, bool $in
         'blocked_contacts' => backup_rows('SELECT blocked_user_id,created_at FROM user_blocks WHERE brand_id=? AND user_id=? ORDER BY created_at', [current_brand_id(),$userId]),
         'phone_contacts' => backup_rows('SELECT contact_key,display_name,email,phone,created_at,updated_at FROM phone_contacts WHERE brand_id=? AND user_id=? ORDER BY id', [current_brand_id(),$userId]),
         'google_contacts' => backup_rows('SELECT display_name,given_name,family_name,email,phone,resource_name,updated_at FROM google_contacts WHERE brand_id=? AND user_id=? AND deleted_at IS NULL ORDER BY id', [current_brand_id(),$userId]),
-        'chats' => backup_rows("SELECT c.id,c.type,c.name,c.group_category,c.owner_id,c.retention_seconds,c.created_at,cm.role,cm.joined_at,COALESCE(cus.cleared_through_message_id,0) AS cleared_through_message_id FROM chats c INNER JOIN chat_members cm ON cm.chat_id=c.id AND cm.brand_id=c.brand_id AND cm.user_id=? AND cm.status='active' LEFT JOIN chat_user_states cus ON cus.chat_id=c.id AND cus.user_id=cm.user_id WHERE c.brand_id=? AND COALESCE(cus.hidden,0)=0 ORDER BY c.id", [$userId,current_brand_id()]),
+        'chats' => backup_rows("SELECT c.id,c.type,c.name,c.group_category,c.owner_id,c.retention_seconds,c.created_at,cm.role,cm.joined_at,COALESCE(cus.cleared_through_message_id,0) AS cleared_through_message_id FROM chats c INNER JOIN chat_members cm ON cm.chat_id=c.id AND cm.brand_id=c.brand_id AND cm.user_id=? AND cm.status='active' LEFT JOIN chat_user_states cus ON cus.chat_id=c.id AND cus.brand_id=c.brand_id AND cus.user_id=cm.user_id WHERE c.brand_id=? AND COALESCE(cus.hidden,0)=0 ORDER BY c.id", [$userId,current_brand_id()]),
         'messages' => $messages, 'attachments' => $attachments,
         'notes' => ['Restore preserves current membership, original senders and deletion/expiration rules. Attachment bytes are included only when the account can download them.'],
     ];
@@ -185,7 +185,7 @@ function restore_backup(int $userId): array {
     backup_account($userId, true); backup_key();
     return with_backup_lock($userId, static function () use ($userId): array {
         $pdo = db();
-        $rows = backup_rows('SELECT file_path FROM account_backups WHERE user_id=?', [$userId]);
+        $rows = backup_rows('SELECT file_path FROM account_backups WHERE brand_id=? AND user_id=?', [current_brand_id(),$userId]);
         $path = isset($rows[0]) ? realpath($rows[0]['file_path']) : false;
         if (!$path || !str_starts_with($path, backup_dir() . DIRECTORY_SEPARATOR) || !is_file($path)) throw new AccountBackupException('No cloud backup is available', 404);
         $decoded = json_decode(decrypt_backup((string)file_get_contents($path), $userId), true, 512, JSON_THROW_ON_ERROR);
@@ -239,7 +239,7 @@ function restore_backup(int $userId): array {
             if (!is_dir($mediaRoot) && !mkdir($mediaRoot, 0700, true) && !is_dir($mediaRoot)) throw new AccountBackupException('Attachment storage is unavailable', 500);
             foreach ($decoded['attachments'] ?? [] as $attachment) {
                 if (!isset($restoredMessages[(int)$attachment['message_id']]) || !isset($attachment['file_data_base64'])) continue;
-                $live = backup_rows('SELECT a.*,m.sender_id FROM message_attachments a INNER JOIN messages m ON m.id=a.message_id WHERE a.id=? AND a.message_id=?', [$attachment['id'], $attachment['message_id']]);
+                $live = backup_rows('SELECT a.*,m.sender_id FROM message_attachments a INNER JOIN messages m ON m.id=a.message_id WHERE a.brand_id=? AND m.brand_id=? AND a.id=? AND a.message_id=?', [current_brand_id(),current_brand_id(),$attachment['id'], $attachment['message_id']]);
                 if (!$live || !backup_attachment_allowed($live[0], $userId)) continue;
                 $target = backup_attachment_path($live[0]['storage_path']);
                 if (!$target || is_file($target)) continue;
