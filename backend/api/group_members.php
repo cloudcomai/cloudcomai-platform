@@ -20,7 +20,7 @@ if ($method === 'GET') {
     $members = $pdo->prepare('SELECT cm.user_id,cm.role,cm.status,u.name,u.user_id AS username FROM chat_members cm INNER JOIN users u ON u.id=cm.user_id AND u.brand_id=cm.brand_id WHERE cm.chat_id=? AND cm.brand_id=? AND cm.status="active" ORDER BY cm.user_id');
     $members->execute([$chatId,current_brand_id()]);
     $rows = $members->fetchAll();
-    $uploadFolder = __DIR__ . '/../uploads/users';
+    $uploadFolder = brand_upload_directory('users');
     foreach ($rows as &$row) {
         $row['user_id'] = (int)$row['user_id'];
         $row['image_version'] = null;
@@ -111,7 +111,7 @@ try {
         $systemBody = $isSelfAction
             ? $targetName . ' left the group'
             : $targetName . ' was removed from the group';
-        $systemMessage = $pdo->prepare('INSERT INTO messages(chat_id,sender_id,type,body,created_at) VALUES(?, ?, "system", ?, UTC_TIMESTAMP())');
+        $systemMessage = $pdo->prepare('INSERT INTO messages(brand_id,chat_id,sender_id,type,body,created_at) VALUES(?,?, ?, "system", ?, UTC_TIMESTAMP())');
         $systemMessage->execute([current_brand_id(),$chatId, $userId, $systemBody]);
         $systemMessageId = (int)$pdo->lastInsertId();
         create_chat_notifications($chatId, $userId, (string)($user['name'] ?? 'Group admin'), $systemBody, $systemMessageId);
