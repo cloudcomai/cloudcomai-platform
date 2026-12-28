@@ -65,8 +65,8 @@ function cc_queue_media_manifest(PDO $pdo, int $creatorId, ?string $manifest): v
     foreach ($items as $item) {
         $filename = is_string($item) ? $item : (is_array($item) ? (string)($item['filename'] ?? '') : '');
         if ($filename === '' || basename($filename) !== $filename || !preg_match('/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,254}$/', $filename)) continue;
-        $stmt = $pdo->prepare('INSERT IGNORE INTO creator_clicks_media_cleanup(creator_id,filename,status,created_at) VALUES(?,?,"pending",UTC_TIMESTAMP())');
-        $stmt->execute([$creatorId, $filename]);
+        $stmt = $pdo->prepare('INSERT IGNORE INTO creator_clicks_media_cleanup(brand_id,creator_id,filename,status,created_at) VALUES(?,?,?,"pending",UTC_TIMESTAMP())');
+        $stmt->execute([current_brand_id(),$creatorId, $filename]);
     }
 }
 function cc_post_row(array $row): array {
@@ -116,7 +116,7 @@ if ($method === 'GET') {
             (SELECT COUNT(*) FROM creator_clicks_post_views v WHERE v.brand_id=p.brand_id AND v.post_id=p.id) AS view_count,
             (SELECT r.reaction FROM creator_clicks_reactions r WHERE r.brand_id=p.brand_id AND r.post_id=p.id AND r.user_id=? LIMIT 1) AS my_reaction,
             CASE WHEN p.creator_id=? THEN 1 ELSE 0 END AS is_owner,
-            EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.creator_id AND f.follower_id=?) AS is_following
+            EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.brand_id=p.brand_id AND f.creator_id=p.creator_id AND f.follower_id=?) AS is_following
             FROM creator_clicks_posts p INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.brand_id=p.brand_id AND c.channel_deleted_at IS NULL INNER JOIN users u ON u.id=p.creator_id AND u.brand_id=p.brand_id WHERE p.id=? AND p.brand_id=? LIMIT 1');
         $stmt->execute([$userId,$userId,$userId,$postId,current_brand_id()]);$row=$stmt->fetch();
         if(!$row)fail('Creator Clicks post is unavailable',404);
@@ -125,11 +125,11 @@ if ($method === 'GET') {
     if ($action === 'blocked_creators') {
         $stmt = $pdo->prepare('SELECT b.blocked_id AS user_id, u.name, p.display_name, p.channel_name, p.channel_avatar_path, b.created_at
             FROM creator_clicks_blocks b
-            INNER JOIN users u ON u.id=b.blocked_id
-            LEFT JOIN creator_clicks_profiles p ON p.user_id=b.blocked_id
-            WHERE b.blocker_id=? AND u.account_status="active"
+            INNER JOIN users u ON u.id=b.blocked_id AND u.brand_id=b.brand_id
+            LEFT JOIN creator_clicks_profiles p ON p.user_id=b.blocked_id AND p.brand_id=b.brand_id
+            WHERE b.brand_id=? AND b.blocker_id=? AND u.account_status="active"
             ORDER BY b.created_at DESC,b.blocked_id DESC LIMIT 500');
-        $stmt->execute([$userId]);
+        $stmt->execute([current_brand_id(),$userId]);
         $items = $stmt->fetchAll();
         foreach ($items as &$item) $item['user_id'] = (int)$item['user_id'];
         unset($item);
@@ -137,16 +137,16 @@ if ($method === 'GET') {
     }
     if ($action === 'following_creators') {
         $stmt = $pdo->prepare('SELECT p.user_id,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.platform_verified_at,u.name,
-            (SELECT COUNT(*) FROM creator_clicks_follows f2 WHERE f2.creator_id=p.user_id) AS follower_count,
+            (SELECT COUNT(*) FROM creator_clicks_follows f2 WHERE f2.brand_id=p.brand_id AND f2.creator_id=p.user_id) AS follower_count,
             1 AS is_following,0 AS follow_request_pending
             FROM creator_clicks_follows f
-            INNER JOIN creator_clicks_profiles p ON p.user_id=f.creator_id AND p.channel_deleted_at IS NULL
-            INNER JOIN users u ON u.id=p.user_id AND u.account_status="active"
-            WHERE f.follower_id=?
-            AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?))
+            INNER JOIN creator_clicks_profiles p ON p.user_id=f.creator_id AND p.brand_id=f.brand_id AND p.channel_deleted_at IS NULL
+            INNER JOIN users u ON u.id=p.user_id AND u.brand_id=p.brand_id AND u.account_status="active"
+            WHERE f.brand_id=? AND f.follower_id=?
+            AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE b.brand_id=p.brand_id AND ((b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?)))
             AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=p.user_id) OR (b.user_id=p.user_id AND b.blocked_user_id=?))
             ORDER BY f.created_at DESC,p.user_id DESC LIMIT 500');
-        $stmt->execute([$userId,$userId,$userId,$userId,$userId]);
+        $stmt->execute([current_brand_id(),$userId,$userId,$userId,$userId,$userId]);
         $items = $stmt->fetchAll();
         foreach ($items as &$item) {
             $item['user_id'] = (int)$item['user_id'];
@@ -161,21 +161,21 @@ if ($method === 'GET') {
     if ($action === 'followers') {
         $ownerId=(int)($_GET['user_id'] ?? $userId);
         if($ownerId!==$userId) fail('Only the channel owner can view the full follower list',403);
-        $stmt=$pdo->prepare('SELECT f.follower_id AS user_id,u.name,f.created_at FROM creator_clicks_follows f INNER JOIN users u ON u.id=f.follower_id AND u.account_status="active" WHERE f.creator_id=? ORDER BY f.created_at DESC LIMIT 500');
-        $stmt->execute([$ownerId]);$items=$stmt->fetchAll();
+        $stmt=$pdo->prepare('SELECT f.follower_id AS user_id,u.name,f.created_at FROM creator_clicks_follows f INNER JOIN users u ON u.id=f.follower_id AND u.account_status="active" WHERE f.brand_id=? AND f.creator_id=? ORDER BY f.created_at DESC LIMIT 500');
+        $stmt->execute([current_brand_id(),$ownerId]);$items=$stmt->fetchAll();
         foreach($items as &$item){$item['user_id']=(int)$item['user_id'];$item['is_owner']=$ownerId===$userId;}unset($item);
         out(['followers'=>$items]);
     }
     if ($action === 'follow_requests') {
-        $stmt=$pdo->prepare("SELECT r.id,r.follower_id AS user_id,u.name,r.created_at FROM creator_clicks_follow_requests r INNER JOIN users u ON u.id=r.follower_id WHERE r.creator_id=? AND r.status='pending' ORDER BY r.created_at ASC LIMIT 200");
-        $stmt->execute([$userId]);out(['requests'=>$stmt->fetchAll()]);
+        $stmt=$pdo->prepare("SELECT r.id,r.follower_id AS user_id,u.name,r.created_at FROM creator_clicks_follow_requests r INNER JOIN users u ON u.id=r.follower_id AND u.brand_id=r.brand_id WHERE r.brand_id=? AND r.creator_id=? AND r.status='pending' ORDER BY r.created_at ASC LIMIT 200");
+        $stmt->execute([current_brand_id(),$userId]);out(['requests'=>$stmt->fetchAll()]);
     }
     if ($action === 'saved') {
-        $stmt=$pdo->prepare('SELECT s.post_id AS id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.updated_at,p.expires_at,p.deleted_at,c.display_name,c.channel_deleted_at,u.name,CASE WHEN p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() AND c.channel_deleted_at IS NULL THEN 1 ELSE 0 END AS post_active FROM creator_clicks_saved_posts s LEFT JOIN creator_clicks_posts p ON p.id=s.post_id LEFT JOIN creator_clicks_profiles c ON c.user_id=p.creator_id LEFT JOIN users u ON u.id=p.creator_id WHERE s.user_id=? ORDER BY s.saved_at DESC LIMIT 100');
-        $stmt->execute([$userId]);$items=[];
+        $stmt=$pdo->prepare('SELECT s.post_id AS id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.updated_at,p.expires_at,p.deleted_at,c.display_name,c.channel_deleted_at,u.name,CASE WHEN p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP() AND c.channel_deleted_at IS NULL THEN 1 ELSE 0 END AS post_active FROM creator_clicks_saved_posts s LEFT JOIN creator_clicks_posts p ON p.id=s.post_id AND p.brand_id=s.brand_id LEFT JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.brand_id=p.brand_id LEFT JOIN users u ON u.id=p.creator_id AND u.brand_id=p.brand_id WHERE s.brand_id=? AND s.user_id=? ORDER BY s.saved_at DESC LIMIT 100');
+        $stmt->execute([current_brand_id(),$userId]);$items=[];
         foreach($stmt->fetchAll() as $row){
             $creatorId=(int)($row['creator_id'] ?? 0);$owner=$creatorId===$userId;$follower=$owner;
-            if($creatorId>0 && !$owner){$follow=$pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE follower_id=? AND creator_id=? LIMIT 1');$follow->execute([$userId,$creatorId]);$follower=(bool)$follow->fetchColumn();}
+            if($creatorId>0 && !$owner){$follow=$pdo->prepare('SELECT 1 FROM creator_clicks_follows WHERE brand_id=? AND follower_id=? AND creator_id=? LIMIT 1');$follow->execute([current_brand_id(),$userId,$creatorId]);$follower=(bool)$follow->fetchColumn();}
             $audience=(string)($row['audience'] ?? 'public');
             $row['available']=!empty($row['post_active']) && $creatorId>0 && !cc_blocked($pdo,$userId,$creatorId) && ($owner || $audience==='public' || ($audience==='followers' && $follower));
             $row['is_owner']=$owner;$row['is_following']=$follower && !$owner;
@@ -194,16 +194,16 @@ if ($method === 'GET') {
     if ($action === 'directory') {
         $search = trim((string)($_GET['q'] ?? ''));
         $stmt = $pdo->prepare('SELECT p.user_id,p.display_name,p.channel_name,p.avatar_path,p.channel_avatar_path,p.background_path,p.bio,p.category,p.platform_verified_at,u.name,
-            (SELECT COUNT(*) FROM creator_clicks_follows f WHERE f.creator_id=p.user_id) AS follower_count,
-            EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.creator_id=p.user_id AND f.follower_id=?) AS is_following,
-            EXISTS(SELECT 1 FROM creator_clicks_follow_requests r WHERE r.creator_id=p.user_id AND r.follower_id=? AND r.status="pending") AS follow_request_pending
-            FROM creator_clicks_profiles p INNER JOIN users u ON u.id=p.user_id AND u.account_status="active"
-            WHERE p.channel_deleted_at IS NULL AND (?="" OR p.display_name LIKE ? OR p.channel_name LIKE ? OR p.bio LIKE ? OR p.category LIKE ?)
-            AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE (b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?))
+            (SELECT COUNT(*) FROM creator_clicks_follows f WHERE f.brand_id=p.brand_id AND f.creator_id=p.user_id) AS follower_count,
+            EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.brand_id=p.brand_id AND f.creator_id=p.user_id AND f.follower_id=?) AS is_following,
+            EXISTS(SELECT 1 FROM creator_clicks_follow_requests r WHERE r.brand_id=p.brand_id AND r.creator_id=p.user_id AND r.follower_id=? AND r.status="pending") AS follow_request_pending
+            FROM creator_clicks_profiles p INNER JOIN users u ON u.id=p.user_id AND u.brand_id=p.brand_id AND u.account_status="active"
+            WHERE p.brand_id=? AND p.channel_deleted_at IS NULL AND (?="" OR p.display_name LIKE ? OR p.channel_name LIKE ? OR p.bio LIKE ? OR p.category LIKE ?)
+            AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE b.brand_id=p.brand_id AND ((b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?)))
             AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=p.user_id) OR (b.user_id=p.user_id AND b.blocked_user_id=?))
             ORDER BY follower_count DESC,p.updated_at DESC,p.user_id DESC LIMIT 100 OFFSET ' . max(0, min(100000, (int)($_GET['offset'] ?? 0))));
         $like = '%' . $search . '%';
-        $stmt->execute([$userId, $userId, $search, $like, $like, $like, $like, $userId, $userId, $userId, $userId]);
+        $stmt->execute([current_brand_id(),$userId, $userId, $search, $like, $like, $like, $like, $userId, $userId, $userId, $userId]);
         $items = $stmt->fetchAll();
         foreach ($items as &$item) {
             $item['user_id'] = (int)$item['user_id'];
