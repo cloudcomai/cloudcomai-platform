@@ -23,12 +23,12 @@ test('Discover search includes active followed and unfollowed creators by name a
   assert.match(api, /p\.channel_name LIKE \?/);
   assert.doesNotMatch(api, /u\.user_id LIKE \?/);
   assert.doesNotMatch(api, /ORDER BY CASE WHEN u\.user_id=\? THEN 0 ELSE 1 END/);
-  assert.match(api, /EXISTS\(SELECT 1 FROM creator_clicks_follows f WHERE f\.creator_id=p\.creator_id AND f\.follower_id=\?\)/);
+  assert.match(api, /EXISTS\(SELECT 1 FROM creator_clicks_follows f WHERE f\.brand_id=p\.brand_id AND f\.creator_id=p\.creator_id AND f\.follower_id=\?\)/);
 });
 test('Post deletion is a separate owner-scoped transaction and never deletes the channel', () => {
-  assert.match(api, /WHERE id=\? AND creator_id=\? AND deleted_at IS NULL FOR UPDATE/);
+  assert.match(api, /WHERE id=\? AND brand_id=\? AND creator_id=\? AND deleted_at IS NULL FOR UPDATE/);
   assert.match(api, /'channel_preserved' => true/);
-  assert.match(api, /DELETE FROM creator_clicks_posts WHERE id=\? AND creator_id=\?/);
+  assert.match(api, /DELETE FROM creator_clicks_posts WHERE id=\? AND brand_id=\? AND creator_id=\?/);
   assert.match(panel, /Delete Post/);
   assert.match(client, /deleteCreatorClick\(postId/);
 });
@@ -146,7 +146,7 @@ test('Creator Clicks channel history paginates through the complete retained pos
 });
 
 test('Creator Clicks view tracking is unique per viewer and excludes owner self-views', () => {
-  assert.match(api, /INSERT IGNORE INTO creator_clicks_post_views\(post_id,viewer_id,viewed_at\)/);
+  assert.match(api, /INSERT IGNORE INTO creator_clicks_post_views\(brand_id,post_id,viewer_id,viewed_at\)/);
   assert.match(api, /\$creatorId === \$userId/);
   assert.match(api, /channel_deleted_at IS NULL/);
 });
