@@ -209,10 +209,14 @@ try {
     $admin->exec($remainingMigration);
     $admin->exec($remainingMigration);
     $admin->exec("SET @cloudcomai_brand_id=2");
-    $admin->exec("INSERT INTO user_chat_preferences () VALUES ()");
-    check((int)$admin->query("SELECT brand_id FROM user_chat_preferences LIMIT 1")->fetchColumn()===2,'Remaining account-owned writes must inherit the active brand.');
-    $admin->exec("UPDATE user_chat_preferences SET brand_id=1");
-    check((int)$admin->query("SELECT brand_id FROM user_chat_preferences LIMIT 1")->fetchColumn()===2,'Remaining account-owned rows must not be reassigned across brands.');
+    foreach (["user_mfa_state","user_chat_preferences","user_session_versions","message_user_states","chat_user_states","user_privacy_settings","group_invites","group_shortcuts","user_interests","polls","poll_options","poll_votes","live_locations","calls","group_attachment_access","message_attachments","attachment_download_requests","google_oauth_states","google_accounts","google_contacts","message_deletions","file_cleanup_queue","profile_visibility","saved_messages","group_role_events","message_send_requests","user_session_devices","phone_contacts","account_backup_settings","account_backups","account_backup_versions","message_mentions","message_read_receipts","public_chat_reports","public_chat_restrictions","user_chat_backgrounds"] as $table) {
+        $admin->exec("INSERT INTO `$table` () VALUES ()");
+        $brandValue = (int)$admin->query("SELECT brand_id FROM `$table` ORDER BY id DESC LIMIT 1")->fetchColumn();
+        check($brandValue === 2, "Remaining account-owned writes must inherit brand 2 for $table.");
+        $admin->exec("UPDATE `$table` SET brand_id=1 ORDER BY id DESC LIMIT 1");
+        $brandValue = (int)$admin->query("SELECT brand_id FROM `$table` ORDER BY id DESC LIMIT 1")->fetchColumn();
+        check($brandValue === 2, "Remaining account-owned rows must not be reassigned across brands for $table.");
+    }
     $admin->exec("SET @cloudcomai_brand_id=1");
     $storyMigration=(string)file_get_contents(__DIR__.'/../database/migrations/048_brand_scoped_stories.sql');
     $admin->exec($storyMigration);
