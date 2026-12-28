@@ -174,6 +174,7 @@ try {
     $admin->exec("CREATE TABLE trusted_users (owner_user_id BIGINT UNSIGNED NOT NULL,trusted_user_id BIGINT UNSIGNED NOT NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,PRIMARY KEY(owner_user_id,trusted_user_id),CHECK(owner_user_id<>trusted_user_id)) ENGINE=InnoDB");
     $admin->exec("CREATE TABLE user_story_hidden_contacts (user_id BIGINT UNSIGNED NOT NULL,hidden_user_id BIGINT UNSIGNED NOT NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(user_id,hidden_user_id)) ENGINE=InnoDB");
     $admin->exec("CREATE TABLE public_chat_hidden_users (user_id BIGINT UNSIGNED NOT NULL,hidden_user_id BIGINT UNSIGNED NOT NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(user_id,hidden_user_id)) ENGINE=InnoDB");
+    $admin->exec("SET @cloudcomai_brand_id=1");
     $admin->exec("INSERT INTO user_blocks(user_id,blocked_user_id) VALUES(1,3)");
     $admin->exec("INSERT INTO friend_requests(requester_id,recipient_id) VALUES(1,3)");
     $admin->exec("INSERT INTO trusted_users(owner_user_id,trusted_user_id) VALUES(1,3)");
@@ -185,6 +186,7 @@ try {
     check((int)$admin->query("SELECT brand_id FROM user_blocks WHERE user_id=1 AND blocked_user_id=3")->fetchColumn()===1,'Legacy blocks must be backfilled to CloudComAI.');
     check((int)$admin->query("SELECT brand_id FROM friend_requests WHERE requester_id=1 AND recipient_id=3")->fetchColumn()===1,'Legacy friend requests must be backfilled to CloudComAI.');
     check((int)$admin->query("SELECT brand_id FROM trusted_users WHERE owner_user_id=1 AND trusted_user_id=3")->fetchColumn()===1,'Legacy trusted-user relationships must be backfilled to CloudComAI.');
+    $admin->exec("SET @cloudcomai_brand_id=2");
     $admin->exec("INSERT INTO user_blocks(user_id,blocked_user_id) VALUES(2,$textFriendId)");
     $admin->exec("INSERT INTO friend_requests(requester_id,recipient_id) VALUES(2,$textFriendId)");
     $admin->exec("INSERT INTO trusted_users(owner_user_id,trusted_user_id) VALUES(2,$textFriendId)");
@@ -246,6 +248,7 @@ try {
     foreach (['033_creator_clicks.sql','034_creator_clicks_lifecycle.sql','035_creator_clicks_background_image.sql','036_creator_clicks_recovery.sql','037_creator_clicks_audience_permissions.sql','038_creator_clicks_integrity.sql','039_creator_clicks_comment_replies.sql','040_creator_clicks_post_editing.sql','041_creator_clicks_safety_controls.sql'] as $file) {
         $admin->exec((string)file_get_contents(__DIR__ . '/../database/migrations/' . $file));
     }
+    $admin->exec("SET @cloudcomai_brand_id=1");
     $admin->exec("INSERT INTO creator_clicks_profiles(user_id,display_name) VALUES(1,'Legacy CloudComAI creator')");
     $admin->exec("INSERT INTO creator_clicks_follows(follower_id,creator_id) VALUES(3,1)");
     $creatorMigration=(string)file_get_contents(__DIR__.'/../database/migrations/049_brand_scoped_creator_clicks.sql');
@@ -261,6 +264,9 @@ try {
     $crossBrandCreatorFollowRejected=false;
     try{$admin->exec("INSERT INTO creator_clicks_follows(follower_id,creator_id) VALUES(2,1)");}catch(PDOException $error){$crossBrandCreatorFollowRejected=true;}
     check($crossBrandCreatorFollowRejected,'Creator Clicks must reject cross-brand follows.');
+    $wrongContextCreatorFollowRejected=false;
+    try{$admin->exec("INSERT INTO creator_clicks_follows(follower_id,creator_id) VALUES(3,1)");}catch(PDOException $error){$wrongContextCreatorFollowRejected=true;}
+    check($wrongContextCreatorFollowRejected,'Creator Clicks writes must match the active request brand even when both referenced users share another brand.');
     $admin->exec("SET @cloudcomai_brand_id=1");
 
     $admin->exec("INSERT INTO trusted_login_devices (brand_id,user_id,token_hash,device_label,created_at,last_used_at) VALUES (2,2,REPEAT('1',64),'TextTora device',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
