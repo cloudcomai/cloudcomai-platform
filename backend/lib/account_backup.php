@@ -77,8 +77,8 @@ function update_backup_settings(int $userId, array $input): array {
     foreach (['include_videos','wifi_only'] as $key) {
         if (array_key_exists($key, $input) && !is_bool($input[$key])) throw new AccountBackupException($key . ' must be true or false', 422);
     }
-    $st = db()->prepare('INSERT INTO account_backup_settings(user_id,backup_account_email,automatic_frequency,include_videos,wifi_only,updated_at) VALUES(?,?,?,?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE backup_account_email=VALUES(backup_account_email),automatic_frequency=VALUES(automatic_frequency),include_videos=VALUES(include_videos),wifi_only=VALUES(wifi_only),updated_at=UTC_TIMESTAMP()');
-    $st->execute([$userId, strtolower($account['email']), $frequency, (int)($input['include_videos'] ?? $current['include_videos']), (int)($input['wifi_only'] ?? $current['wifi_only'])]);
+    $st = db()->prepare('INSERT INTO account_backup_settings(brand_id,user_id,backup_account_email,automatic_frequency,include_videos,wifi_only,updated_at) VALUES(?,?,?,?,?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE backup_account_email=VALUES(backup_account_email),automatic_frequency=VALUES(automatic_frequency),include_videos=VALUES(include_videos),wifi_only=VALUES(wifi_only),updated_at=UTC_TIMESTAMP()');
+    $st->execute([current_brand_id(),$userId, strtolower($account['email']), $frequency, (int)($input['include_videos'] ?? $current['include_videos']), (int)($input['wifi_only'] ?? $current['wifi_only'])]);
     return backup_status($userId);
 }
 
@@ -168,8 +168,8 @@ function create_backup(int $userId, bool $includeVideos): array {
             $pdo->beginTransaction();
             $old = backup_rows('SELECT file_path FROM account_backups WHERE brand_id=? AND user_id=?', [current_brand_id(),$userId]);
             $st = $pdo->prepare('SELECT COALESCE(MAX(version),0)+1 FROM account_backup_versions WHERE brand_id=? AND user_id=?'); $st->execute([current_brand_id(),$userId]); $version = (int)$st->fetchColumn();
-            $pdo->prepare('INSERT INTO account_backup_versions(user_id,version,file_path,backup_size,created_at) VALUES(?,?,?,?,UTC_TIMESTAMP())')->execute([$userId, $version, $final, strlen($encrypted)]);
-            $pdo->prepare('INSERT INTO account_backups(user_id,version,file_path,backup_size,last_backup_at,created_at) VALUES(?,?,?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE version=VALUES(version),file_path=VALUES(file_path),backup_size=VALUES(backup_size),last_backup_at=UTC_TIMESTAMP()')->execute([$userId, $version, $final, strlen($encrypted)]);
+            $pdo->prepare('INSERT INTO account_backup_versions(brand_id,user_id,version,file_path,backup_size,created_at) VALUES(?,?,?,?,?,UTC_TIMESTAMP())')->execute([current_brand_id(),$userId, $version, $final, strlen($encrypted)]);
+            $pdo->prepare('INSERT INTO account_backups(brand_id,user_id,version,file_path,backup_size,last_backup_at,created_at) VALUES(?,?,?,?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE version=VALUES(version),file_path=VALUES(file_path),backup_size=VALUES(backup_size),last_backup_at=UTC_TIMESTAMP()')->execute([current_brand_id(),$userId, $version, $final, strlen($encrypted)]);
             $pdo->commit();
         } catch (Throwable $error) {
             if ($pdo->inTransaction()) $pdo->rollBack();
