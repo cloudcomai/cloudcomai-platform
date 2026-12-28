@@ -1,8 +1,16 @@
-name: Deploy CloudComAI to GoDaddy Production
+name: Deploy Brand to GoDaddy Production
 
 on:
   workflow_dispatch:
     inputs:
+      brand:
+        description: Brand whose domain and isolated hosting directories will receive this deployment.
+        required: true
+        default: cloudcomai
+        type: choice
+        options:
+          - cloudcomai
+          - texttora
       confirmation:
         description: Select DEPLOY to confirm a production deployment.
         required: true
@@ -45,19 +53,24 @@ permissions:
   contents: read
 
 concurrency:
-  group: cloudcomai-godaddy-production-deployment
+  group: shared-database-godaddy-brand-deployment
   cancel-in-progress: false
 
 env:
-  GODADDY_WEB_DIR: ${{ vars.GODADDY_WEB_DIR }}
-  GODADDY_API_DIR: ${{ vars.GODADDY_API_DIR }}
-  GODADDY_WEB_BASE_PATH: ${{ vars.GODADDY_WEB_BASE_PATH || '/' }}
-  PRODUCTION_WEB_URL: ${{ vars.PRODUCTION_WEB_URL || 'https://www.cloudcomai.com' }}
-  PRODUCTION_API_URL: ${{ vars.PRODUCTION_API_URL }}
+  CLOUDCOMAI_WEB_DIR: ${{ vars.GODADDY_WEB_DIR }}
+  CLOUDCOMAI_API_DIR: ${{ vars.GODADDY_API_DIR }}
+  CLOUDCOMAI_WEB_BASE_PATH: ${{ vars.GODADDY_WEB_BASE_PATH || '/' }}
+  CLOUDCOMAI_WEB_URL: ${{ vars.PRODUCTION_WEB_URL || 'https://www.cloudcomai.com' }}
+  CLOUDCOMAI_API_URL: ${{ vars.PRODUCTION_API_URL }}
+  TEXTTORA_WEB_DIR: ${{ vars.TEXTTORA_GODADDY_WEB_DIR }}
+  TEXTTORA_API_DIR: ${{ vars.TEXTTORA_GODADDY_API_DIR }}
+  TEXTTORA_WEB_BASE_PATH: ${{ vars.TEXTTORA_GODADDY_WEB_BASE_PATH }}
+  TEXTTORA_WEB_URL: ${{ vars.TEXTTORA_PRODUCTION_WEB_URL }}
+  TEXTTORA_API_URL: ${{ vars.TEXTTORA_PRODUCTION_API_URL }}
 
 jobs:
   deploy:
-    name: Validate and deploy CloudComAI
+    name: Validate and deploy selected brand
     # Keep the deployment workflow itself on main; deploy the explicitly selected source ref.
     if: github.ref == 'refs/heads/main' && inputs.confirmation == 'DEPLOY'
     runs-on: ubuntu-latest
@@ -69,8 +82,49 @@ jobs:
         with:
           ref: ${{ inputs.source_branch }}
 
+      - name: Resolve brand deployment target
+        id: brand
+        shell: bash
+        env:
+          BRAND: ${{ inputs.brand }}
+        run: |
+          set -euo pipefail
+          case "${BRAND}" in
+            cloudcomai)
+              web_dir="${CLOUDCOMAI_WEB_DIR}"
+              api_dir="${CLOUDCOMAI_API_DIR}"
+              web_base_path="${CLOUDCOMAI_WEB_BASE_PATH}"
+              web_url="${CLOUDCOMAI_WEB_URL}"
+              api_url="${CLOUDCOMAI_API_URL}"
+              other_dirs=("${TEXTTORA_WEB_DIR}" "${TEXTTORA_API_DIR}")
+              ;;
+            texttora)
+              web_dir="${TEXTTORA_WEB_DIR}"
+              api_dir="${TEXTTORA_API_DIR}"
+              web_base_path="${TEXTTORA_WEB_BASE_PATH}"
+              web_url="${TEXTTORA_WEB_URL}"
+              api_url="${TEXTTORA_API_URL}"
+              other_dirs=("${CLOUDCOMAI_WEB_DIR}" "${CLOUDCOMAI_API_DIR}")
+              ;;
+            *) echo "::error::Unsupported brand. Choose cloudcomai or texttora."; exit 1 ;;
+          esac
+          for other_dir in "${other_dirs[@]}"; do
+            if [ -n "${other_dir}" ] && { [ "${other_dir}" = "${web_dir}" ] || [ "${other_dir}" = "${api_dir}" ]; }; then
+              echo "::error::Selected brand deployment directories overlap another brand's configured target."
+              exit 1
+            fi
+          done
+          {
+            echo "web_dir=${web_dir}"
+            echo "api_dir=${api_dir}"
+            echo "web_base_path=${web_base_path}"
+            echo "web_url=${web_url}"
+            echo "api_url=${api_url}"
+          } >> "${GITHUB_OUTPUT}"
+
       - name: Show deployment plan
         run: |
+          echo "Brand: ${{ inputs.brand }}"
           echo "Deployment mode: ${{ inputs.deployment_mode }}"
           echo "Migration mode: ${{ inputs.migration_mode }}"
           if [ "${{ inputs.deployment_mode }}" = "initial" ]; then
@@ -87,6 +141,12 @@ jobs:
           FTP_USERNAME: ${{ secrets.GODADDY_FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.GODADDY_FTP_PASSWORD }}
           MIGRATION_TOKEN: ${{ secrets.GODADDY_MIGRATION_TOKEN }}
+          BRAND: ${{ inputs.brand }}
+          GODADDY_WEB_DIR: ${{ steps.brand.outputs.web_dir }}
+          GODADDY_API_DIR: ${{ steps.brand.outputs.api_dir }}
+          GODADDY_WEB_BASE_PATH: ${{ steps.brand.outputs.web_base_path }}
+          PRODUCTION_WEB_URL: ${{ steps.brand.outputs.web_url }}
+          PRODUCTION_API_URL: ${{ steps.brand.outputs.api_url }}
           DEPLOYMENT_MODE: ${{ inputs.deployment_mode }}
           DATABASE_READY: ${{ inputs.database_ready }}
           MIGRATION_MODE: ${{ inputs.migration_mode }}
@@ -110,6 +170,18 @@ jobs:
             echo "::error::GODADDY_MIGRATION_TOKEN is required when migration_mode=auto."
             invalid=1
           fi
+
+          case "${BRAND}" in
+            cloudcomai)
+              [[ "${PRODUCTION_WEB_URL}" == "https://www.cloudcomai.com" || "${PRODUCTION_WEB_URL}" == "https://cloudcomai.com" || "${PRODUCTION_WEB_URL}" == "https://app.cloudcomai.com" ]] || { echo "::error::CloudComAI web URL does not match selected brand."; invalid=1; }
+              [[ "${PRODUCTION_API_URL}" == "https://www.cloudcomai.com/apiapp/api" || "${PRODUCTION_API_URL}" == "https://cloudcomai.com/apiapp/api" || "${PRODUCTION_API_URL}" == "https://app.cloudcomai.com/apiapp/api" ]] || { echo "::error::CloudComAI API URL does not match selected brand."; invalid=1; }
+              ;;
+            texttora)
+              [[ "${PRODUCTION_WEB_URL}" == "https://www.texttora.com" ]] || { echo "::error::TextTora web URL must be https://www.texttora.com."; invalid=1; }
+              [[ "${PRODUCTION_API_URL}" == "https://www.texttora.com/apiapp/api" ]] || { echo "::error::TextTora API URL must be https://www.texttora.com/apiapp/api."; invalid=1; }
+              ;;
+            *) echo "::error::Unsupported deployment brand."; invalid=1 ;;
+          esac
 
           case "${GODADDY_WEB_DIR}" in
             */) ;;
@@ -202,9 +274,9 @@ jobs:
 
       - name: Build production web application
         env:
-          VITE_API_BASE_URL: ${{ env.PRODUCTION_API_URL }}
+          VITE_API_BASE_URL: ${{ steps.brand.outputs.api_url }}
           VITE_MESSAGE_POLL_INTERVAL_MS: 3000
-        run: pnpm --filter @cloudcomai/web exec vite build --base="${GODADDY_WEB_BASE_PATH}"
+        run: pnpm --filter @cloudcomai/web exec vite build --base="${{ steps.brand.outputs.web_base_path }}"
 
       - name: Prepare production packages
         shell: bash
@@ -252,8 +324,8 @@ jobs:
           protocol: ftp
           port: 21
           local-dir: ./.deploy/recovery/
-          server-dir: ${{ env.GODADDY_API_DIR }}deploy-migrations/backup/
-          state-name: .cloudcomai-godaddy-recovery-state.json
+          server-dir: ${{ steps.brand.outputs.api_dir }}deploy-migrations/backup/
+          state-name: .${{ inputs.brand }}-godaddy-recovery-state.json
 
       - name: Create verified production filesystem backup
         id: backup
@@ -264,7 +336,8 @@ jobs:
           FTP_SERVER: ${{ secrets.GODADDY_FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.GODADDY_FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.GODADDY_FTP_PASSWORD }}
-          GODADDY_API_DIR: ${{ env.GODADDY_API_DIR }}
+          GODADDY_API_DIR: ${{ steps.brand.outputs.api_dir }}
+          PRODUCTION_API_URL: ${{ steps.brand.outputs.api_url }}
           BACKUP_DIR: .deploy/production-backup
         run: |
           set -euo pipefail
@@ -292,8 +365,8 @@ jobs:
           elif [ "${http_code}" = "403" ] && grep -qi 'Imunify360\|bot-protection\|automation should be whitelisted' "${response_file}"; then
             echo "::warning::Imunify360 blocked the GitHub runner. Falling back to FTP filesystem backup."
             python3 scripts/godaddy_ftp_backup.py backup
-            tar -czf .deploy/cloudcomai-production-backup.tar.gz -C .deploy production-backup
-            test -s .deploy/cloudcomai-production-backup.tar.gz
+            tar -czf .deploy/${{ inputs.brand }}-production-backup.tar.gz -C .deploy production-backup
+            test -s .deploy/${{ inputs.brand }}-production-backup.tar.gz
             echo "backup_name=ftp-local" >> "${GITHUB_OUTPUT}"
             echo "backup_method=ftp" >> "${GITHUB_OUTPUT}"
           else
@@ -305,8 +378,8 @@ jobs:
         if: inputs.deployment_mode == 'release' && steps.backup.outputs.backup_method == 'ftp'
         uses: actions/upload-artifact@v4
         with:
-          name: cloudcomai-production-backup-${{ github.run_id }}
-          path: .deploy/cloudcomai-production-backup.tar.gz
+          name: ${{ inputs.brand }}-production-backup-${{ github.run_id }}
+          path: .deploy/${{ inputs.brand }}-production-backup.tar.gz
           if-no-files-found: error
           retention-days: 7
 
@@ -320,8 +393,8 @@ jobs:
           protocol: ftp
           port: 21
           local-dir: ./.deploy/migrations/
-          server-dir: ${{ env.GODADDY_API_DIR }}deploy-migrations/
-          state-name: .cloudcomai-godaddy-migration-state.json
+          server-dir: ${{ steps.brand.outputs.api_dir }}deploy-migrations/
+          state-name: .${{ inputs.brand }}-godaddy-migration-state.json
           exclude: |
             backup/**
 
@@ -330,6 +403,7 @@ jobs:
         shell: bash
         env:
           MIGRATION_TOKEN: ${{ secrets.GODADDY_MIGRATION_TOKEN }}
+          PRODUCTION_API_URL: ${{ steps.brand.outputs.api_url }}
         run: |
           set -euo pipefail
           deployment_url="${PRODUCTION_API_URL%/api}/deploy-migrations"
@@ -373,8 +447,8 @@ jobs:
           protocol: ftp
           port: 21
           local-dir: ./.deploy/backend/
-          server-dir: ${{ env.GODADDY_API_DIR }}
-          state-name: .cloudcomai-godaddy-backend-state.json
+          server-dir: ${{ steps.brand.outputs.api_dir }}
+          state-name: .${{ inputs.brand }}-godaddy-backend-state.json
           exclude: |
             **/.git*
             **/.git*/**
@@ -384,6 +458,8 @@ jobs:
 
       - name: Verify production backend and clean callback route
         shell: bash
+        env:
+          PRODUCTION_API_URL: ${{ steps.brand.outputs.api_url }}
         run: |
           set -euo pipefail
           health_response="$(curl --fail --silent --show-error \
@@ -407,8 +483,8 @@ jobs:
           protocol: ftp
           port: 21
           local-dir: ./apps/web/dist/
-          server-dir: ${{ env.GODADDY_WEB_DIR }}
-          state-name: .cloudcomai-godaddy-web-state.json
+          server-dir: ${{ steps.brand.outputs.web_dir }}
+          state-name: .${{ inputs.brand }}-godaddy-web-state.json
           exclude: |
             **/.git*
             **/.git*/**
@@ -416,6 +492,8 @@ jobs:
             .well-known/**
 
       - name: Verify production web application
+        env:
+          PRODUCTION_WEB_URL: ${{ steps.brand.outputs.web_url }}
         run: |
           curl --fail --silent --show-error \
             --retry 5 \
@@ -434,7 +512,8 @@ jobs:
           FTP_SERVER: ${{ secrets.GODADDY_FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.GODADDY_FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.GODADDY_FTP_PASSWORD }}
-          GODADDY_API_DIR: ${{ env.GODADDY_API_DIR }}
+          GODADDY_API_DIR: ${{ steps.brand.outputs.api_dir }}
+          PRODUCTION_API_URL: ${{ steps.brand.outputs.api_url }}
           BACKUP_DIR: .deploy/production-backup
         run: |
           set -euo pipefail

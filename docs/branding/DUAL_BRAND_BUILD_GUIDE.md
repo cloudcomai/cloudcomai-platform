@@ -34,7 +34,7 @@ The TextTora native build intentionally fails if any separate identity value is 
 
 ## Deferred release inputs
 
-The following are deliberately unset pending confirmation: production domains/host mapping, TextTora app identifiers, EAS project ID, support email, terms/privacy URLs, sender identities, and final brand theme colors. The brand registry must not be treated as proof that backend account/data isolation is implemented.
+The following are deliberately unset pending confirmation: TextTora app identifiers, EAS project ID, support email, terms/privacy URLs, sender identities, and final brand theme colors. Production domains are configured below. The brand registry must not be treated as proof that backend account/data isolation is implemented.
 
 ## Security boundary
 
@@ -56,3 +56,27 @@ Accepted apex alias: `https://texttora.com`. Configure DNS and HTTPS for both na
 TextTora API base URL: `https://www.texttora.com/apiapp/api`.
 Google OAuth callback (register this exact URI in the TextTora Google OAuth client): `https://www.texttora.com/apiapp/api/v1/integrations/google/callback`.
 The backend example configuration keeps TextTora disabled. The live server configuration and database brand registry must be updated only during an approved release after domain, TLS, OAuth, email, legal and rollback checks.
+
+
+## Shared GoDaddy deployment workflow
+
+Use the existing **Deploy Brand to GoDaddy Production** workflow for both brands. Do not create separate brand workflows.
+
+Select the brand explicitly at dispatch. The workflow resolves that brand's deployment settings, validates the configured HTTPS web/API domains against the selected brand, and rejects missing or cross-brand deployment directories. The shared database migration lock and migration history ensure pending schema migrations are applied once across both brands; deployment runs are serialized because both brands share the database.
+
+CloudComAI retains its existing GitHub Actions variables and secrets:
+
+- Variables: `GODADDY_WEB_DIR`, `GODADDY_API_DIR`, `GODADDY_WEB_BASE_PATH`, `PRODUCTION_WEB_URL`, `PRODUCTION_API_URL`.
+- Secrets: `GODADDY_FTP_SERVER`, `GODADDY_FTP_USERNAME`, `GODADDY_FTP_PASSWORD`, `GODADDY_MIGRATION_TOKEN`.
+
+TextTora requires its own deployment variables before the workflow can target it:
+
+- `TEXTTORA_GODADDY_WEB_DIR`
+- `TEXTTORA_GODADDY_API_DIR`
+- `TEXTTORA_GODADDY_WEB_BASE_PATH`
+- `TEXTTORA_PRODUCTION_WEB_URL` — canonical value: `https://www.texttora.com`
+- `TEXTTORA_PRODUCTION_API_URL` — canonical value: `https://www.texttora.com/apiapp/api`
+
+The current workflow uses the existing GoDaddy FTP credentials and migration token for the hosting account. Configure distinct web/API directories for each brand. The workflow never deploys based on an arbitrary URL: the selected brand determines the target, and domain validation confirms it. TextTora remains disabled in the backend until its independent release gates are approved.
+
+A deployment of either brand does not activate the other brand. Production deployment and migration still require the workflow's explicit confirmation and database-readiness checks.

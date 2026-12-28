@@ -61,27 +61,50 @@ if ($providedToken === '' || !hash_equals($expectedToken, $providedToken)) {
     exit;
 }
 
-$backupName = trim((string)($_POST['backup'] ?? $_GET['backup'] ?? ''));
-if (!preg_match('/^cloudcomai-apiapp-[0-9]{8}-[0-9]{6}\.tar\.gz$/', $backupName)) {
-    http_response_code(400);
-    echo json_encode(['success' => false, 'error' => 'Invalid backup name.']);
+$applicationDirectory = dirname(__DIR__, 2);
+$configFile = $applicationDirectory . '/config/config.php';
+if (!is_file($configFile) || !is_readable($configFile)) {
+    http_response_code(503);
+    echo json_encode(['success' => false, 'error' => 'Live application config was not found.']);
     exit;
 }
 
-$backupDirectory = rtrim($homeDirectory, '/') . '/deployment-backups';
+$config = require $configFile;
+function fail(string $message, int $status = 400): never {
+    http_response_code($status);
+    echo json_encode(['success' => false, 'error' => $message]);
+    exit;
+}
+require_once $applicationDirectory . '/lib/brand_context.php';
+$brandKey = current_brand_key();
+if (basename($applicationDirectory) !== 'apiapp') {
+    http_response_code(503);
+    echo json_encode(['success' => false, 'error' => 'Unexpected application directory.']);
+    exit;
+}
+
+$backupName = trim((string)($_POST['backup'] ?? $_GET['backup'] ?? ''));
+$expectedBackupPattern = '/^' . preg_quote($brandKey, '/') . '-apiapp-[0-9]{8}-[0-9]{6}\\.tar\\.gz$/';
+if (!preg_match($expectedBackupPattern, $backupName)) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => 'Invalid backup name for this brand.']);
+    exit;
+}
+
+$backupDirectory = rtrim($homeDirectory, '/') . '/deployment-backups/' . $brandKey;
 $backupFile = $backupDirectory . '/' . $backupName;
+if (!is_file($backupFile) && $brandKey === 'cloudcomai') {
+    // Compatibility with CloudComAI backups created before brand isolation.
+    $legacyBackupFile = rtrim($homeDirectory, '/') . '/deployment-backups/' . $backupName;
+    if (is_file($legacyBackupFile)) $backupFile = $legacyBackupFile;
+}
 if (!is_file($backupFile) || !is_readable($backupFile)) {
     http_response_code(404);
     echo json_encode(['success' => false, 'error' => 'Requested backup was not found.']);
     exit;
 }
 
-$documentRoot = rtrim((string)($_SERVER['DOCUMENT_ROOT'] ?? ''), '/');
-if ($documentRoot === '') {
-    $documentRoot = rtrim($homeDirectory, '/') . '/public_html';
-}
-
-$applicationDirectory = $documentRoot . '/apiapp';
+$documentRoot = dirname($applicationDirectory);
 $restoreRoot = rtrim($homeDirectory, '/') . '/deployment-restore-' . bin2hex(random_bytes(8));
 $oldApplicationDirectory = $documentRoot . '/apiapp-rollback-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(4));
 $preservedConfigDirectory = rtrim($homeDirectory, '/') . '/apiapp-config-preserved-' . bin2hex(random_bytes(8));

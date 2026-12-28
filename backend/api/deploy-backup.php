@@ -76,13 +76,29 @@ if ($providedToken === '' || !hash_equals($expectedToken, $providedToken)) {
     exit;
 }
 
-$documentRoot = rtrim((string)($_SERVER['DOCUMENT_ROOT'] ?? ''), '/');
-if ($documentRoot === '') {
-    $documentRoot = rtrim($homeDirectory, '/') . '/public_html';
+$applicationDirectory = dirname(__DIR__, 2);
+$documentRoot = dirname($applicationDirectory);
+$configFile = $applicationDirectory . '/config/config.php';
+if (!is_file($configFile) || !is_readable($configFile)) {
+    http_response_code(503);
+    echo json_encode(['success' => false, 'error' => 'Live application config was not found.']);
+    exit;
 }
 
-$applicationDirectory = $documentRoot . '/apiapp';
-$backupDirectory = rtrim($homeDirectory, '/') . '/deployment-backups';
+$config = require $configFile;
+function fail(string $message, int $status = 400): never {
+    http_response_code($status);
+    echo json_encode(['success' => false, 'error' => $message]);
+    exit;
+}
+require_once $applicationDirectory . '/lib/brand_context.php';
+$brandKey = current_brand_key();
+if (basename($applicationDirectory) !== 'apiapp') {
+    http_response_code(503);
+    echo json_encode(['success' => false, 'error' => 'Unexpected application directory.']);
+    exit;
+}
+$backupDirectory = rtrim($homeDirectory, '/') . '/deployment-backups/' . $brandKey;
 
 if (!is_dir($applicationDirectory)) {
     http_response_code(503);
@@ -97,7 +113,7 @@ if (!is_dir($backupDirectory) && !mkdir($backupDirectory, 0750, true) && !is_dir
 }
 
 $timestamp = gmdate('Ymd-His');
-$backupFile = $backupDirectory . '/cloudcomai-apiapp-' . $timestamp . '.tar.gz';
+$backupFile = $backupDirectory . '/' . $brandKey . '-apiapp-' . $timestamp . '.tar.gz';
 
 // Create the archive from the public_html directory. The backup directory is
 // outside public_html, so it cannot recursively include itself.
@@ -127,7 +143,7 @@ if ($returnCode !== 0 || !is_file($backupFile) || filesize($backupFile) <= 0) {
 
 // Retain the five newest backups. Older archives are removed only after the
 // new archive has been verified successfully.
-$backups = glob($backupDirectory . '/cloudcomai-apiapp-*.tar.gz') ?: [];
+$backups = glob($backupDirectory . '/' . $brandKey . '-apiapp-*.tar.gz') ?: [];
 usort($backups, static function (string $a, string $b): int {
     return filemtime($b) <=> filemtime($a);
 });
