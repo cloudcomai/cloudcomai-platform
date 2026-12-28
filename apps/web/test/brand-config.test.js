@@ -41,6 +41,7 @@ test('TextTora inherits the shared support email and supports a brand-specific o
 test('configured domains select the brand ahead of a conflicting build-time default', () => {
   assert.equal(resolveBrandFromHostname('WWW.TEXTTORA.COM').id, 'texttora');
   assert.equal(resolveBrandFromHostname('texttora.com.').id, 'texttora');
+  assert.equal(resolveBrandFromHostname('not-configured.example'), null);
   assert.equal(resolveBrandFromHostname('www.cloudcomai.com').id, 'cloudcomai');
   assert.equal(getBuildBrand({ VITE_APP_BRAND: 'cloudcomai' }, { hostname: 'www.texttora.com', origin: 'https://www.texttora.com' }).id, 'texttora');
   assert.equal(getBuildBrand({}, { hostname: 'cloudcomai-dev.freedev.app', origin: 'https://cloudcomai-dev.freedev.app' }).id, 'cloudcomai');
