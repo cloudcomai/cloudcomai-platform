@@ -15,6 +15,7 @@ function configured_brands(): array {
  */
 function current_brand_key(): string {
     $brands = configured_brands();
+    if (PHP_SAPI === 'cli' && isset($GLOBALS['cloudcomai_cli_brand_key']) && isset($brands[$GLOBALS['cloudcomai_cli_brand_key']])) return (string)$GLOBALS['cloudcomai_cli_brand_key'];
     $host = strtolower(trim((string)($_SERVER['HTTP_HOST'] ?? '')));
     $host = preg_replace('/:\\d+$/', '', $host) ?: $host;
 
@@ -26,6 +27,22 @@ function current_brand_key(): string {
         if (in_array($host, $hosts, true)) return (string)$key;
     }
     fail('Unknown application host', 421);
+}
+
+
+/** Switch trusted CLI jobs between configured brands without accepting request input. */
+function set_cli_brand_context(string $brandKey): void {
+    if (PHP_SAPI !== 'cli') throw new RuntimeException('CLI brand context is available only to command-line jobs.');
+    $brands = configured_brands();
+    if (!isset($brands[$brandKey]) || (int)($brands[$brandKey]['id'] ?? 0) <= 0) {
+        throw new RuntimeException('Unknown configured brand for CLI job.');
+    }
+    $GLOBALS['cloudcomai_cli_brand_key'] = $brandKey;
+    if (function_exists('db')) {
+        $pdo = db();
+        $scope = $pdo->prepare('SET @cloudcomai_brand_id=?');
+        $scope->execute([(int)$brands[$brandKey]['id']]);
+    }
 }
 
 function current_brand_id(): int {
