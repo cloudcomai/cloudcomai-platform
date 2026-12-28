@@ -131,6 +131,7 @@ $admin->exec("INSERT INTO message_attachments(message_id,original_filename,store
 $admin->exec("INSERT INTO message_read_receipts(message_id,user_id) VALUES($id,2)");
 $admin->exec("INSERT INTO message_mentions(message_id,chat_id,sender_id,recipient_id,chat_type) VALUES($id,100,1,2,'group')");
 $admin->exec("INSERT INTO message_send_requests(user_id,client_id,request_hash,message_id) VALUES(1,'retention-fixture',REPEAT('a',64),$id) ON DUPLICATE KEY UPDATE message_id=VALUES(message_id)");
+$admin->exec("INSERT INTO public_chat_reports(brand_id,chat_id,reporter_id,reported_user_id,message_id,incident_key,reason,status) VALUES(1,100,1,2,$id,'message:$id','spam','valid')");
 require_once $root.'/lib/bootstrap.php';
 require_once $root.'/lib/retention.php';
 $counts=cleanup_expired_content($admin,$root,2);
@@ -141,6 +142,8 @@ check((int)$admin->query("SELECT COUNT(*) FROM message_attachments WHERE message
 check((int)$admin->query("SELECT COUNT(*) FROM message_read_receipts WHERE message_id=$id")->fetchColumn()===0,'Cleanup retained message read receipts');
 check((int)$admin->query("SELECT COUNT(*) FROM message_mentions WHERE message_id=$id")->fetchColumn()===0,'Cleanup retained message mentions');
 check((int)$admin->query("SELECT COUNT(*) FROM message_send_requests WHERE message_id=$id")->fetchColumn()===0,'Cleanup retained message send requests');
+$retainedReport=$admin->query("SELECT message_id,incident_key FROM public_chat_reports WHERE chat_id=100 AND incident_key='message:$id'")->fetch();
+check($retainedReport && $retainedReport['message_id']===null && $retainedReport['incident_key']==="message:$id",'Cleanup did not preserve the moderation report while detaching the expired message reference');
 check((int)$admin->query("SELECT COUNT(*) FROM message_deletions WHERE message_id=$id")->fetchColumn()===1,'Cleanup did not preserve the durable message tombstone');
 $sync=request('GET','v1/messages?chat_id=100&after_id='.$pollMessageId,2)['data'];
 check(in_array($pollMessageId,$sync['removed_ids'],true) && in_array($id,$sync['removed_ids'],true),'Purged messages were not removed by incremental sync');
