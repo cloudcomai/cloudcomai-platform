@@ -865,7 +865,7 @@ VALUES
     ('042_multi_brand_identity_foundation.sql', UTC_TIMESTAMP()),
     ('043_brand_scoped_recovery_and_otp.sql', UTC_TIMESTAMP()),
     ('044_brand_scoped_sessions.sql', UTC_TIMESTAMP()),
-    ('045_brand_scoped_notifications.sql', UTC_TIMESTAMP()),
+    ('045_brand_scoped_notifications.sql', UTC_TIMESTAMP())
 ON DUPLICATE KEY UPDATE executed_at = executed_at;
 
 SET FOREIGN_KEY_CHECKS = 1;
