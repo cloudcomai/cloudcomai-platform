@@ -67,8 +67,8 @@ function pending_notification_deliveries(int $limit = 100): array {
     $eligible = "d.revoked_at IS NULL AND d.user_id=h.user_id AND h.read_at IS NULL AND COALESCE(np.enabled,1)=1
         AND CASE h.category WHEN 'message' THEN COALESCE(np.message,1) WHEN 'group' THEN COALESCE(np.`group`,1) WHEN 'attachment' THEN COALESCE(np.attachment,1) ELSE COALESCE(np.`system`,1) END=1
         AND (COALESCE(JSON_UNQUOTE(JSON_EXTRACT(h.data_json,'$.chat_type')),'')<>'group' OR COALESCE(np.`group`,1)=1)
-        AND NOT EXISTS (SELECT 1 FROM chat_user_states muted WHERE muted.user_id=h.user_id AND muted.chat_id=CAST(JSON_UNQUOTE(JSON_EXTRACT(h.data_json,'$.chat_id')) AS UNSIGNED) AND muted.notifications_muted=1)
-        AND NOT EXISTS (SELECT 1 FROM chat_user_states read_state WHERE read_state.user_id=h.user_id AND read_state.chat_id=CAST(JSON_UNQUOTE(JSON_EXTRACT(h.data_json,'$.chat_id')) AS UNSIGNED) AND read_state.last_read_message_id>=CAST(JSON_UNQUOTE(JSON_EXTRACT(h.data_json,'$.message_id')) AS UNSIGNED))
+        AND NOT EXISTS (SELECT 1 FROM chat_user_states muted WHERE muted.brand_id=h.brand_id AND muted.user_id=h.user_id AND muted.chat_id=CAST(JSON_UNQUOTE(JSON_EXTRACT(h.data_json,'$.chat_id')) AS UNSIGNED) AND muted.notifications_muted=1)
+        AND NOT EXISTS (SELECT 1 FROM chat_user_states read_state WHERE read_state.brand_id=h.brand_id AND read_state.user_id=h.user_id AND read_state.chat_id=CAST(JSON_UNQUOTE(JSON_EXTRACT(h.data_json,'$.chat_id')) AS UNSIGNED) AND read_state.last_read_message_id>=CAST(JSON_UNQUOTE(JSON_EXTRACT(h.data_json,'$.message_id')) AS UNSIGNED))
         AND " . notification_visibility_sql();
     db()->exec("UPDATE notification_delivery_queue q $joins SET q.status='FAILED',q.last_error='No longer eligible for delivery' WHERE q.status='PENDING' AND NOT ($eligible)");
     $rows = db()->query("SELECT q.id,q.brand_id,q.device_id,d.token,h.user_id,h.title,h.body,h.data_json,$sound AS sound,$vibration AS vibration,$preview AS preview FROM notification_delivery_queue q $joins WHERE q.status='PENDING' AND q.available_at<=UTC_TIMESTAMP() AND ($eligible) ORDER BY q.id LIMIT $limit")->fetchAll();
