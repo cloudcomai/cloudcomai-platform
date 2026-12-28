@@ -142,7 +142,7 @@ if ($action === 'edit') {
     }
 
     $optionsQuery = $pdo->prepare('SELECT po.id,po.option_text AS text,po.display_order,COUNT(pv.user_id) AS votes,MAX(CASE WHEN pv.user_id=? THEN 1 ELSE 0 END) AS selected
-        FROM poll_options po LEFT JOIN poll_votes pv ON pv.option_id=po.id AND pv.poll_id=po.poll_id
+        FROM poll_options po LEFT JOIN poll_votes pv ON pv.option_id=po.id AND pv.poll_id=po.poll_id AND pv.brand_id=po.brand_id
         WHERE po.brand_id=? AND po.poll_id=? GROUP BY po.id,po.option_text,po.display_order ORDER BY po.display_order ASC,po.id ASC');
     $optionsQuery->execute([$user['id'],current_brand_id(), $pollId]);
     $options = array_map(static fn($row) => ['id'=>(int)$row['id'],'text'=>$row['text'],'votes'=>(int)$row['votes'],'selected'=>(bool)$row['selected']], $optionsQuery->fetchAll());
