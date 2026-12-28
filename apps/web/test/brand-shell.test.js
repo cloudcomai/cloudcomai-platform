@@ -22,3 +22,9 @@ test('The public landing page uses active-brand copy and never borrows CloudComA
   assert.match(home, /APP_BRAND\.legal\.supportEmail/);
   assert.doesNotMatch(home, /support@cloudcomai\.com/);
 });
+
+test('Invitation fallbacks use the active brand instead of a fixed CloudComAI label', () => {
+  const invitation = fs.readFileSync(new URL('../src/components/InvitationPage.jsx', import.meta.url), 'utf8');
+  assert.match(invitation, /APP_BRAND\.name/);
+  assert.doesNotMatch(invitation, /CloudComAI group/);
+});

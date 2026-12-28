@@ -1504,7 +1504,7 @@ function CloudComAIMobileApp() {
     // Apply capture protection for the entire mobile app, not only while a chat is open.
     // Android uses FLAG_SECURE to block screenshots and screen recordings. iOS has
     // platform limitations and cannot reliably prevent user-initiated screenshots/recordings.
-    const appCaptureProtectionKey = 'cloudcomai-app-wide-capture-protection';
+    const appCaptureProtectionKey = `${APP_BRAND.id}-app-wide-capture-protection`;
     ScreenCapture.preventScreenCaptureAsync(appCaptureProtectionKey).catch(() => {});
     return () => {
       ScreenCapture.allowScreenCaptureAsync(appCaptureProtectionKey).catch(() => {});

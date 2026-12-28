@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { LogIn, UserPlus, Users } from 'lucide-react';
 import BrandLogo from './BrandLogo';
+import { APP_BRAND } from '../brand.js';
 
 export default function InvitationPage({ inviteToken, user, invitationApi, onLogin, onRegister, onJoin, onHome }) {
   const [group, setGroup] = useState(null);
@@ -51,7 +52,7 @@ export default function InvitationPage({ inviteToken, user, invitationApi, onLog
           <div className="invite-group-icon"><Users size={30} /></div>
           <p className="invite-eyebrow">You are invited to join</p>
           <h1>{group?.name}</h1>
-          <p>{group?.group_category || 'CloudComAI group'}</p>
+          <p>{group?.group_category || `${APP_BRAND.name} group`}</p>
           {error && <div className="error">{error}</div>}
           {message && <div className="success">{message}</div>}
           {user ? (
