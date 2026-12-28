@@ -195,7 +195,7 @@ if ($method === 'POST') {
             $fingerprintPayload = [$chatId,$type,$body,$reply];
             if ($mentionIds) $fingerprintPayload[] = $mentionIds;
             $fingerprint=hash('sha256',json_encode($fingerprintPayload));
-            $pdo->prepare('INSERT INTO message_send_requests(brand_id,user_id,client_id,request_hash) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE client_id=VALUES(client_id)')->execute([current_brand_id(),$user['id'],$clientId,$fingerprint]);
+            $pdo->prepare('INSERT IGNORE INTO message_send_requests(brand_id,user_id,client_id,request_hash) VALUES(?,?,?,?)')->execute([current_brand_id(),$user['id'],$clientId,$fingerprint]);
             $request=$pdo->prepare('SELECT request_hash,message_id FROM message_send_requests WHERE brand_id=? AND user_id=? AND client_id=? FOR UPDATE');
             $request->execute([current_brand_id(),$user['id'],$clientId]); $existing=$request->fetch();
             if (!hash_equals($existing['request_hash'],$fingerprint)) { $pdo->rollBack(); fail('This retry key belongs to a different message',409); }
