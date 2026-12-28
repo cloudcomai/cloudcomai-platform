@@ -206,7 +206,7 @@ function restore_backup(int $userId): array {
             $pdo->prepare('INSERT INTO user_privacy_settings(brand_id,user_id,hide_online_status,media_auto_download,screenshot_alerts) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE hide_online_status=VALUES(hide_online_status),media_auto_download=VALUES(media_auto_download),screenshot_alerts=VALUES(screenshot_alerts)')->execute([current_brand_id(),$userId, (int)($privacy['hide_online_status'] ?? false), (int)($privacy['media_auto_download'] ?? false), (int)($privacy['screenshot_alerts'] ?? true)]);
             $pdo->prepare('INSERT INTO profile_visibility(brand_id,user_id,share_email,share_mobile,share_age,share_gender) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE share_email=VALUES(share_email),share_mobile=VALUES(share_mobile),share_age=VALUES(share_age),share_gender=VALUES(share_gender)')->execute([current_brand_id(),$userId, (int)($privacy['share_email'] ?? false), (int)($privacy['share_mobile'] ?? false), (int)($privacy['share_age'] ?? true), (int)($privacy['share_gender'] ?? true)]);
             foreach ($decoded['blocked_contacts'] ?? [] as $block) {
-                $pdo->prepare('INSERT IGNORE INTO user_blocks(user_id,blocked_user_id) SELECT ?,id FROM users WHERE id=? AND brand_id=? AND id<>?')->execute([$userId, $block['blocked_user_id'], current_brand_id(), $userId]);
+                $pdo->prepare('INSERT IGNORE INTO user_blocks(brand_id,user_id,blocked_user_id) SELECT ?,?,id FROM users WHERE id=? AND brand_id=? AND id<>?')->execute([current_brand_id(),$userId, $block['blocked_user_id'], current_brand_id(), $userId]);
             }
             foreach ($decoded['chats'] ?? [] as $chat) {
                 $chatId = (int)$chat['id'];
@@ -221,15 +221,15 @@ function restore_backup(int $userId): array {
                     $st->execute([current_brand_id(),$message['id'], $chatId, $message['sender_id']]);
                     if ($id = $st->fetchColumn()) $valid[] = (int)$id;
                 }
-                $pdo->prepare('INSERT INTO chat_user_states(chat_id,user_id,hidden,updated_at) VALUES(?,?,0,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE hidden=0,updated_at=UTC_TIMESTAMP()')->execute([$chatId, $userId]);
+                $pdo->prepare('INSERT INTO chat_user_states(brand_id,chat_id,user_id,hidden,updated_at) VALUES(?,?,?,0,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE hidden=0,updated_at=UTC_TIMESTAMP()')->execute([current_brand_id(),$chatId, $userId]);
                 if ($valid) {
                     $st = $pdo->prepare('SELECT cleared_through_message_id FROM chat_user_states WHERE brand_id=? AND chat_id=? AND user_id=? FOR UPDATE'); $st->execute([current_brand_id(),$chatId, $userId]); $oldCutoff = (int)$st->fetchColumn();
                     $newCutoff = min($oldCutoff, min($valid) - 1);
                     // Lowering a cleared-chat watermark must not reveal messages absent from this backup.
                     if ($newCutoff < $oldCutoff) {
-                        $pdo->prepare('INSERT INTO message_user_states(message_id,user_id,hidden) SELECT id,?,1 FROM messages WHERE chat_id=? AND id>? AND id<=? ON DUPLICATE KEY UPDATE hidden=1')->execute([$userId, $chatId, $newCutoff, $oldCutoff]);
+                        $pdo->prepare('INSERT INTO message_user_states(brand_id,message_id,user_id,hidden) SELECT brand_id,id,?,1 FROM messages WHERE brand_id=? AND chat_id=? AND id>? AND id<=? ON DUPLICATE KEY UPDATE hidden=1')->execute([current_brand_id(),$userId,current_brand_id(),$chatId, $newCutoff, $oldCutoff]);
                     }
-                    $pdo->prepare('UPDATE chat_user_states SET cleared_through_message_id=? WHERE chat_id=? AND user_id=?')->execute([$newCutoff, $chatId, $userId]);
+                    $pdo->prepare('UPDATE chat_user_states SET cleared_through_message_id=? WHERE brand_id=? AND chat_id=? AND user_id=?')->execute([$newCutoff,current_brand_id(),$chatId, $userId]);
                     $unhide = $pdo->prepare('UPDATE message_user_states SET hidden=0 WHERE brand_id=? AND user_id=? AND message_id=?');
                     foreach ($valid as $id) { $unhide->execute([current_brand_id(),$userId, $id]); $restoredMessages[$id] = true; }
                 }
@@ -243,6 +243,8 @@ function restore_backup(int $userId): array {
                 if (!$live || !backup_attachment_allowed($live[0], $userId)) continue;
                 $target = backup_attachment_path($live[0]['storage_path']);
                 if (!$target || is_file($target)) continue;
+                $targetDir = dirname($target);
+                if (!is_dir($targetDir) && !mkdir($targetDir, 0700, true) && !is_dir($targetDir)) throw new AccountBackupException('Attachment storage is unavailable', 500);
                 $contents = base64_decode($attachment['file_data_base64'], true);
                 if ($contents === false || !hash_equals((string)($attachment['sha256'] ?? ''), hash('sha256', $contents))) throw new AccountBackupException('Backup attachment is invalid', 422);
                 $handle = fopen($target, 'x');
