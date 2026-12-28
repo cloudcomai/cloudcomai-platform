@@ -11,21 +11,6 @@ return [
         'base_url' => 'https://www.cloudcomai.com/apiapp/api',
         // Full web URL, including /app if installed there. Used by recovery emails.
         'web_url' => 'https://www.cloudcomai.com',
-        // Per-brand public URLs. www.texttora.com is canonical; the apex domain is an accepted alias.
-        'brands' => [
-            'cloudcomai' => [
-                'id' => 1, 'enabled' => true,
-                'name' => 'CloudComAI',
-                'web_url' => 'https://www.cloudcomai.com',
-                'base_url' => 'https://www.cloudcomai.com/apiapp/api',
-            ],
-            'texttora' => [
-                'id' => 2, 'enabled' => false,
-                'name' => 'TextTora',
-                'web_url' => 'https://www.texttora.com',
-                'base_url' => 'https://www.texttora.com/apiapp/api',
-            ],
-        ],
         // A real sender mailbox accepted by this hosting account's PHP mail transport.
         'mail_from' => 'support@cloudcomai.com',
         // Master switch for registration and first-login OTP. Keep false until delivery is configured.
@@ -45,8 +30,20 @@ return [
         ],
         // Server-side hostname allowlist. TextTora remains disabled until every data domain is brand-scoped.
         'brands' => [
-            'cloudcomai' => ['id' => 1, 'enabled' => true, 'hosts' => ['www.cloudcomai.com', 'cloudcomai.com', 'app.cloudcomai.com', 'localhost', '127.0.0.1']],
-            'texttora' => ['id' => 2, 'enabled' => false, 'hosts' => ['www.texttora.com', 'texttora.com']],
+            'cloudcomai' => [
+                'id' => 1, 'enabled' => true,
+                'name' => 'CloudComAI',
+                'web_url' => 'https://www.cloudcomai.com',
+                'base_url' => 'https://www.cloudcomai.com/apiapp/api',
+                'hosts' => ['www.cloudcomai.com', 'cloudcomai.com', 'app.cloudcomai.com', 'localhost', '127.0.0.1'],
+            ],
+            'texttora' => [
+                'id' => 2, 'enabled' => false,
+                'name' => 'TextTora',
+                'web_url' => 'https://www.texttora.com',
+                'base_url' => 'https://www.texttora.com/apiapp/api',
+                'hosts' => ['www.texttora.com', 'texttora.com'],
+            ],
         ],
         'allowed_origins' => [
             'https://www.cloudcomai.com',
