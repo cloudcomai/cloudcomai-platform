@@ -374,28 +374,6 @@ try {
     check((int)$admin->query("SELECT enabled FROM brands WHERE brand_key='texttora'")->fetchColumn()===0,'Fresh install must keep TextTora disabled.');
     $tombstoneFk=(int)$admin->query("SELECT COUNT(*) FROM information_schema.key_column_usage WHERE constraint_schema=DATABASE() AND table_name='message_deletions' AND column_name='message_id' AND referenced_table_name='messages'")->fetchColumn();
     check($tombstoneFk===0,'Durable message tombstones must not depend on physically retained messages.');
-    $socialRelationshipChecks = [
-        ["INSERT INTO chat_members (chat_id,brand_id,user_id,role,status) VALUES ($cloudPollChat,2,$textPollUser,'member','active')", "Chat membership must not cross brands."],
-        ["INSERT INTO friend_requests (brand_id,requester_id,recipient_id,status) VALUES (2,$textPollUser,$cloudPollUser,'pending')", "Friend requests must not cross brands."],
-        ["INSERT INTO user_blocks (brand_id,user_id,blocked_user_id) VALUES (2,$textPollUser,$cloudPollUser)", "User blocks must not cross brands."],
-        ["INSERT INTO trusted_users (brand_id,owner_user_id,trusted_user_id) VALUES (2,$textPollUser,$cloudPollUser)", "Trusted-user relationships must not cross brands."],
-        ["INSERT INTO user_story_hidden_contacts (brand_id,user_id,hidden_user_id) VALUES (2,$textPollUser,$cloudPollUser)", "Story hidden contacts must not cross brands."],
-        ["INSERT INTO public_chat_hidden_users (brand_id,user_id,hidden_user_id) VALUES (2,$textPollUser,$cloudPollUser)", "Public-chat hidden users must not cross brands."]
-    ];
-    foreach($socialRelationshipChecks as [$sql,$message]){
-        $rejected=false;
-        try{$admin->exec($sql);}catch(PDOException $error){$rejected=true;}
-        check($rejected,$message);
-    }
-    $admin->exec("SET @cloudcomai_brand_id=2");
-    $admin->exec("INSERT INTO stories (brand_id,user_id,content,expires_at) VALUES (2,$textPollUser,'TextTora story',UTC_TIMESTAMP()+INTERVAL 1 DAY)");
-    $textStoryId=(int)$admin->lastInsertId();
-    $crossBrandStoryViewRejected=false;
-    try{$admin->exec("INSERT INTO story_views (brand_id,story_id,viewer_id) VALUES (2,$textStoryId,$cloudPollUser)");}catch(PDOException $error){$crossBrandStoryViewRejected=true;}
-    check($crossBrandStoryViewRejected,'Story views must not reference viewers from another brand.');
-    $crossBrandStoryGroupRejected=false;
-    try{$admin->exec("INSERT INTO story_groups (brand_id,story_id,chat_id) VALUES (2,$textStoryId,$cloudPollChat)");}catch(PDOException $error){$crossBrandStoryGroupRejected=true;}
-    check($crossBrandStoryGroupRejected,'Story audiences must not reference chats from another brand.');
     // Polls, options and votes must reference same-brand parents and users.
     $admin->exec("INSERT INTO users (brand_id,name,email,password_hash,dob,gender) VALUES (1,'Cloud poll owner','poll-cloud@example.test','hash-cloud','1990-01-01','Male'),(2,'Text poll owner','poll-text@example.test','hash-text','1990-01-01','Male')");
     $cloudPollUser=(int)$admin->query("SELECT id FROM users WHERE email='poll-cloud@example.test'")->fetchColumn();
@@ -427,6 +405,29 @@ try {
     $wrongContextPollRejected=false;
     try{$admin->exec("UPDATE polls SET question='wrong context' WHERE id=$textPollId");}catch(PDOException $error){$wrongContextPollRejected=true;}
     check($wrongContextPollRejected,'Poll updates must reject a different active brand.');
+
+    $socialRelationshipChecks = [
+        ["INSERT INTO chat_members (chat_id,brand_id,user_id,role,status) VALUES ($cloudPollChat,2,$textPollUser,'member','active')", "Chat membership must not cross brands."],
+        ["INSERT INTO friend_requests (brand_id,requester_id,recipient_id,status) VALUES (2,$textPollUser,$cloudPollUser,'pending')", "Friend requests must not cross brands."],
+        ["INSERT INTO user_blocks (brand_id,user_id,blocked_user_id) VALUES (2,$textPollUser,$cloudPollUser)", "User blocks must not cross brands."],
+        ["INSERT INTO trusted_users (brand_id,owner_user_id,trusted_user_id) VALUES (2,$textPollUser,$cloudPollUser)", "Trusted-user relationships must not cross brands."],
+        ["INSERT INTO user_story_hidden_contacts (brand_id,user_id,hidden_user_id) VALUES (2,$textPollUser,$cloudPollUser)", "Story hidden contacts must not cross brands."],
+        ["INSERT INTO public_chat_hidden_users (brand_id,user_id,hidden_user_id) VALUES (2,$textPollUser,$cloudPollUser)", "Public-chat hidden users must not cross brands."]
+    ];
+    foreach($socialRelationshipChecks as [$sql,$message]){
+        $rejected=false;
+        try{$admin->exec($sql);}catch(PDOException $error){$rejected=true;}
+        check($rejected,$message);
+    }
+    $admin->exec("SET @cloudcomai_brand_id=2");
+    $admin->exec("INSERT INTO stories (brand_id,user_id,content,expires_at) VALUES (2,$textPollUser,'TextTora story',UTC_TIMESTAMP()+INTERVAL 1 DAY)");
+    $textStoryId=(int)$admin->lastInsertId();
+    $crossBrandStoryViewRejected=false;
+    try{$admin->exec("INSERT INTO story_views (brand_id,story_id,viewer_id) VALUES (2,$textStoryId,$cloudPollUser)");}catch(PDOException $error){$crossBrandStoryViewRejected=true;}
+    check($crossBrandStoryViewRejected,'Story views must not reference viewers from another brand.');
+    $crossBrandStoryGroupRejected=false;
+    try{$admin->exec("INSERT INTO story_groups (brand_id,story_id,chat_id) VALUES (2,$textStoryId,$cloudPollChat)");}catch(PDOException $error){$crossBrandStoryGroupRejected=true;}
+    check($crossBrandStoryGroupRejected,'Story audiences must not reference chats from another brand.');
 
     echo "brand_migration_integration_test.php passed\n";
 } finally {
