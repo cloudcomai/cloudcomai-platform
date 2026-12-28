@@ -58,3 +58,12 @@ function require_enabled_brand(): void {
         fail('This application is not available yet', 503);
     }
 }
+
+/** Resolve a brand-isolated directory for legacy profile and group media. */
+function brand_upload_directory(string $kind): string {
+    if (!in_array($kind, ['users', 'groups'], true)) throw new InvalidArgumentException('Unsupported upload directory.');
+    $root = dirname(__DIR__) . '/uploads';
+    // Keep existing CloudComAI file locations stable during the transition.
+    if (current_brand_id() === 1) return $root . '/' . $kind;
+    return $root . '/brands/' . current_brand_key() . '/' . $kind;
+}

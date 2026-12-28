@@ -151,10 +151,10 @@ if ($method === 'GET') {
                 $chat['blocked_by_me'] = (bool)$chat['blocked_by_me'];
                 $chat['blocked_me'] = (bool)$chat['blocked_me'];
                 $chat['blocked'] = $chat['blocked_by_me'] || $chat['blocked_me'];
-                $imageFolder = dirname(__DIR__) . '/uploads/users';
+                $imageFolder = brand_upload_directory('users');
                 $imageId = (int)($chat['other_user_id'] ?? 0);
             } else {
-                $imageFolder = dirname(__DIR__) . '/uploads/groups';
+                $imageFolder = brand_upload_directory('groups');
                 $imageId = (int)$chat['id'];
             }
 

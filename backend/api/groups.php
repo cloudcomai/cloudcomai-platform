@@ -32,7 +32,7 @@ if ($method === 'GET') {
     ');
     $st->execute([current_brand_id(),$user['id']]);
     $groups = $st->fetchAll();
-    $folder = dirname(__DIR__) . '/uploads/groups';
+    $folder = brand_upload_directory('groups');
     foreach ($groups as &$group) {
         $group['id'] = (int)$group['id'];
         $group['owner_id'] = $group['owner_id'] !== null ? (int)$group['owner_id'] : null;

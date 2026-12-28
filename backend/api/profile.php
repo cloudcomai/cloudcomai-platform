@@ -20,7 +20,7 @@ $st = db()->prepare('UPDATE users SET name=?, dob=?, gender=?, updated_at=UTC_TI
 $st->execute([$name, $dob, $gender, $user['id'],current_brand_id()]);
 
 $imageVersion = null;
-$folder = dirname(__DIR__) . '/uploads/users';
+$folder = brand_upload_directory('users');
 foreach (glob($folder . '/' . (int)$user['id'] . '.*') ?: [] as $candidate) {
     if (is_file($candidate)) {
         $imageVersion = (string)(filemtime($candidate) ?: 0) . '-' . (string)filesize($candidate);

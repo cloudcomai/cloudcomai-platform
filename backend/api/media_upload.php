@@ -49,7 +49,7 @@ if ((int)$imageInfo[0] > $maxDimension || (int)$imageInfo[1] > $maxDimension) {
     fail('Image dimensions must not exceed 6000 x 6000 pixels');
 }
 
-$folder = dirname(__DIR__) . '/uploads/' . ($type === 'user' ? 'users' : 'groups');
+$folder = brand_upload_directory($type === 'user' ? 'users' : 'groups');
 if (!is_dir($folder) && !mkdir($folder, 0755, true) && !is_dir($folder)) {
     fail('Unable to prepare image storage', 500);
 }

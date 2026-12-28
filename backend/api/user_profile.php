@@ -45,7 +45,7 @@ $profile = $query->fetch();
 if (!$profile) fail('User not found', 404);
 
 $imageVersion = null;
-$folder = dirname(__DIR__) . '/uploads/users';
+$folder = brand_upload_directory('users');
 foreach (glob($folder . '/' . $targetUserId . '.*') ?: [] as $candidate) {
     if (is_file($candidate)) {
         $imageVersion = (string)(filemtime($candidate) ?: 0) . '-' . (string)filesize($candidate);

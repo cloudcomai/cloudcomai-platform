@@ -507,7 +507,7 @@ if ($method === 'POST' && $action === 'update_post') {
         if (!is_array($item)) fail('Invalid media item', 422);
         $filename = basename((string)($item['filename'] ?? ''));
         if ($filename === '' || $filename !== (string)($item['filename'] ?? '') || !preg_match('/^[a-f0-9]{32}\\.(jpg|png|webp|mp4|mov|webm)$/i', $filename)) fail('Invalid media filename', 422);
-        $path = dirname(__DIR__) . '/uploads/creator-clicks/' . $userId . '/' . $filename;
+        $path = dirname(__DIR__) . '/uploads/creator-clicks/brand-' . current_brand_id() . '/' . $userId . '/' . $filename;
         if (!is_file($path)) fail('One or more uploaded media files are unavailable', 422);
         $mime = cloudcomai_detect_mime_type($path);
         if (in_array($mime, ['image/jpeg','image/png','image/webp'], true)) {
@@ -682,7 +682,7 @@ if ($method === 'POST' && $action === 'publish') {
         $filename = basename((string)($item['filename'] ?? ''));
         $kind = (string)($item['type'] ?? '');
         if ($filename === '' || basename($filename) !== (string)($item['filename'] ?? '') || !preg_match('/^[a-f0-9]{32}\\.(jpg|png|webp|mp4|mov|webm)$/i', $filename)) fail('Invalid media filename', 422);
-        $path = dirname(__DIR__) . '/uploads/creator-clicks/' . $userId . '/' . $filename;
+        $path = dirname(__DIR__) . '/uploads/creator-clicks/brand-' . current_brand_id() . '/' . $userId . '/' . $filename;
         if (!is_file($path)) fail('One or more uploaded media files are unavailable', 422);
         $mime = cloudcomai_detect_mime_type($path);
         if ($kind === 'image') {
