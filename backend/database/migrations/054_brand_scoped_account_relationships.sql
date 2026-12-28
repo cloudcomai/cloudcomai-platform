@@ -203,12 +203,8 @@ SET @f=(SELECT COUNT(*) FROM information_schema.table_constraints WHERE table_sc
 SET @s=IF(@t=1 AND @p=1 AND @f=0,'ALTER TABLE `google_contacts` ADD CONSTRAINT `fk_bscope_google_contact_user` FOREIGN KEY (brand_id,`user_id`) REFERENCES `users` (brand_id,`id`) ON UPDATE RESTRICT ON DELETE RESTRICT','SELECT 1');
 PREPARE bscope_stmt FROM @s; EXECUTE bscope_stmt; DEALLOCATE PREPARE bscope_stmt;
 
-SET @t=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='message_deletions');
-SET @p=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='messages');
-SET @f=(SELECT COUNT(*) FROM information_schema.table_constraints WHERE table_schema=DATABASE() AND table_name='message_deletions' AND constraint_name='fk_bscope_message_deletion_message' AND constraint_type='FOREIGN KEY');
-SET @s=IF(@t=1 AND @p=1 AND @f=0,'ALTER TABLE `message_deletions` ADD CONSTRAINT `fk_bscope_message_deletion_message` FOREIGN KEY (brand_id,`message_id`) REFERENCES `messages` (brand_id,`id`) ON UPDATE RESTRICT ON DELETE RESTRICT','SELECT 1');
-PREPARE bscope_stmt FROM @s; EXECUTE bscope_stmt; DEALLOCATE PREPARE bscope_stmt;
-
+-- message_deletions is a durable tombstone table. Its message_id intentionally
+-- survives physical message removal, so it must not reference messages.
 SET @t=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='message_deletions');
 SET @p=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='chats');
 SET @f=(SELECT COUNT(*) FROM information_schema.table_constraints WHERE table_schema=DATABASE() AND table_name='message_deletions' AND constraint_name='fk_bscope_message_deletion_chat' AND constraint_type='FOREIGN KEY');

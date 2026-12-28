@@ -42,6 +42,9 @@ function cleanup_expired_content(PDO $pdo, string $backendRoot, int $batchSize =
             $execute("DELETE q FROM notification_delivery_queue q INNER JOIN notification_history n ON n.id=q.notification_id AND n.brand_id=q.brand_id WHERE q.brand_id=? AND n.brand_id=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(n.data_json,'$.message_id')) AS UNSIGNED) IN ($marks)", array_merge([$brandId,$brandId],$ids));
             $execute("DELETE FROM notification_history WHERE brand_id=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,'$.message_id')) AS UNSIGNED) IN ($marks)", array_merge([$brandId],$ids));
             $execute("DELETE FROM message_user_states WHERE brand_id=? AND message_id IN ($marks)", array_merge([$brandId],$ids));
+            $execute("DELETE FROM message_read_receipts WHERE brand_id=? AND message_id IN ($marks)", array_merge([$brandId],$ids));
+            $execute("DELETE FROM message_mentions WHERE brand_id=? AND message_id IN ($marks)", array_merge([$brandId],$ids));
+            $execute("DELETE FROM message_send_requests WHERE brand_id=? AND message_id IN ($marks)", array_merge([$brandId],$ids));
             $execute("DELETE FROM saved_messages WHERE brand_id=? AND message_id IN ($marks)", array_merge([$brandId],$ids));
             foreach ($rows as $row) {
                 if ($row['type'] !== 'poll') continue;
