@@ -65,7 +65,7 @@ function hydrate_message_polls(array &$messages, int $userId): void {
     // before clients render them so an old poll can never invoke the poll renderer.
     $messageMarks = implode(',', array_fill(0, count($messageIds), '?'));
     $chatTypes = db()->prepare("SELECT m.id,c.type FROM messages m INNER JOIN chats c ON c.id=m.chat_id AND c.brand_id=m.brand_id WHERE m.brand_id=? AND m.id IN ($messageMarks)");
-    $chatTypes->execute($messageIds);
+    $chatTypes->execute(array_merge([current_brand_id()],$messageIds));
     $privatePollIds = [];
     foreach ($chatTypes->fetchAll() as $row) {
         if ((string)$row['type'] !== 'group' && (string)$row['type'] !== 'public') {
