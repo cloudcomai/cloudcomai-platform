@@ -4,7 +4,7 @@
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='user_mfa_state');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='user_mfa_state' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `user_mfa_state` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `user_mfa_state` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='user_mfa_state' AND index_name='idx_bscope_user_mfa_state');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `user_mfa_state` ADD INDEX idx_bscope_user_mfa_state (brand_id)','SELECT 1');
@@ -16,7 +16,7 @@ CREATE TRIGGER `bu_bscope_user_mfa_state` BEFORE UPDATE ON `user_mfa_state` FOR 
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='user_chat_preferences');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='user_chat_preferences' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `user_chat_preferences` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `user_chat_preferences` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='user_chat_preferences' AND index_name='idx_bscope_user_chat_preferences');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `user_chat_preferences` ADD INDEX idx_bscope_user_chat_preferences (brand_id)','SELECT 1');
@@ -28,7 +28,7 @@ CREATE TRIGGER `bu_bscope_user_chat_preferences` BEFORE UPDATE ON `user_chat_pre
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='user_session_versions');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='user_session_versions' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `user_session_versions` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `user_session_versions` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='user_session_versions' AND index_name='idx_bscope_user_session_versions');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `user_session_versions` ADD INDEX idx_bscope_user_session_versions (brand_id)','SELECT 1');
@@ -40,7 +40,7 @@ CREATE TRIGGER `bu_bscope_user_session_versions` BEFORE UPDATE ON `user_session_
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='message_user_states');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='message_user_states' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `message_user_states` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `message_user_states` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='message_user_states' AND index_name='idx_bscope_message_user_states');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `message_user_states` ADD INDEX idx_bscope_message_user_states (brand_id)','SELECT 1');
@@ -52,7 +52,7 @@ CREATE TRIGGER `bu_bscope_message_user_states` BEFORE UPDATE ON `message_user_st
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='chat_user_states');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='chat_user_states' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `chat_user_states` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `chat_user_states` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='chat_user_states' AND index_name='idx_bscope_chat_user_states');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `chat_user_states` ADD INDEX idx_bscope_chat_user_states (brand_id)','SELECT 1');
@@ -64,7 +64,7 @@ CREATE TRIGGER `bu_bscope_chat_user_states` BEFORE UPDATE ON `chat_user_states` 
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='user_privacy_settings');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='user_privacy_settings' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `user_privacy_settings` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `user_privacy_settings` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='user_privacy_settings' AND index_name='idx_bscope_user_privacy_settings');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `user_privacy_settings` ADD INDEX idx_bscope_user_privacy_settings (brand_id)','SELECT 1');
@@ -76,7 +76,7 @@ CREATE TRIGGER `bu_bscope_user_privacy_settings` BEFORE UPDATE ON `user_privacy_
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='group_invites');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='group_invites' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `group_invites` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `group_invites` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='group_invites' AND index_name='idx_bscope_group_invites');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `group_invites` ADD INDEX idx_bscope_group_invites (brand_id)','SELECT 1');
@@ -88,7 +88,7 @@ CREATE TRIGGER `bu_bscope_group_invites` BEFORE UPDATE ON `group_invites` FOR EA
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='group_shortcuts');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='group_shortcuts' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `group_shortcuts` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `group_shortcuts` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='group_shortcuts' AND index_name='idx_bscope_group_shortcuts');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `group_shortcuts` ADD INDEX idx_bscope_group_shortcuts (brand_id)','SELECT 1');
@@ -100,7 +100,7 @@ CREATE TRIGGER `bu_bscope_group_shortcuts` BEFORE UPDATE ON `group_shortcuts` FO
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='user_interests');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='user_interests' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `user_interests` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `user_interests` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='user_interests' AND index_name='idx_bscope_user_interests');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `user_interests` ADD INDEX idx_bscope_user_interests (brand_id)','SELECT 1');
@@ -112,7 +112,7 @@ CREATE TRIGGER `bu_bscope_user_interests` BEFORE UPDATE ON `user_interests` FOR 
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='polls');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='polls' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `polls` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `polls` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='polls' AND index_name='idx_bscope_polls');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `polls` ADD INDEX idx_bscope_polls (brand_id)','SELECT 1');
@@ -124,7 +124,7 @@ CREATE TRIGGER `bu_bscope_polls` BEFORE UPDATE ON `polls` FOR EACH ROW SET NEW.b
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='poll_options');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='poll_options' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `poll_options` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `poll_options` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='poll_options' AND index_name='idx_bscope_poll_options');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `poll_options` ADD INDEX idx_bscope_poll_options (brand_id)','SELECT 1');
@@ -136,7 +136,7 @@ CREATE TRIGGER `bu_bscope_poll_options` BEFORE UPDATE ON `poll_options` FOR EACH
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='poll_votes');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='poll_votes' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `poll_votes` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `poll_votes` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='poll_votes' AND index_name='idx_bscope_poll_votes');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `poll_votes` ADD INDEX idx_bscope_poll_votes (brand_id)','SELECT 1');
@@ -148,7 +148,7 @@ CREATE TRIGGER `bu_bscope_poll_votes` BEFORE UPDATE ON `poll_votes` FOR EACH ROW
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='live_locations');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='live_locations' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `live_locations` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `live_locations` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='live_locations' AND index_name='idx_bscope_live_locations');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `live_locations` ADD INDEX idx_bscope_live_locations (brand_id)','SELECT 1');
@@ -160,7 +160,7 @@ CREATE TRIGGER `bu_bscope_live_locations` BEFORE UPDATE ON `live_locations` FOR 
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='calls');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='calls' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `calls` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `calls` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='calls' AND index_name='idx_bscope_calls');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `calls` ADD INDEX idx_bscope_calls (brand_id)','SELECT 1');
@@ -172,7 +172,7 @@ CREATE TRIGGER `bu_bscope_calls` BEFORE UPDATE ON `calls` FOR EACH ROW SET NEW.b
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='group_attachment_access');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='group_attachment_access' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `group_attachment_access` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `group_attachment_access` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='group_attachment_access' AND index_name='idx_bscope_group_attachment_access');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `group_attachment_access` ADD INDEX idx_bscope_group_attachment_access (brand_id)','SELECT 1');
@@ -184,7 +184,7 @@ CREATE TRIGGER `bu_bscope_group_attachment_access` BEFORE UPDATE ON `group_attac
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='message_attachments');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='message_attachments' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `message_attachments` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `message_attachments` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='message_attachments' AND index_name='idx_bscope_message_attachments');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `message_attachments` ADD INDEX idx_bscope_message_attachments (brand_id)','SELECT 1');
@@ -196,7 +196,7 @@ CREATE TRIGGER `bu_bscope_message_attachments` BEFORE UPDATE ON `message_attachm
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='attachment_download_requests');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='attachment_download_requests' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `attachment_download_requests` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `attachment_download_requests` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='attachment_download_requests' AND index_name='idx_bscope_attachment_download_requests');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `attachment_download_requests` ADD INDEX idx_bscope_attachment_download_requests (brand_id)','SELECT 1');
@@ -208,7 +208,7 @@ CREATE TRIGGER `bu_bscope_attachment_download_requests` BEFORE UPDATE ON `attach
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='google_oauth_states');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='google_oauth_states' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `google_oauth_states` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `google_oauth_states` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='google_oauth_states' AND index_name='idx_bscope_google_oauth_states');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `google_oauth_states` ADD INDEX idx_bscope_google_oauth_states (brand_id)','SELECT 1');
@@ -220,7 +220,7 @@ CREATE TRIGGER `bu_bscope_google_oauth_states` BEFORE UPDATE ON `google_oauth_st
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='google_accounts');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='google_accounts' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `google_accounts` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `google_accounts` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='google_accounts' AND index_name='idx_bscope_google_accounts');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `google_accounts` ADD INDEX idx_bscope_google_accounts (brand_id)','SELECT 1');
@@ -232,7 +232,7 @@ CREATE TRIGGER `bu_bscope_google_accounts` BEFORE UPDATE ON `google_accounts` FO
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='google_contacts');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='google_contacts' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `google_contacts` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `google_contacts` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='google_contacts' AND index_name='idx_bscope_google_contacts');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `google_contacts` ADD INDEX idx_bscope_google_contacts (brand_id)','SELECT 1');
@@ -244,7 +244,7 @@ CREATE TRIGGER `bu_bscope_google_contacts` BEFORE UPDATE ON `google_contacts` FO
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='message_deletions');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='message_deletions' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `message_deletions` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `message_deletions` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='message_deletions' AND index_name='idx_bscope_message_deletions');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `message_deletions` ADD INDEX idx_bscope_message_deletions (brand_id)','SELECT 1');
@@ -256,7 +256,7 @@ CREATE TRIGGER `bu_bscope_message_deletions` BEFORE UPDATE ON `message_deletions
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='file_cleanup_queue');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='file_cleanup_queue' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `file_cleanup_queue` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `file_cleanup_queue` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='file_cleanup_queue' AND index_name='idx_bscope_file_cleanup_queue');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `file_cleanup_queue` ADD INDEX idx_bscope_file_cleanup_queue (brand_id)','SELECT 1');
@@ -268,7 +268,7 @@ CREATE TRIGGER `bu_bscope_file_cleanup_queue` BEFORE UPDATE ON `file_cleanup_que
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='profile_visibility');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='profile_visibility' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `profile_visibility` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `profile_visibility` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='profile_visibility' AND index_name='idx_bscope_profile_visibility');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `profile_visibility` ADD INDEX idx_bscope_profile_visibility (brand_id)','SELECT 1');
@@ -280,7 +280,7 @@ CREATE TRIGGER `bu_bscope_profile_visibility` BEFORE UPDATE ON `profile_visibili
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='saved_messages');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='saved_messages' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `saved_messages` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `saved_messages` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='saved_messages' AND index_name='idx_bscope_saved_messages');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `saved_messages` ADD INDEX idx_bscope_saved_messages (brand_id)','SELECT 1');
@@ -292,7 +292,7 @@ CREATE TRIGGER `bu_bscope_saved_messages` BEFORE UPDATE ON `saved_messages` FOR 
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='group_role_events');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='group_role_events' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `group_role_events` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `group_role_events` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='group_role_events' AND index_name='idx_bscope_group_role_events');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `group_role_events` ADD INDEX idx_bscope_group_role_events (brand_id)','SELECT 1');
@@ -304,7 +304,7 @@ CREATE TRIGGER `bu_bscope_group_role_events` BEFORE UPDATE ON `group_role_events
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='message_send_requests');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='message_send_requests' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `message_send_requests` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `message_send_requests` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='message_send_requests' AND index_name='idx_bscope_message_send_requests');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `message_send_requests` ADD INDEX idx_bscope_message_send_requests (brand_id)','SELECT 1');
@@ -316,7 +316,7 @@ CREATE TRIGGER `bu_bscope_message_send_requests` BEFORE UPDATE ON `message_send_
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='user_session_devices');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='user_session_devices' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `user_session_devices` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `user_session_devices` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='user_session_devices' AND index_name='idx_bscope_user_session_devices');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `user_session_devices` ADD INDEX idx_bscope_user_session_devices (brand_id)','SELECT 1');
@@ -328,7 +328,7 @@ CREATE TRIGGER `bu_bscope_user_session_devices` BEFORE UPDATE ON `user_session_d
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='phone_contacts');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='phone_contacts' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `phone_contacts` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `phone_contacts` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='phone_contacts' AND index_name='idx_bscope_phone_contacts');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `phone_contacts` ADD INDEX idx_bscope_phone_contacts (brand_id)','SELECT 1');
@@ -340,7 +340,7 @@ CREATE TRIGGER `bu_bscope_phone_contacts` BEFORE UPDATE ON `phone_contacts` FOR 
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='account_backup_settings');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='account_backup_settings' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `account_backup_settings` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `account_backup_settings` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='account_backup_settings' AND index_name='idx_bscope_account_backup_settings');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `account_backup_settings` ADD INDEX idx_bscope_account_backup_settings (brand_id)','SELECT 1');
@@ -352,7 +352,7 @@ CREATE TRIGGER `bu_bscope_account_backup_settings` BEFORE UPDATE ON `account_bac
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='account_backups');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='account_backups' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `account_backups` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `account_backups` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='account_backups' AND index_name='idx_bscope_account_backups');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `account_backups` ADD INDEX idx_bscope_account_backups (brand_id)','SELECT 1');
@@ -364,7 +364,7 @@ CREATE TRIGGER `bu_bscope_account_backups` BEFORE UPDATE ON `account_backups` FO
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='account_backup_versions');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='account_backup_versions' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `account_backup_versions` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `account_backup_versions` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='account_backup_versions' AND index_name='idx_bscope_account_backup_versions');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `account_backup_versions` ADD INDEX idx_bscope_account_backup_versions (brand_id)','SELECT 1');
@@ -376,7 +376,7 @@ CREATE TRIGGER `bu_bscope_account_backup_versions` BEFORE UPDATE ON `account_bac
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='message_mentions');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='message_mentions' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `message_mentions` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `message_mentions` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='message_mentions' AND index_name='idx_bscope_message_mentions');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `message_mentions` ADD INDEX idx_bscope_message_mentions (brand_id)','SELECT 1');
@@ -388,7 +388,7 @@ CREATE TRIGGER `bu_bscope_message_mentions` BEFORE UPDATE ON `message_mentions` 
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='message_read_receipts');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='message_read_receipts' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `message_read_receipts` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `message_read_receipts` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='message_read_receipts' AND index_name='idx_bscope_message_read_receipts');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `message_read_receipts` ADD INDEX idx_bscope_message_read_receipts (brand_id)','SELECT 1');
@@ -400,7 +400,7 @@ CREATE TRIGGER `bu_bscope_message_read_receipts` BEFORE UPDATE ON `message_read_
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='public_chat_reports');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='public_chat_reports' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `public_chat_reports` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `public_chat_reports` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='public_chat_reports' AND index_name='idx_bscope_public_chat_reports');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `public_chat_reports` ADD INDEX idx_bscope_public_chat_reports (brand_id)','SELECT 1');
@@ -412,7 +412,7 @@ CREATE TRIGGER `bu_bscope_public_chat_reports` BEFORE UPDATE ON `public_chat_rep
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='public_chat_restrictions');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='public_chat_restrictions' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `public_chat_restrictions` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `public_chat_restrictions` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='public_chat_restrictions' AND index_name='idx_bscope_public_chat_restrictions');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `public_chat_restrictions` ADD INDEX idx_bscope_public_chat_restrictions (brand_id)','SELECT 1');
@@ -424,7 +424,7 @@ CREATE TRIGGER `bu_bscope_public_chat_restrictions` BEFORE UPDATE ON `public_cha
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='user_chat_backgrounds');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='user_chat_backgrounds' AND column_name='brand_id');
-SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `user_chat_backgrounds` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1','SELECT 1');
+SET @bs_sql=IF(@bs_table=1 AND @bs_col=0,'ALTER TABLE `user_chat_backgrounds` ADD COLUMN brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1 FIRST','SELECT 1');
 PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 SET @bs_idx=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='user_chat_backgrounds' AND index_name='idx_bscope_user_chat_backgrounds');
 SET @bs_sql=IF(@bs_table=1 AND @bs_idx=0,'ALTER TABLE `user_chat_backgrounds` ADD INDEX idx_bscope_user_chat_backgrounds (brand_id)','SELECT 1');
