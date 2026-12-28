@@ -31,9 +31,9 @@ function notification_visibility_sql(): string {
             COALESCE(JSON_EXTRACT(h.data_json,'$.persistent_moderation'),0)=1 OR
             COALESCE(JSON_EXTRACT(h.data_json,'$.message_id'),0)=0 OR EXISTS (
                 SELECT 1 FROM messages nm
-                INNER JOIN chat_members nmem ON nmem.chat_id=nm.chat_id AND nmem.user_id=h.user_id AND nmem.status='active'
-                LEFT JOIN chat_user_states ncs ON ncs.chat_id=nm.chat_id AND ncs.user_id=h.user_id
-                LEFT JOIN message_user_states nms ON nms.message_id=nm.id AND nms.user_id=h.user_id
+                INNER JOIN chat_members nmem ON nmem.chat_id=nm.chat_id AND nmem.brand_id=nm.brand_id AND nmem.user_id=h.user_id AND nmem.status='active'
+                LEFT JOIN chat_user_states ncs ON ncs.chat_id=nm.chat_id AND ncs.brand_id=nm.brand_id AND ncs.user_id=h.user_id
+                LEFT JOIN message_user_states nms ON nms.message_id=nm.id AND nms.brand_id=nm.brand_id AND nms.user_id=h.user_id
                 WHERE nm.id=CAST(JSON_UNQUOTE(JSON_EXTRACT(h.data_json,'$.message_id')) AS UNSIGNED)
                 AND nm.brand_id=h.brand_id AND nm.deleted_for_everyone=0 AND (nm.expires_at IS NULL OR nm.expires_at>UTC_TIMESTAMP())
                 AND nm.id>COALESCE(ncs.cleared_through_message_id,0) AND COALESCE(nms.hidden,0)=0

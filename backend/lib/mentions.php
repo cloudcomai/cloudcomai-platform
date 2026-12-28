@@ -92,7 +92,7 @@ function deactivate_message_mentions(int $messageId, ?int $recipientId = null): 
     $st = $pdo->prepare($sql);
     $st->execute($params);
     foreach ($st->fetchAll() as $row) {
-        $pdo->prepare('UPDATE message_mentions SET removed_at=UTC_TIMESTAMP() WHERE id=? AND removed_at IS NULL')->execute([(int)$row['id']]);
+        $pdo->prepare('UPDATE message_mentions SET removed_at=UTC_TIMESTAMP() WHERE brand_id=? AND id=? AND removed_at IS NULL')->execute([current_brand_id(),(int)$row['id']]);
         if ($row['read_at'] === null && $row['notification_id'] !== null) {
             $notificationId = (int)$row['notification_id'];
             $pdo->prepare('DELETE FROM notification_delivery_queue WHERE brand_id=? AND notification_id=?')->execute([current_brand_id(),$notificationId]);
