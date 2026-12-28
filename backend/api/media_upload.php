@@ -18,15 +18,15 @@ if ($type === 'user' && $id !== (int)$user['id']) {
 }
 
 if ($type === 'group') {
-    $member = db()->prepare('SELECT role FROM chat_members WHERE chat_id=? AND user_id=? AND status="active" LIMIT 1');
-    $member->execute([$id, $user['id']]);
+    $member = db()->prepare('SELECT role FROM chat_members WHERE brand_id=? AND chat_id=? AND user_id=? AND status="active" LIMIT 1');
+    $member->execute([current_brand_id(),$id, $user['id']]);
     $row = $member->fetch();
     if (!$row || !in_array($row['role'], ['owner', 'admin'], true)) {
         fail('Only group owners or admins can update the group image', 403);
     }
 
-    $group = db()->prepare('SELECT id FROM chats WHERE id=? AND type="group" LIMIT 1');
-    $group->execute([$id]);
+    $group = db()->prepare('SELECT id FROM chats WHERE brand_id=? AND id=? AND type="group" LIMIT 1');
+    $group->execute([current_brand_id(),$id]);
     if (!$group->fetch()) fail('Group not found', 404);
 }
 

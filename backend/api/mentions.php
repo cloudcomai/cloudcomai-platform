@@ -62,9 +62,9 @@ if ($method === 'GET') {
         unset($item['recipient_id']);
     }
     unset($item);
-    $countSql = 'SELECT COUNT(*) FROM message_mentions mm INNER JOIN messages m ON m.id=mm.message_id INNER JOIN chats c ON c.id=mm.chat_id INNER JOIN chat_members cm ON cm.chat_id=mm.chat_id AND cm.user_id=mm.recipient_id LEFT JOIN chat_user_states cus ON cus.chat_id=mm.chat_id AND cus.user_id=mm.recipient_id LEFT JOIN message_user_states mus ON mus.message_id=mm.message_id AND mus.user_id=mm.recipient_id WHERE ' . $visibility . ' AND mm.read_at IS NULL';
+    $countSql = 'SELECT COUNT(*) FROM message_mentions mm INNER JOIN messages m ON m.id=mm.message_id AND m.brand_id=mm.brand_id INNER JOIN chats c ON c.id=mm.chat_id AND c.brand_id=mm.brand_id INNER JOIN chat_members cm ON cm.chat_id=mm.chat_id AND cm.brand_id=mm.brand_id AND cm.user_id=mm.recipient_id LEFT JOIN chat_user_states cus ON cus.chat_id=mm.chat_id AND cus.brand_id=mm.brand_id AND cus.user_id=mm.recipient_id LEFT JOIN message_user_states mus ON mus.message_id=mm.message_id AND mus.brand_id=mm.brand_id AND mus.user_id=mm.recipient_id WHERE ' . $visibility . ' AND mm.read_at IS NULL';
     $count = $pdo->prepare($countSql);
-    $count->execute([$userId]);
+    $count->execute([current_brand_id(),$userId]);
     out(['mentions'=>$items,'unread_count'=>(int)$count->fetchColumn(),'has_more'=>$hasMore]);
 }
 

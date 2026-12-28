@@ -99,10 +99,10 @@ if ($method === 'POST') {
 
     $pdo->beginTransaction();
     try {
-        $st=$pdo->prepare('INSERT INTO chats(type,name,group_category,owner_id,retention_seconds,created_at) VALUES("group",?,?,?,?,UTC_TIMESTAMP())');
-        $st->execute([$name,$type,$user['id'],$retention]);
+        $st=$pdo->prepare('INSERT INTO chats(brand_id,type,name,group_category,owner_id,retention_seconds,created_at) VALUES(?,"group",?,?,?,?,UTC_TIMESTAMP())');
+        $st->execute([current_brand_id(),$name,$type,$user['id'],$retention]);
         $chatId=(int)$pdo->lastInsertId();
-        $pdo->prepare('INSERT INTO chat_members(chat_id,user_id,role,status,joined_at) VALUES(?,?,"owner","active",UTC_TIMESTAMP())')->execute([$chatId,$user['id']]);
+        $pdo->prepare('INSERT INTO chat_members(brand_id,chat_id,user_id,role,status,joined_at) VALUES(?,?,?,"owner","active",UTC_TIMESTAMP())')->execute([current_brand_id(),$chatId,$user['id']]);
         $raw=random_token();
         $pdo->prepare('INSERT INTO group_invites(brand_id,chat_id,token_hash,created_by,active,created_at) VALUES(?,?,SHA2(?,256),?,1,UTC_TIMESTAMP())')->execute([current_brand_id(),$chatId,$raw,$user['id']]);
         $pdo->commit();

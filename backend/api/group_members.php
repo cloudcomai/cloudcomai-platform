@@ -87,8 +87,8 @@ try {
             if ($targetName === '') $targetName = trim((string)($targetAccount['user_id'] ?? 'A member'));
             $welcomeGroupName = $groupName !== '' ? $groupName : 'the group';
             $welcomeBody = 'Welcome ' . $targetName . ' to ' . $welcomeGroupName . '!';
-            $welcomeMessage = $pdo->prepare('INSERT INTO messages(chat_id,sender_id,type,body,created_at) VALUES(?, ?, "system", ?, UTC_TIMESTAMP())');
-            $welcomeMessage->execute([$chatId, $userId, $welcomeBody]);
+            $welcomeMessage = $pdo->prepare('INSERT INTO messages(brand_id,chat_id,sender_id,type,body,created_at) VALUES(?,?, ?, "system", ?, UTC_TIMESTAMP())');
+            $welcomeMessage->execute([current_brand_id(),$chatId, $userId, $welcomeBody]);
             $welcomeMessageId = (int)$pdo->lastInsertId();
             create_chat_notifications($chatId, $userId, (string)($user['name'] ?? 'Group admin'), $welcomeBody, $welcomeMessageId);
         }
@@ -112,7 +112,7 @@ try {
             ? $targetName . ' left the group'
             : $targetName . ' was removed from the group';
         $systemMessage = $pdo->prepare('INSERT INTO messages(chat_id,sender_id,type,body,created_at) VALUES(?, ?, "system", ?, UTC_TIMESTAMP())');
-        $systemMessage->execute([$chatId, $userId, $systemBody]);
+        $systemMessage->execute([current_brand_id(),$chatId, $userId, $systemBody]);
         $systemMessageId = (int)$pdo->lastInsertId();
         create_chat_notifications($chatId, $userId, (string)($user['name'] ?? 'Group admin'), $systemBody, $systemMessageId);
     }
