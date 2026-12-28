@@ -1,7 +1,7 @@
 import { AppState, Platform, Vibration } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
-import appConfig from '../../app.json';
 import { shouldNotifyWithFeedback } from './notificationFeedback';
 import { DEFAULT_NOTIFICATION_PREFERENCES, notificationChannelId, shouldSuppressSameChat } from './notificationPolicy';
 
@@ -52,7 +52,9 @@ export async function requestNotificationPermission() {
   if (Platform.OS === 'android') await configureAndroidNotificationChannels();
   const current = await Notifications.getPermissionsAsync();
   if (current.status !== 'granted') { const requested = await Notifications.requestPermissionsAsync(); if (requested.status !== 'granted') return null; }
-  return Notifications.getExpoPushTokenAsync({ projectId: appConfig.expo.extra.eas.projectId });
+  const projectId = Constants.expoConfig?.extra?.eas?.projectId || Constants.easConfig?.projectId;
+  if (!projectId) throw new Error('The selected brand must define its own EAS project ID before push notifications can be enabled.');
+  return Notifications.getExpoPushTokenAsync({ projectId });
 }
 export const subscribeToNotifications = async onNotification => Notifications.addNotificationReceivedListener(async event => {
   const preferences = await getNotificationPreferences();

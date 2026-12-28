@@ -44,7 +44,7 @@ test('mobile UI branding is sourced from the selected brand registry', () => {
 });
 
 test('CloudComAI native identifiers and default Expo configuration remain unchanged', () => {
-  withEnv({ CLOUDCOMAI_BRAND: 'cloudcomai', EXPO_PUBLIC_APP_BRAND: null, CLOUDCOMAI_NATIVE_BUILD: null, ANDROID_VERSION_CODE: null }, appConfig => {
+  withEnv({ CLOUDCOMAI_BRAND: 'cloudcomai', EXPO_PUBLIC_APP_BRAND: null, EAS_PROJECT_ID: null, CLOUDCOMAI_NATIVE_BUILD: null, ANDROID_VERSION_CODE: null }, appConfig => {
     const base = JSON.parse(fs.readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo;
     const result = appConfig({ config: base });
     assert.equal(result.name, 'CloudComAI');
@@ -57,15 +57,45 @@ test('CloudComAI native identifiers and default Expo configuration remain unchan
   });
 });
 
-test('TextTora native builds fail closed until separate app and EAS identities are configured', () => {
-  withEnv({
-    CLOUDCOMAI_BRAND: 'texttora',
-    EXPO_PUBLIC_APP_BRAND: null,
-    TEXTTORA_ANDROID_PACKAGE: null,
-    TEXTTORA_IOS_BUNDLE_ID: null,
-    TEXTTORA_EAS_PROJECT_ID: null,
-  }, appConfig => {
+test('CloudComAI native identifiers can be overridden independently by environment', () => {
+  withEnv({ CLOUDCOMAI_BRAND: 'cloudcomai', EXPO_PUBLIC_APP_BRAND: null, EAS_PROJECT_ID: null, CLOUDCOMAI_ANDROID_PACKAGE: 'com.example.cloudcomai', CLOUDCOMAI_IOS_BUNDLE_ID: 'com.example.cloudcomai.ios', CLOUDCOMAI_EAS_PROJECT_ID: '11111111-1111-4111-8111-111111111111', CLOUDCOMAI_NATIVE_BUILD: null, ANDROID_VERSION_CODE: null }, appConfig => {
     const base = JSON.parse(fs.readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo;
-    assert.throws(() => appConfig({ config: base }), /TEXTTORA_ANDROID_PACKAGE.*TEXTTORA_IOS_BUNDLE_ID.*TEXTTORA_EAS_PROJECT_ID/);
+    const result = appConfig({ config: base });
+    assert.equal(result.android.package, 'com.example.cloudcomai');
+    assert.equal(result.ios.bundleIdentifier, 'com.example.cloudcomai.ios');
+    assert.equal(result.extra.eas.projectId, '11111111-1111-4111-8111-111111111111');
+    assert.equal(result.updates.url, 'https://u.expo.dev/11111111-1111-4111-8111-111111111111');
   });
+});
+
+test('TextTora native builds fail closed until separate app and EAS identities are configured', () => {
+  withEnv({ CLOUDCOMAI_BRAND: 'texttora', EXPO_PUBLIC_APP_BRAND: null, EAS_PROJECT_ID: null, TEXTTORA_ANDROID_PACKAGE: null, TEXTTORA_IOS_BUNDLE_ID: null, TEXTTORA_EAS_PROJECT_ID: null }, appConfig => {
+    const base = JSON.parse(fs.readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo;
+    assert.throws(() => appConfig({ config: base }), /TEXTTORA_ANDROID_PACKAGE/);
+  });
+});
+
+test('TextTora uses its own validated Android, iOS, and EAS identifiers', () => {
+  withEnv({ CLOUDCOMAI_BRAND: 'texttora', EXPO_PUBLIC_APP_BRAND: null, EAS_PROJECT_ID: null, TEXTTORA_ANDROID_PACKAGE: 'com.example.texttora', TEXTTORA_IOS_BUNDLE_ID: 'com.example.texttora', TEXTTORA_EAS_PROJECT_ID: '22222222-2222-4222-8222-222222222222', CLOUDCOMAI_NATIVE_BUILD: null, ANDROID_VERSION_CODE: null }, appConfig => {
+    const base = JSON.parse(fs.readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo;
+    const result = appConfig({ config: base });
+    assert.equal(result.android.package, 'com.example.texttora');
+    assert.equal(result.ios.bundleIdentifier, 'com.example.texttora');
+    assert.equal(result.extra.eas.projectId, '22222222-2222-4222-8222-222222222222');
+    assert.equal(result.updates.enabled, false);
+    assert.equal(result.updates.url, undefined);
+  });
+});
+
+test('TextTora rejects native identifiers reused from CloudComAI', () => {
+  withEnv({ CLOUDCOMAI_BRAND: 'texttora', EXPO_PUBLIC_APP_BRAND: null, EAS_PROJECT_ID: null, TEXTTORA_ANDROID_PACKAGE: 'com.cloudcomai.mobile', TEXTTORA_IOS_BUNDLE_ID: 'com.example.texttora', TEXTTORA_EAS_PROJECT_ID: '22222222-2222-4222-8222-222222222222' }, appConfig => {
+    const base = JSON.parse(fs.readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo;
+    assert.throws(() => appConfig({ config: base }), /must be unique/);
+  });
+});
+
+test('notification push-token project ID comes from the resolved Expo runtime config', () => {
+  const notifications = fs.readFileSync(new URL('../src/services/notifications.js', import.meta.url), 'utf8');
+  assert.ok(notifications.includes('Constants.expoConfig?.extra?.eas?.projectId'));
+  assert.ok(!notifications.includes("from '../../app.json'"));
 });

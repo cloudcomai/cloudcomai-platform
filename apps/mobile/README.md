@@ -4,6 +4,15 @@ React Native + Expo application targeting Android and iOS from one JavaScript
 codebase. The foundation uses the same language-independent PHP API and shared
 authentication/API packages as the Web application.
 
+## Brand-specific native identifiers
+
+`apps/mobile/app.config.js` resolves Android application ID, iOS bundle ID, and Expo EAS project UUID independently for the selected brand. Set these as build-environment variables:
+
+- CloudComAI (optional overrides; current registry values remain the defaults): `CLOUDCOMAI_ANDROID_PACKAGE`, `CLOUDCOMAI_IOS_BUNDLE_ID`, `CLOUDCOMAI_EAS_PROJECT_ID`, and optionally `CLOUDCOMAI_ANDROID_PREVIEW_PACKAGE`.
+- TextTora (all three required): `TEXTTORA_ANDROID_PACKAGE`, `TEXTTORA_IOS_BUNDLE_ID`, `TEXTTORA_EAS_PROJECT_ID`.
+
+Select the brand with `CLOUDCOMAI_BRAND=cloudcomai` or `CLOUDCOMAI_BRAND=texttora`. TextTora identifiers are validated and rejected if they reuse CloudComAI's native IDs or EAS project UUID. Configure the matching variables in each GitHub Actions/EAS environment (development, preview, and production) or in the local `.env` file. The workflow selects the matching EAS project ID for the chosen brand. These identifiers are not secrets; signing credentials and `EXPO_TOKEN` remain separately managed. Push-token registration reads the EAS project UUID from the resolved Expo runtime configuration, not the static `app.json`.
+
 ## Development
 
 1. Copy `.env.example` to `.env` and set the API base URL when needed.

@@ -16,11 +16,19 @@ module.exports = ({ config }) => {
   if ((variant || process.env.ANDROID_VERSION_CODE) && (!Number.isSafeInteger(versionCode) || versionCode < 1 || versionCode > 2100000000)) throw new Error('ANDROID_VERSION_CODE must be a positive integer, higher than your last published build.');
 
   const mobile = brand.mobile;
-  const androidPackage = brandId === 'cloudcomai' ? mobile.androidPackage : process.env.TEXTTORA_ANDROID_PACKAGE;
-  const iosBundleIdentifier = brandId === 'cloudcomai' ? mobile.iosBundleIdentifier : process.env.TEXTTORA_IOS_BUNDLE_ID;
-  const easProjectId = brandId === 'cloudcomai' ? mobile.easProjectId : process.env.TEXTTORA_EAS_PROJECT_ID;
-  if (brandId === 'texttora' && (!androidPackage || !iosBundleIdentifier || !easProjectId)) {
-    throw new Error('TextTora native builds require TEXTTORA_ANDROID_PACKAGE, TEXTTORA_IOS_BUNDLE_ID, and TEXTTORA_EAS_PROJECT_ID. Do not reuse CloudComAI identifiers.');
+  const envPrefix = brandId.toUpperCase();
+  const androidPackage = (process.env[`${envPrefix}_ANDROID_PACKAGE`] || mobile.androidPackage || '').trim();
+  const iosBundleIdentifier = (process.env[`${envPrefix}_IOS_BUNDLE_ID`] || mobile.iosBundleIdentifier || '').trim();
+  const easProjectId = (process.env[`${envPrefix}_EAS_PROJECT_ID`] || process.env.EAS_PROJECT_ID || mobile.easProjectId || '').trim();
+  if (!androidPackage || !/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(androidPackage)) throw new Error(`${envPrefix}_ANDROID_PACKAGE must be a valid Android application ID.`);
+  if (!iosBundleIdentifier || !/^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z][A-Za-z0-9-]*)+$/.test(iosBundleIdentifier)) throw new Error(`${envPrefix}_IOS_BUNDLE_ID must be a valid iOS bundle identifier.`);
+  if (!easProjectId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(easProjectId)) throw new Error(`${envPrefix}_EAS_PROJECT_ID must be a valid Expo project UUID.`);
+  const cloudcomaiAndroidPackage = (process.env.CLOUDCOMAI_ANDROID_PACKAGE || 'com.cloudcomai.mobile').trim();
+  const cloudcomaiIosBundleIdentifier = (process.env.CLOUDCOMAI_IOS_BUNDLE_ID || 'com.cloudcomai.mobile').trim();
+  const cloudcomaiEasProjectId = (process.env.CLOUDCOMAI_EAS_PROJECT_ID || '8b5d2701-7628-494f-8d43-6df16f026fab').trim();
+  const cloudcomaiPreviewPackage = (process.env.CLOUDCOMAI_ANDROID_PREVIEW_PACKAGE || 'com.cloudcomai.mobile.preview').trim();
+  if (brandId === 'texttora' && (androidPackage === cloudcomaiAndroidPackage || androidPackage === cloudcomaiPreviewPackage || iosBundleIdentifier === cloudcomaiIosBundleIdentifier || easProjectId === cloudcomaiEasProjectId)) {
+    throw new Error('TextTora native identifiers must be unique and must not reuse CloudComAI identifiers.');
   }
 
   const permissionPlugins = [
@@ -37,10 +45,10 @@ module.exports = ({ config }) => {
     slug: mobile.slug,
     scheme: variant === 'preview' ? `${mobile.scheme}-test` : mobile.scheme,
     icon: mobile.icon,
-    updates: brandId === 'cloudcomai' ? config.updates : { ...config.updates, enabled: false, url: undefined },
+    updates: brandId === 'cloudcomai' ? { ...config.updates, url: `https://u.expo.dev/${easProjectId}` } : { ...config.updates, enabled: false, url: undefined },
     android: {
       ...config.android,
-      package: variant === 'preview' && brandId === 'cloudcomai' ? 'com.cloudcomai.mobile.preview' : androidPackage,
+      package: variant === 'preview' && brandId === 'cloudcomai' ? cloudcomaiPreviewPackage : androidPackage,
       adaptiveIcon: { ...config.android.adaptiveIcon, foregroundImage: mobile.adaptiveIcon, backgroundColor: brand.themeColor },
       ...((variant || process.env.ANDROID_VERSION_CODE) ? { versionCode } : {}),
       ...(process.env.ANDROID_GOOGLE_SERVICES_FILE ? { googleServicesFile: process.env.ANDROID_GOOGLE_SERVICES_FILE } : {}),
@@ -51,7 +59,7 @@ module.exports = ({ config }) => {
     extra: {
       ...config.extra,
       appBrand: brandId,
-      ...(brandId === 'texttora' ? { eas: { ...(config.extra?.eas || {}), projectId: easProjectId } } : {}),
+      eas: { ...(config.extra?.eas || {}), projectId: easProjectId },
     },
     plugins: brandId === 'cloudcomai' && !variant ? (config.plugins || []) : [...plugins, ...permissionPlugins],
   };
