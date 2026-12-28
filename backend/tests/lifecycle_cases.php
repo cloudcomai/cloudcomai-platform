@@ -130,7 +130,7 @@ file_put_contents($root.'/'.$attachmentPath,'expired media');
 $admin->exec("INSERT INTO message_attachments(message_id,original_filename,stored_filename,storage_path,mime_type,file_size,download_policy) VALUES($id,'fixture.txt','lifecycle-fixture.txt','$attachmentPath','text/plain',13,'ALLOW')");
 $admin->exec("INSERT INTO message_read_receipts(message_id,user_id) VALUES($id,2)");
 $admin->exec("INSERT INTO message_mentions(message_id,chat_id,sender_id,recipient_id,chat_type) VALUES($id,100,1,2,'group')");
-$admin->exec("INSERT INTO message_send_requests(user_id,client_id,request_hash,message_id) VALUES(1,'retention-fixture',REPEAT('a',64),$id)");
+$admin->exec("INSERT INTO message_send_requests(user_id,client_id,request_hash,message_id) VALUES(1,'retention-fixture',REPEAT('a',64),$id) ON DUPLICATE KEY UPDATE message_id=VALUES(message_id)");
 require_once $root.'/lib/bootstrap.php';
 require_once $root.'/lib/retention.php';
 $counts=cleanup_expired_content($admin,$root,2);
