@@ -203,7 +203,7 @@ if ($reply) {
  if (!$r->fetch()) fail('Invalid reply target');
 }
 
-$root = dirname(__DIR__) . '/storage/attachments';
+$root = dirname(__DIR__) . '/storage/attachments/brand-' . current_brand_id();
 if (!is_dir($root) && !mkdir($root, 0750, true)) fail('Unable to prepare attachment storage. Check that backend/storage/attachments exists or can be created.', 500);
 if (!is_writable($root)) fail('Attachment storage is not writable. Grant the PHP/web-server user write permission to backend/storage/attachments.', 500);
 $stored = bin2hex(random_bytes(24)) . '.' . $allowed[$mime];
