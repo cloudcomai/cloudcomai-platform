@@ -249,7 +249,7 @@ try {
         $admin->exec((string)file_get_contents(__DIR__ . '/../database/migrations/' . $file));
     }
     $admin->exec("SET @cloudcomai_brand_id=1");
-    $admin->exec("INSERT INTO creator_clicks_profiles(user_id,display_name) VALUES(1,'Legacy CloudComAI creator')");
+    $admin->exec("INSERT INTO creator_clicks_profiles(user_id,channel_id,display_name) VALUES(1,'11111111-1111-4111-8111-111111111111','Legacy CloudComAI creator')");
     $admin->exec("INSERT INTO creator_clicks_follows(follower_id,creator_id) VALUES(3,1)");
     $creatorMigration=(string)file_get_contents(__DIR__.'/../database/migrations/049_brand_scoped_creator_clicks.sql');
     $admin->exec($creatorMigration);
@@ -257,7 +257,7 @@ try {
     check((int)$admin->query("SELECT brand_id FROM creator_clicks_profiles WHERE user_id=1")->fetchColumn()===1,'Legacy Creator Clicks profiles must be backfilled to CloudComAI.');
     check((int)$admin->query("SELECT brand_id FROM creator_clicks_follows WHERE follower_id=3 AND creator_id=1")->fetchColumn()===1,'Legacy Creator Clicks follows must be backfilled to CloudComAI.');
     $admin->exec("SET @cloudcomai_brand_id=2");
-    $admin->exec("INSERT INTO creator_clicks_profiles(user_id,display_name) VALUES(2,'TextTora creator')");
+    $admin->exec("INSERT INTO creator_clicks_profiles(user_id,channel_id,display_name) VALUES(2,'22222222-2222-4222-8222-222222222222','TextTora creator')");
     $admin->exec("INSERT INTO creator_clicks_follows(follower_id,creator_id) VALUES(2,$textFriendId)");
     check((int)$admin->query("SELECT brand_id FROM creator_clicks_profiles WHERE user_id=2")->fetchColumn()===2,'TextTora Creator Clicks profiles must remain in TextTora.');
     check((int)$admin->query("SELECT brand_id FROM creator_clicks_follows WHERE follower_id=2 AND creator_id=$textFriendId")->fetchColumn()===2,'TextTora Creator Clicks follows must remain in TextTora.');
