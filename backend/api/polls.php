@@ -124,7 +124,7 @@ if ($action === 'edit') {
         if ($deleteIds) {
             $marks = implode(',', array_fill(0, count($deleteIds), '?'));
             $pdo->prepare("DELETE FROM poll_votes WHERE brand_id=? AND poll_id=? AND option_id IN ($marks)")->execute(array_merge([current_brand_id(),$pollId], $deleteIds));
-            $pdo->prepare("DELETE FROM poll_options WHERE brand_id=? AND poll_id=? AND id IN ($marks)")->execute(array_merge([$pollId], $deleteIds));
+            $pdo->prepare("DELETE FROM poll_options WHERE brand_id=? AND poll_id=? AND id IN ($marks)")->execute(array_merge([current_brand_id(),$pollId], $deleteIds));
         }
         $updateOption = $pdo->prepare('UPDATE poll_options SET option_text=?,display_order=? WHERE id=? AND poll_id=? AND brand_id=?');
         $insertOption = $pdo->prepare('INSERT INTO poll_options(brand_id,poll_id,option_text,display_order) VALUES(?,?,?,?)');
