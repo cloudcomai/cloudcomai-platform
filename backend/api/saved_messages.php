@@ -13,7 +13,7 @@ if ($method === 'POST') {
 if ($method === 'DELETE') {
     $id=(int)($_GET['message_id'] ?? 0);
     if ($id<1) fail('Message id is required',422);
-    $pdo->prepare('DELETE FROM saved_messages WHERE brand_id=? AND user_id=? AND message_id=?')->execute([$user['id'],$id]);
+    $pdo->prepare('DELETE FROM saved_messages WHERE brand_id=? AND user_id=? AND message_id=?')->execute([current_brand_id(),$user['id'],$id]);
     out(['message_id'=>$id,'saved'=>false]);
 }
 if ($method !== 'GET') fail('Method not allowed',405);
