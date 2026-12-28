@@ -17,8 +17,8 @@ if ($method === 'POST') {
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $pdo->prepare('DELETE FROM phone_contacts WHERE user_id=?')->execute([$userId]);
-        $insert = $pdo->prepare('INSERT INTO phone_contacts(user_id,contact_key,display_name,email,phone,created_at,updated_at) VALUES(?,?,?,?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP())');
+        $pdo->prepare('DELETE FROM phone_contacts WHERE brand_id=? AND user_id=?')->execute([current_brand_id(),$userId]);
+        $insert = $pdo->prepare('INSERT INTO phone_contacts(brand_id,user_id,contact_key,display_name,email,phone,created_at,updated_at) VALUES(?,?,?,?,?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP())');
         $seen = [];
         foreach ($contacts as $contact) {
             if (!is_array($contact)) continue;
@@ -29,7 +29,7 @@ if ($method === 'POST') {
             if (isset($seen[$key])) continue;
             $seen[$key] = true;
             $name = trim((string)($contact['name'] ?? $contact['display_name'] ?? ''));
-            $insert->execute([$userId, $key, $name !== '' ? mb_substr($name, 0, 255) : null, $email !== '' ? $email : null, $phone !== '' ? $phone : null]);
+            $insert->execute([current_brand_id(),$userId, $key, $name !== '' ? mb_substr($name, 0, 255) : null, $email !== '' ? $email : null, $phone !== '' ? $phone : null]);
         }
         $pdo->commit();
         out(['ok' => true, 'count' => count($seen), 'source' => 'PHONE']);
@@ -63,12 +63,12 @@ if ($method === 'GET') {
         LEFT JOIN users u
           ON (pc.email IS NOT NULL AND pc.email = u.email)
           OR (pc.phone IS NOT NULL AND pc.phone = u.mobile)
-        LEFT JOIN user_privacy_settings ups ON ups.user_id = u.id
-        WHERE pc.user_id = ?
+        LEFT JOIN user_privacy_settings ups ON ups.brand_id=u.brand_id AND ups.user_id = u.id
+        WHERE pc.brand_id=? AND pc.user_id = ?
         ORDER BY COALESCE(NULLIF(pc.display_name, ''), u.name, pc.email, pc.phone) ASC, pc.id ASC
     ";
     $st = db()->prepare($sql);
-    $st->execute([$userId]);
+    $st->execute([current_brand_id(),$userId]);
     out(['contacts' => $st->fetchAll(), 'source' => 'PHONE']);
 }
 
