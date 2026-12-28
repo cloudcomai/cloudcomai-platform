@@ -85,7 +85,7 @@ try {
     $sessionMigration = (string)file_get_contents(__DIR__ . '/../database/migrations/044_brand_scoped_sessions.sql');
     $admin->exec($sessionMigration);
     $admin->exec($sessionMigration);
-    check((int)$admin->query("SELECT brand_id FROM trusted_login_devices WHERE brand_id=2 AND token_hash=REPEAT('1',64)")->fetchColumn()===1,'Legacy trusted login devices must be backfilled to CloudComAI.');
+    check((int)$admin->query("SELECT brand_id FROM trusted_login_devices WHERE brand_id=1 AND token_hash=REPEAT('1',64)")->fetchColumn()===1,'Legacy trusted login devices must be backfilled to CloudComAI.');
     check((int)$admin->query("SELECT brand_id FROM user_sessions WHERE id=REPEAT('2',32)")->fetchColumn()===1,'Legacy sessions must be backfilled to CloudComAI.');
 
     // Legacy notification data is migrated into the CloudComAI partition.
