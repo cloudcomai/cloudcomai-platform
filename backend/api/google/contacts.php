@@ -6,14 +6,14 @@ $page = max(1, (int)($_GET['page'] ?? 1));
 $pageSize = min(100, max(1, (int)($_GET['page_size'] ?? 50)));
 $offset = ($page - 1) * $pageSize;
 
-$countStmt = db()->prepare('SELECT COUNT(*) FROM google_contacts WHERE user_id = ? AND deleted_at IS NULL');
+$countStmt = db()->prepare('SELECT COUNT(*) FROM google_contacts WHERE brand_id=? AND user_id = ? AND deleted_at IS NULL');
 $countStmt->execute([(int)$user['id']]);
 $total = (int)$countStmt->fetchColumn();
 
 $stmt = db()->prepare(
     'SELECT resource_name, display_name, given_name, family_name, email, phone, photo_url, updated_at
      FROM google_contacts
-     WHERE user_id = ? AND deleted_at IS NULL
+     WHERE brand_id=? AND user_id = ? AND deleted_at IS NULL
      ORDER BY COALESCE(display_name, email, phone) ASC, id ASC
      LIMIT ? OFFSET ?'
 );
