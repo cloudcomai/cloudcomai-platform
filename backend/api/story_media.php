@@ -11,8 +11,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') fail('Method not allowed', 405
 $storyId = (int)($_GET['story_id'] ?? 0);
 if ($storyId <= 0) fail('Story id is required', 422);
 
-$stmt = db()->prepare('SELECT s.user_id,s.type,s.content,s.audience,s.expires_at FROM stories s WHERE s.id=? AND s.deleted_at IS NULL AND s.expires_at>UTC_TIMESTAMP() LIMIT 1');
-$stmt->execute([$storyId]);
+$stmt = db()->prepare('SELECT s.user_id,s.type,s.content,s.audience,s.expires_at FROM stories s WHERE s.id=? AND s.brand_id=? AND s.deleted_at IS NULL AND s.expires_at>UTC_TIMESTAMP() LIMIT 1');
+$stmt->execute([$storyId,current_brand_id()]);
 $story = $stmt->fetch();
 if (!$story) fail('Ring Bell not found or expired', 404);
 

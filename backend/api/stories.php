@@ -60,18 +60,18 @@ if ($method === 'POST') {
             $chatId = (int)($existing->fetchColumn() ?: 0);
             if (!$chatId) {
                 $retention = chat_retention_seconds('private');
-                $create = $pdo->prepare('INSERT INTO chats(type,name,owner_id,retention_seconds,created_at) VALUES("private",NULL,?,?,UTC_TIMESTAMP())');
-                $create->execute([$userId, $retention]);
+                $create = $pdo->prepare('INSERT INTO chats(brand_id,type,name,owner_id,retention_seconds,created_at) VALUES(?,"private",NULL,?,?,UTC_TIMESTAMP())');
+                $create->execute([current_brand_id(),$userId, $retention]);
                 $chatId = (int)$pdo->lastInsertId();
-                $member = $pdo->prepare('INSERT INTO chat_members(chat_id,user_id,role,status,joined_at) VALUES(?,?,"member","active",UTC_TIMESTAMP())');
-                $member->execute([$chatId, $userId]);
-                $member->execute([$chatId, $ownerId]);
+                $member = $pdo->prepare('INSERT INTO chat_members(brand_id,chat_id,user_id,role,status,joined_at) VALUES(?,?,?,"member","active",UTC_TIMESTAMP())');
+                $member->execute([current_brand_id(),$chatId, $userId]);
+                $member->execute([current_brand_id(),$chatId, $ownerId]);
             }
             assert_chat_allows_messages($chatId, $userId);
             $messageBody = 'Replied to your status: ' . $replyBody . '  [moment:' . $storyId . ']';
             $expiry = gmdate('Y-m-d H:i:s', time() + chat_retention_seconds('private'));
-            $insert = $pdo->prepare('INSERT INTO messages(chat_id,sender_id,type,body,created_at,expires_at) VALUES(?,?, "text", ?, UTC_TIMESTAMP(), ?)');
-            $insert->execute([$chatId, $userId, $messageBody, $expiry]);
+            $insert = $pdo->prepare('INSERT INTO messages(brand_id,chat_id,sender_id,type,body,created_at,expires_at) VALUES(?,?,?, "text", ?, UTC_TIMESTAMP(), ?)');
+            $insert->execute([current_brand_id(),$chatId, $userId, $messageBody, $expiry]);
             $messageId = (int)$pdo->lastInsertId();
             create_chat_notifications($chatId, $userId, (string)$user['name'], $messageBody, $messageId);
             $pdo->commit();
@@ -113,8 +113,8 @@ if ($method === 'POST') {
 
     // A user can only target groups where they are currently an active member.
     foreach ($groupIds as $groupId) {
-        $member = db()->prepare('SELECT 1 FROM chats c INNER JOIN chat_members cm ON cm.chat_id=c.id AND cm.user_id=? AND cm.status="active" WHERE c.id=? AND c.type="group" LIMIT 1');
-        $member->execute([$userId, $groupId]);
+        $member = db()->prepare('SELECT 1 FROM chats c INNER JOIN chat_members cm ON cm.chat_id=c.id AND cm.brand_id=c.brand_id AND cm.user_id=? AND cm.status="active" WHERE c.id=? AND c.brand_id=? AND c.type="group" LIMIT 1');
+        $member->execute([$userId, $groupId,current_brand_id()]);
         if (!$member->fetchColumn()) fail('One or more selected groups are no longer available', 422);
     }
 
