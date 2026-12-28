@@ -9,8 +9,8 @@ $data = input();
 $chatId = (int)($data['chat_id'] ?? 0);
 if ($chatId <= 0) fail('Chat id is required');
 
-$member = db()->prepare('SELECT 1 FROM chat_members WHERE chat_id=? AND user_id=? AND status="active" LIMIT 1');
-$member->execute([$chatId, $user['id']]);
+$member = db()->prepare('SELECT 1 FROM chat_members WHERE chat_id=? AND brand_id=? AND user_id=? AND status="active" LIMIT 1');
+$member->execute([$chatId,current_brand_id(), $user['id']]);
 if (!$member->fetch()) fail('Not a member', 403);
 assert_chat_allows_messages($chatId, (int)$user['id']);
 
@@ -19,16 +19,16 @@ $conversation = db()->prepare(<<<'SQL'
            (
                SELECT u.name
                FROM chat_members cm2
-               INNER JOIN users u ON u.id=cm2.user_id
-               WHERE cm2.chat_id=c.id AND cm2.user_id<>? AND cm2.status='active'
+               INNER JOIN users u ON u.id=cm2.user_id AND u.brand_id=cm2.brand_id
+               WHERE cm2.chat_id=c.id AND cm2.brand_id=c.brand_id AND cm2.user_id<>? AND cm2.status='active'
                ORDER BY cm2.user_id
                LIMIT 1
            ) AS peer_name
     FROM chats c
-    WHERE c.id=?
+    WHERE c.id=? AND c.brand_id=?
     LIMIT 1
 SQL);
-$conversation->execute([$user['id'], $chatId]);
+$conversation->execute([$user['id'], $chatId,current_brand_id()]);
 $conversationRow = $conversation->fetch();
 if (!$conversationRow) fail('Conversation not found', 404);
 $conversationName = trim((string)($conversationRow['name'] ?: $conversationRow['peer_name'] ?: 'CloudComAI conversation'));
@@ -41,11 +41,11 @@ if ($recent->fetch()) out(['message' => 'Screenshot event already recorded', 'no
 $recipients = db()->prepare(<<<'SQL'
     SELECT cm.user_id
     FROM chat_members cm
-    LEFT JOIN user_privacy_settings ups ON ups.user_id=cm.user_id
-    WHERE cm.chat_id=? AND cm.user_id<>? AND cm.status='active'
+    LEFT JOIN user_privacy_settings ups ON ups.brand_id=cm.brand_id AND ups.user_id=cm.user_id
+    WHERE cm.chat_id=? AND cm.brand_id=? AND cm.user_id<>? AND cm.status='active'
       AND COALESCE(ups.screenshot_alerts,1)=1
 SQL);
-$recipients->execute([$chatId, $user['id']]);
+$recipients->execute([$chatId,current_brand_id(), $user['id']]);
 $recipientIds = array_map('intval', $recipients->fetchAll(PDO::FETCH_COLUMN));
 
 $notified = 0;
