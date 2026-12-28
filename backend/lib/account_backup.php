@@ -54,10 +54,10 @@ function decrypt_backup(string $payload, int $userId): string {
 
 function backup_status(int $userId): array {
     $account = backup_account($userId);
-    $st = db()->prepare('SELECT automatic_frequency,include_videos,wifi_only FROM account_backup_settings WHERE user_id=?');
-    $st->execute([$userId]); $settings = $st->fetch() ?: [];
-    $st = db()->prepare('SELECT version,backup_size,last_backup_at FROM account_backups WHERE user_id=?');
-    $st->execute([$userId]); $backup = $st->fetch() ?: [];
+    $st = db()->prepare('SELECT automatic_frequency,include_videos,wifi_only FROM account_backup_settings WHERE brand_id=? AND user_id=?');
+    $st->execute([current_brand_id(),$userId]); $settings = $st->fetch() ?: [];
+    $st = db()->prepare('SELECT version,backup_size,last_backup_at FROM account_backups WHERE brand_id=? AND user_id=?');
+    $st->execute([current_brand_id(),$userId]); $backup = $st->fetch() ?: [];
     return [
         'configured' => backup_configured(), 'available' => (bool)$backup,
         'restore_available' => (bool)$backup && backup_configured() && (bool)$account['email_verified'] && trim((string)$account['email']) !== '',
@@ -98,8 +98,8 @@ function backup_attachment_path(string $relative): ?string {
 function backup_attachment_allowed(array $attachment, int $userId): bool {
     if ((int)$attachment['sender_id'] === $userId || $attachment['download_policy'] === 'ALLOW') return true;
     if ($attachment['download_policy'] !== 'APPROVAL_REQUIRED') return false;
-    $st = db()->prepare("SELECT 1 FROM attachment_download_requests WHERE attachment_id=? AND requester_id=? AND request_type='DOWNLOAD' AND status='APPROVED'");
-    $st->execute([$attachment['id'], $userId]); return (bool)$st->fetchColumn();
+    $st = db()->prepare("SELECT 1 FROM attachment_download_requests WHERE attachment_id=? AND brand_id=? AND requester_id=? AND request_type='DOWNLOAD' AND status='APPROVED'");
+    $st->execute([$attachment['id'], current_brand_id(), $userId]); return (bool)$st->fetchColumn();
 }
 
 function build_backup_payload(int $userId, bool $includeVideos = false, bool $includeFiles = false): array {
@@ -113,7 +113,7 @@ function build_backup_payload(int $userId, bool $includeVideos = false, bool $in
           AND COALESCE(mus.hidden,0)=0 AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP())
     SQL;
     $messages = backup_rows('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body,m.reply_to_message_id,m.edit_count,m.edited_at,m.expires_at,m.created_at ' . $visible . ' ORDER BY m.chat_id,m.id', [$userId,current_brand_id()]);
-    $attachments = backup_rows('SELECT a.*,m.chat_id,m.sender_id FROM message_attachments a INNER JOIN messages m ON m.id=a.message_id WHERE m.id IN (SELECT m.id ' . $visible . ') ORDER BY a.id', [$userId,current_brand_id()]);
+    $attachments = backup_rows('SELECT a.*,m.chat_id,m.sender_id FROM message_attachments a INNER JOIN messages m ON m.id=a.message_id WHERE a.brand_id=? AND m.brand_id=? AND m.id IN (SELECT m.id ' . $visible . ') ORDER BY a.id', [current_brand_id(),current_brand_id(),$userId,current_brand_id()]);
     $bytes = 0; $maxBytes = (int)($config['app']['backup_max_bytes'] ?? 25 * 1024 * 1024);
     foreach ($attachments as &$attachment) {
         $path = backup_attachment_path((string)$attachment['storage_path']);
@@ -132,10 +132,10 @@ function build_backup_payload(int $userId, bool $includeVideos = false, bool $in
     return [
         'format' => 'cloudcomai-chat-backup', 'version' => 2, 'account_id' => $userId, 'created_at' => gmdate('Y-m-d\TH:i:s\Z'),
         'profile' => $profile, 'privacy_settings' => user_privacy_settings($userId),
-        'preferences' => backup_rows('SELECT interest,display_order,pinned,hidden,updated_at FROM user_interests WHERE user_id=? ORDER BY display_order,interest', [$userId]),
+        'preferences' => backup_rows('SELECT interest,display_order,pinned,hidden,updated_at FROM user_interests WHERE brand_id=? AND user_id=? ORDER BY display_order,interest', [current_brand_id(),$userId]),
         'blocked_contacts' => backup_rows('SELECT blocked_user_id,created_at FROM user_blocks WHERE brand_id=? AND user_id=? ORDER BY created_at', [current_brand_id(),$userId]),
-        'phone_contacts' => backup_rows('SELECT contact_key,display_name,email,phone,created_at,updated_at FROM phone_contacts WHERE user_id=? ORDER BY id', [$userId]),
-        'google_contacts' => backup_rows('SELECT display_name,given_name,family_name,email,phone,resource_name,updated_at FROM google_contacts WHERE user_id=? AND deleted_at IS NULL ORDER BY id', [$userId]),
+        'phone_contacts' => backup_rows('SELECT contact_key,display_name,email,phone,created_at,updated_at FROM phone_contacts WHERE brand_id=? AND user_id=? ORDER BY id', [current_brand_id(),$userId]),
+        'google_contacts' => backup_rows('SELECT display_name,given_name,family_name,email,phone,resource_name,updated_at FROM google_contacts WHERE brand_id=? AND user_id=? AND deleted_at IS NULL ORDER BY id', [current_brand_id(),$userId]),
         'chats' => backup_rows("SELECT c.id,c.type,c.name,c.group_category,c.owner_id,c.retention_seconds,c.created_at,cm.role,cm.joined_at,COALESCE(cus.cleared_through_message_id,0) AS cleared_through_message_id FROM chats c INNER JOIN chat_members cm ON cm.chat_id=c.id AND cm.brand_id=c.brand_id AND cm.user_id=? AND cm.status='active' LEFT JOIN chat_user_states cus ON cus.chat_id=c.id AND cus.user_id=cm.user_id WHERE c.brand_id=? AND COALESCE(cus.hidden,0)=0 ORDER BY c.id", [$userId,current_brand_id()]),
         'messages' => $messages, 'attachments' => $attachments,
         'notes' => ['Restore preserves current membership, original senders and deletion/expiration rules. Attachment bytes are included only when the account can download them.'],
@@ -166,8 +166,8 @@ function create_backup(int $userId, bool $includeVideos): array {
         if (!rename($tmp, $final)) { @unlink($tmp); throw new AccountBackupException('Unable to finalize backup', 500); }
         try {
             $pdo->beginTransaction();
-            $old = backup_rows('SELECT file_path FROM account_backups WHERE user_id=?', [$userId]);
-            $st = $pdo->prepare('SELECT COALESCE(MAX(version),0)+1 FROM account_backup_versions WHERE user_id=?'); $st->execute([$userId]); $version = (int)$st->fetchColumn();
+            $old = backup_rows('SELECT file_path FROM account_backups WHERE brand_id=? AND user_id=?', [current_brand_id(),$userId]);
+            $st = $pdo->prepare('SELECT COALESCE(MAX(version),0)+1 FROM account_backup_versions WHERE brand_id=? AND user_id=?'); $st->execute([current_brand_id(),$userId]); $version = (int)$st->fetchColumn();
             $pdo->prepare('INSERT INTO account_backup_versions(user_id,version,file_path,backup_size,created_at) VALUES(?,?,?,?,UTC_TIMESTAMP())')->execute([$userId, $version, $final, strlen($encrypted)]);
             $pdo->prepare('INSERT INTO account_backups(user_id,version,file_path,backup_size,last_backup_at,created_at) VALUES(?,?,?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE version=VALUES(version),file_path=VALUES(file_path),backup_size=VALUES(backup_size),last_backup_at=UTC_TIMESTAMP()')->execute([$userId, $version, $final, strlen($encrypted)]);
             $pdo->commit();
@@ -217,21 +217,21 @@ function restore_backup(int $userId): array {
                 foreach ($decoded['messages'] ?? [] as $message) {
                     if ((int)$message['chat_id'] !== $chatId) continue;
                     // Never recreate global rows or rewrite sender, content, poll, reply or membership identities.
-                    $st = $pdo->prepare('SELECT id FROM messages WHERE id=? AND chat_id=? AND sender_id=? AND deleted_for_everyone=0 AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP()) FOR UPDATE');
-                    $st->execute([$message['id'], $chatId, $message['sender_id']]);
+                    $st = $pdo->prepare('SELECT id FROM messages WHERE brand_id=? AND id=? AND chat_id=? AND sender_id=? AND deleted_for_everyone=0 AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP()) FOR UPDATE');
+                    $st->execute([current_brand_id(),$message['id'], $chatId, $message['sender_id']]);
                     if ($id = $st->fetchColumn()) $valid[] = (int)$id;
                 }
                 $pdo->prepare('INSERT INTO chat_user_states(chat_id,user_id,hidden,updated_at) VALUES(?,?,0,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE hidden=0,updated_at=UTC_TIMESTAMP()')->execute([$chatId, $userId]);
                 if ($valid) {
-                    $st = $pdo->prepare('SELECT cleared_through_message_id FROM chat_user_states WHERE chat_id=? AND user_id=? FOR UPDATE'); $st->execute([$chatId, $userId]); $oldCutoff = (int)$st->fetchColumn();
+                    $st = $pdo->prepare('SELECT cleared_through_message_id FROM chat_user_states WHERE brand_id=? AND chat_id=? AND user_id=? FOR UPDATE'); $st->execute([current_brand_id(),$chatId, $userId]); $oldCutoff = (int)$st->fetchColumn();
                     $newCutoff = min($oldCutoff, min($valid) - 1);
                     // Lowering a cleared-chat watermark must not reveal messages absent from this backup.
                     if ($newCutoff < $oldCutoff) {
                         $pdo->prepare('INSERT INTO message_user_states(message_id,user_id,hidden) SELECT id,?,1 FROM messages WHERE chat_id=? AND id>? AND id<=? ON DUPLICATE KEY UPDATE hidden=1')->execute([$userId, $chatId, $newCutoff, $oldCutoff]);
                     }
                     $pdo->prepare('UPDATE chat_user_states SET cleared_through_message_id=? WHERE chat_id=? AND user_id=?')->execute([$newCutoff, $chatId, $userId]);
-                    $unhide = $pdo->prepare('UPDATE message_user_states SET hidden=0 WHERE user_id=? AND message_id=?');
-                    foreach ($valid as $id) { $unhide->execute([$userId, $id]); $restoredMessages[$id] = true; }
+                    $unhide = $pdo->prepare('UPDATE message_user_states SET hidden=0 WHERE brand_id=? AND user_id=? AND message_id=?');
+                    foreach ($valid as $id) { $unhide->execute([current_brand_id(),$userId, $id]); $restoredMessages[$id] = true; }
                 }
                 $counts['chats']++;
             }
