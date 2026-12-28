@@ -6,6 +6,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { API_BASE_URL, platformApi, sessionManager, uploadMobileFile } from '../services/platform';
 import { isRingBellsActive, ringBellsRemainingLabel } from '../utils/ringBells';
+import { APP_BRAND } from '../utils/brand';
 
 function StoryVideo({ uri }) {
   const player = useVideoPlayer(uri, p => { p.loop = false; });
@@ -102,7 +103,7 @@ export default function RingBellsStatus({ refreshToken = 0 }) {
     if (story.media_url && !mediaCache[story.id]) {
       try {
         const token = await sessionManager.getToken();
-        const directory = new Directory(Paths.cache, 'cloudcomai-ring-bells');
+        const directory = new Directory(Paths.cache, `${APP_BRAND.id}-ring-bells`);
         directory.create({ intermediates: true, idempotent: true });
         const file = new File(directory, `${Number(story.id)}-${Date.now()}`);
         const result = await File.downloadFileAsync(`${API_BASE_URL}/${story.media_url}`, file, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
@@ -138,7 +139,7 @@ export default function RingBellsStatus({ refreshToken = 0 }) {
     return <View key={String(item.id)} style={styles.storyCard}>
       <Pressable onPress={() => openStory(item)} style={styles.storyHeader}>
         <View style={styles.storyAvatar}><Text style={styles.storyAvatarText}>{String(item.name || 'C')[0]?.toUpperCase()}</Text></View>
-        <View style={styles.storyIdentity}><Text style={styles.storyName}>{item.name || 'CloudComAI user'}</Text><Text style={styles.storyTime}>{ringBellsRemainingLabel(item.expires_at, now)}</Text></View>
+        <View style={styles.storyIdentity}><Text style={styles.storyName}>{item.name || `${APP_BRAND.name} user`}</Text><Text style={styles.storyTime}>{ringBellsRemainingLabel(item.expires_at, now)}</Text></View>
         <Text style={styles.storyStatus}>{item.watched && !item.is_owner ? 'Watched' : 'New'}</Text>
       </Pressable>
       {item.type === 'photo' && media ? <Image source={{ uri: media }} style={styles.mediaPreview} resizeMode="cover" /> : null}

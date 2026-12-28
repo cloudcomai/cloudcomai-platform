@@ -19,7 +19,7 @@ if ($email && !filter_var($email, FILTER_VALIDATE_EMAIL)) fail('Invalid email');
 if ($mobile && !preg_match('/^\+?[0-9]{7,15}$/', $mobile)) fail('Invalid mobile number');
 if ($userId && !preg_match('/^[a-z0-9_]{3,30}$/', $userId)) fail('User ID must contain 3-30 letters, numbers or underscores');
 if (!in_array($gender, ['Male','Female'], true)) fail('Gender must be Male or Female');
-if (age_from_dob($dob) < 18) fail('CloudComAI is available only to users aged 18 or older');
+if (age_from_dob($dob) < 18) fail(current_brand_name() . ' is available only to users aged 18 or older');
 try {
     $pdo = db();
 
@@ -38,7 +38,7 @@ try {
     if ($userId) {
         $check = $pdo->prepare('SELECT id FROM users WHERE brand_id=? AND user_id=? LIMIT 1');
         $check->execute([$brandId,$userId]);
-        if ($check->fetch()) fail('CloudComAI User ID is already registered', 409);
+        if ($check->fetch()) fail(current_brand_name() . ' User ID is already registered', 409);
     }
 
     $pdo->beginTransaction();

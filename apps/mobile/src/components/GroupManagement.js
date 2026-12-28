@@ -17,6 +17,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { mediaUrl, platformApi, uploadMediaAsset } from '../services/platform';
 import { withAppLockExternalActivity } from '../utils/appLockActivity';
 import { resolveChatTheme } from '../services/chatThemeDefinitions';
+import { APP_BRAND } from '../utils/brand';
 import ContactSelectionModal from './ContactSelectionModal';
 
 export default function GroupManagement({ visible, group, user, onClose, onGroupUpdated, onGroupDeleted, themeSettings }) {
@@ -153,7 +154,7 @@ export default function GroupManagement({ visible, group, user, onClose, onGroup
       const { data } = await platformApi.createGroupInvite(group.id);
       const url = data.invite_url || data.invite_path || data.invite_token;
       if (!url) throw new Error('Invite link was not returned.');
-      await Share.share({ title: `Join ${group.name}`, message: `Join my CloudComAI group: ${url}`, url });
+      await Share.share({ title: `Join ${group.name}`, message: `Join my ${APP_BRAND.name} group: ${url}`, url });
     } catch (e) {
       setError(e.message || 'Unable to create group invitation.');
     } finally { setBusy(false); }
@@ -218,7 +219,7 @@ export default function GroupManagement({ visible, group, user, onClose, onGroup
       // owner the description was saved unless the server confirms that value.
       const responseGroup = data.group || {};
       if (ownsGroup && String(responseGroup.group_description ?? '') !== requestedDescription) {
-        throw new Error('CloudComAI could not confirm the saved group description. Please try again.');
+        throw new Error(`${APP_BRAND.name} could not confirm the saved group description. Please try again.`);
       }
 
       // The update endpoint's response is the save confirmation. Avoid a
@@ -546,7 +547,7 @@ export default function GroupManagement({ visible, group, user, onClose, onGroup
           <View style={[styles.profileCard,{backgroundColor:theme.colors.background,borderColor:theme.colors.border}]}>
             <Pressable style={styles.profileClose} onPress={() => { setSelectedMemberProfile(null); setProfileError(''); }}><Text style={[styles.profileCloseText,{color:theme.colors.secondary}]}>×</Text></Pressable>
             <Image source={{uri:mediaUrl('user',selectedMemberProfile.id,selectedMemberProfile.image_version || '')}} style={styles.profileAvatar} />
-            <Text style={[styles.profileName,{color:theme.colors.text}]}>{selectedMemberProfile.name || 'CloudComAI user'}</Text>
+            <Text style={[styles.profileName,{color:theme.colors.text}]}>{selectedMemberProfile.name || `${APP_BRAND.name} user`}</Text>
             <Text style={[styles.profileMeta,{color:theme.colors.secondary}]}>@{selectedMemberProfile.user_id || selectedMemberProfile.id} · {(selectedMemberProfile.role || 'member').charAt(0).toUpperCase()+(selectedMemberProfile.role || 'member').slice(1)}</Text>
             {profileLoading ? <ActivityIndicator color={theme.colors.accent} style={{marginTop:12}} /> : <>
               <View style={styles.profileDetails}>

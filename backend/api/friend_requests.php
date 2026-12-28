@@ -67,7 +67,7 @@ if ($action === 'send') {
             $targetId,
             'system',
             'New friend request',
-            ($viewer['name'] ?: 'A CloudComAI user') . ' wants to add you as a friend/contact.',
+            ($viewer['name'] ?: 'A ' . current_brand_name() . ' user') . ' wants to add you as a friend/contact.',
             [
                 'event' => 'friend_request',
                 'request_id' => $requestId,

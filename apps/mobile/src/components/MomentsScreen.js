@@ -13,6 +13,7 @@ import { API_BASE_URL, mediaUrl, platformApi, sessionManager, uploadMobileFile }
 import ContactAvatar from './ContactAvatar';
 import { resolveChatTheme } from '../services/chatTheme';
 import { extractFirstEmojiGrapheme } from '../utils/momentReaction';
+import { APP_BRAND } from '../utils/brand';
 
 const PHOTO_MAX_BYTES = 12 * 1024 * 1024;
 const VIDEO_MAX_BYTES = 50 * 1024 * 1024;
@@ -207,7 +208,7 @@ function MomentPhoto({ story, token }) {
         const authToken = token || await sessionManager.getToken();
         if (!authToken) throw new Error('Authentication is required to view this photo.');
 
-        const directory = new Directory(Paths.cache, 'cloudcomai-moment-media');
+        const directory = new Directory(Paths.cache, `${APP_BRAND.id}-moment-media`);
         directory.create({ intermediates: true, idempotent: true });
         const extension = String(story.media_extension || 'jpg').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'jpg';
         const target = new File(directory, `story-${Number(story.id)}-${Date.now()}.${extension}`);
@@ -642,7 +643,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
       <Text style={styles.sectionTitle}>Who can see this Moment?</Text>
       <Pressable style={styles.choiceRow} onPress={() => setAudience('contacts')}>
         <Text style={styles.choiceIcon}>{audience === 'contacts' ? '◉' : '○'}</Text>
-        <View style={styles.choiceCopy}><Text style={styles.choiceTitle}>All Contacts</Text><Text style={styles.choiceHint}>People saved as CloudComAI contacts</Text></View>
+        <View style={styles.choiceCopy}><Text style={styles.choiceTitle}>All Contacts</Text><Text style={styles.choiceHint}>People saved as {APP_BRAND.name} contacts</Text></View>
       </Pressable>
       <Pressable style={styles.choiceRow} onPress={() => setAudience('groups')}>
         <Text style={styles.choiceIcon}>{audience === 'groups' ? '◉' : '○'}</Text>
@@ -854,7 +855,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
         {viewerLoading ? <ActivityIndicator color={theme.colors.accent} /> : <ScrollView style={styles.viewerList}>
           {viewers.map(viewer => <View key={viewer.viewer_id} style={styles.viewerRow}>
             <MomentAuthorAvatar userId={viewer.viewer_id} name={viewer.name || viewer.username} size={42} token={token} />
-            <View style={{ flex: 1 }}><Text style={styles.viewerName}>{viewer.name || viewer.username || 'CloudComAI user'}</Text><Text style={styles.muted}>@{viewer.username || viewer.viewer_id}</Text></View>
+            <View style={{ flex: 1 }}><Text style={styles.viewerName}>{viewer.name || viewer.username || `${APP_BRAND.name} user`}</Text><Text style={styles.muted}>@{viewer.username || viewer.viewer_id}</Text></View>
           </View>)}
           {!viewers.length && !viewerLoading ? <Text style={styles.empty}>No views yet.</Text> : null}
         </ScrollView>}

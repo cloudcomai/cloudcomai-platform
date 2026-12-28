@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { mediaUrl, platformApi } from '../services/platform';
+import { APP_BRAND } from '../utils/brand';
 import { resolveChatTheme } from '../services/chatThemeDefinitions';
 
 const REASONS = ['Harassment', 'Spam', 'Hate or abusive content', 'Impersonation', 'Unsafe content', 'Other'];
@@ -132,7 +133,7 @@ export default function PublicChatManagement({ visible, chat, user, onClose, onL
       if (data?.duplicate) {
         Alert.alert('Already reported', 'Your duplicate report was not counted. Messages from this user are now hidden from you in all public chats.');
       } else {
-        Alert.alert('Report submitted', 'Your report was recorded. Messages from this user are now hidden from you in all public chats. You will receive a private confirmation in CloudComAI Alerts.');
+        Alert.alert('Report submitted', `Your report was recorded. Messages from this user are now hidden from you in all public chats. You will receive a private confirmation in ${APP_BRAND.name} Alerts.`);
       }
       setSelectedUser(null); setDetails('');
       const hidden = await platformApi.getPublicChatHiddenUsers(chat.id);
@@ -161,7 +162,7 @@ export default function PublicChatManagement({ visible, chat, user, onClose, onL
   const title = screen === 'menu' ? 'Manage Public Chat' : screen === 'users' ? 'Online Users' : screen === 'hidden' ? 'Hidden Users' : 'Report User';
 
   const renderUser = item => {
-    const name = item.name || 'CloudComAI user';
+    const name = item.name || `${APP_BRAND.name} user`;
     const source = item.image_version ? { uri: `${mediaUrl('user', item.id)}&v=${encodeURIComponent(item.image_version)}` } : { uri: mediaUrl('user', item.id) };
     const relationship = item.relationship || { status: 'none' };
     const status = relationshipLabel(relationship);

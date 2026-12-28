@@ -156,7 +156,7 @@ function build_backup_payload(int $userId, bool $includeVideos = false, bool $in
     }
     unset($attachment);
     return [
-        'format' => 'cloudcomai-chat-backup', 'version' => 2, 'account_id' => $userId, 'created_at' => gmdate('Y-m-d\TH:i:s\Z'),
+        'format' => current_brand_key() . '-chat-backup', 'version' => 2, 'account_id' => $userId, 'created_at' => gmdate('Y-m-d\TH:i:s\Z'),
         'profile' => $profile, 'privacy_settings' => user_privacy_settings($userId),
         'preferences' => backup_rows('SELECT interest,display_order,pinned,hidden,updated_at FROM user_interests WHERE brand_id=? AND user_id=? ORDER BY display_order,interest', [current_brand_id(),$userId]),
         'blocked_contacts' => backup_rows('SELECT blocked_user_id,created_at FROM user_blocks WHERE brand_id=? AND user_id=? ORDER BY created_at', [current_brand_id(),$userId]),
@@ -215,7 +215,7 @@ function restore_backup(int $userId): array {
         $path = isset($rows[0]) ? realpath($rows[0]['file_path']) : false;
         if (!$path || !str_starts_with($path, backup_dir() . DIRECTORY_SEPARATOR) || !is_file($path)) throw new AccountBackupException('No cloud backup is available', 404);
         $decoded = json_decode(decrypt_backup((string)file_get_contents($path), $userId), true, 512, JSON_THROW_ON_ERROR);
-        if (($decoded['format'] ?? '') !== 'cloudcomai-chat-backup' || (int)($decoded['account_id'] ?? 0) !== $userId) throw new AccountBackupException('Backup account does not match', 422);
+        if (($decoded['format'] ?? '') !== (current_brand_key() . '-chat-backup') || (int)($decoded['account_id'] ?? 0) !== $userId) throw new AccountBackupException('Backup account does not match', 422);
         $counts = ['chats'=>0, 'messages'=>0, 'contacts'=>0, 'preferences'=>0, 'files'=>0, 'skipped_messages'=>0];
         $restoredMessages = []; $createdFiles = [];
         $pdo->beginTransaction();
