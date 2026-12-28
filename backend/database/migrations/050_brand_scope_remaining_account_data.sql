@@ -12,7 +12,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_user_mfa_state`;
 CREATE TRIGGER `bi_bscope_user_mfa_state` BEFORE INSERT ON `user_mfa_state` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_user_mfa_state`;
-CREATE TRIGGER `bu_bscope_user_mfa_state` BEFORE UPDATE ON `user_mfa_state` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_user_mfa_state` BEFORE UPDATE ON `user_mfa_state` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='user_chat_preferences');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='user_chat_preferences' AND column_name='brand_id');
@@ -24,7 +24,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_user_chat_preferences`;
 CREATE TRIGGER `bi_bscope_user_chat_preferences` BEFORE INSERT ON `user_chat_preferences` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_user_chat_preferences`;
-CREATE TRIGGER `bu_bscope_user_chat_preferences` BEFORE UPDATE ON `user_chat_preferences` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_user_chat_preferences` BEFORE UPDATE ON `user_chat_preferences` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='user_session_versions');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='user_session_versions' AND column_name='brand_id');
@@ -36,7 +36,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_user_session_versions`;
 CREATE TRIGGER `bi_bscope_user_session_versions` BEFORE INSERT ON `user_session_versions` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_user_session_versions`;
-CREATE TRIGGER `bu_bscope_user_session_versions` BEFORE UPDATE ON `user_session_versions` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_user_session_versions` BEFORE UPDATE ON `user_session_versions` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='message_user_states');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='message_user_states' AND column_name='brand_id');
@@ -48,7 +48,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_message_user_states`;
 CREATE TRIGGER `bi_bscope_message_user_states` BEFORE INSERT ON `message_user_states` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_message_user_states`;
-CREATE TRIGGER `bu_bscope_message_user_states` BEFORE UPDATE ON `message_user_states` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_message_user_states` BEFORE UPDATE ON `message_user_states` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='chat_user_states');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='chat_user_states' AND column_name='brand_id');
@@ -60,7 +60,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_chat_user_states`;
 CREATE TRIGGER `bi_bscope_chat_user_states` BEFORE INSERT ON `chat_user_states` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_chat_user_states`;
-CREATE TRIGGER `bu_bscope_chat_user_states` BEFORE UPDATE ON `chat_user_states` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_chat_user_states` BEFORE UPDATE ON `chat_user_states` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='user_privacy_settings');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='user_privacy_settings' AND column_name='brand_id');
@@ -72,7 +72,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_user_privacy_settings`;
 CREATE TRIGGER `bi_bscope_user_privacy_settings` BEFORE INSERT ON `user_privacy_settings` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_user_privacy_settings`;
-CREATE TRIGGER `bu_bscope_user_privacy_settings` BEFORE UPDATE ON `user_privacy_settings` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_user_privacy_settings` BEFORE UPDATE ON `user_privacy_settings` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='group_invites');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='group_invites' AND column_name='brand_id');
@@ -84,7 +84,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_group_invites`;
 CREATE TRIGGER `bi_bscope_group_invites` BEFORE INSERT ON `group_invites` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_group_invites`;
-CREATE TRIGGER `bu_bscope_group_invites` BEFORE UPDATE ON `group_invites` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_group_invites` BEFORE UPDATE ON `group_invites` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='group_shortcuts');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='group_shortcuts' AND column_name='brand_id');
@@ -96,7 +96,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_group_shortcuts`;
 CREATE TRIGGER `bi_bscope_group_shortcuts` BEFORE INSERT ON `group_shortcuts` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_group_shortcuts`;
-CREATE TRIGGER `bu_bscope_group_shortcuts` BEFORE UPDATE ON `group_shortcuts` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_group_shortcuts` BEFORE UPDATE ON `group_shortcuts` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='user_interests');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='user_interests' AND column_name='brand_id');
@@ -108,7 +108,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_user_interests`;
 CREATE TRIGGER `bi_bscope_user_interests` BEFORE INSERT ON `user_interests` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_user_interests`;
-CREATE TRIGGER `bu_bscope_user_interests` BEFORE UPDATE ON `user_interests` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_user_interests` BEFORE UPDATE ON `user_interests` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='polls');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='polls' AND column_name='brand_id');
@@ -120,7 +120,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_polls`;
 CREATE TRIGGER `bi_bscope_polls` BEFORE INSERT ON `polls` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_polls`;
-CREATE TRIGGER `bu_bscope_polls` BEFORE UPDATE ON `polls` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_polls` BEFORE UPDATE ON `polls` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='poll_options');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='poll_options' AND column_name='brand_id');
@@ -132,7 +132,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_poll_options`;
 CREATE TRIGGER `bi_bscope_poll_options` BEFORE INSERT ON `poll_options` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_poll_options`;
-CREATE TRIGGER `bu_bscope_poll_options` BEFORE UPDATE ON `poll_options` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_poll_options` BEFORE UPDATE ON `poll_options` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='poll_votes');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='poll_votes' AND column_name='brand_id');
@@ -144,7 +144,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_poll_votes`;
 CREATE TRIGGER `bi_bscope_poll_votes` BEFORE INSERT ON `poll_votes` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_poll_votes`;
-CREATE TRIGGER `bu_bscope_poll_votes` BEFORE UPDATE ON `poll_votes` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_poll_votes` BEFORE UPDATE ON `poll_votes` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='live_locations');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='live_locations' AND column_name='brand_id');
@@ -156,7 +156,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_live_locations`;
 CREATE TRIGGER `bi_bscope_live_locations` BEFORE INSERT ON `live_locations` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_live_locations`;
-CREATE TRIGGER `bu_bscope_live_locations` BEFORE UPDATE ON `live_locations` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_live_locations` BEFORE UPDATE ON `live_locations` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='calls');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='calls' AND column_name='brand_id');
@@ -168,7 +168,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_calls`;
 CREATE TRIGGER `bi_bscope_calls` BEFORE INSERT ON `calls` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_calls`;
-CREATE TRIGGER `bu_bscope_calls` BEFORE UPDATE ON `calls` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_calls` BEFORE UPDATE ON `calls` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='group_attachment_access');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='group_attachment_access' AND column_name='brand_id');
@@ -180,7 +180,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_group_attachment_access`;
 CREATE TRIGGER `bi_bscope_group_attachment_access` BEFORE INSERT ON `group_attachment_access` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_group_attachment_access`;
-CREATE TRIGGER `bu_bscope_group_attachment_access` BEFORE UPDATE ON `group_attachment_access` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_group_attachment_access` BEFORE UPDATE ON `group_attachment_access` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='message_attachments');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='message_attachments' AND column_name='brand_id');
@@ -192,7 +192,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_message_attachments`;
 CREATE TRIGGER `bi_bscope_message_attachments` BEFORE INSERT ON `message_attachments` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_message_attachments`;
-CREATE TRIGGER `bu_bscope_message_attachments` BEFORE UPDATE ON `message_attachments` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_message_attachments` BEFORE UPDATE ON `message_attachments` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='attachment_download_requests');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='attachment_download_requests' AND column_name='brand_id');
@@ -204,7 +204,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_attachment_download_requests`;
 CREATE TRIGGER `bi_bscope_attachment_download_requests` BEFORE INSERT ON `attachment_download_requests` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_attachment_download_requests`;
-CREATE TRIGGER `bu_bscope_attachment_download_requests` BEFORE UPDATE ON `attachment_download_requests` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_attachment_download_requests` BEFORE UPDATE ON `attachment_download_requests` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='google_oauth_states');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='google_oauth_states' AND column_name='brand_id');
@@ -216,7 +216,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_google_oauth_states`;
 CREATE TRIGGER `bi_bscope_google_oauth_states` BEFORE INSERT ON `google_oauth_states` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_google_oauth_states`;
-CREATE TRIGGER `bu_bscope_google_oauth_states` BEFORE UPDATE ON `google_oauth_states` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_google_oauth_states` BEFORE UPDATE ON `google_oauth_states` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='google_accounts');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='google_accounts' AND column_name='brand_id');
@@ -228,7 +228,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_google_accounts`;
 CREATE TRIGGER `bi_bscope_google_accounts` BEFORE INSERT ON `google_accounts` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_google_accounts`;
-CREATE TRIGGER `bu_bscope_google_accounts` BEFORE UPDATE ON `google_accounts` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_google_accounts` BEFORE UPDATE ON `google_accounts` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='google_contacts');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='google_contacts' AND column_name='brand_id');
@@ -240,7 +240,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_google_contacts`;
 CREATE TRIGGER `bi_bscope_google_contacts` BEFORE INSERT ON `google_contacts` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_google_contacts`;
-CREATE TRIGGER `bu_bscope_google_contacts` BEFORE UPDATE ON `google_contacts` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_google_contacts` BEFORE UPDATE ON `google_contacts` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='message_deletions');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='message_deletions' AND column_name='brand_id');
@@ -252,7 +252,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_message_deletions`;
 CREATE TRIGGER `bi_bscope_message_deletions` BEFORE INSERT ON `message_deletions` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_message_deletions`;
-CREATE TRIGGER `bu_bscope_message_deletions` BEFORE UPDATE ON `message_deletions` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_message_deletions` BEFORE UPDATE ON `message_deletions` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='file_cleanup_queue');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='file_cleanup_queue' AND column_name='brand_id');
@@ -264,7 +264,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_file_cleanup_queue`;
 CREATE TRIGGER `bi_bscope_file_cleanup_queue` BEFORE INSERT ON `file_cleanup_queue` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_file_cleanup_queue`;
-CREATE TRIGGER `bu_bscope_file_cleanup_queue` BEFORE UPDATE ON `file_cleanup_queue` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_file_cleanup_queue` BEFORE UPDATE ON `file_cleanup_queue` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='profile_visibility');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='profile_visibility' AND column_name='brand_id');
@@ -276,7 +276,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_profile_visibility`;
 CREATE TRIGGER `bi_bscope_profile_visibility` BEFORE INSERT ON `profile_visibility` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_profile_visibility`;
-CREATE TRIGGER `bu_bscope_profile_visibility` BEFORE UPDATE ON `profile_visibility` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_profile_visibility` BEFORE UPDATE ON `profile_visibility` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='saved_messages');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='saved_messages' AND column_name='brand_id');
@@ -288,7 +288,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_saved_messages`;
 CREATE TRIGGER `bi_bscope_saved_messages` BEFORE INSERT ON `saved_messages` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_saved_messages`;
-CREATE TRIGGER `bu_bscope_saved_messages` BEFORE UPDATE ON `saved_messages` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_saved_messages` BEFORE UPDATE ON `saved_messages` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='group_role_events');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='group_role_events' AND column_name='brand_id');
@@ -300,7 +300,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_group_role_events`;
 CREATE TRIGGER `bi_bscope_group_role_events` BEFORE INSERT ON `group_role_events` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_group_role_events`;
-CREATE TRIGGER `bu_bscope_group_role_events` BEFORE UPDATE ON `group_role_events` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_group_role_events` BEFORE UPDATE ON `group_role_events` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='message_send_requests');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='message_send_requests' AND column_name='brand_id');
@@ -312,7 +312,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_message_send_requests`;
 CREATE TRIGGER `bi_bscope_message_send_requests` BEFORE INSERT ON `message_send_requests` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_message_send_requests`;
-CREATE TRIGGER `bu_bscope_message_send_requests` BEFORE UPDATE ON `message_send_requests` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_message_send_requests` BEFORE UPDATE ON `message_send_requests` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='user_session_devices');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='user_session_devices' AND column_name='brand_id');
@@ -324,7 +324,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_user_session_devices`;
 CREATE TRIGGER `bi_bscope_user_session_devices` BEFORE INSERT ON `user_session_devices` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_user_session_devices`;
-CREATE TRIGGER `bu_bscope_user_session_devices` BEFORE UPDATE ON `user_session_devices` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_user_session_devices` BEFORE UPDATE ON `user_session_devices` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='phone_contacts');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='phone_contacts' AND column_name='brand_id');
@@ -336,7 +336,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_phone_contacts`;
 CREATE TRIGGER `bi_bscope_phone_contacts` BEFORE INSERT ON `phone_contacts` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_phone_contacts`;
-CREATE TRIGGER `bu_bscope_phone_contacts` BEFORE UPDATE ON `phone_contacts` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_phone_contacts` BEFORE UPDATE ON `phone_contacts` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='account_backup_settings');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='account_backup_settings' AND column_name='brand_id');
@@ -348,7 +348,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_account_backup_settings`;
 CREATE TRIGGER `bi_bscope_account_backup_settings` BEFORE INSERT ON `account_backup_settings` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_account_backup_settings`;
-CREATE TRIGGER `bu_bscope_account_backup_settings` BEFORE UPDATE ON `account_backup_settings` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_account_backup_settings` BEFORE UPDATE ON `account_backup_settings` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='account_backups');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='account_backups' AND column_name='brand_id');
@@ -360,7 +360,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_account_backups`;
 CREATE TRIGGER `bi_bscope_account_backups` BEFORE INSERT ON `account_backups` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_account_backups`;
-CREATE TRIGGER `bu_bscope_account_backups` BEFORE UPDATE ON `account_backups` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_account_backups` BEFORE UPDATE ON `account_backups` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='account_backup_versions');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='account_backup_versions' AND column_name='brand_id');
@@ -372,7 +372,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_account_backup_versions`;
 CREATE TRIGGER `bi_bscope_account_backup_versions` BEFORE INSERT ON `account_backup_versions` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_account_backup_versions`;
-CREATE TRIGGER `bu_bscope_account_backup_versions` BEFORE UPDATE ON `account_backup_versions` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_account_backup_versions` BEFORE UPDATE ON `account_backup_versions` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='message_mentions');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='message_mentions' AND column_name='brand_id');
@@ -384,7 +384,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_message_mentions`;
 CREATE TRIGGER `bi_bscope_message_mentions` BEFORE INSERT ON `message_mentions` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_message_mentions`;
-CREATE TRIGGER `bu_bscope_message_mentions` BEFORE UPDATE ON `message_mentions` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_message_mentions` BEFORE UPDATE ON `message_mentions` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='message_read_receipts');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='message_read_receipts' AND column_name='brand_id');
@@ -396,7 +396,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_message_read_receipts`;
 CREATE TRIGGER `bi_bscope_message_read_receipts` BEFORE INSERT ON `message_read_receipts` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_message_read_receipts`;
-CREATE TRIGGER `bu_bscope_message_read_receipts` BEFORE UPDATE ON `message_read_receipts` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_message_read_receipts` BEFORE UPDATE ON `message_read_receipts` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='public_chat_reports');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='public_chat_reports' AND column_name='brand_id');
@@ -408,7 +408,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_public_chat_reports`;
 CREATE TRIGGER `bi_bscope_public_chat_reports` BEFORE INSERT ON `public_chat_reports` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_public_chat_reports`;
-CREATE TRIGGER `bu_bscope_public_chat_reports` BEFORE UPDATE ON `public_chat_reports` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_public_chat_reports` BEFORE UPDATE ON `public_chat_reports` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='public_chat_restrictions');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='public_chat_restrictions' AND column_name='brand_id');
@@ -420,7 +420,7 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_public_chat_restrictions`;
 CREATE TRIGGER `bi_bscope_public_chat_restrictions` BEFORE INSERT ON `public_chat_restrictions` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_public_chat_restrictions`;
-CREATE TRIGGER `bu_bscope_public_chat_restrictions` BEFORE UPDATE ON `public_chat_restrictions` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_public_chat_restrictions` BEFORE UPDATE ON `public_chat_restrictions` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
 
 SET @bs_table=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='user_chat_backgrounds');
 SET @bs_col=(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='user_chat_backgrounds' AND column_name='brand_id');
@@ -432,4 +432,4 @@ PREPARE bs_stmt FROM @bs_sql; EXECUTE bs_stmt; DEALLOCATE PREPARE bs_stmt;
 DROP TRIGGER IF EXISTS `bi_bscope_user_chat_backgrounds`;
 CREATE TRIGGER `bi_bscope_user_chat_backgrounds` BEFORE INSERT ON `user_chat_backgrounds` FOR EACH ROW SET NEW.brand_id=COALESCE(@cloudcomai_brand_id,1);
 DROP TRIGGER IF EXISTS `bu_bscope_user_chat_backgrounds`;
-CREATE TRIGGER `bu_bscope_user_chat_backgrounds` BEFORE UPDATE ON `user_chat_backgrounds` FOR EACH ROW SET NEW.brand_id=OLD.brand_id;
+CREATE TRIGGER `bu_bscope_user_chat_backgrounds` BEFORE UPDATE ON `user_chat_backgrounds` FOR EACH ROW SET NEW.brand_id=IF(@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id,OLD.brand_id,NULL);
