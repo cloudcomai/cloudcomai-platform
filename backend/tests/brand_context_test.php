@@ -44,6 +44,8 @@ $root = dirname(__DIR__);
 $fresh = (string)file_get_contents($root . '/database/fresh-install.sql');
 $schema = (string)file_get_contents($root . '/sql/schema.sql');
 $migration = (string)file_get_contents($root . '/database/migrations/042_multi_brand_identity_foundation.sql');
+$sessionMigration = (string)file_get_contents($root . '/database/migrations/044_brand_scoped_sessions.sql');
+$remainingMigration = (string)file_get_contents($root . '/database/migrations/050_brand_scope_remaining_account_data.sql');
 foreach ([$fresh, $schema] as $sql) {
     check(str_contains($sql, 'uq_users_brand_email'), 'Fresh-install schema must enforce brand-scoped account uniqueness.');
     check(str_contains($sql, 'brand_id BIGINT UNSIGNED NOT NULL'), 'Fresh-install users must have a brand_id.');
@@ -68,5 +70,14 @@ check(str_contains($fresh, '048_brand_scoped_stories.sql'), 'Fresh-install schem
 check(str_contains($fresh, 'idx_stories_brand_owner_expiry'), 'Stories must be indexed by brand and owner.');
 check(str_contains($fresh, 'idx_story_views_brand_viewer'), 'Story views must be indexed by brand.');
 check(str_contains($fresh, 'idx_story_groups_brand_chat'), 'Story group audiences must be indexed by brand.');
+check(str_contains($fresh, 'uq_trusted_login_devices_brand_token'), 'Remembered-device tokens must be unique within each brand.');
+check(str_contains($fresh, 'uq_user_sessions_brand_token'), 'Session token hashes must be unique within each brand.');
+check(str_contains($sessionMigration, 'DROP INDEX uq_trusted_login_devices_token'), 'Session migration must remove legacy global remembered-device token uniqueness.');
+check(str_contains($sessionMigration, 'uq_trusted_login_devices_brand_token'), 'Session migration must add brand-scoped remembered-device token uniqueness.');
+check(str_contains($sessionMigration, 'uq_user_sessions_brand_token'), 'Session migration must add brand-scoped session token uniqueness.');
+foreach (['user_mfa_state','user_chat_preferences','message_user_states','chat_user_states','polls','live_locations','calls','message_attachments','google_contacts','account_backups','message_mentions','message_read_receipts','public_chat_reports','public_chat_restrictions','user_chat_backgrounds'] as $table) {
+    check(str_contains($remainingMigration, $table), 'Remaining account-data migration must cover ' . $table . '.');
+}
+
 
 echo "brand_context_test.php passed\n";
