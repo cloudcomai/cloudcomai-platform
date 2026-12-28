@@ -29,7 +29,7 @@ try {
         $mentionSyncParams = array_merge($mentionSyncParams, $ids);
     }
     $mentionReadValue = $read ? 'COALESCE(mm.read_at,UTC_TIMESTAMP())' : 'NULL';
-    $mentionSync = $pdo->prepare('UPDATE message_mentions mm INNER JOIN notification_history h ON h.id=mm.notification_id SET mm.read_at=' . $mentionReadValue . ' WHERE ' . $mentionSyncWhere . ' AND mm.removed_at IS NULL');
+    $mentionSync = $pdo->prepare('UPDATE message_mentions mm INNER JOIN notification_history h ON h.id=mm.notification_id AND h.brand_id=mm.brand_id SET mm.read_at=' . $mentionReadValue . ' WHERE ' . $mentionSyncWhere . ' AND mm.removed_at IS NULL');
     $mentionSync->execute($mentionSyncParams);
     cancel_read_notification_deliveries((int)$user['id']);
     $pdo->commit();
