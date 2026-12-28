@@ -46,6 +46,7 @@ if ($viewerId !== $ownerId) {
     if ($userBlocked->fetchColumn()) fail('Creator picture is unavailable', 404);
 }
 $path = dirname(__DIR__) . '/uploads/creator-clicks/brand-' . current_brand_id() . '/' . $ownerId . '/' . $filename;
+if (!is_file($path) && current_brand_id()===1) $path = dirname(__DIR__) . '/uploads/creator-clicks/' . $ownerId . '/' . $filename;
 if (!is_file($path)) fail('Creator picture is unavailable', 404);
 $mime = cloudcomai_detect_mime_type($path);
 if (!in_array($mime, ['image/jpeg','image/png','image/webp'], true)) fail('Creator picture type is invalid', 500);
