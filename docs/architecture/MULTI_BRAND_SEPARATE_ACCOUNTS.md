@@ -257,17 +257,18 @@ The implementation is not complete until automated tests prove:
 - Keep TextTora disabled until all customer-data domains and workflows are scoped.
 - Continue with brand-scoped sessions, MFA/recovery, repositories, and authorization tests.
 
-**Current implementation slice:** Draft PR #296 adds the host resolver, a fail-closed TextTora gate, brand-bound token claims, brand-scoped registration/login, OTP/MFA, password recovery, session lifecycle, remembered devices, and additive schema/migration coverage. Migrations `042`–`050` are being validated on disposable MySQL databases. The implementation also scopes notification delivery, chat/message state, social relationships, stories, Creator Clicks, attachments, privacy/preferences, Google Contacts, backups, polls, live locations, and supporting account-owned records. This is still under audit and is not yet an approval to enable TextTora.
+**Current implementation slice:** Draft PR #296 adds the host resolver, a fail-closed TextTora gate, brand-bound token claims, brand-scoped registration/login, OTP/MFA, password recovery, session lifecycle, remembered devices, and additive schema/migration coverage. Migrations `042`–`050` are being validated on disposable MySQL databases. The implementation also scopes notification devices/history/queues and CLI delivery, chat/message state, social relationships, stories, Creator Clicks, attachment metadata and storage, profile/group media, privacy/preferences, Google Contacts, backups, polls, live locations, and supporting account-owned records. Database triggers now validate the active request brand for chat, social, story, Creator Clicks, and remaining account-owned writes/updates. Clean-install SQL declares the remaining account-data brand columns and indexes. This is still under audit and is not yet an approval to enable TextTora.
 
 **Exit:** unknown/mismatched brand requests fail closed and every account/session operation is brand-bound.
 
 ### Phase 3 — Database isolation (in progress)
 
 - Inventory every customer-owned table, relationship, index, and query path.
-- Add/backfill CloudComAI brand scope using additive migrations; enforce composite relationships/constraints.
+- Add/backfill CloudComAI brand scope using additive migrations; enforce brand-aware indexes and database trigger validation for relationships and request context.
 - Migration sequence currently under implementation: `042` account identity, `043` OTP/recovery, `044` sessions/remembered devices, `045` notifications, `046` chat core, `047` social graph, `048` stories, `049` Creator Clicks, and `050` remaining account-owned data.
-- Scope chats, messages, groups, contacts, files, notifications, calls, preferences, audit data, jobs, imports/exports, search, caches, reports, and admin operations. CLI cleanup and backup jobs must iterate enabled brands using trusted server-side context.
-- Add cross-brand negative tests for every domain and migration/rollback tests against disposable databases.
+- Scope chats, messages, groups, contacts, files, notifications, calls, preferences, audit data, jobs, imports/exports, search, caches, reports, and admin operations. CLI cleanup, backups, notification delivery, and receipt checks must iterate enabled brands using trusted server-side context.
+- Keep CloudComAI media paths compatible while resolving profile/group media through the active brand; new TextTora profile/group media uses its own directory. Attachment, story, and Creator Clicks media paths are also brand-namespaced.
+- Add cross-brand negative tests for every domain and migration/rollback tests against disposable databases. Current migration integration coverage includes same-identifier accounts, OTP/recovery, sessions, notifications, chat membership/messages, social relationships, stories, Creator Clicks, and the remaining account-owned table triggers.
 - Create a clean TextTora partition only after the full isolation gate passes.
 
 **Exit:** no unscoped data path remains and all cross-brand isolation tests pass. This gate has not yet been declared complete; CI, migration backfill tests, API query audits, storage path checks, and async-job isolation tests must all pass before TextTora can be enabled.
