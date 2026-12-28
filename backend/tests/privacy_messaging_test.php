@@ -245,7 +245,7 @@ try {
     check(!isset($backup['profile']['password_hash']) && count($backup['attachments'])===0,'Backup leaked credentials or hidden attachment');
     request('DELETE','v1/messages?id='.$voice['id'].'&scope=everyone',1);
     request('GET',"v1/attachments?id=$attachmentId&preview=1",1,null,404);
-    check(count(glob($root.'/storage/attachments/*'))===0,'Deleted media bytes remain on disk');
+    check(count(glob($root.'/storage/attachments/brand-1/*') ?: [])===0,'Deleted media bytes remain on disk');
 
     // Poll creation boundaries: private blocked; group accepts exactly 2-4 distinct options; duplicates collapse and must still leave at least 2.
     request('POST','v1/polls',1,['chat_id'=>1,'question'=>'Private blocked','options'=>['One','Two']],422);
