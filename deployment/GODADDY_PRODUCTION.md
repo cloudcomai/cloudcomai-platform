@@ -1,148 +1,112 @@
 # GoDaddy production deployment
 
-CloudComAI production is deployed as static web files plus PHP 8.3 and MySQL. The
-production workflow is separate from InfinityFree and runs only when manually
-started from `main` with an explicit production confirmation.
+CloudComAI and TextTora use one shared deployment workflow and one shared MySQL database. The workflow deploys only the explicitly selected brand's web/API directories. It serializes deployments globally because schema migrations are shared and must run once, not once per brand.
 
-## 1. Choose the web location
+TextTora remains disabled in the backend until its independent release requirements are complete and activation is explicitly approved. Do not dispatch a TextTora production deployment before that approval.
 
-Set the repository variables to one of these supported layouts:
+## 1. Deployment workflow and safety gates
 
-| Layout | `GODADDY_WEB_DIR` | `GODADDY_WEB_BASE_PATH` | Web URL |
-| --- | --- | --- | --- |
-| Replace the root website | `/public_html/` | `/` | `https://www.cloudcomai.com` |
-| Keep the application under `/app` | `/public_html/app/` | `/app/` | `https://www.cloudcomai.com/app` |
+Use **Actions → Deploy Brand to GoDaddy Production → Run workflow**.
 
-The API directory remains `/public_html/apiapp/` in both layouts. A root web
-deployment excludes `apiapp/`, so backend files are not treated as web build
-artifacts.
+The workflow itself must be started from `main`; the `source_branch` input selects the code ref to deploy. It requires the explicit `DEPLOY` confirmation and `database_ready=YES`. It also requires the GitHub `production` environment.
 
-## 2. Configure GitHub
+Inputs:
 
-Create a GitHub environment named `production`. Add approval protection there
-when the repository plan supports it.
+| Input | Purpose |
+| --- | --- |
+| `brand` | Explicitly select `cloudcomai` or `texttora`. This selects the deployment URLs and directories. |
+| `confirmation` | Must be `DEPLOY`; the default is `CANCEL`. |
+| `source_branch` | Code branch or tag to deploy; defaults to `main`. |
+| `deployment_mode` | `release` for normal deployments; `initial` only for the first-ever deployment after importing the consolidated fresh-install schema. |
+| `migration_mode` | `auto` runs pending versioned migrations; `already_applied` skips that call only after all pending migrations were applied manually. |
+| `database_ready` | Must be `YES` after the required database preparation. |
 
-Add these GitHub Actions secrets:
+**Important:** `initial` is a database-installation mode, not a per-brand first-deployment mode. Both brands share the same database. Do not import `fresh-install.sql` or select `initial` merely because TextTora is being prepared. A normal brand release uses `release`.
+
+For a normal `release`, the workflow creates a production filesystem backup, applies pending versioned migrations when `migration_mode=auto`, deploys the selected brand's backend and web build, and runs health/callback/web checks. If migration automation is blocked by the hosting provider, follow the workflow's manual-migration instructions and rerun only after verifying every pending migration was applied.
+
+## 2. GitHub configuration
+
+Create a GitHub environment named `production` and enable approval protection where available.
+
+Keep these shared secrets:
 
 - `GODADDY_FTP_SERVER`
 - `GODADDY_FTP_USERNAME`
 - `GODADDY_FTP_PASSWORD`
 - `GODADDY_MIGRATION_TOKEN`
 
-The migration-token value may be the existing secure GoDaddy deployment token.
-Do not use the InfinityFree FTP credentials or Google OAuth client secret as the
-migration token.
+CloudComAI retains its existing repository variables:
 
-Add these repository variables:
+- `GODADDY_WEB_DIR`
+- `GODADDY_API_DIR`
+- `GODADDY_WEB_BASE_PATH` (defaults to `/`)
+- `PRODUCTION_WEB_URL`
+- `PRODUCTION_API_URL`
 
-- `GODADDY_WEB_DIR` — required; choose a layout from the table above.
-- `GODADDY_API_DIR` — required; normally `/public_html/apiapp/`.
-- `GODADDY_WEB_BASE_PATH` — optional; defaults to `/`.
-- `PRODUCTION_WEB_URL` — optional; defaults to
-  `https://www.cloudcomai.com`.
-- `PRODUCTION_API_URL` — optional; defaults to
-  `https://www.cloudcomai.com/apiapp/api`.
+TextTora requires its own variables before it can be selected:
 
-## 3. Configure GoDaddy-only secrets
+- `TEXTTORA_GODADDY_WEB_DIR`
+- `TEXTTORA_GODADDY_API_DIR`
+- `TEXTTORA_GODADDY_WEB_BASE_PATH`
+- `TEXTTORA_PRODUCTION_WEB_URL` — canonical value: `https://www.texttora.com`
+- `TEXTTORA_PRODUCTION_API_URL` — canonical value: `https://www.texttora.com/apiapp/api`
 
-Create `/public_html/apiapp/config/config.php` using
-`backend/config/config.example.php`. Supply the actual GoDaddy MySQL hostname,
-database, user and password. Do not assume that the database host is
-`localhost`; use the hostname shown in the GoDaddy database panel.
+Use distinct web and API directories for each brand. The workflow rejects missing or overlapping targets and validates the URLs against the selected brand. Both brands currently use the same GoDaddy FTP credentials and migration token; no second deployment workflow is required.
 
-For an existing installation, keep the current production `token_secret`.
-Changing it invalidates application tokens and prevents existing encrypted
-Google refresh tokens from being decrypted. For a fresh database, generate the
-secret once and keep it stable.
+The deployment lock is global across brands. Do not remove or narrow it: both deployments share the same database and migration history.
 
-Create this token file outside `public_html`, using GoDaddy File Manager:
+## 3. Server-side configuration
 
-```php
-<?php
-return [
-    'migration_token' => 'THE_SAME_VALUE_AS_GODADDY_MIGRATION_TOKEN',
-];
-```
+Create or preserve `/public_html/apiapp/config/config.php` using `backend/config/config.example.php` as the reference. Supply the actual GoDaddy MySQL hostname, database, user, and password. Keep this file server-managed; do not commit live credentials.
 
-Save it as `.cloudcomai_migration_token.php` in the hosting account home
-directory. It must not be committed or placed in `public_html`.
+The application uses one MySQL database with strict `brand_id` partitioning. Configure each brand's own `app.brands[brand].web_url`, `app.brands[brand].base_url`, host allowlist, and other brand-specific settings. CloudComAI retains legacy top-level `app.web_url` and `app.base_url` fallbacks for compatibility; additional brands must not rely on those global values.
 
-The FTP workflow always excludes `config/`, `storage/` and uploaded content.
-Production configuration and user files therefore remain server-managed.
+Both brands use the same shared support mailbox configured through `SUPPORT_EMAIL` (or the legacy shared `app.mail_from` fallback). The frontend build uses the corresponding shared `VITE_SUPPORT_EMAIL` value.
 
-For password recovery, set app.web_url to the actual web URL from the layout
-table (including /app when applicable), and app.mail_from to a real sender mailbox
-accepted by GoDaddy's PHP mail service. These values live in config.php and are
-not changed by repository variables. See [password recovery](../docs/password-recovery.md)
-for the recovery flow and delivery verification.
+Google OAuth configuration is brand-specific under `google.brands`. CloudComAI may continue to use its legacy top-level OAuth values, but TextTora must have its own OAuth client and callback URI. See [Google Contacts setup](../backend/docs/GOOGLE_CONTACTS_SETUP.md).
 
-## 4. Prepare the database
+The FTP workflow excludes `config/`, `storage/`, and uploaded content. Production configuration and user files remain server-managed. Keep the existing production `token_secret`; changing it invalidates tokens and prevents existing encrypted Google refresh tokens from being decrypted.
 
-Choose exactly one workflow mode:
+## 4. Shared database preparation
 
-### Fresh installation
+### First-ever installation only
 
-1. Create an empty MySQL database in GoDaddy.
+1. Create the production MySQL database.
 2. Import `backend/database/fresh-install.sql` once through phpMyAdmin.
-3. Create the server-only `config.php`.
-4. Run the workflow with `fresh-install-already-imported`.
+3. Create the server-only `config.php` and verify its database credentials.
+4. Run the workflow with `deployment_mode=initial` and `database_ready=YES`.
 
-The workflow never imports `fresh-install.sql`, because running the consolidated
-file against an existing database could overwrite or conflict with production
-data.
+The initial mode assumes the consolidated schema has already been imported. It skips the release backup and versioned migration call. Never repeat this procedure to add another brand.
 
-### Existing production database
+### Normal release for either brand
 
-1. Export a current database backup from GoDaddy/phpMyAdmin.
-2. Confirm the migration-token file and GitHub secret contain the same value.
-3. Run the workflow with `existing-production`.
+1. Verify a current database backup exists and the server config is correct.
+2. Select `deployment_mode=release`.
+3. Prefer `migration_mode=auto`; the shared migration history prevents already-applied migrations from running again.
+4. Select `database_ready=YES` only after the backup/readiness checks are complete.
 
-This mode creates a compressed filesystem backup, uploads the isolated migration
-package and applies only unapplied versioned migrations. Future migrations use
-the same workflow; the consolidated fresh-install file is not used for upgrades.
+If migrations must be applied manually, apply all pending migrations in order, verify the shared migration history, and only then select `migration_mode=already_applied`. Do not use that option to bypass a failed or unverified migration.
 
-## 5. Configure production Google OAuth
+## 5. Brand domains and release readiness
 
-Use the existing production Web application OAuth client in the GoDaddy
-`config.php`. Keep the test OAuth client only on InfinityFree.
+CloudComAI production URLs remain the existing configured values, normally:
 
-Add this exact authorized redirect URI to the production OAuth client:
+- Web: `https://www.cloudcomai.com`
+- API: `https://www.cloudcomai.com/apiapp/api`
 
-```text
-https://www.cloudcomai.com/apiapp/api/v1/integrations/google/callback
-```
+TextTora's selected canonical values are:
 
-The old `.php` callback can remain temporarily during rollout. Remove it only
-after the clean callback succeeds in production. Ensure the Google OAuth consent
-application is published and approved for the requested Contacts scope before a
-public launch.
+- Web: `https://www.texttora.com`
+- Apex alias: `https://texttora.com`
+- API: `https://www.texttora.com/apiapp/api`
 
-## 6. Run and verify
+Configure DNS, HTTPS, and the apex-to-www web redirect with the hosting/DNS provider. Repository configuration does not prove that DNS or TLS is live.
 
-Open **Actions → Deploy CloudComAI to GoDaddy Production → Run workflow** on
-`main` and select:
+Before TextTora activation, separately verify its domain and TLS, host allowlist/CORS, OAuth client and callback, shared support mailbox delivery, legal content, separate deployment directories, and rollback readiness. TextTora must remain disabled in the backend until those checks and the activation approval are complete. Deploying files does not itself enable the brand.
 
-- `confirmation`: `DEPLOY`
-- the correct database mode
-- `database_ready`: `YES` only after the required database preparation
+## 6. Verify and rollback
 
-The workflow validates code, builds the web application with the production API
-URL, creates the applicable backup, runs migrations when required, deploys the
-backend before the web application, and verifies:
+The workflow checks the selected API health endpoint, Google callback endpoint, and selected web origin after deployment. The callback probe intentionally omits OAuth parameters and expects a safe invalid-response page; it does not authorize an account.
 
-```text
-https://www.cloudcomai.com/apiapp/api/v1/health
-https://www.cloudcomai.com/apiapp/api/v1/integrations/google/callback
-https://www.cloudcomai.com
-```
-
-The callback probe intentionally omits OAuth parameters and expects the safe
-"Invalid Google authorization response" page. It does not authorize an account.
-
-## Rollback boundary
-
-For an existing installation, a failed workflow attempts to restore the previous
-`apiapp` filesystem backup while preserving the live `config/` directory. It
-does not restore the database export or partially uploaded web files. Keep the
-manual database export and the previous web build until production verification
-is complete.
+For a release failure, the workflow attempts to restore the previous backend filesystem backup while preserving server configuration, storage, and migration tooling. It does not automatically restore the database or all partially uploaded web files. Keep a verified database export and the previous web build until post-deployment verification is complete.
