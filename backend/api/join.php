@@ -44,7 +44,7 @@ $user = auth_user();
 try {
     $pdo->beginTransaction();
     $st = $pdo->prepare($invitationSql . ' FOR UPDATE');
-    $st->execute([current_brand_id(),$token]);
+    $st->execute([current_brand_id(),current_brand_id(),$token]);
     $invitation = $st->fetch();
     if (!$invitation) {
         $pdo->rollBack();
