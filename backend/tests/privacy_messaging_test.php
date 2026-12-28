@@ -11,6 +11,8 @@ $password = getenv('CLOUDCOMAI_TEST_DB_PASSWORD') ?: '';
 $admin = new PDO('mysql:host=127.0.0.1;charset=utf8mb4', 'root', $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $root = sys_get_temp_dir() . '/' . $database;
 $process = null;
+$retryProcess = null;
+$apiPort = 18765;
 
 function check(bool $condition, string $message): void {
     if (!$condition) throw new RuntimeException($message);
@@ -29,10 +31,11 @@ function test_token(int $id): string {
     return base64_encode($payload . '|' . hash_hmac('sha256', $payload, 'integration-test-secret'));
 }
 function request(string $method, string $path, int $user, mixed $body = null, int $expected = 200, array $headers = []): array {
+    global $apiPort;
     $headers[] = 'Authorization: Bearer ' . test_token($user);
     if (is_array($body)) { $body = json_encode($body); $headers[] = 'Content-Type: application/json'; }
     $context = stream_context_create(['http' => ['method' => $method, 'header' => implode("\r\n", $headers), 'content' => $body ?? '', 'ignore_errors' => true, 'timeout' => 10]]);
-    $raw = file_get_contents('http://127.0.0.1:18765/' . $path, false, $context);
+    $raw = file_get_contents('http://127.0.0.1:' . $apiPort . '/' . $path, false, $context);
     preg_match('/\s(\d{3})\s/', $http_response_header[0] ?? '', $match);
     $status = (int)($match[1] ?? 0);
     check($status === $expected, "$method $path returned $status, expected $expected: " . substr((string)$raw, 0, 500));
@@ -345,16 +348,18 @@ try {
     check((int)$admin->query('SELECT COUNT(*) FROM notification_history')->fetchColumn()===$notificationCount,'Failed send left partial notifications');
     check((int)$admin->query('SELECT hidden FROM chat_user_states WHERE chat_id=1 AND user_id=1')->fetchColumn()===1,'Failed send changed chat visibility');
     $admin->exec('RENAME TABLE unavailable_delivery_queue TO notification_delivery_queue');
-    // Restart the isolated PHP worker after the deliberate missing-table fault so
-    // its PDO connection cannot retain stale metadata from the renamed table.
-    if (is_resource($process)) { proc_terminate($process); proc_close($process); $process = null; }
-    $process = proc_open([PHP_BINARY, '-S', '127.0.0.1:18765', '-t', $root . '/api', $root . '/api/index.php'], [0=>['pipe','r'],1=>['file',$root.'/server.log','a'],2=>['file',$root.'/server.log','a']], $pipes);
-    check(is_resource($process), 'Unable to restart local test API after simulated delivery failure');
+    // Use a fresh PHP worker after the deliberate missing-table fault so its
+    // PDO connection cannot retain metadata from the renamed table.
+    $apiPort = 18766;
+    $retryProcess = proc_open([PHP_BINARY, '-S', '127.0.0.1:18766', '-t', $root . '/api', $root . '/api/index.php'], [0=>['pipe','r'],1=>['file',$root.'/server.log','a'],2=>['file',$root.'/server.log','a']], $retryPipes);
+    check(is_resource($retryProcess), 'Unable to start retry API worker after simulated delivery failure');
+    $retryReady = false;
     for ($attempt=0; $attempt<50; $attempt++) {
-        $socket = @fsockopen('127.0.0.1', 18765, $errno, $errstr, .1);
-        if ($socket) { fclose($socket); break; }
+        $socket = @fsockopen('127.0.0.1', 18766, $errno, $errstr, .1);
+        if ($socket) { fclose($socket); $retryReady = true; break; }
         usleep(100000);
     }
+    check($retryReady, 'Retry API worker did not become ready');
     request('POST','v1/messages',1,['chat_id'=>1,'body'=>'successful retry fixture'],201);
     check((int)$admin->query('SELECT COUNT(*) FROM messages')->fetchColumn()===$messageCount+1,'Retry did not create exactly one message');
     require __DIR__ . '/account_backup_cases.php';
@@ -368,6 +373,7 @@ try {
     $failed = true;
 } finally {
     if (is_resource($process)) { proc_terminate($process); proc_close($process); }
+    if (is_resource($retryProcess)) { proc_terminate($retryProcess); proc_close($retryProcess); }
     $admin->exec("DROP DATABASE IF EXISTS `$database`");
     if (is_dir($root)) {
         $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
