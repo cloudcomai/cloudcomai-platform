@@ -19,8 +19,8 @@ if ($method === 'DELETE') {
     $pdo->beginTransaction();
     try {
         $st=$pdo->prepare('UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,UTC_TIMESTAMP()) WHERE id=? AND brand_id=? AND user_id=?');
-        $st->execute([$id,current_brand_id(),current_brand_id(),$user['id']]);
-        $pdo->prepare('UPDATE notification_devices d INNER JOIN user_session_devices sd ON sd.device_id=d.id AND sd.brand_id=d.brand_id SET d.revoked_at=UTC_TIMESTAMP() WHERE sd.session_id=? AND sd.brand_id=? AND d.brand_id=? AND d.user_id=?')->execute([$id,current_brand_id(),$user['id']]);
+        $st->execute([$id,current_brand_id(),$user['id']]);
+        $pdo->prepare('UPDATE notification_devices d INNER JOIN user_session_devices sd ON sd.device_id=d.id AND sd.brand_id=d.brand_id SET d.revoked_at=UTC_TIMESTAMP() WHERE sd.session_id=? AND sd.brand_id=? AND d.brand_id=? AND d.user_id=?')->execute([$id,current_brand_id(),current_brand_id(),$user['id']]);
         $pdo->commit();
     } catch (Throwable $error) { $pdo->rollBack(); throw $error; }
     out(['revoked'=>true,'current'=>$id===$currentId]);
@@ -30,12 +30,12 @@ if ($method === 'POST') {
     if (($payload['action'] ?? '') === 'logout') {
         $pdo->beginTransaction();
         try {
-            $pdo->prepare('UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,UTC_TIMESTAMP()) WHERE id=? AND brand_id=? AND user_id=?')->execute([$currentId,current_brand_id(),current_brand_id(),$user['id']]);
+            $pdo->prepare('UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,UTC_TIMESTAMP()) WHERE id=? AND brand_id=? AND user_id=?')->execute([$currentId,current_brand_id(),$user['id']]);
             $deviceToken = trim((string)($payload['device_token'] ?? ''));
             if ($deviceToken !== '') {
                 $pdo->prepare('UPDATE trusted_login_devices SET revoked_at=COALESCE(revoked_at,UTC_TIMESTAMP()) WHERE brand_id=? AND user_id=? AND token_hash=?')->execute([current_brand_id(),$user['id'],hash('sha256',$deviceToken)]);
             }
-            $pdo->prepare('UPDATE notification_devices d INNER JOIN user_session_devices sd ON sd.device_id=d.id SET d.revoked_at=UTC_TIMESTAMP() WHERE sd.session_id=? AND d.brand_id=? AND d.user_id=?')->execute([$currentId,current_brand_id(),$user['id']]);
+            $pdo->prepare('UPDATE notification_devices d INNER JOIN user_session_devices sd ON sd.device_id=d.id SET d.revoked_at=UTC_TIMESTAMP() WHERE sd.session_id=? AND d.brand_id=? AND d.user_id=?')->execute([$currentId,current_brand_id(),current_brand_id(),$user['id']]);
             $pdo->commit();
         } catch (Throwable $error) { $pdo->rollBack(); throw $error; }
         out(['logged_out'=>true]);
