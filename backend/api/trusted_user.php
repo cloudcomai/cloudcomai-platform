@@ -22,12 +22,12 @@ if ($method === 'GET') {
 
 if ($method === 'POST' || $method === 'PUT') {
     $pdo = db();
-    $pdo->prepare('INSERT INTO trusted_users(owner_user_id,trusted_user_id,created_at,updated_at) VALUES(?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE updated_at=UTC_TIMESTAMP()')->execute([current_brand_id(),(int)$viewer['id'], $targetUserId]);
+    $pdo->prepare('INSERT INTO trusted_users(brand_id,owner_user_id,trusted_user_id,created_at,updated_at) VALUES(?,?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE updated_at=UTC_TIMESTAMP()')->execute([current_brand_id(),(int)$viewer['id'], $targetUserId]);
     out(['trusted' => true, 'owner_user_id' => (int)$viewer['id'], 'trusted_user_id' => $targetUserId]);
 }
 
 if ($method === 'DELETE') {
-    db()->prepare('DELETE FROM trusted_users WHERE brand_id=? AND owner_user_id=? AND trusted_user_id=?')->execute([(int)$viewer['id'], $targetUserId]);
+    db()->prepare('DELETE FROM trusted_users WHERE brand_id=? AND owner_user_id=? AND trusted_user_id=?')->execute([current_brand_id(),(int)$viewer['id'], $targetUserId]);
     out(['trusted' => false, 'owner_user_id' => (int)$viewer['id'], 'trusted_user_id' => $targetUserId]);
 }
 
