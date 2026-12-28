@@ -22,6 +22,10 @@ $brandSessionMigration=file_get_contents(__DIR__.'/../database/migrations/044_br
 $admin->exec($brandSessionMigration); $admin->exec($brandSessionMigration);
 $brandNotificationMigration=file_get_contents(__DIR__.'/../database/migrations/045_brand_scoped_notifications.sql');
 $admin->exec($brandNotificationMigration); $admin->exec($brandNotificationMigration);
+// Migration 050 adds brand_id to remaining lifecycle tables, including
+// message_deletions and file_cleanup_queue, before the schema comparison.
+$remainingBrandMigration=file_get_contents(__DIR__.'/../database/migrations/050_brand_scope_remaining_account_data.sql');
+$admin->exec($remainingBrandMigration); $admin->exec($remainingBrandMigration);
 foreach ($structures as $table=>$expected) check(lifecycle_schema_snapshot($admin,$table)===$expected,"Upgrade schema differs from fresh install: $table");
 
 $admin->exec("INSERT INTO chats(id,type,name,owner_id,retention_seconds) VALUES(100,'group','Lifecycle fixture',1,3600)");
