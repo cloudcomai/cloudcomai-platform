@@ -46,7 +46,7 @@ $root = dirname(__DIR__);
 $fresh = (string)file_get_contents($root . '/database/fresh-install.sql');
 $schema = (string)file_get_contents($root . '/sql/schema.sql');
 $bootstrap = (string)file_get_contents($root . '/lib/bootstrap.php');
-check(str_contains($bootstrap, "$payload = $userId . '|' . time()") && str_contains($bootstrap, "current_brand_key()"), 'New authentication tokens must include their issuing brand.');
+check(str_contains($bootstrap, 'function token_for(int $userId, int $sessionVersion = 0): string') && str_contains($bootstrap, 'current_brand_key()'), 'New authentication tokens must include their issuing brand.');
 check(str_contains($bootstrap, "hash_equals(current_brand_key(), $tokenBrand)"), 'Authentication must reject tokens issued for another brand.');
 check(str_contains($bootstrap, "WHERE u.id=? AND u.brand_id=?"), 'Authenticated user lookup must be scoped by brand.');
 check(str_contains($bootstrap, "Legacy tokens have no brand claim and are accepted only for CloudComAI"), 'Legacy tokens must remain CloudComAI-only.');
