@@ -86,6 +86,11 @@ try {
     $migration = file_get_contents(__DIR__ . '/../database/migrations/007_password_recovery_sessions.sql');
     $admin->exec($migration);
     $admin->exec($migration);
+    // Recreated legacy session-version tables need the same remaining brand
+    // partition migration used by production upgrades before brand-scoped login.
+    $remainingBrandMigration = file_get_contents(__DIR__ . '/../database/migrations/050_brand_scope_remaining_account_data.sql');
+    $admin->exec($remainingBrandMigration);
+    $admin->exec($remainingBrandMigration);
     $oldPassword = 'Old password 2026!';
     $insert = $admin->prepare('INSERT INTO users(id,user_id,name,email,mobile,password_hash,dob,gender,account_status) VALUES(?,?,?,?,?,?,?, ?,?)');
     $hash = password_hash($oldPassword, PASSWORD_DEFAULT);
