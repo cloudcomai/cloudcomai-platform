@@ -22,7 +22,7 @@ if (!can_view_story($storyId, (int)$user['id'])) fail('You cannot access this Mo
 $content = json_decode((string)$story['content'], true);
 $filename = basename((string)($content['media_filename'] ?? ''));
 if ($filename === '') fail('Ring Bell media is unavailable', 404);
-$path = dirname(__DIR__) . '/uploads/stories/' . $ownerId . '/' . $filename;
+$path = dirname(__DIR__) . '/uploads/stories/brand-' . current_brand_id() . '/' . $ownerId . '/' . $filename;
 if (!is_file($path)) fail('Ring Bell media is unavailable', 404);
 
 $mime = cloudcomai_detect_mime_type($path) ?: cloudcomai_media_mime_from_extension($filename);
