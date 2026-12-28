@@ -8,8 +8,8 @@ if ($action === 'request') {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Method not allowed', 405);
     $mobile = normalize_mobile_identifier((string)($d['mobile'] ?? ''));
     if (!preg_match('/^\+?[0-9]{7,15}$/', $mobile)) fail('Enter a valid mobile number including country code', 422);
-    $check = db()->prepare('SELECT id FROM users WHERE mobile=? AND id<>? LIMIT 1');
-    $check->execute([$mobile, (int)$user['id']]);
+    $check = db()->prepare('SELECT id FROM users WHERE brand_id=? AND mobile=? AND id<>? LIMIT 1');
+    $check->execute([current_brand_id(),$mobile, (int)$user['id']]);
     if ($check->fetch()) fail('Mobile number is already registered', 409);
     try {
         $challenge = create_otp_challenge((int)$user['id'], 'mobile_change', null, $mobile, (string)$user['name']);
@@ -30,8 +30,8 @@ if ($action === 'verify') {
     $row = verify_otp_challenge($challengeId, $code, 'mobile_change');
     if (!$row['destination_mobile']) fail('Verification challenge is invalid', 400);
     try {
-        $st = db()->prepare('UPDATE users SET mobile=?,mobile_verified=1,updated_at=UTC_TIMESTAMP() WHERE id=?');
-        $st->execute([$row['destination_mobile'], (int)$user['id']]);
+        $st = db()->prepare('UPDATE users SET mobile=?,mobile_verified=1,updated_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=?');
+        $st->execute([$row['destination_mobile'], (int)$user['id'],current_brand_id()]);
     } catch (PDOException $e) {
         if ($e->getCode() === '23000') fail('Mobile number is already registered', 409);
         throw $e;
