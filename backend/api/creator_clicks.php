@@ -347,37 +347,37 @@ if ($method === 'POST' && in_array($action, ['block_creator','unblock_creator','
     $postId = (int)($data['post_id'] ?? 0);
     if ($action === 'report_post') {
         if ($postId <= 0) fail('A broadcast is required', 422);
-        $target = $pdo->prepare('SELECT creator_id FROM creator_clicks_posts WHERE id=? AND deleted_at IS NULL LIMIT 1');
-        $target->execute([$postId]);
+        $target = $pdo->prepare('SELECT creator_id FROM creator_clicks_posts WHERE id=? AND brand_id=? AND deleted_at IS NULL LIMIT 1');
+        $target->execute([$postId,current_brand_id()]);
         $creatorId = (int)$target->fetchColumn();
         if ($creatorId <= 0) fail('Broadcast not found', 404);
     }
     if ($creatorId <= 0 || $creatorId === $userId) fail('Choose a valid creator', 422);
-    $exists = $pdo->prepare('SELECT 1 FROM creator_clicks_profiles p INNER JOIN users u ON u.id=p.user_id AND u.account_status="active" WHERE p.user_id=? AND p.channel_deleted_at IS NULL LIMIT 1');
-    $exists->execute([$creatorId]);
+    $exists = $pdo->prepare('SELECT 1 FROM creator_clicks_profiles p INNER JOIN users u ON u.id=p.user_id AND u.brand_id=p.brand_id AND u.account_status="active" WHERE p.user_id=? AND p.brand_id=? AND p.channel_deleted_at IS NULL LIMIT 1');
+    $exists->execute([$creatorId,current_brand_id()]);
     if (!$exists->fetchColumn()) fail('Creator not found', 404);
 
     if ($action === 'block_creator') {
         $pdo->beginTransaction();
         try {
-            $pdo->prepare('INSERT IGNORE INTO creator_clicks_blocks(blocker_id,blocked_id,created_at) VALUES(?,?,UTC_TIMESTAMP())')->execute([$userId,$creatorId]);
-            $pdo->prepare('DELETE FROM creator_clicks_follows WHERE (follower_id=? AND creator_id=?) OR (follower_id=? AND creator_id=?)')->execute([$userId,$creatorId,$creatorId,$userId]);
-            $pdo->prepare('DELETE FROM creator_clicks_follow_requests WHERE (follower_id=? AND creator_id=?) OR (follower_id=? AND creator_id=?)')->execute([$userId,$creatorId,$creatorId,$userId]);
-            $pdo->prepare('DELETE FROM creator_clicks_saved_posts WHERE user_id=? AND post_id IN (SELECT id FROM creator_clicks_posts WHERE creator_id=?)')->execute([$userId,$creatorId]);
+            $pdo->prepare('INSERT IGNORE INTO creator_clicks_blocks(brand_id,blocker_id,blocked_id,created_at) VALUES(?,?,?,UTC_TIMESTAMP())')->execute([current_brand_id(),$userId,$creatorId]);
+            $pdo->prepare('DELETE FROM creator_clicks_follows WHERE brand_id=? AND ((follower_id=? AND creator_id=?) OR (follower_id=? AND creator_id=?))')->execute([current_brand_id(),$userId,$creatorId,$creatorId,$userId]);
+            $pdo->prepare('DELETE FROM creator_clicks_follow_requests WHERE brand_id=? AND ((follower_id=? AND creator_id=?) OR (follower_id=? AND creator_id=?))')->execute([$userId,$creatorId,$creatorId,$userId]);
+            $pdo->prepare('DELETE FROM creator_clicks_saved_posts WHERE brand_id=? AND user_id=? AND post_id IN (SELECT id FROM creator_clicks_posts WHERE brand_id=? AND creator_id=?)')->execute([current_brand_id(),$userId,$creatorId]);
             $pdo->commit();
         } catch (Throwable $error) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $error; }
         out(['creator_id'=>$creatorId,'blocked'=>true]);
     }
     if ($action === 'unblock_creator') {
-        $pdo->prepare('DELETE FROM creator_clicks_blocks WHERE blocker_id=? AND blocked_id=?')->execute([$userId,$creatorId]);
+        $pdo->prepare('DELETE FROM creator_clicks_blocks WHERE brand_id=? AND blocker_id=? AND blocked_id=?')->execute([$userId,$creatorId]);
         out(['creator_id'=>$creatorId,'blocked'=>false]);
     }
     if ($action === 'mute_creator') {
-        $pdo->prepare('INSERT IGNORE INTO creator_clicks_mutes(user_id,creator_id,created_at) VALUES(?,?,UTC_TIMESTAMP())')->execute([$userId,$creatorId]);
+        $pdo->prepare('INSERT IGNORE INTO creator_clicks_mutes(brand_id,user_id,creator_id,created_at) VALUES(?,?,?,UTC_TIMESTAMP())')->execute([$userId,$creatorId]);
         out(['creator_id'=>$creatorId,'muted'=>true]);
     }
     if ($action === 'unmute_creator') {
-        $pdo->prepare('DELETE FROM creator_clicks_mutes WHERE user_id=? AND creator_id=?')->execute([$userId,$creatorId]);
+        $pdo->prepare('DELETE FROM creator_clicks_mutes WHERE brand_id=? AND user_id=? AND creator_id=?')->execute([$userId,$creatorId]);
         out(['creator_id'=>$creatorId,'muted'=>false]);
     }
 
@@ -386,12 +386,12 @@ if ($method === 'POST' && in_array($action, ['block_creator','unblock_creator','
     $allowedReasons = ['spam','harassment','hate','impersonation','nudity','violence','scam','other'];
     if (!in_array($reason, $allowedReasons, true)) fail('Choose a valid report reason', 422);
     if (cc_length($details) > 1000) fail('Report details must be 1000 characters or fewer', 422);
-    $rate = $pdo->prepare('SELECT COUNT(*) FROM creator_clicks_safety_reports WHERE reporter_id=? AND created_at>=UTC_TIMESTAMP()-INTERVAL 1 DAY');
-    $rate->execute([$userId]);
+    $rate = $pdo->prepare('SELECT COUNT(*) FROM creator_clicks_safety_reports WHERE brand_id=? AND reporter_id=? AND created_at>=UTC_TIMESTAMP()-INTERVAL 1 DAY');
+    $rate->execute([current_brand_id(),$userId]);
     if ((int)$rate->fetchColumn() >= 10) fail('You have reached the daily report limit. Try again later.', 429);
     $targetType = $action === 'report_post' ? 'post' : 'creator';
-    $stmt = $pdo->prepare('INSERT IGNORE INTO creator_clicks_safety_reports(reporter_id,creator_id,target_type,target_id,reason,details,status,created_at) VALUES(?,?,?,?,?,?,"pending",UTC_TIMESTAMP())');
-    $stmt->execute([$userId,$creatorId,$targetType,$targetType === 'post' ? $postId : $creatorId,$reason,$details !== '' ? $details : null]);
+    $stmt = $pdo->prepare('INSERT IGNORE INTO creator_clicks_safety_reports(brand_id,reporter_id,creator_id,target_type,target_id,reason,details,status,created_at) VALUES(?,?,?,?,?,?,?,"pending",UTC_TIMESTAMP())');
+    $stmt->execute([current_brand_id(),$userId,$creatorId,$targetType,$targetType === 'post' ? $postId : $creatorId,$reason,$details !== '' ? $details : null]);
     if ($stmt->rowCount() === 0) fail('You have already reported this item', 409);
     out(['reported'=>true,'status'=>'pending']);
 }
@@ -408,8 +408,8 @@ if ($method === 'POST' && $action === 'profile') {
 
     $pdo->beginTransaction();
     try {
-        $existing = $pdo->prepare('SELECT user_id,channel_deleted_at,channel_delete_expires_at,(channel_delete_expires_at>UTC_TIMESTAMP()) AS can_restore,channel_purged_at,avatar_path,channel_avatar_path,background_path FROM creator_clicks_profiles WHERE user_id=? FOR UPDATE');
-        $existing->execute([$userId]);
+        $existing = $pdo->prepare('SELECT user_id,channel_deleted_at,channel_delete_expires_at,(channel_delete_expires_at>UTC_TIMESTAMP()) AS can_restore,channel_purged_at,avatar_path,channel_avatar_path,background_path FROM creator_clicks_profiles WHERE user_id=? AND brand_id=? FOR UPDATE');
+        $existing->execute([$userId,current_brand_id()]);
         $row = $existing->fetch();
         if ($row && $row['channel_deleted_at'] !== null) {
             $expiry = $row['channel_delete_expires_at'];
@@ -419,30 +419,30 @@ if ($method === 'POST' && $action === 'profile') {
             }
             if ($row['channel_purged_at'] === null) {
                 // If the scheduled worker has not run yet, safely purge the expired channel here.
-                $posts = $pdo->prepare('SELECT id,media_manifest FROM creator_clicks_posts WHERE creator_id=?');
-                $posts->execute([$userId]);
+                $posts = $pdo->prepare('SELECT id,media_manifest FROM creator_clicks_posts WHERE brand_id=? AND creator_id=?');
+                $posts->execute([current_brand_id(),$userId]);
                 foreach ($posts->fetchAll() as $post) {
                     cc_queue_media_manifest($pdo, $userId, $post['media_manifest'] ?? null);
                     foreach (['creator_clicks_reactions','creator_clicks_post_views','creator_clicks_reports'] as $table) {
-                        $pdo->prepare('DELETE FROM ' . $table . ' WHERE post_id=?')->execute([(int)$post['id']]);
+                        $pdo->prepare('DELETE FROM ' . $table . ' WHERE brand_id=? AND post_id=?')->execute([current_brand_id(),(int)$post['id']]);
                     }
-                    $pdo->prepare('DELETE FROM creator_clicks_comment_reports WHERE comment_id IN (SELECT id FROM creator_clicks_comments WHERE post_id=?)')->execute([(int)$post['id']]);
-                    $pdo->prepare('DELETE FROM creator_clicks_comments WHERE post_id=?')->execute([(int)$post['id']]);
-                    $pdo->prepare('DELETE FROM creator_clicks_saved_posts WHERE post_id=?')->execute([(int)$post['id']]);
+                    $pdo->prepare('DELETE FROM creator_clicks_comment_reports WHERE brand_id=? AND comment_id IN (SELECT id FROM creator_clicks_comments WHERE brand_id=? AND post_id=?)')->execute([current_brand_id(),current_brand_id(),(int)$post['id']]);
+                    $pdo->prepare('DELETE FROM creator_clicks_comments WHERE brand_id=? AND post_id=?')->execute([(int)$post['id']]);
+                    $pdo->prepare('DELETE FROM creator_clicks_saved_posts WHERE brand_id=? AND post_id=?')->execute([(int)$post['id']]);
                 }
                 cc_queue_media_manifest($pdo, $userId, json_encode(['files' => array_values(array_filter([$row['avatar_path'] ?? null, $row['channel_avatar_path'] ?? null, $row['background_path'] ?? null]))]));
-                $pdo->prepare('DELETE FROM creator_clicks_posts WHERE creator_id=?')->execute([$userId]);
-                $pdo->prepare('DELETE FROM creator_clicks_follows WHERE creator_id=? OR follower_id=?')->execute([$userId, $userId]);
-                $pdo->prepare('DELETE FROM creator_clicks_follow_requests WHERE creator_id=? OR follower_id=?')->execute([$userId,$userId]);
+                $pdo->prepare('DELETE FROM creator_clicks_posts WHERE brand_id=? AND creator_id=?')->execute([$userId]);
+                $pdo->prepare('DELETE FROM creator_clicks_follows WHERE brand_id=? AND (creator_id=? OR follower_id=?)')->execute([$userId, $userId]);
+                $pdo->prepare('DELETE FROM creator_clicks_follow_requests WHERE brand_id=? AND (creator_id=? OR follower_id=?)')->execute([$userId,$userId]);
             }
             $stmt = $pdo->prepare('UPDATE creator_clicks_profiles SET channel_id=UUID(),display_name=?,channel_name=?,bio=?,category=?,avatar_path=NULL,channel_avatar_path=NULL,background_path=NULL,channel_deleted_at=NULL,channel_delete_expires_at=NULL,channel_purged_at=NULL,channel_recovery_incomplete=0,updated_at=UTC_TIMESTAMP() WHERE user_id=?');
-            $stmt->execute([$displayName, $channelName, $bio, $category, $userId]);
+            $stmt->execute([$displayName, $channelName, $bio, $category, $userId,current_brand_id()]);
         } elseif ($row) {
-            $stmt = $pdo->prepare('UPDATE creator_clicks_profiles SET display_name=?,channel_name=?,bio=?,category=?,updated_at=UTC_TIMESTAMP() WHERE user_id=? AND channel_deleted_at IS NULL');
+            $stmt = $pdo->prepare('UPDATE creator_clicks_profiles SET display_name=?,channel_name=?,bio=?,category=?,updated_at=UTC_TIMESTAMP() WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL');
             $stmt->execute([$displayName, $channelName, $bio, $category, $userId]);
         } else {
-            $stmt = $pdo->prepare('INSERT INTO creator_clicks_profiles(user_id,channel_id,display_name,channel_name,bio,category) VALUES(?,UUID(),?,?,?,?)');
-            $stmt->execute([$userId, $displayName, $channelName, $bio, $category]);
+            $stmt = $pdo->prepare('INSERT INTO creator_clicks_profiles(brand_id,user_id,channel_id,display_name,channel_name,bio,category) VALUES(?,?,UUID(),?,?,?,?)');
+            $stmt->execute([current_brand_id(),$userId, $displayName, $channelName, $bio, $category]);
         }
         $pdo->commit();
     } catch (Throwable $error) {
@@ -478,8 +478,8 @@ if ($method === 'POST' && $action === 'restore_channel') {
 if ($method === 'POST' && $action === 'update_follow_policy') {
     $policy=(string)($data['follow_policy'] ?? '');
     if(!in_array($policy,['instant','approval'],true)) fail('Choose a valid follow policy',422);
-    $stmt=$pdo->prepare('UPDATE creator_clicks_profiles SET follow_policy=?,updated_at=UTC_TIMESTAMP() WHERE user_id=? AND channel_deleted_at IS NULL');
-    $stmt->execute([$policy,$userId]);
+    $stmt=$pdo->prepare('UPDATE creator_clicks_profiles SET follow_policy=?,updated_at=UTC_TIMESTAMP() WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL');
+    $stmt->execute([$policy,$userId,current_brand_id()]);
     if(!$stmt->rowCount()){ $check=$pdo->prepare('SELECT 1 FROM creator_clicks_profiles WHERE user_id=? AND channel_deleted_at IS NULL');$check->execute([$userId]);if(!$check->fetchColumn())fail('Create your channel first',409); }
     out(['follow_policy'=>$policy]);
 }
