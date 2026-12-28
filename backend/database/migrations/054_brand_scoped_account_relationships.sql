@@ -2,6 +2,11 @@
 -- This complements API scoping with composite foreign keys. Existing orphaned or
 -- cross-brand rows intentionally stop this migration; they must be reconciled, not hidden.
 -- Re-running the migration is safe: supporting indexes and constraints are name-checked.
+-- Older Google integration tables used signed BIGINT user IDs; normalize them to
+-- the users.id unsigned type before adding composite foreign keys.
+ALTER TABLE google_oauth_states MODIFY user_id BIGINT UNSIGNED NOT NULL;
+ALTER TABLE google_accounts MODIFY user_id BIGINT UNSIGNED NOT NULL;
+ALTER TABLE google_contacts MODIFY user_id BIGINT UNSIGNED NOT NULL;
 
 SET @t=(SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='messages');
 SET @i=(SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='messages' AND index_name='uq_bscope_messages_brand_id');
