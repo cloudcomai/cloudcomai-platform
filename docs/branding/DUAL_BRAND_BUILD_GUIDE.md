@@ -34,7 +34,7 @@ The TextTora native build intentionally fails if any separate identity value is 
 
 ## Deferred release inputs
 
-The following are deliberately unset pending confirmation: TextTora app identifiers, EAS project ID, terms/privacy URLs, sender identities, and final brand theme colors. Both brands use the single shared support-email setting; no separate TextTora support-email variable is required. Production domains are configured below. The brand registry must not be treated as proof that backend account/data isolation is implemented.
+The following are deliberately unset pending confirmation: TextTora app identifiers, EAS project ID, terms/privacy URLs, and final brand theme colors. Both brands use the single shared support-email setting; no separate TextTora support-email variable is required. Production domains are configured below. The brand registry must not be treated as proof that backend account/data isolation is implemented.
 
 ## Security boundary
 
@@ -45,7 +45,7 @@ A client build brand is presentation/build configuration only. It is not trusted
 
 The shared web application now mounts the authenticated UI for either selected brand. Backend authorization remains the release gate: TextTora requests are rejected until the configured host and database brand registry both mark it enabled.
 
-Before enabling TextTora, configure its production hostname in the backend brand host allowlist and CORS origins, set its brand-specific web return URL, register its own Google OAuth client/secret/redirect URI if Google Contacts is offered, and provide final legal/support URLs. Configure independent Android package, iOS bundle ID, EAS project ID, API base URL, and signing credentials before native builds. Do not reuse CloudComAI credentials or identifiers.
+Before enabling TextTora, configure its production hostname in the backend brand host allowlist and CORS origins, set its brand-specific web return URL, register its own Google OAuth client/secret/redirect URI if Google Contacts is offered, and provide final legal URLs and confirm the shared support mailbox. Configure independent Android package, iOS bundle ID, EAS project ID, API base URL, and signing credentials before native builds. Do not reuse CloudComAI credentials or identifiers.
 
 
 ## TextTora production domain

@@ -213,7 +213,7 @@ Maintain two distinct store identities and build profiles:
 - Separate release channels and signing secrets.
 - Same shared React Native source and shared feature implementation.
 
-Do not change the existing CloudComAI production identity as part of introducing TextTora. Confirm final package IDs, bundle IDs, domains, sender identities, and legal URLs before release configuration is finalized.
+Do not change the existing CloudComAI production identity as part of introducing TextTora. Confirm final package IDs, bundle IDs, domains, the shared support mailbox, and legal URLs before release configuration is finalized.
 
 ## 11. Authorization and security acceptance criteria
 
@@ -276,7 +276,7 @@ The implementation is not complete until automated tests prove:
 ### Phase 4 — Integrations and operations
 
 - Scope files, jobs, search, caches, notifications, imports, exports, and admin tooling.
-- Configure independent service credentials and sender identities.
+- Configure independent service credentials where required; both brands use the shared support-email sender.
 
 **Exit:** cross-brand isolation tests pass across asynchronous and external workflows.
 
@@ -305,7 +305,7 @@ The separate-account decision is final for this plan. These operational values c
 - Final TextTora web domain and CloudComAI/TextTora hostname mapping.
 - Final Android application ID and iOS bundle identifier for each brand.
 - Shared MySQL with strict `brand_id` isolation is decided. Any future move to physical database separation requires a new architecture decision.
-- Per-brand email/SMS sender identities and provider credentials.
+- One shared support-email sender; configure brand-specific SMS/provider credentials independently where required.
 - Final support, terms, and privacy URLs for each brand.
 - Whether both brands launch together or TextTora follows CloudComAI after a staged pilot.
 
