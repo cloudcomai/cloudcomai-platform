@@ -18,7 +18,7 @@ function LegalBlock({ block, index, documentTitle }) {
   if (
     !lines.length ||
     block.startsWith('Important implementation requirement:') ||
-    block.startsWith('CloudComAI should obtain legal advice before selecting')
+    /^[A-Za-z0-9]+ should obtain legal advice before selecting/.test(block)
   ) {
     return null;
   }

@@ -25,7 +25,8 @@
       "icon192": "/brand/icons/icon-192x192.png",
       "icon512": "/brand/icons/icon-512x512.png"
     },
-    "socialImage": "/brand/cloudcomai-social-black.png"
+    "socialImage": "/brand/cloudcomai-social-black.png",
+    "canonicalUrl": "https://www.cloudcomai.com"
   },
   "mobile": {
     "slug": "cloudcomai",
