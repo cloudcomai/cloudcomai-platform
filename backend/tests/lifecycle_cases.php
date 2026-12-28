@@ -26,9 +26,12 @@ $admin->exec($brandNotificationMigration); $admin->exec($brandNotificationMigrat
 // message_deletions and file_cleanup_queue, before the schema comparison.
 $remainingBrandMigration=file_get_contents(__DIR__.'/../database/migrations/050_brand_scope_remaining_account_data.sql');
 $admin->exec($remainingBrandMigration); $admin->exec($remainingBrandMigration);
+foreach ($structures as $table=>$expected) check(lifecycle_schema_snapshot($admin,$table)===$expected,"Upgrade schema differs from fresh install: $table");
+// Apply the additive relationship constraints after comparing the legacy upgrade
+// shape with fresh install; these constraints are intentionally absent from the
+// base fresh-install schema until the ordered migration runner reaches 054.
 $remainingRelationshipMigration=file_get_contents(__DIR__.'/../database/migrations/054_brand_scoped_account_relationships.sql');
 $admin->exec($remainingRelationshipMigration); $admin->exec($remainingRelationshipMigration);
-foreach ($structures as $table=>$expected) check(lifecycle_schema_snapshot($admin,$table)===$expected,"Upgrade schema differs from fresh install: $table");
 
 $admin->exec("INSERT INTO chats(id,type,name,owner_id,retention_seconds) VALUES(100,'group','Lifecycle fixture',1,3600)");
 $admin->exec("INSERT INTO chat_members(chat_id,user_id,role,status) VALUES(100,1,'owner','active'),(100,2,'member','active')");
