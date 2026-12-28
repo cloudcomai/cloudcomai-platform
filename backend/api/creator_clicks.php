@@ -658,7 +658,8 @@ if ($method === 'POST' && in_array($action,['comment','edit_comment','delete_com
     if($action==='share_post'){
         if(!cc_interaction_allowed($post,'share'))fail('Sharing is disabled for this post or unavailable to your account',403);
         $sharePath='/#app/creator-clicks/post/'.$postId;
-        $webBase=rtrim((string)(getenv('CLOUDCOMAI_WEB_BASE_URL') ?: 'https://cloudcomai.com'),'/');
+        $webBase = rtrim(current_brand_web_url(), '/');
+        if ($webBase === '') fail('Sharing is not configured for this brand', 503);
         out(['post_id'=>$postId,'share_path'=>$sharePath,'share_url'=>$webBase.$sharePath,'access_rechecked'=>true]);
     }
 }

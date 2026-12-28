@@ -160,6 +160,7 @@ check(str_contains($friendRequests, "\$block->execute([current_brand_id(),\$view
 check(str_contains($contactsApi, '$friendStmt->execute([$userId,current_brand_id(),$userId,$userId,$userId,$userId]);'), 'Accepted friend contact lookup must bind exactly its SQL parameters.');
 check(str_contains($creatorClicksApi, 'WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL'), 'Creator Clicks publishing must verify the profile in the active brand.');
 check(str_contains($creatorClicksApi, 'u.id=c.author_id AND u.brand_id=c.brand_id'), 'Creator Clicks comments must join authors within the post brand.');
+check(str_contains($creatorClicksApi, '$webBase = rtrim(current_brand_web_url(), \'/\');') && !str_contains($creatorClicksApi, 'CLOUDCOMAI_WEB_BASE_URL'), 'Creator Clicks share links must use the active brand web URL and never fall back across brands.');
 check(str_contains($creatorClicksApi, 'r.brand_id=p.brand_id AND r.post_id=p.id') && str_contains($creatorClicksApi, 'v.brand_id=p.brand_id AND v.post_id=p.id'), 'Creator Clicks feed aggregates must stay within the post brand.');
 check(str_contains($chatsApi, 'other_privacy.user_id=other_user.id AND other_privacy.brand_id=other_user.brand_id'), 'Chat presence privacy must join settings within the active brand.');
 check(str_contains($readReceiptsApi, 'u.id=r.user_id AND u.brand_id=r.brand_id'), 'Read receipts must resolve participant names within the receipt brand.');
