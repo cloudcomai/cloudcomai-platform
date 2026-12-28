@@ -185,7 +185,7 @@ if ($method === 'POST') {
 
     try {
         if (users_block_state((int)$user['id'], $targetUserId)['blocked']) fail('This contact is blocked', 403);
-        $target = $pdo->prepare('SELECT u.id,u.name,u.user_id,u.account_status,u.updated_at,CASE WHEN u.updated_at IS NOT NULL AND u.updated_at>=UTC_TIMESTAMP()-INTERVAL 90 SECOND AND COALESCE(ups.hide_online_status,0)=0 THEN 1 ELSE 0 END AS online,CASE WHEN u.updated_at IS NOT NULL AND u.updated_at>=UTC_TIMESTAMP()-INTERVAL 90 SECOND AND COALESCE(ups.hide_online_status,0)=0 THEN "ONLINE" WHEN u.updated_at IS NOT NULL AND u.updated_at>=UTC_TIMESTAMP()-INTERVAL 300 SECOND AND COALESCE(ups.hide_online_status,0)=0 THEN "AWAY" ELSE "OFFLINE" END AS presence_status FROM users u LEFT JOIN user_privacy_settings ups ON ups.user_id=u.id WHERE u.id=? AND u.brand_id=? LIMIT 1');
+        $target = $pdo->prepare('SELECT u.id,u.name,u.user_id,u.account_status,u.updated_at,CASE WHEN u.updated_at IS NOT NULL AND u.updated_at>=UTC_TIMESTAMP()-INTERVAL 90 SECOND AND COALESCE(ups.hide_online_status,0)=0 THEN 1 ELSE 0 END AS online,CASE WHEN u.updated_at IS NOT NULL AND u.updated_at>=UTC_TIMESTAMP()-INTERVAL 90 SECOND AND COALESCE(ups.hide_online_status,0)=0 THEN "ONLINE" WHEN u.updated_at IS NOT NULL AND u.updated_at>=UTC_TIMESTAMP()-INTERVAL 300 SECOND AND COALESCE(ups.hide_online_status,0)=0 THEN "AWAY" ELSE "OFFLINE" END AS presence_status FROM users u LEFT JOIN user_privacy_settings ups ON ups.brand_id=u.brand_id AND ups.user_id=u.id WHERE u.id=? AND u.brand_id=? LIMIT 1');
         $target->execute([$targetUserId,current_brand_id()]);
         $targetUser = $target->fetch();
         if (!$targetUser || $targetUser['account_status'] !== 'active') fail('Target user is unavailable', 404);
@@ -209,7 +209,7 @@ if ($method === 'POST') {
             $chatId = (int)$pdo->lastInsertId();
             $member = $pdo->prepare('INSERT INTO chat_members(chat_id,user_id,role,status,joined_at) VALUES(?,?,"member","active",UTC_TIMESTAMP())');
             $member->execute([current_brand_id(),$chatId, $user['id']]);
-            $member->execute([$chatId, $targetUserId]);
+            $member->execute([current_brand_id(),$chatId, $targetUserId]);
             $pdo->commit();
         } else {
             $chatId = (int)$chat['id'];
@@ -219,7 +219,7 @@ if ($method === 'POST') {
             INSERT INTO chat_user_states(brand_id,chat_id,user_id,hidden,cleared_through_message_id,updated_at)
             VALUES(?,?,?,0,0,UTC_TIMESTAMP())
             ON DUPLICATE KEY UPDATE hidden=0, updated_at=UTC_TIMESTAMP()
-        ')->execute([$chatId, $user['id']]);
+        ')->execute([current_brand_id(),$chatId, $user['id']]);
 
         out(['chat' => [
             'id' => $chatId,
