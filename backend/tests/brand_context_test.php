@@ -10,18 +10,28 @@ function check(bool $condition, string $message): void {
     if (!$condition) throw new RuntimeException($message);
 }
 
-$config = ['app' => ['brands' => [
-    'cloudcomai' => ['id' => 1, 'enabled' => true, 'hosts' => ['www.cloudcomai.com', 'localhost']],
-    'texttora' => ['id' => 2, 'enabled' => false, 'hosts' => ['texttora.example']],
- ]]];
+$config = ['app' => [
+    'web_url' => 'https://legacy-cloudcomai.example/app/',
+    'mail_from' => 'legacy-support@cloudcomai.example',
+    'brands' => [
+        'cloudcomai' => ['id' => 1, 'enabled' => true, 'name' => 'CloudComAI', 'hosts' => ['www.cloudcomai.com', 'localhost']],
+        'texttora' => ['id' => 2, 'enabled' => false, 'name' => 'TextTora', 'web_url' => 'https://www.texttora.example', 'mail_from' => '', 'hosts' => ['texttora.example']],
+    ],
+]];
 
 $_SERVER['HTTP_HOST'] = 'www.cloudcomai.com';
 check(current_brand_key() === 'cloudcomai', 'CloudComAI host did not resolve.');
 check(current_brand_id() === 1, 'CloudComAI brand ID did not resolve.');
+check(current_brand_name() === 'CloudComAI', 'CloudComAI display name did not resolve.');
+check(current_brand_web_url() === 'https://legacy-cloudcomai.example/app/', 'CloudComAI legacy web URL fallback must remain available.');
+check(current_brand_mail_from() === 'legacy-support@cloudcomai.example', 'CloudComAI legacy sender fallback must remain available.');
 check(str_ends_with(brand_upload_directory('users'), '/uploads/users'), 'CloudComAI must preserve its legacy profile-media path.');
 require_enabled_brand();
 
 $_SERVER['HTTP_HOST'] = 'texttora.example';
+check(current_brand_name() === 'TextTora', 'TextTora display name did not resolve.');
+check(current_brand_web_url() === 'https://www.texttora.example', 'TextTora web URL must come from its own brand configuration.');
+check(current_brand_mail_from() === '', 'TextTora must not inherit CloudComAI mail sender configuration.');
 check(str_ends_with(brand_upload_directory('users'), '/uploads/brands/texttora/users'), 'TextTora profile media must use a separate storage directory.');
 try {
     require_enabled_brand();

@@ -15,8 +15,9 @@ $pdo = db();
 try {
     global $config;
     // Validate deployment configuration for every request, including unknown accounts.
-    $webBaseUrl = password_reset_web_url($config['app']['web_url'] ?? '');
-    $mailFrom = trim((string)($config['app']['mail_from'] ?? ''));
+    $brandName = current_brand_name();
+    $webBaseUrl = password_reset_web_url(current_brand_web_url());
+    $mailFrom = current_brand_mail_from();
     if (!filter_var($mailFrom, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $mailFrom)) {
         throw new RuntimeException('Configure app.mail_from with a valid sender mailbox');
     }
@@ -52,10 +53,10 @@ try {
     // A fragment keeps the token out of web-server request logs and referrer URLs.
     $resetUrl = $webBaseUrl . '/#reset_token=' . rawurlencode($rawToken);
 
-    $subject = 'CloudComAI password reset';
-    $body = "Hello {$user['name']},\n\nUse the link below to reset your CloudComAI password:\n{$resetUrl}\n\nThis link expires in 30 minutes.\n\nIf you did not request this, you can ignore this email.";
+    $subject = $brandName . ' password reset';
+    $body = "Hello {$user['name']},\n\nUse the link below to reset your {$brandName} password:\n{$resetUrl}\n\nThis link expires in 30 minutes.\n\nIf you did not request this, you can ignore this email.";
 
-    $headers = "From: CloudComAI <{$mailFrom}>\r\n";
+    $headers = "From: {$brandName} <{$mailFrom}>\r\n";
     $headers .= "Reply-To: {$mailFrom}\r\n";
     $headers .= "MIME-Version: 1.0\r\n";
     $headers .= "Content-Type: text/plain; charset=UTF-8\r\n";

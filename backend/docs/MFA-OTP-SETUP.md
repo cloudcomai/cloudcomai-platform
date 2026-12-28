@@ -49,7 +49,7 @@ TextBee supports local phone-number format when the recipient is in the same cou
 
 For production use in India, confirm applicable operator, DLT, TRAI, and commercial messaging requirements. A personal SIM may not be suitable for ongoing transactional OTP traffic.
 
-Email delivery uses the existing PHP `mail()` transport and `app.mail_from`. Confirm the sender domain and hosting mail transport before enabling MFA.
+Email delivery uses the existing PHP `mail()` transport and the active brand's `app.brands[brand].mail_from`. CloudComAI retains `app.mail_from` as a legacy fallback. Other brands do not inherit the CloudComAI sender and will fail closed until their own sender is configured. Confirm each sender domain and hosting mail transport before enabling MFA.
 
 ## Database deployment
 

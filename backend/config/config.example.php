@@ -34,6 +34,7 @@ return [
                 'id' => 1, 'enabled' => true,
                 'name' => 'CloudComAI',
                 'web_url' => 'https://www.cloudcomai.com',
+                'mail_from' => 'support@cloudcomai.com',
                 'base_url' => 'https://www.cloudcomai.com/apiapp/api',
                 'hosts' => ['www.cloudcomai.com', 'cloudcomai.com', 'app.cloudcomai.com', 'localhost', '127.0.0.1'],
             ],
@@ -41,6 +42,8 @@ return [
                 'id' => 2, 'enabled' => false,
                 'name' => 'TextTora',
                 'web_url' => 'https://www.texttora.com',
+                // Set a real TextTora sender before enabling email-based OTP or recovery.
+                'mail_from' => '',
                 'base_url' => 'https://www.texttora.com/apiapp/api',
                 'hosts' => ['www.texttora.com', 'texttora.com'],
             ],

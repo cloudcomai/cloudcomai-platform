@@ -101,3 +101,39 @@ function brand_upload_directory(string $kind): string {
     if (current_brand_id() === 1) return $root . '/' . $kind;
     return $root . '/brands/' . current_brand_key() . '/' . $kind;
 }
+
+
+/** Return the server-configured presentation and delivery settings for the active brand. */
+function current_brand_config(): array {
+    $brands = configured_brands();
+    $brand = $brands[current_brand_key()] ?? [];
+    return is_array($brand) ? $brand : [];
+}
+
+function current_brand_name(): string {
+    $name = trim((string)(current_brand_config()['name'] ?? ''));
+    if ($name !== '') return $name;
+    return current_brand_key() === 'cloudcomai' ? 'CloudComAI' : ucfirst(current_brand_key());
+}
+
+function current_brand_web_url(): string {
+    global $config;
+    $brandKey = current_brand_key();
+    $value = current_brand_config()['web_url'] ?? null;
+    // Preserve the legacy CloudComAI setting; never use it as another brand's URL.
+    if ((!is_string($value) || trim($value) === '') && $brandKey === 'cloudcomai') {
+        $value = $config['app']['web_url'] ?? '';
+    }
+    return is_string($value) ? trim($value) : '';
+}
+
+function current_brand_mail_from(): string {
+    global $config;
+    $brandKey = current_brand_key();
+    $value = current_brand_config()['mail_from'] ?? null;
+    // Legacy app.mail_from remains a CloudComAI-only compatibility fallback.
+    if ((!is_string($value) || trim($value) === '') && $brandKey === 'cloudcomai') {
+        $value = $config['app']['mail_from'] ?? '';
+    }
+    return is_string($value) ? trim($value) : '';
+}

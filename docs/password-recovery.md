@@ -38,15 +38,12 @@ In the server-only backend config, set:
 
 | Setting | Meaning | Example |
 | --- | --- | --- |
-| app.web_url | Complete location of the deployed web application, including a subdirectory if used; no query or fragment | https://www.cloudcomai.com/app |
-| app.mail_from | Real sender mailbox accepted by the hosting PHP mail service | support@cloudcomai.com |
+| app.brands[brand].web_url | Complete web URL for the active brand, including a subdirectory if used; no query or fragment | https://www.cloudcomai.com |
+| app.brands[brand].mail_from | Real sender mailbox accepted by the hosting PHP mail service for that brand | support@cloudcomai.com |
 
-For a root website, use https://www.cloudcomai.com as app.web_url. For local
-development, a URL such as http://localhost:5173 is accepted. Reset URLs always
-come from this configuration, never the requesting browser's Origin or Host.
+CloudComAI retains `app.web_url` and `app.mail_from` as legacy fallbacks. Other brands must define their own `app.brands[brand].web_url` and `app.brands[brand].mail_from`; missing settings are not borrowed from CloudComAI. For local development, a URL such as http://localhost:5173 is accepted. Reset URLs always come from server configuration, never the requesting browser's Origin or Host.
 
-The backend uses the hosting account's PHP mail() transport and configured
-envelope sender. There is no SMTP service configured by this change. Check that
+The backend uses the hosting account's PHP mail() transport and the active brand's configured envelope sender. There is no SMTP service configured by this change. Check that
 the host permits outgoing mail, accepts the sender, and delivers to both inbox
 and spam folders. Server logs report configuration or transport failures without
 logging reset tokens. A successful HTTP response does not prove inbox delivery.

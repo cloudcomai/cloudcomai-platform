@@ -7,7 +7,8 @@ function mfa_log(string $step, array $context = []): void {
         if (in_array(strtolower((string)$key), ['otp', 'code', 'message', 'api_key', 'authorization', 'response_body', 'mobile', 'email'], true)) continue;
         if (is_scalar($value) || $value === null) $safe[$key] = $value;
     }
-    error_log('[CloudComAI MFA] ' . $step . ($safe ? ' ' . json_encode($safe, JSON_UNESCAPED_SLASHES) : ''));
+    $brandName = function_exists('current_brand_name') ? current_brand_name() : 'CloudComAI';
+    error_log('[' . $brandName . ' MFA] ' . $step . ($safe ? ' ' . json_encode($safe, JSON_UNESCAPED_SLASHES) : ''));
 }
 
 function mfa_is_enabled(): bool {
@@ -119,11 +120,16 @@ function otp_send_sms(string $mobile, string $message): bool {
 
 function otp_send_email(string $email, string $name, string $code): bool {
     global $config;
-    $from = trim((string)($config['app']['mail_from'] ?? ''));
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !filter_var($from, FILTER_VALIDATE_EMAIL)) return false;
-    $subject = 'Your CloudComAI verification code';
-    $body = "Hello {$name},\n\nYour CloudComAI verification code is {$code}. It expires shortly. Do not share this code with anyone.\n";
-    $headers = "From: CloudComAI <{$from}>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n";
+    $brandName = function_exists('current_brand_name') ? current_brand_name() : 'CloudComAI';
+    $from = function_exists('current_brand_mail_from') ? current_brand_mail_from() : trim((string)($config['app']['mail_from'] ?? ''));
+    $brandName = trim(str_replace(["\r", "\n"], '', $brandName));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !filter_var($from, FILTER_VALIDATE_EMAIL)) {
+        mfa_log('Email delivery skipped: active brand sender is not configured');
+        return false;
+    }
+    $subject = 'Your ' . $brandName . ' verification code';
+    $body = "Hello {$name},\n\nYour {$brandName} verification code is {$code}. It expires shortly. Do not share this code with anyone.\n";
+    $headers = "From: {$brandName} <{$from}>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n";
     return @mail($email, $subject, $body, $headers, '-f' . escapeshellarg($from));
 }
 
@@ -165,7 +171,8 @@ function create_otp_challenge(?int $userId, string $purpose, ?string $email, ?st
     $st = $pdo->prepare('INSERT INTO otp_challenges (brand_id,challenge_hash,user_id,purpose,destination_email,destination_mobile,otp_hash,expires_at,created_at) VALUES (?,?,?,?,?,?,?,UTC_TIMESTAMP() + INTERVAL ? SECOND,UTC_TIMESTAMP())');
     $st->execute([$brandId, $challengeHash, $userId, $purpose, $email ?: null, $mobile ?: null, $otpHash, $ttl]);
     mfa_log('OTP challenge stored in database', ['purpose' => $purpose, 'user_id' => $userId, 'challenge_row_id' => (int)$pdo->lastInsertId()]);
-    $message = "Your CloudComAI verification code is {$code}. It expires in " . (int)ceil($ttl / 60) . " minutes. Do not share it.";
+    $brandName = function_exists('current_brand_name') ? current_brand_name() : 'CloudComAI';
+    $message = "Your {$brandName} verification code is {$code}. It expires in " . (int)ceil($ttl / 60) . " minutes. Do not share it.";
     $emailSent = $email ? otp_send_email($email, $name, $code) : true;
     mfa_log('OTP email delivery completed', ['purpose' => $purpose, 'configured_destination' => (bool)$email, 'success' => $emailSent]);
     $smsSent = $mobile ? otp_send_sms($mobile, $message) : true;
