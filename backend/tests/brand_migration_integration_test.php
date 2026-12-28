@@ -359,7 +359,7 @@ try {
         $record=$admin->prepare('INSERT INTO schema_migrations(version,executed_at) VALUES(?,UTC_TIMESTAMP())');
         $record->execute([$version]);
     }
-    foreach(range(42,53) as $number){
+    foreach(range(42,54) as $number){
         $version=sprintf('%03d_', $number);
         $applied=$admin->prepare('SELECT COUNT(*) FROM schema_migrations WHERE version LIKE ?');
         $applied->execute([$version.'%']);
@@ -370,7 +370,7 @@ try {
     $freshRegistryFks=(int)$admin->query("SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND constraint_type='FOREIGN KEY' AND constraint_name LIKE 'fk_brand_scope_%'")->fetchColumn();
     check($freshRegistryFks>=60,'Fresh install plus migrations must install the brand registry foreign keys.');
     $freshRelationshipFks=(int)$admin->query("SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND constraint_type='FOREIGN KEY' AND constraint_name LIKE 'fk_bscope_%'")->fetchColumn();
-    check($freshRelationshipFks===11,'Fresh install plus migrations must install all 11 same-brand relationship foreign keys.');
+    check($freshRelationshipFks===60,'Fresh install plus migrations must install all 60 same-brand relationship foreign keys.');
     check((int)$admin->query("SELECT enabled FROM brands WHERE brand_key='texttora'")->fetchColumn()===0,'Fresh install must keep TextTora disabled.');
     // Polls, options and votes must reference same-brand parents and users.
     $admin->exec("INSERT INTO users (brand_id,name,email,password_hash,dob,gender) VALUES (1,'Cloud poll owner','poll-cloud@example.test','hash-cloud','1990-01-01','Male'),(2,'Text poll owner','poll-text@example.test','hash-text','1990-01-01','Male')");
