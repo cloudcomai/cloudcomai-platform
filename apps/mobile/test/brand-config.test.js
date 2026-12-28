@@ -125,3 +125,11 @@ test('TextTora native permission prompts use TextTora branding', () => {
     assert.doesNotMatch(serializedPlugins, /CloudComAI/);
   });
 });
+
+
+test('CloudComAI OTA workflow resolves the brand-specific EAS project with legacy fallback', () => {
+  const ota = fs.readFileSync(new URL('../../../.github/workflows/publish-mobile-update.yml', import.meta.url), 'utf8');
+  assert.ok(ota.includes('EAS_PROJECT_ID: ${{ vars.CLOUDCOMAI_EAS_PROJECT_ID || vars.EAS_PROJECT_ID }}'));
+  assert.ok(ota.includes('CLOUDCOMAI_BRAND: cloudcomai'));
+  assert.ok(ota.includes('CLOUDCOMAI_EAS_PROJECT_ID: ${{ vars.CLOUDCOMAI_EAS_PROJECT_ID }}'));
+});
