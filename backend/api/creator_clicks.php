@@ -200,10 +200,10 @@ if ($method === 'GET') {
             FROM creator_clicks_profiles p INNER JOIN users u ON u.id=p.user_id AND u.brand_id=p.brand_id AND u.account_status="active"
             WHERE p.brand_id=? AND p.channel_deleted_at IS NULL AND (?="" OR p.display_name LIKE ? OR p.channel_name LIKE ? OR p.bio LIKE ? OR p.category LIKE ?)
             AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE b.brand_id=p.brand_id AND ((b.blocker_id=? AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=?)))
-            AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=p.user_id) OR (b.user_id=p.user_id AND b.blocked_user_id=?))
+            AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE b.brand_id=? AND ((b.user_id=? AND b.blocked_user_id=p.user_id) OR (b.user_id=p.user_id AND b.blocked_user_id=?)))
             ORDER BY follower_count DESC,p.updated_at DESC,p.user_id DESC LIMIT 100 OFFSET ' . max(0, min(100000, (int)($_GET['offset'] ?? 0))));
         $like = '%' . $search . '%';
-        $stmt->execute([$userId, $userId, current_brand_id(),$search, $like, $like, $like, $like, $userId, $userId, $userId, $userId]);
+        $stmt->execute([$userId, $userId, current_brand_id(),$search, $like, $like, $like, $like, $userId, $userId, current_brand_id(), $userId, $userId]);
         $items = $stmt->fetchAll();
         foreach ($items as &$item) {
             $item['user_id'] = (int)$item['user_id'];
@@ -332,10 +332,10 @@ if ($method === 'GET') {
         WHERE p.brand_id=? AND p.deleted_at IS NULL AND p.feed_expires_at>UTC_TIMESTAMP() AND p.audience IN ("public","followers")
         AND EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.brand_id=p.brand_id AND f.creator_id=p.creator_id AND f.follower_id=?)
         AND NOT EXISTS(SELECT 1 FROM creator_clicks_blocks b WHERE b.brand_id=p.brand_id AND ((b.blocker_id=? AND b.blocked_id=p.creator_id) OR (b.blocker_id=p.creator_id AND b.blocked_id=?)))
-        AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=p.creator_id) OR (b.user_id=p.creator_id AND b.blocked_user_id=?))
+        AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE b.brand_id=? AND ((b.user_id=? AND b.blocked_user_id=p.creator_id) OR (b.user_id=p.creator_id AND b.blocked_user_id=?)))
         AND (?=0 OR p.id<?)
         ORDER BY p.created_at DESC,p.id DESC LIMIT ' . $limit);
-    $stmt->execute([$userId, current_brand_id(),$userId, $userId, $userId, $userId, $userId, $userId, $beforeId, $beforeId]);
+    $stmt->execute([$userId, current_brand_id(),$userId, $userId, $userId, $userId, current_brand_id(), $userId, $userId, $beforeId, $beforeId]);
     out(['posts' => array_map('cc_post_row', $stmt->fetchAll())]);
 }
 

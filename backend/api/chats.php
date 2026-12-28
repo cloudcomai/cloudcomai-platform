@@ -207,7 +207,7 @@ if ($method === 'POST') {
             $insert = $pdo->prepare('INSERT INTO chats(brand_id,type,name,owner_id,retention_seconds,created_at) VALUES(?,"private",NULL,?,?,UTC_TIMESTAMP())');
             $insert->execute([current_brand_id(),$user['id'], $retention]);
             $chatId = (int)$pdo->lastInsertId();
-            $member = $pdo->prepare('INSERT INTO chat_members(chat_id,user_id,role,status,joined_at) VALUES(?,?,"member","active",UTC_TIMESTAMP())');
+            $member = $pdo->prepare('INSERT INTO chat_members(brand_id,chat_id,user_id,role,status,joined_at) VALUES(?,?,?,"member","active",UTC_TIMESTAMP())');
             $member->execute([current_brand_id(),$chatId, $user['id']]);
             $member->execute([current_brand_id(),$chatId, $targetUserId]);
             $pdo->commit();
