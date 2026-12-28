@@ -45,6 +45,11 @@ check(current_brand_key() === 'cloudcomai', 'Client brand headers must be ignore
 $root = dirname(__DIR__);
 $fresh = (string)file_get_contents($root . '/database/fresh-install.sql');
 $schema = (string)file_get_contents($root . '/sql/schema.sql');
+$bootstrap = (string)file_get_contents($root . '/lib/bootstrap.php');
+check(str_contains($bootstrap, "$payload = $userId . '|' . time()") && str_contains($bootstrap, "current_brand_key()"), 'New authentication tokens must include their issuing brand.');
+check(str_contains($bootstrap, "hash_equals(current_brand_key(), $tokenBrand)"), 'Authentication must reject tokens issued for another brand.');
+check(str_contains($bootstrap, "WHERE u.id=? AND u.brand_id=?"), 'Authenticated user lookup must be scoped by brand.');
+check(str_contains($bootstrap, "Legacy tokens have no brand claim and are accepted only for CloudComAI"), 'Legacy tokens must remain CloudComAI-only.');
 $migration = (string)file_get_contents($root . '/database/migrations/042_multi_brand_identity_foundation.sql');
 $sessionMigration = (string)file_get_contents($root . '/database/migrations/044_brand_scoped_sessions.sql');
 $remainingMigration = (string)file_get_contents($root . '/database/migrations/050_brand_scope_remaining_account_data.sql');
