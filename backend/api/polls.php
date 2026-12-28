@@ -14,8 +14,8 @@ if ($action === 'vote') {
     $optionId = (int)($d['option_id'] ?? 0);
     if ($pollId <= 0 || $optionId <= 0) fail('Poll and option are required');
 
-    $membership = $pdo->prepare('SELECT p.chat_id,p.closed_at,p.closes_at FROM polls p INNER JOIN chat_members cm ON cm.chat_id=p.chat_id AND cm.user_id=? AND cm.status="active" WHERE p.id=? LIMIT 1');
-    $membership->execute([$user['id'], $pollId]);
+    $membership = $pdo->prepare('SELECT p.chat_id,p.closed_at,p.closes_at FROM polls p INNER JOIN chat_members cm ON cm.chat_id=p.chat_id AND cm.brand_id=p.brand_id AND cm.user_id=? AND cm.status="active" WHERE p.brand_id=? AND p.id=? LIMIT 1');
+    $membership->execute([$user['id'],current_brand_id(), $pollId]);
     $poll = $membership->fetch();
     if (!$poll) fail('Poll not found or access denied', 403);
     if ($poll['closed_at'] || ($poll['closes_at'] && $poll['closes_at'] <= gmdate('Y-m-d H:i:s'))) fail('This poll is closed', 409);
@@ -23,31 +23,31 @@ if ($action === 'vote') {
 
     $messageQuery = $pdo->prepare('SELECT m.id
         FROM messages m
-        INNER JOIN chat_members cm ON cm.chat_id=m.chat_id AND cm.user_id=? AND cm.status="active"
-        LEFT JOIN chat_user_states cus ON cus.chat_id=m.chat_id AND cus.user_id=cm.user_id
-        WHERE m.id>COALESCE(cus.cleared_through_message_id,0)
+        INNER JOIN chat_members cm ON cm.chat_id=m.chat_id AND cm.brand_id=m.brand_id AND cm.user_id=? AND cm.status="active"
+        LEFT JOIN chat_user_states cus ON cus.chat_id=m.chat_id AND cus.brand_id=m.brand_id AND cus.user_id=cm.user_id
+        WHERE m.brand_id=? AND m.id>COALESCE(cus.cleared_through_message_id,0)
           AND m.chat_id=? AND m.type="poll" AND m.deleted_for_everyone=0
           AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP())
           AND JSON_VALID(m.body)
           AND CAST(JSON_UNQUOTE(JSON_EXTRACT(m.body,"$.poll_id")) AS UNSIGNED)=?
-          AND NOT EXISTS (SELECT 1 FROM message_user_states mus WHERE mus.message_id=m.id AND mus.user_id=? AND mus.hidden=1)
+          AND NOT EXISTS (SELECT 1 FROM message_user_states mus WHERE mus.brand_id=m.brand_id AND mus.message_id=m.id AND mus.user_id=? AND mus.hidden=1)
         ORDER BY m.id DESC LIMIT 1');
-    $messageQuery->execute([(int)$user['id'], (int)$poll['chat_id'], $pollId, (int)$user['id']]);
+    $messageQuery->execute([(int)$user['id'],current_brand_id(), (int)$poll['chat_id'], $pollId, (int)$user['id']]);
     $messageId = (int)$messageQuery->fetchColumn();
     if ($messageId <= 0) fail('Poll message not found or no longer visible', 404);
 
-    $hiddenMessage = $pdo->prepare('SELECT hidden FROM message_user_states WHERE message_id=? AND user_id=? LIMIT 1');
-    $hiddenMessage->execute([$messageId, (int)$user['id']]);
+    $hiddenMessage = $pdo->prepare('SELECT hidden FROM message_user_states WHERE brand_id=? AND message_id=? AND user_id=? LIMIT 1');
+    $hiddenMessage->execute([current_brand_id(),$messageId, (int)$user['id']]);
     if ((int)$hiddenMessage->fetchColumn() === 1) fail('Poll message not found or no longer visible', 404);
 
     try {
         $pdo->beginTransaction();
-        $option = $pdo->prepare('SELECT id FROM poll_options WHERE id=? AND poll_id=? LIMIT 1');
-        $option->execute([$optionId, $pollId]);
+        $option = $pdo->prepare('SELECT id FROM poll_options WHERE brand_id=? AND id=? AND poll_id=? LIMIT 1');
+        $option->execute([current_brand_id(),$optionId, $pollId]);
         if (!$option->fetch()) fail('Invalid poll option');
-        $pdo->prepare('DELETE FROM poll_votes WHERE poll_id=? AND user_id=?')->execute([$pollId, $user['id']]);
-        $pdo->prepare('INSERT INTO poll_votes(poll_id,option_id,user_id,created_at) VALUES(?,?,?,UTC_TIMESTAMP())')->execute([$pollId, $optionId, $user['id']]);
-        $pdo->prepare('UPDATE messages SET edited_at=UTC_TIMESTAMP() WHERE id=?')->execute([$messageId]);
+        $pdo->prepare('DELETE FROM poll_votes WHERE brand_id=? AND poll_id=? AND user_id=?')->execute([current_brand_id(),$pollId, $user['id']]);
+        $pdo->prepare('INSERT INTO poll_votes(brand_id,poll_id,option_id,user_id,created_at) VALUES(?,?,?,?,UTC_TIMESTAMP())')->execute([current_brand_id(),$pollId, $optionId, $user['id']]);
+        $pdo->prepare('UPDATE messages SET edited_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=?')->execute([$messageId,current_brand_id()]);
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
@@ -55,8 +55,8 @@ if ($action === 'vote') {
         fail('Failed to save vote', 500);
     }
 
-    $options = $pdo->prepare('SELECT po.id, po.option_text AS text, COUNT(pv.user_id) AS votes, MAX(CASE WHEN pv.user_id=? THEN 1 ELSE 0 END) AS selected FROM poll_options po LEFT JOIN poll_votes pv ON pv.option_id=po.id AND pv.poll_id=po.poll_id WHERE po.poll_id=? GROUP BY po.id,po.option_text,po.display_order ORDER BY po.display_order ASC,po.id ASC');
-    $options->execute([$user['id'], $pollId]);
+    $options = $pdo->prepare('SELECT po.id, po.option_text AS text, COUNT(pv.user_id) AS votes, MAX(CASE WHEN pv.user_id=? THEN 1 ELSE 0 END) AS selected FROM poll_options po LEFT JOIN poll_votes pv ON pv.option_id=po.id AND pv.poll_id=po.poll_id AND pv.brand_id=po.brand_id WHERE po.brand_id=? AND po.poll_id=? GROUP BY po.id,po.option_text,po.display_order ORDER BY po.display_order ASC,po.id ASC');
+    $options->execute([$user['id'],current_brand_id(), $pollId]);
     out(['poll_id'=>$pollId,'options'=>array_map(static function($row){return ['id'=>(int)$row['id'],'text'=>$row['text'],'votes'=>(int)$row['votes'],'selected'=>(bool)$row['selected']];}, $options->fetchAll())]);
 }
 
@@ -94,11 +94,11 @@ if ($action === 'edit') {
     $pdo = db();
     $pollQuery = $pdo->prepare('SELECT p.id,p.chat_id,p.creator_id,p.closes_at,m.id AS message_id,m.created_at,m.edit_count,m.deleted_for_everyone,m.expires_at
         FROM polls p
-        INNER JOIN messages m ON m.chat_id=p.chat_id AND m.type="poll" AND m.deleted_for_everyone=0 AND JSON_VALID(m.body) AND CAST(JSON_UNQUOTE(JSON_EXTRACT(m.body,"$.poll_id")) AS UNSIGNED)=p.id
-        INNER JOIN chats c ON c.id=p.chat_id AND c.type="group"
-        INNER JOIN chat_members cm ON cm.chat_id=p.chat_id AND cm.user_id=? AND cm.status="active"
-        WHERE p.id=? AND p.creator_id=? LIMIT 1');
-    $pollQuery->execute([$user['id'], $pollId, $user['id']]);
+        INNER JOIN messages m ON m.chat_id=p.chat_id AND m.brand_id=p.brand_id AND m.type="poll" AND m.deleted_for_everyone=0 AND JSON_VALID(m.body) AND CAST(JSON_UNQUOTE(JSON_EXTRACT(m.body,"$.poll_id")) AS UNSIGNED)=p.id
+        INNER JOIN chats c ON c.id=p.chat_id AND c.brand_id=p.brand_id AND c.type="group"
+        INNER JOIN chat_members cm ON cm.chat_id=p.chat_id AND cm.brand_id=p.brand_id AND cm.user_id=? AND cm.status="active"
+        WHERE p.brand_id=? AND p.id=? AND p.creator_id=? LIMIT 1');
+    $pollQuery->execute([$user['id'],current_brand_id(), $pollId, $user['id']]);
     $poll = $pollQuery->fetch();
     if (!$poll) fail('Poll not found or you are not allowed to edit it', 404);
     assert_chat_allows_messages((int)$poll['chat_id'], (int)$user['id']);
@@ -113,8 +113,8 @@ if ($action === 'edit') {
 
     try {
         $pdo->beginTransaction();
-        $current = $pdo->prepare('SELECT id FROM poll_options WHERE poll_id=? ORDER BY display_order ASC,id ASC FOR UPDATE');
-        $current->execute([$pollId]);
+        $current = $pdo->prepare('SELECT id FROM poll_options WHERE brand_id=? AND poll_id=? ORDER BY display_order ASC,id ASC FOR UPDATE');
+        $current->execute([current_brand_id(),$pollId]);
         $currentIds = array_map('intval', $current->fetchAll(PDO::FETCH_COLUMN));
         foreach ($requestedIds as $optionId) {
             if (!in_array($optionId, $currentIds, true)) fail('Invalid poll option', 422);
@@ -123,17 +123,17 @@ if ($action === 'edit') {
         $deleteIds = array_values(array_diff($currentIds, $keptIds));
         if ($deleteIds) {
             $marks = implode(',', array_fill(0, count($deleteIds), '?'));
-            $pdo->prepare("DELETE FROM poll_votes WHERE poll_id=? AND option_id IN ($marks)")->execute(array_merge([$pollId], $deleteIds));
-            $pdo->prepare("DELETE FROM poll_options WHERE poll_id=? AND id IN ($marks)")->execute(array_merge([$pollId], $deleteIds));
+            $pdo->prepare("DELETE FROM poll_votes WHERE brand_id=? AND poll_id=? AND option_id IN ($marks)")->execute(array_merge([current_brand_id(),$pollId], $deleteIds));
+            $pdo->prepare("DELETE FROM poll_options WHERE brand_id=? AND poll_id=? AND id IN ($marks)")->execute(array_merge([$pollId], $deleteIds));
         }
-        $updateOption = $pdo->prepare('UPDATE poll_options SET option_text=?,display_order=? WHERE id=? AND poll_id=?');
-        $insertOption = $pdo->prepare('INSERT INTO poll_options(poll_id,option_text,display_order) VALUES(?,?,?)');
+        $updateOption = $pdo->prepare('UPDATE poll_options SET option_text=?,display_order=? WHERE id=? AND poll_id=? AND brand_id=?');
+        $insertOption = $pdo->prepare('INSERT INTO poll_options(brand_id,poll_id,option_text,display_order) VALUES(?,?,?,?)');
         foreach ($cleanOptions as $index => $option) {
-            if ($option['id'] > 0) $updateOption->execute([$option['text'], $index, $option['id'], $pollId]);
-            else $insertOption->execute([$pollId, $option['text'], $index]);
+            if ($option['id'] > 0) $updateOption->execute([$option['text'], $index, $option['id'], $pollId,current_brand_id()]);
+            else $insertOption->execute([current_brand_id(),$pollId, $option['text'], $index]);
         }
-        $pdo->prepare('UPDATE polls SET question=?,closes_at=? WHERE id=?')->execute([$question, $expiresAt, $pollId]);
-        $pdo->prepare('UPDATE messages SET edit_count=edit_count+1,edited_at=UTC_TIMESTAMP(),expires_at=? WHERE id=?')->execute([$expiresAt, (int)$poll['message_id']]);
+        $pdo->prepare('UPDATE polls SET question=?,closes_at=? WHERE id=? AND brand_id=?')->execute([$question, $expiresAt, $pollId,current_brand_id()]);
+        $pdo->prepare('UPDATE messages SET edit_count=edit_count+1,edited_at=UTC_TIMESTAMP(),expires_at=? WHERE id=? AND brand_id=?')->execute([$expiresAt, (int)$poll['message_id'],current_brand_id()]);
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
@@ -143,11 +143,11 @@ if ($action === 'edit') {
 
     $optionsQuery = $pdo->prepare('SELECT po.id,po.option_text AS text,po.display_order,COUNT(pv.user_id) AS votes,MAX(CASE WHEN pv.user_id=? THEN 1 ELSE 0 END) AS selected
         FROM poll_options po LEFT JOIN poll_votes pv ON pv.option_id=po.id AND pv.poll_id=po.poll_id
-        WHERE po.poll_id=? GROUP BY po.id,po.option_text,po.display_order ORDER BY po.display_order ASC,po.id ASC');
-    $optionsQuery->execute([$user['id'], $pollId]);
+        WHERE po.brand_id=? AND po.poll_id=? GROUP BY po.id,po.option_text,po.display_order ORDER BY po.display_order ASC,po.id ASC');
+    $optionsQuery->execute([$user['id'],current_brand_id(), $pollId]);
     $options = array_map(static fn($row) => ['id'=>(int)$row['id'],'text'=>$row['text'],'votes'=>(int)$row['votes'],'selected'=>(bool)$row['selected']], $optionsQuery->fetchAll());
-    $updated = $pdo->prepare('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body,m.reply_to_message_id,m.edit_count,m.edited_at,m.created_at,m.expires_at,u.name AS sender_name FROM messages m INNER JOIN users u ON u.id=m.sender_id WHERE m.id=?');
-    $updated->execute([(int)$poll['message_id']]);
+    $updated = $pdo->prepare('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body,m.reply_to_message_id,m.edit_count,m.edited_at,m.created_at,m.expires_at,u.name AS sender_name FROM messages m INNER JOIN users u ON u.id=m.sender_id AND u.brand_id=m.brand_id WHERE m.id=? AND m.brand_id=?');
+    $updated->execute([(int)$poll['message_id'],current_brand_id()]);
     $message = $updated->fetch();
     $message['poll_id'] = $pollId;
     $message['poll'] = ['id'=>$pollId,'question'=>$question,'options'=>$options,'expires_at'=>$expiresAt];
@@ -167,8 +167,8 @@ foreach ($options as $option) {
 }
 if (count($cleanOptions) < 2 || count($cleanOptions) > 4) fail('Invalid poll structure. Provide between 2 and 4 different options.', 422);
 
-$membership = $pdo->prepare('SELECT c.type,c.retention_seconds FROM chats c INNER JOIN chat_members cm ON cm.chat_id=c.id WHERE c.id=? AND cm.user_id=? AND cm.status="active" LIMIT 1');
-$membership->execute([$chat, $user['id']]);
+$membership = $pdo->prepare('SELECT c.type,c.retention_seconds FROM chats c INNER JOIN chat_members cm ON cm.chat_id=c.id AND cm.brand_id=c.brand_id WHERE c.id=? AND c.brand_id=? AND cm.brand_id=c.brand_id AND cm.user_id=? AND cm.status="active" LIMIT 1');
+$membership->execute([$chat,current_brand_id(), $user['id']]);
 $chatRow = $membership->fetch();
 if (!$chatRow) fail('Not a member', 403);
 if ($chatRow['type'] !== 'group') fail('Polls are available only in group chats.', 422);
@@ -180,15 +180,15 @@ catch (InvalidArgumentException $error) { fail($error->getMessage(), 422); }
 
 try {
     $pdo->beginTransaction();
-    $pdo->prepare('INSERT INTO polls(chat_id,creator_id,question,multiple_choice,anonymous,closes_at,created_at) VALUES(?,?,?,?,?,?,UTC_TIMESTAMP())')->execute([$chat,$user['id'],$question,!empty($d['multiple_choice'])?1:0,!empty($d['anonymous'])?1:0,$expiresAt]);
+    $pdo->prepare('INSERT INTO polls(brand_id,chat_id,creator_id,question,multiple_choice,anonymous,closes_at,created_at) VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP())')->execute([current_brand_id(),$chat,$user['id'],$question,!empty($d['multiple_choice'])?1:0,!empty($d['anonymous'])?1:0,$expiresAt]);
     $pollId = (int)$pdo->lastInsertId();
-    $st = $pdo->prepare('INSERT INTO poll_options(poll_id,option_text,display_order) VALUES(?,?,?)');
-    foreach ($cleanOptions as $index=>$option) $st->execute([$pollId,$option,$index]);
+    $st = $pdo->prepare('INSERT INTO poll_options(brand_id,poll_id,option_text,display_order) VALUES(?,?,?,?)');
+    foreach ($cleanOptions as $index=>$option) $st->execute([current_brand_id(),$pollId,$option,$index]);
     $messageBody = json_encode(['poll_id'=>$pollId], JSON_UNESCAPED_SLASHES);
-    $messageInsert = $pdo->prepare('INSERT INTO messages(chat_id,sender_id,type,body,expires_at,created_at) VALUES(?,?,?,?,?,UTC_TIMESTAMP())');
-    $messageInsert->execute([$chat,$user['id'],'poll',$messageBody,$expiresAt]);
+    $messageInsert = $pdo->prepare('INSERT INTO messages(brand_id,chat_id,sender_id,type,body,expires_at,created_at) VALUES(?,?,?,?,?,?,UTC_TIMESTAMP())');
+    $messageInsert->execute([current_brand_id(),$chat,$user['id'],'poll',$messageBody,$expiresAt]);
     $messageId = (int)$pdo->lastInsertId();
-    $pdo->prepare('UPDATE chat_user_states SET hidden=0,updated_at=UTC_TIMESTAMP() WHERE chat_id=? AND user_id=?')->execute([$chat, $user['id']]);
+    $pdo->prepare('UPDATE chat_user_states SET hidden=0,updated_at=UTC_TIMESTAMP() WHERE brand_id=? AND chat_id=? AND user_id=?')->execute([current_brand_id(),$chat, $user['id']]);
     create_chat_notifications($chat, (int)$user['id'], (string)$user['name'], 'Created a poll: ' . $question, $messageId);
     $pdo->commit();
 } catch (Throwable $e) {
@@ -198,8 +198,8 @@ try {
 }
 
 $createdOptions = [];
-$optionQuery = $pdo->prepare('SELECT id, option_text AS text, display_order FROM poll_options WHERE poll_id=? ORDER BY display_order ASC,id ASC');
-$optionQuery->execute([$pollId]);
+$optionQuery = $pdo->prepare('SELECT id, option_text AS text, display_order FROM poll_options WHERE brand_id=? AND poll_id=? ORDER BY display_order ASC,id ASC');
+$optionQuery->execute([current_brand_id(),$pollId]);
 foreach ($optionQuery->fetchAll() as $row) $createdOptions[] = ['id'=>(int)$row['id'],'text'=>$row['text'],'votes'=>0,'selected'=>false];
 $message = ['id'=>$messageId,'chat_id'=>$chat,'sender_id'=>(int)$user['id'],'type'=>'poll','body'=>$messageBody,'poll_id'=>$pollId,'poll'=>['id'=>$pollId,'question'=>$question,'options'=>$createdOptions,'expires_at'=>$expiresAt],'expires_at'=>$expiresAt];
 out(['message'=>$message,'poll_id'=>$pollId],201);
