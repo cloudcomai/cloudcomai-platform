@@ -58,6 +58,6 @@ SET NEW.brand_id=IF(
 );
 DROP TRIGGER IF EXISTS bu_story_groups_brand_scope;
 CREATE TRIGGER bu_story_groups_brand_scope BEFORE UPDATE ON story_groups FOR EACH ROW
-SET NEW.brand_id=IF(NEW.brand_id=OLD.brand_id AND
+SET NEW.brand_id=IF((@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id) AND NEW.brand_id=OLD.brand_id AND
     (SELECT brand_id FROM stories WHERE id=NEW.story_id LIMIT 1)=OLD.brand_id AND
     (SELECT brand_id FROM chats WHERE id=NEW.chat_id LIMIT 1)=OLD.brand_id,OLD.brand_id,NULL);
