@@ -26,8 +26,8 @@ $root = dirname(__DIR__);
 if ($thumbnail) {
     $thumbnailPath = trim((string)($a['thumbnail_path'] ?? ''));
     if ($thumbnailPath === '') fail('Video thumbnail is not available', 404);
-    $path = $root . '/' . ltrim($thumbnailPath, '/');
-    if (!is_file($path)) fail('Video thumbnail file not found', 404);
+    $path = brand_attachment_absolute_path($thumbnailPath, $root);
+    if ($path === null) fail('Video thumbnail file not found', 404);
     $mime = 'image/jpeg';
     header('Content-Type: ' . $mime);
     header('Cache-Control: private, max-age=3600');
@@ -38,8 +38,8 @@ if ($thumbnail) {
     exit;
 }
 
-$path = $root . '/' . ltrim($a['storage_path'], '/');
-if (!is_file($path)) fail('Attachment file not found', 404);
+$path = brand_attachment_absolute_path((string)$a['storage_path'], $root);
+if ($path === null) fail('Attachment file not found', 404);
 
 $storedMime = strtolower(trim((string)$a['mime_type']));
 $detectedMime = strtolower((string)((new finfo(FILEINFO_MIME_TYPE))->file($path) ?: ''));

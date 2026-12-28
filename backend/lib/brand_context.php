@@ -54,6 +54,16 @@ function brand_attachment_path_is_current(string $relativePath): bool {
     return $pathBrandId === $activeBrandId;
 }
 
+function brand_attachment_absolute_path(string $relativePath, string $backendRoot): ?string {
+    if (!brand_attachment_path_is_current($relativePath)) return null;
+    $storageRoot = realpath(rtrim($backendRoot, DIRECTORY_SEPARATOR) . '/storage/attachments');
+    if ($storageRoot === false) return null;
+    $resolved = realpath(rtrim($backendRoot, DIRECTORY_SEPARATOR) . '/' . $relativePath);
+    if ($resolved === false || !is_file($resolved)) return null;
+    if (!str_starts_with($resolved, $storageRoot . DIRECTORY_SEPARATOR)) return null;
+    return $resolved;
+}
+
 function current_brand_id(): int {
     $brands = configured_brands();
     $id = (int)($brands[current_brand_key()]['id'] ?? 0);

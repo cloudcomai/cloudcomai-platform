@@ -292,8 +292,8 @@ if ($method === 'DELETE') {
 
     $storageRoot = dirname(__DIR__);
     foreach ($attachmentPaths as $attachmentPath) {
-        $path = $storageRoot . '/' . ltrim((string)$attachmentPath, '/');
-        if (is_file($path)) @unlink($path);
+        $path = brand_attachment_absolute_path((string)$attachmentPath, $storageRoot);
+        if ($path !== null) @unlink($path);
     }
     out(['message' => 'Message deleted for everyone', 'message_id' => $messageId, 'scope' => 'everyone']);
 }
