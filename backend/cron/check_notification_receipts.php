@@ -5,7 +5,7 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 $checked = 0;
 $failedBrands = [];
 foreach (configured_brands() as $brandKey => $definition) {
-    if (!filter_var($definition['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN)) continue;
+    if (!brand_is_enabled((string)$brandKey)) continue;
     set_cli_brand_context((string)$brandKey);
     $st = db()->prepare("SELECT q.id,q.brand_id,q.device_id,q.ticket_id FROM notification_delivery_queue q WHERE q.brand_id=? AND q.status='SENT' AND q.ticket_id IS NOT NULL AND q.updated_at<=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 10 MINUTE) ORDER BY q.id ASC LIMIT 100");
     $st->execute([current_brand_id()]);

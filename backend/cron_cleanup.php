@@ -9,7 +9,7 @@ try {
     $results = [];
     $exitCode = 0;
     foreach (configured_brands() as $brandKey => $definition) {
-        if (!filter_var($definition['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN)) continue;
+        if (!brand_is_enabled((string)$brandKey)) continue;
         set_cli_brand_context((string)$brandKey);
         $result = cleanup_expired_content(db(), __DIR__, 500, 100, $dryRun);
         $result['attachment_mb'] = round(((int)($result['attachment_bytes'] ?? 0)) / 1048576, 2);

@@ -4,7 +4,7 @@ require_once __DIR__ . '/../lib/account_backup.php';
 
 $processed = 0;
 foreach (configured_brands() as $brandKey => $definition) {
-    if (!filter_var($definition['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN)) continue;
+    if (!brand_is_enabled((string)$brandKey)) continue;
     set_cli_brand_context((string)$brandKey);
     $brandId = current_brand_id();
     $query = db()->prepare("SELECT s.user_id,s.automatic_frequency,s.include_videos,b.last_backup_at

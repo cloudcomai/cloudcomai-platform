@@ -9,7 +9,7 @@ if (!(int)$lock->fetchColumn()) exit("Another notification worker is running\n")
 register_shutdown_function(static function() use ($lockName): void { db()->prepare('SELECT RELEASE_LOCK(?)')->execute([$lockName]); });
 $processed = 0;
 foreach (configured_brands() as $brandKey => $definition) {
-    if (!filter_var($definition['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN)) continue;
+    if (!brand_is_enabled((string)$brandKey)) continue;
     set_cli_brand_context((string)$brandKey);
     $rows = pending_notification_deliveries();
     if (!$rows) continue;

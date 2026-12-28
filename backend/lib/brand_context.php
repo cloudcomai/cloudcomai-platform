@@ -52,11 +52,26 @@ function current_brand_id(): int {
     return $id;
 }
 
-function require_enabled_brand(): void {
+function brand_is_enabled(string $brandKey): bool {
     $brands = configured_brands();
-    if (!filter_var($brands[current_brand_key()]['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
-        fail('This application is not available yet', 503);
+    if (!isset($brands[$brandKey]) || !filter_var($brands[$brandKey]['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN)) return false;
+    if (!function_exists('db')) return true;
+    static $cache = [];
+    if (!array_key_exists($brandKey, $cache)) {
+        try {
+            $statement = db()->prepare('SELECT enabled FROM brands WHERE id=? AND brand_key=? LIMIT 1');
+            $statement->execute([(int)($brands[$brandKey]['id'] ?? 0), $brandKey]);
+            $enabled = $statement->fetchColumn();
+            $cache[$brandKey] = $enabled !== false && (int)$enabled === 1;
+        } catch (Throwable $error) {
+            $cache[$brandKey] = false;
+        }
     }
+    return $cache[$brandKey];
+}
+
+function require_enabled_brand(): void {
+    if (!brand_is_enabled(current_brand_key())) fail('This application is not available yet', 503);
 }
 
 /** Resolve a brand-isolated directory for legacy profile and group media. */

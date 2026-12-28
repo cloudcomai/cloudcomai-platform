@@ -47,6 +47,8 @@ $fresh = (string)file_get_contents($root . '/database/fresh-install.sql');
 $schema = (string)file_get_contents($root . '/sql/schema.sql');
 $bootstrap = (string)file_get_contents($root . '/lib/bootstrap.php');
 $mediaEndpoint = (string)file_get_contents($root . '/api/media.php');
+$brandContextSource = (string)file_get_contents($root . '/lib/brand_context.php');
+check(str_contains($brandContextSource, 'SELECT enabled FROM brands WHERE id=? AND brand_key=?'), 'The database brand registry must also gate brand availability.');
 check(str_contains($mediaEndpoint, 'require_enabled_brand()') && str_contains($mediaEndpoint, 'brand_id=?'), 'Public profile media must enforce enabled-brand ownership.');
 check(str_contains($bootstrap, 'function token_for(int $userId, int $sessionVersion = 0): string') && str_contains($bootstrap, 'current_brand_key()'), 'New authentication tokens must include their issuing brand.');
 check(str_contains($bootstrap, 'hash_equals(current_brand_key(), $tokenBrand)'), 'Authentication must reject tokens issued for another brand.');

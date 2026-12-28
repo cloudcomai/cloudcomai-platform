@@ -15,7 +15,7 @@ function cc_worker_queue_manifest(PDO $pdo, int $brandId, int $creatorId, ?strin
 }
 $summary=[];
 foreach(configured_brands() as $brandKey=>$definition){
-    if(!filter_var($definition['enabled']??false,FILTER_VALIDATE_BOOLEAN))continue;
+    if(!brand_is_enabled((string)$brandKey))continue;
     set_cli_brand_context((string)$brandKey);
     $pdo=db();$brandId=current_brand_id();$batchSize=100;$channelsPurged=0;$deleted=0;$orphaned=0;
     $expiredChannels=$pdo->prepare('SELECT user_id FROM creator_clicks_profiles WHERE brand_id=? AND channel_deleted_at IS NOT NULL AND channel_delete_expires_at IS NOT NULL AND channel_delete_expires_at<=UTC_TIMESTAMP() AND channel_purged_at IS NULL ORDER BY channel_delete_expires_at,user_id LIMIT '.$batchSize);
