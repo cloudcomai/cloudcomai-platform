@@ -10,6 +10,6 @@ function record_user_session(string $token, int $userId, int $issuedAt): array {
     $st->execute([$hash,current_brand_id(),$userId]);
     $session=$st->fetch();
     if (!$session || $session['revoked_at'] || $session['expires_at']<=gmdate('Y-m-d H:i:s')) fail('Session expired. Please sign in again.',401);
-    $pdo->prepare('UPDATE user_sessions SET last_seen_at=UTC_TIMESTAMP() WHERE id=? AND last_seen_at<UTC_TIMESTAMP()-INTERVAL 5 MINUTE')->execute([$session['id']]);
+    $pdo->prepare('UPDATE user_sessions SET last_seen_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=? AND last_seen_at<UTC_TIMESTAMP()-INTERVAL 5 MINUTE')->execute([$session['id'],current_brand_id()]);
     return $session;
 }
