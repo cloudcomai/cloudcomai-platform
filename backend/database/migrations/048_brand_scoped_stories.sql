@@ -30,11 +30,12 @@ SET NEW.brand_id=IF(
 );
 DROP TRIGGER IF EXISTS bu_stories_brand_scope;
 CREATE TRIGGER bu_stories_brand_scope BEFORE UPDATE ON stories FOR EACH ROW
-SET NEW.brand_id=IF(NEW.brand_id=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1)=OLD.brand_id,OLD.brand_id,NULL);
+SET NEW.brand_id=IF((@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id) AND NEW.brand_id=OLD.brand_id AND (SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1)=OLD.brand_id,OLD.brand_id,NULL);
 
 DROP TRIGGER IF EXISTS bi_story_views_brand_scope;
 CREATE TRIGGER bi_story_views_brand_scope BEFORE INSERT ON story_views FOR EACH ROW
 SET NEW.brand_id=IF(
+    (@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=(SELECT brand_id FROM stories WHERE id=NEW.story_id LIMIT 1)) AND
     (SELECT brand_id FROM stories WHERE id=NEW.story_id LIMIT 1)=
     (SELECT brand_id FROM users WHERE id=NEW.viewer_id LIMIT 1),
     (SELECT brand_id FROM stories WHERE id=NEW.story_id LIMIT 1),
@@ -42,13 +43,14 @@ SET NEW.brand_id=IF(
 );
 DROP TRIGGER IF EXISTS bu_story_views_brand_scope;
 CREATE TRIGGER bu_story_views_brand_scope BEFORE UPDATE ON story_views FOR EACH ROW
-SET NEW.brand_id=IF(NEW.brand_id=OLD.brand_id AND
+SET NEW.brand_id=IF((@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id) AND NEW.brand_id=OLD.brand_id AND
     (SELECT brand_id FROM stories WHERE id=NEW.story_id LIMIT 1)=OLD.brand_id AND
     (SELECT brand_id FROM users WHERE id=NEW.viewer_id LIMIT 1)=OLD.brand_id,OLD.brand_id,NULL);
 
 DROP TRIGGER IF EXISTS bi_story_groups_brand_scope;
 CREATE TRIGGER bi_story_groups_brand_scope BEFORE INSERT ON story_groups FOR EACH ROW
 SET NEW.brand_id=IF(
+    (@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=(SELECT brand_id FROM stories WHERE id=NEW.story_id LIMIT 1)) AND
     (SELECT brand_id FROM stories WHERE id=NEW.story_id LIMIT 1)=
     (SELECT brand_id FROM chats WHERE id=NEW.chat_id LIMIT 1),
     (SELECT brand_id FROM stories WHERE id=NEW.story_id LIMIT 1),

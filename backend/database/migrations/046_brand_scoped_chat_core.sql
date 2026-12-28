@@ -41,6 +41,7 @@ END;
 DROP TRIGGER IF EXISTS bu_chats_brand_scope;
 CREATE TRIGGER bu_chats_brand_scope BEFORE UPDATE ON chats FOR EACH ROW
 SET NEW.brand_id = IF(
+    (@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=OLD.brand_id) AND
     NEW.brand_id=OLD.brand_id AND
     (NEW.owner_id IS NULL OR (SELECT brand_id FROM users WHERE id=NEW.owner_id LIMIT 1)=OLD.brand_id),
     OLD.brand_id,
@@ -50,6 +51,7 @@ SET NEW.brand_id = IF(
 DROP TRIGGER IF EXISTS bi_chat_members_brand_scope;
 CREATE TRIGGER bi_chat_members_brand_scope BEFORE INSERT ON chat_members FOR EACH ROW
 SET NEW.brand_id = IF(
+    (@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=(SELECT brand_id FROM chats WHERE id=NEW.chat_id LIMIT 1)) AND
     (SELECT brand_id FROM chats WHERE id=NEW.chat_id LIMIT 1) =
     (SELECT brand_id FROM users WHERE id=NEW.user_id LIMIT 1),
     (SELECT brand_id FROM chats WHERE id=NEW.chat_id LIMIT 1),
@@ -69,14 +71,16 @@ SET NEW.brand_id = IF(
 DROP TRIGGER IF EXISTS bi_messages_brand_scope;
 CREATE TRIGGER bi_messages_brand_scope BEFORE INSERT ON messages FOR EACH ROW
 SET NEW.brand_id = IF(
-    NEW.sender_id=0,
+    (@cloudcomai_brand_id IS NULL OR @cloudcomai_brand_id=(SELECT brand_id FROM chats WHERE id=NEW.chat_id LIMIT 1)),
+    IF(NEW.sender_id=0,
     (SELECT brand_id FROM chats WHERE id=NEW.chat_id LIMIT 1),
     IF(
         (SELECT brand_id FROM chats WHERE id=NEW.chat_id LIMIT 1) =
         (SELECT brand_id FROM users WHERE id=NEW.sender_id LIMIT 1),
         (SELECT brand_id FROM chats WHERE id=NEW.chat_id LIMIT 1),
         NULL
-    )
+    ),
+    NULL
 );
 
 DROP TRIGGER IF EXISTS bu_messages_brand_scope;
