@@ -63,7 +63,7 @@ if (!$self) {
           AND COALESCE(ups.hide_online_status,0)=0
         THEN 1 ELSE 0 END
         FROM users u
-        LEFT JOIN user_privacy_settings ups ON ups.user_id=u.id
+        LEFT JOIN user_privacy_settings ups ON ups.brand_id=u.brand_id AND ups.user_id=u.id
         WHERE u.id=? AND u.brand_id=?
         LIMIT 1
     ');
