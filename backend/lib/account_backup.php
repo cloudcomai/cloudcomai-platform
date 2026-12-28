@@ -83,7 +83,13 @@ function update_backup_settings(int $userId, array $input): array {
 }
 
 function backup_rows(string $sql, array $params): array {
-    $st = db()->prepare($sql); $st->execute($params); return $st->fetchAll();
+    $st = db()->prepare($sql);
+    try {
+        $st->execute($params);
+    } catch (PDOException $error) {
+        throw new RuntimeException('Account backup query binding failed (' . substr_count($sql, '?') . ' placeholders, ' . count($params) . ' values): ' . $sql, 0, $error);
+    }
+    return $st->fetchAll();
 }
 
 function backup_attachment_path(string $relative): ?string {
