@@ -359,14 +359,14 @@ try {
         $record=$admin->prepare('INSERT INTO schema_migrations(version,executed_at) VALUES(?,UTC_TIMESTAMP())');
         $record->execute([$version]);
     }
-    foreach(range(42,52) as $number){
+    foreach(range(42,53) as $number){
         $version=sprintf('%03d_', $number);
         $applied=$admin->prepare('SELECT COUNT(*) FROM schema_migrations WHERE version LIKE ?');
         $applied->execute([$version.'%']);
         check((int)$applied->fetchColumn()===1,"Fresh install must record migration $version after ordered upgrade.");
     }
     $freshTriggers=(int)$admin->query("SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema=DATABASE() AND trigger_name LIKE '%_brand_scope'")->fetchColumn();
-    check($freshTriggers===50,'Fresh install plus migrations must install all 50 brand relationship triggers.');
+    check($freshTriggers===56,'Fresh install plus migrations must install all 56 brand relationship triggers.');
     $freshRegistryFks=(int)$admin->query("SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND constraint_type='FOREIGN KEY' AND constraint_name LIKE 'fk_brand_scope_%'")->fetchColumn();
     check($freshRegistryFks>=60,'Fresh install plus migrations must install the brand registry foreign keys.');
     $freshRelationshipFks=(int)$admin->query("SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND constraint_type='FOREIGN KEY' AND constraint_name LIKE 'fk_bscope_%'")->fetchColumn();
