@@ -64,11 +64,11 @@ check(str_contains($fresh, 'PRIMARY KEY (brand_id, user_id)'), 'Fresh-install no
 check(str_contains($fresh, 'uq_chats_brand_id_id'), 'Fresh-install chats must have a brand-scoped identity index.');
 check(str_contains($fresh, 'idx_chat_members_brand_user'), 'Fresh-install chat memberships must be indexed by brand.');
 check(str_contains($fresh, 'idx_messages_brand_chat'), 'Fresh-install messages must be indexed by brand and chat.');
-check(str_contains($fresh, '047_brand_scoped_social_graph.sql'), 'Fresh-install schema must baseline social graph brand migration.');
+check(!str_contains($fresh, "('047_brand_scoped_social_graph.sql'"), 'Fresh install must execute social graph migration triggers.');
 check(str_contains($fresh, 'idx_friend_requests_brand_requester'), 'Friend requests must be indexed by brand.');
 check(str_contains($fresh, 'idx_user_blocks_brand_pair'), 'User blocks must be indexed by brand.');
 check(str_contains($fresh, 'idx_trusted_users_brand_pair'), 'Trusted-user relationships must be indexed by brand.');
-check(str_contains($fresh, '048_brand_scoped_stories.sql'), 'Fresh-install schema must baseline story brand migration.');
+check(!str_contains($fresh, "('048_brand_scoped_stories.sql'"), 'Fresh install must execute story migration triggers.');
 check(str_contains($fresh, 'idx_stories_brand_owner_expiry'), 'Stories must be indexed by brand and owner.');
 check(str_contains($fresh, 'idx_story_views_brand_viewer'), 'Story views must be indexed by brand.');
 check(str_contains($fresh, 'idx_story_groups_brand_chat'), 'Story group audiences must be indexed by brand.');
