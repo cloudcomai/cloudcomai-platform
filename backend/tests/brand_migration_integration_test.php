@@ -242,6 +242,27 @@ try {
     try{$admin->exec("INSERT INTO story_groups(story_id,chat_id) VALUES(2,1)");}catch(PDOException $error){$crossBrandStoryGroupRejected=true;}
     check($crossBrandStoryGroupRejected,'A story must not target a group from another brand.');
 
+    // Build the legacy Creator Clicks schema, then apply its brand migration twice.
+    foreach (['033_creator_clicks.sql','034_creator_clicks_lifecycle.sql','035_creator_clicks_background_image.sql','036_creator_clicks_recovery.sql','037_creator_clicks_audience_permissions.sql','038_creator_clicks_integrity.sql','039_creator_clicks_comment_replies.sql','040_creator_clicks_post_editing.sql','041_creator_clicks_safety_controls.sql'] as $file) {
+        $admin->exec((string)file_get_contents(__DIR__ . '/../database/migrations/' . $file));
+    }
+    $admin->exec("INSERT INTO creator_clicks_profiles(user_id,display_name) VALUES(1,'Legacy CloudComAI creator')");
+    $admin->exec("INSERT INTO creator_clicks_follows(follower_id,creator_id) VALUES(3,1)");
+    $creatorMigration=(string)file_get_contents(__DIR__.'/../database/migrations/049_brand_scoped_creator_clicks.sql');
+    $admin->exec($creatorMigration);
+    $admin->exec($creatorMigration);
+    check((int)$admin->query("SELECT brand_id FROM creator_clicks_profiles WHERE user_id=1")->fetchColumn()===1,'Legacy Creator Clicks profiles must be backfilled to CloudComAI.');
+    check((int)$admin->query("SELECT brand_id FROM creator_clicks_follows WHERE follower_id=3 AND creator_id=1")->fetchColumn()===1,'Legacy Creator Clicks follows must be backfilled to CloudComAI.');
+    $admin->exec("SET @cloudcomai_brand_id=2");
+    $admin->exec("INSERT INTO creator_clicks_profiles(user_id,display_name) VALUES(2,'TextTora creator')");
+    $admin->exec("INSERT INTO creator_clicks_follows(follower_id,creator_id) VALUES(2,$textFriendId)");
+    check((int)$admin->query("SELECT brand_id FROM creator_clicks_profiles WHERE user_id=2")->fetchColumn()===2,'TextTora Creator Clicks profiles must remain in TextTora.');
+    check((int)$admin->query("SELECT brand_id FROM creator_clicks_follows WHERE follower_id=2 AND creator_id=$textFriendId")->fetchColumn()===2,'TextTora Creator Clicks follows must remain in TextTora.');
+    $crossBrandCreatorFollowRejected=false;
+    try{$admin->exec("INSERT INTO creator_clicks_follows(follower_id,creator_id) VALUES(2,1)");}catch(PDOException $error){$crossBrandCreatorFollowRejected=true;}
+    check($crossBrandCreatorFollowRejected,'Creator Clicks must reject cross-brand follows.');
+    $admin->exec("SET @cloudcomai_brand_id=1");
+
     $admin->exec("INSERT INTO trusted_login_devices (brand_id,user_id,token_hash,device_label,created_at,last_used_at) VALUES (2,2,REPEAT('1',64),'TextTora device',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
     $admin->exec("INSERT INTO user_sessions (id,token_hash,brand_id,user_id,device_label,created_at,expires_at) VALUES (REPEAT('3',32),REPEAT('2',64),2,2,'TextTora session',UTC_TIMESTAMP(),UTC_TIMESTAMP()+INTERVAL 1 DAY)");
     check((int)$admin->query("SELECT brand_id FROM trusted_login_devices WHERE brand_id=2 AND token_hash=REPEAT('1',64)")->fetchColumn() === 2, 'Trusted login devices must retain their brand partition.');
