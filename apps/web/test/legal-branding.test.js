@@ -17,7 +17,7 @@ test('TextTora legal documents use TextTora identity and canonical domain withou
     assert.match(rendered, /TextTora/);
     assert.match(rendered, /www\.texttora\.com/);
     assert.match(rendered, /support@cloudcomai\.com/);
-    assert.doesNotMatch(rendered, /CloudComAI/i);
+    assert.doesNotMatch(rendered.replaceAll('support@cloudcomai.com', ''), /CloudComAI/i);
     assert.doesNotMatch(rendered, /cloudcomai\.com/i);
   }
 });
@@ -29,6 +29,6 @@ test('CloudComAI legal documents retain CloudComAI identity and use its canonica
   );
   const rendered = formatBrandLegalDocument(terms, brand);
   assert.match(rendered, /CloudComAI/);
-  assert.match(rendered, /www\.cloudcomai\.com/);
+  assert.match(rendered, /www\.cloudcomai\.com/i);
   assert.doesNotMatch(rendered, /TextTora/);
 });

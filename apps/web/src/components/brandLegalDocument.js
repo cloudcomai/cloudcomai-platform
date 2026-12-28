@@ -8,10 +8,10 @@ export function formatBrandLegalDocument(sourceText, brand) {
     } catch {
       throw new Error('Brand canonicalUrl must be a valid absolute URL.');
     }
-    content = content.replace(/CloudComAI\.com/gi, hostname);
+    content = content.replace(/(https?:\\/\\/|www\\.)cloudcomai\\.com/gi, `$1${hostname}`);
   }
   const brandName = String(brand?.name || 'CloudComAI');
-  content = content.replace(/CloudComAI/gi, brandName);
+  content = content.replace(/(?<!@)CloudComAI/gi, brandName);
   const supportEmail = String(brand?.legal?.supportEmail || 'support@cloudcomai.com');
   return content.replaceAll('support@cloudcomai.com', supportEmail);
 }
