@@ -10,9 +10,11 @@ function ensure_story_privacy_tables(): void
     static $ready = false;
     if ($ready) return;
     db()->exec('CREATE TABLE IF NOT EXISTS story_groups (
+        brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
         story_id BIGINT UNSIGNED NOT NULL,
         chat_id BIGINT UNSIGNED NOT NULL,
         PRIMARY KEY (story_id, chat_id),
+        INDEX idx_story_groups_brand_chat (brand_id, chat_id, story_id),
         INDEX idx_story_groups_chat_story (chat_id, story_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
     db()->exec('CREATE TABLE IF NOT EXISTS user_story_hidden_contacts (

@@ -39,7 +39,7 @@ if ($method === 'GET') {
             $memberId=(int)$row['id'];
             $isOnline=!(bool)$row['hide_online_status']&&!empty($row['updated_at'])&&strtotime($row['updated_at'])>=time()-90;
             $imageVersion=null;
-            foreach(glob(dirname(__DIR__).'/uploads/users/'.$memberId.'.*')?:[] as $candidate){if(is_file($candidate)){$imageVersion=(string)(filemtime($candidate)?:0).'-'.(string)filesize($candidate);break;}}
+            foreach(glob(brand_upload_directory('users').'/'.$memberId.'.*')?:[] as $candidate){if(is_file($candidate)){$imageVersion=(string)(filemtime($candidate)?:0).'-'.(string)filesize($candidate);break;}}
             $relationship=public_room_relationship_for_users((int)$user['id'],$memberId);
             $age=age_from_dob((string)($row['dob']??''));
             $member=['id'=>$memberId,'name'=>$row['name'],'online'=>$isOnline,'image_version'=>$imageVersion,

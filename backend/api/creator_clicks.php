@@ -306,10 +306,10 @@ if ($method === 'GET') {
         }
         $profile = cc_profile($pdo, $ownerId, $userId);
         $stmt = $pdo->prepare('SELECT p.id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.updated_at,p.expires_at,
-            (SELECT COUNT(*) FROM creator_clicks_reactions r WHERE r.post_id=p.id) AS reaction_count,
-            (SELECT COUNT(*) FROM creator_clicks_post_views v WHERE v.post_id=p.id) AS view_count,
+            (SELECT COUNT(*) FROM creator_clicks_reactions r WHERE r.brand_id=p.brand_id AND r.post_id=p.id) AS reaction_count,
+            (SELECT COUNT(*) FROM creator_clicks_post_views v WHERE v.brand_id=p.brand_id AND v.post_id=p.id) AS view_count,
             EXISTS(SELECT 1 FROM creator_clicks_post_views v WHERE v.brand_id=p.brand_id AND v.post_id=p.id AND v.viewer_id=?) AS viewed,
-            (SELECT r.reaction FROM creator_clicks_reactions r WHERE r.post_id=p.id AND r.user_id=? LIMIT 1) AS my_reaction,
+            (SELECT r.reaction FROM creator_clicks_reactions r WHERE r.brand_id=p.brand_id AND r.post_id=p.id AND r.user_id=? LIMIT 1) AS my_reaction,
             CASE WHEN p.creator_id=? THEN 1 ELSE 0 END AS is_owner,
             EXISTS(SELECT 1 FROM creator_clicks_follows f WHERE f.brand_id=p.brand_id AND f.creator_id=p.creator_id AND f.follower_id=?) AS is_following
             FROM creator_clicks_posts p WHERE p.brand_id=? AND p.creator_id=? AND p.deleted_at IS NULL AND p.expires_at>UTC_TIMESTAMP()
@@ -700,8 +700,8 @@ if ($method === 'POST' && $action === 'publish') {
         if (($contentType === 'image' && $kind !== 'image') || ($contentType === 'video' && $kind !== 'video')) fail('Media type does not match the post format', 422);
         $files[] = ['filename' => $filename, 'type' => $kind, 'mime_type' => $mime, 'duration_seconds' => $kind === 'video' ? $duration : null];
     }
-    $profile = $pdo->prepare('SELECT user_id FROM creator_clicks_profiles WHERE user_id=? AND channel_deleted_at IS NULL');
-    $profile->execute([$userId]);
+    $profile = $pdo->prepare('SELECT user_id FROM creator_clicks_profiles WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL');
+    $profile->execute([$userId,current_brand_id()]);
     if (!$profile->fetchColumn()) fail('Create your Creator Clicks profile before publishing', 409);
     $audience=(string)($data['audience'] ?? 'public');
     if(!in_array($audience,['public','followers','private'],true))fail('Choose a valid post audience',422);

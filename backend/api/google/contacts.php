@@ -7,7 +7,7 @@ $pageSize = min(100, max(1, (int)($_GET['page_size'] ?? 50)));
 $offset = ($page - 1) * $pageSize;
 
 $countStmt = db()->prepare('SELECT COUNT(*) FROM google_contacts WHERE brand_id=? AND user_id = ? AND deleted_at IS NULL');
-$countStmt->execute([(int)$user['id']]);
+$countStmt->execute([current_brand_id(),(int)$user['id']]);
 $total = (int)$countStmt->fetchColumn();
 
 $stmt = db()->prepare(
@@ -17,9 +17,10 @@ $stmt = db()->prepare(
      ORDER BY COALESCE(display_name, email, phone) ASC, id ASC
      LIMIT ? OFFSET ?'
 );
-$stmt->bindValue(1, (int)$user['id'], PDO::PARAM_INT);
-$stmt->bindValue(2, $pageSize, PDO::PARAM_INT);
-$stmt->bindValue(3, $offset, PDO::PARAM_INT);
+$stmt->bindValue(1, current_brand_id(), PDO::PARAM_INT);
+$stmt->bindValue(2, (int)$user['id'], PDO::PARAM_INT);
+$stmt->bindValue(3, $pageSize, PDO::PARAM_INT);
+$stmt->bindValue(4, $offset, PDO::PARAM_INT);
 $stmt->execute();
 
 out([

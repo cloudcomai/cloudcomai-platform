@@ -109,5 +109,22 @@ check(str_contains($remainingMigration, '@cloudcomai_brand_id=OLD.brand_id'), 'R
 check(str_contains($registryFkMigration, 'FOREIGN KEY (brand_id) REFERENCES brands(id)'), 'All customer-owned tables must reference the registered brand.');
 check(!str_contains($fresh, "('051_brand_registry_foreign_keys.sql'"), 'Fresh installs must execute brand registry foreign keys after all scoped tables exist.');
 
+$googleStatus = (string)file_get_contents($root . '/api/google/status.php');
+$googleContacts = (string)file_get_contents($root . '/api/google/contacts.php');
+$friendRequests = (string)file_get_contents($root . '/api/friend_requests.php');
+$contactsApi = (string)file_get_contents($root . '/api/contacts.php');
+$creatorClicksApi = (string)file_get_contents($root . '/api/creator_clicks.php');
+$publicChatsApi = (string)file_get_contents($root . '/api/public_chats.php');
+$storyAccess = (string)file_get_contents($root . '/lib/story_access.php');
+check(substr_count($googleStatus, "execute([current_brand_id(),(int)\$user['id']])") === 2, 'Google status queries must bind both brand and account IDs.');
+check(str_contains($googleContacts, "execute([current_brand_id(),(int)\$user['id']])"), 'Google contacts count must bind brand and account IDs.');
+check(str_contains($googleContacts, 'bindValue(4, $offset, PDO::PARAM_INT)'), 'Google contacts pagination must bind brand, account, page size and offset.');
+check(str_contains($friendRequests, '$incoming->execute([current_brand_id(),$viewerId,$viewerId]);'), 'Incoming friend request query must bind exactly its brand and user parameters.');
+check(str_contains($friendRequests, "\$block->execute([current_brand_id(),\$viewerId,(int)\$request['requester_id']]);"), 'Blocking a friend request must create a brand-scoped block.');
+check(str_contains($contactsApi, '$friendStmt->execute([$userId,current_brand_id(),$userId,$userId,$userId,$userId]);'), 'Accepted friend contact lookup must bind exactly its SQL parameters.');
+check(str_contains($creatorClicksApi, 'WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL'), 'Creator Clicks publishing must verify the profile in the active brand.');
+check(str_contains($publicChatsApi, "brand_upload_directory('users')"), 'Public room avatars must resolve from the active brand storage namespace.');
+check(str_contains($storyAccess, 'brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1'), 'Runtime story-group table creation must include brand ownership.');
+
 
 echo "brand_context_test.php passed\n";

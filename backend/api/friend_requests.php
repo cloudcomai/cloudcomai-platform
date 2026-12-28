@@ -23,7 +23,7 @@ if ($method === 'GET') {
           AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.brand_id=fr.brand_id AND b.user_id=? AND b.blocked_user_id=fr.requester_id)
         ORDER BY fr.id DESC
     ');
-    $incoming->execute([current_brand_id(),$viewerId,current_brand_id(),$viewerId]);
+    $incoming->execute([current_brand_id(),$viewerId,$viewerId]);
     $outgoing = db()->prepare('
         SELECT fr.id,fr.recipient_id AS user_id,fr.created_at,u.name,u.user_id AS username
         FROM friend_requests fr
@@ -116,7 +116,7 @@ if ($action === 'accept' || $action === 'decline' || $action === 'block') {
     db()->beginTransaction();
     try {
         $block = db()->prepare('INSERT IGNORE INTO user_blocks (brand_id,user_id,blocked_user_id) VALUES (?,?,?)');
-        $block->execute([$viewerId, (int)$request['requester_id']]);
+        $block->execute([current_brand_id(),$viewerId,(int)$request['requester_id']]);
         $update = db()->prepare('UPDATE friend_requests SET status="blocked",responded_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=? AND recipient_id=? AND status="pending"');
         $update->execute([$requestId,current_brand_id(), $viewerId]);
         db()->commit();
