@@ -9,13 +9,12 @@ $action = trim((string)($_GET['action'] ?? ''));
 $types = ['Family Group','Friend Group','Fan Group','Study Group','College Group','Class Group','Department Group','Project Group','Club Group','Alumni Group','Workplace Group','Neighborhood Group','Event Group','Staff Group'];
 
 function group_invite_payload(string $token): array {
-    global $config;
     $encodedToken = rawurlencode($token);
     $payload = [
         'invite_token' => $token,
         'invite_path' => '#invite=' . $encodedToken,
     ];
-    $webUrl = rtrim((string)($config['app']['web_url'] ?? ''), '/');
+    $webUrl = rtrim(current_brand_web_url(), '/');
     if ($webUrl !== '') $payload['invite_url'] = $webUrl . '/#invite=' . $encodedToken;
     return $payload;
 }

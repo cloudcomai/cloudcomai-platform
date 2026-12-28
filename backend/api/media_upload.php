@@ -49,6 +49,9 @@ if ((int)$imageInfo[0] > $maxDimension || (int)$imageInfo[1] > $maxDimension) {
     fail('Image dimensions must not exceed 6000 x 6000 pixels');
 }
 
+$baseUrl = current_brand_api_base_url();
+if ($baseUrl === '') fail('Media URL is not configured for this brand', 503);
+
 $folder = brand_upload_directory($type === 'user' ? 'users' : 'groups');
 if (!is_dir($folder) && !mkdir($folder, 0755, true) && !is_dir($folder)) {
     fail('Unable to prepare image storage', 500);
@@ -62,8 +65,6 @@ $filename = $id . '.' . $extensions[$mime];
 $destination = $folder . '/' . $filename;
 if (!move_uploaded_file($file['tmp_name'], $destination)) fail('Unable to save uploaded image', 500);
 
-$brandSettings = $config['app']['brands'][current_brand_key()] ?? [];
-$baseUrl = rtrim((string)($brandSettings['base_url'] ?? ($config['app']['base_url'] ?? '')), '/');
 $imageUrl = $baseUrl . '/media.php?type=' . urlencode($type) . '&id=' . $id;
 $imageVersion = sprintf('%.6f', microtime(true));
 

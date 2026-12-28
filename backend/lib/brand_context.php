@@ -127,6 +127,17 @@ function current_brand_web_url(): string {
     return is_string($value) ? trim($value) : '';
 }
 
+function current_brand_api_base_url(): string {
+    global $config;
+    $brandKey = current_brand_key();
+    $value = current_brand_config()['base_url'] ?? null;
+    // Preserve the legacy CloudComAI API URL; never inherit it for another brand.
+    if ((!is_string($value) || trim($value) === '') && $brandKey === 'cloudcomai') {
+        $value = $config['app']['base_url'] ?? '';
+    }
+    return is_string($value) ? rtrim(trim($value), '/') : '';
+}
+
 function current_brand_mail_from(): string {
     global $config;
     $value = getenv('SUPPORT_EMAIL');

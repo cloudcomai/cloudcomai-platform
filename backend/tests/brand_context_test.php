@@ -14,10 +14,11 @@ putenv('SUPPORT_EMAIL=');
 
 $config = ['app' => [
     'web_url' => 'https://legacy-cloudcomai.example/app/',
+    'base_url' => 'https://legacy-cloudcomai.example/api/',
     'mail_from' => 'legacy-support@cloudcomai.example',
     'brands' => [
         'cloudcomai' => ['id' => 1, 'enabled' => true, 'name' => 'CloudComAI', 'hosts' => ['www.cloudcomai.com', 'localhost']],
-        'texttora' => ['id' => 2, 'enabled' => false, 'name' => 'TextTora', 'web_url' => 'https://www.texttora.example', 'mail_from' => '', 'hosts' => ['texttora.example']],
+        'texttora' => ['id' => 2, 'enabled' => false, 'name' => 'TextTora', 'web_url' => 'https://www.texttora.example', 'base_url' => '', 'mail_from' => '', 'hosts' => ['texttora.example']],
     ],
 ]];
 
@@ -26,6 +27,7 @@ check(current_brand_key() === 'cloudcomai', 'CloudComAI host did not resolve.');
 check(current_brand_id() === 1, 'CloudComAI brand ID did not resolve.');
 check(current_brand_name() === 'CloudComAI', 'CloudComAI display name did not resolve.');
 check(current_brand_web_url() === 'https://legacy-cloudcomai.example/app/', 'CloudComAI legacy web URL fallback must remain available.');
+check(current_brand_api_base_url() === 'https://legacy-cloudcomai.example/api', 'CloudComAI legacy API URL fallback must remain available.');
 check(current_brand_mail_from() === 'legacy-support@cloudcomai.example', 'CloudComAI legacy sender fallback must remain available.');
 check(str_ends_with(brand_upload_directory('users'), '/uploads/users'), 'CloudComAI must preserve its legacy profile-media path.');
 require_enabled_brand();
@@ -35,6 +37,7 @@ check(current_brand_mail_from() === 'shared-support@cloudcomai.example', 'CloudC
 $_SERVER['HTTP_HOST'] = 'texttora.example';
 check(current_brand_name() === 'TextTora', 'TextTora display name did not resolve.');
 check(current_brand_web_url() === 'https://www.texttora.example', 'TextTora web URL must come from its own brand configuration.');
+check(current_brand_api_base_url() === '', 'TextTora must not inherit the legacy CloudComAI API URL.');
 check(current_brand_mail_from() === 'shared-support@cloudcomai.example', 'TextTora must use the same shared support-email setting as CloudComAI.');
 putenv('SUPPORT_EMAIL=');
 check(str_ends_with(brand_upload_directory('users'), '/uploads/brands/texttora/users'), 'TextTora profile media must use a separate storage directory.');
@@ -62,12 +65,16 @@ $fresh = (string)file_get_contents($root . '/database/fresh-install.sql');
 $schema = (string)file_get_contents($root . '/sql/schema.sql');
 $bootstrap = (string)file_get_contents($root . '/lib/bootstrap.php');
 $mediaEndpoint = (string)file_get_contents($root . '/api/media.php');
+$mediaUploadEndpoint = (string)file_get_contents($root . '/api/media_upload.php');
+$groupsEndpoint = (string)file_get_contents($root . '/api/groups.php');
 $attachmentEndpoint = (string)file_get_contents($root . '/api/attachment.php');
 $messageEndpoint = (string)file_get_contents($root . '/api/messages.php');
 $pollEndpoint = (string)file_get_contents($root . '/api/polls.php');
 $brandContextSource = (string)file_get_contents($root . '/lib/brand_context.php');
 check(str_contains($brandContextSource, 'SELECT enabled FROM brands WHERE id=? AND brand_key=?'), 'The database brand registry must also gate brand availability.');
 check(str_contains($mediaEndpoint, 'require_enabled_brand()') && str_contains($mediaEndpoint, 'brand_id=?'), 'Public profile media must enforce enabled-brand ownership.');
+check(str_contains($mediaUploadEndpoint, 'current_brand_api_base_url()') && str_contains($mediaUploadEndpoint, 'Media URL is not configured for this brand'), 'Profile and group media URLs must use the active brand API URL and fail closed when absent.');
+check(str_contains($groupsEndpoint, 'current_brand_web_url()') && !str_contains($groupsEndpoint, "\$config['app']['web_url']"), 'Group invitation links must use the active brand web URL, not the global CloudComAI URL.');
 check(str_contains($attachmentEndpoint, 'brand_attachment_absolute_path((string)$a[\'storage_path\']'), 'Attachment downloads must validate the physical file belongs to the active brand.');
 check(substr_count($pollEndpoint, 'pv.brand_id=po.brand_id') === 2, 'Every poll vote aggregate must join votes within the poll brand.');
 check(str_contains($attachmentEndpoint, 'brand_attachment_absolute_path($thumbnailPath'), 'Attachment thumbnails must validate the physical file belongs to the active brand.');
