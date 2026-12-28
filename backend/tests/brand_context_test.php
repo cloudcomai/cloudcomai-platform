@@ -121,6 +121,7 @@ $contactsApi = (string)file_get_contents($root . '/api/contacts.php');
 $creatorClicksApi = (string)file_get_contents($root . '/api/creator_clicks.php');
 $chatsApi = (string)file_get_contents($root . '/api/chats.php');
 $readReceiptsApi = (string)file_get_contents($root . '/api/message_read_receipts.php');
+$phoneContactsApi = (string)file_get_contents($root . '/api/phone_contacts.php');
 $publicChatsApi = (string)file_get_contents($root . '/api/public_chats.php');
 $storyAccess = (string)file_get_contents($root . '/lib/story_access.php');
 $backupSource = (string)file_get_contents($root . '/lib/account_backup.php');
@@ -138,6 +139,7 @@ check(str_contains($creatorClicksApi, 'u.id=c.author_id AND u.brand_id=c.brand_i
 check(str_contains($creatorClicksApi, 'r.brand_id=p.brand_id AND r.post_id=p.id') && str_contains($creatorClicksApi, 'v.brand_id=p.brand_id AND v.post_id=p.id'), 'Creator Clicks feed aggregates must stay within the post brand.');
 check(str_contains($chatsApi, 'other_privacy.user_id=other_user.id AND other_privacy.brand_id=other_user.brand_id'), 'Chat presence privacy must join settings within the active brand.');
 check(str_contains($readReceiptsApi, 'u.id=r.user_id AND u.brand_id=r.brand_id'), 'Read receipts must resolve participant names within the receipt brand.');
+check(str_contains($phoneContactsApi, 'ON u.brand_id=pc.brand_id'), 'Phone contact matching must resolve accounts only within the active brand.');
 check(str_contains($publicChatsApi, "brand_upload_directory('users')"), 'Public room avatars must resolve from the active brand storage namespace.');
 check(str_contains($storyAccess, 'brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1'), 'Runtime story-group table creation must include brand ownership.');
 check(str_contains($backupSource, 'cloudcomai-backup:v2:'), 'New backup encryption must authenticate the active brand.');

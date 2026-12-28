@@ -61,8 +61,9 @@ if ($method === 'GET') {
                END AS presence_status
         FROM phone_contacts pc
         LEFT JOIN users u
-          ON (pc.email IS NOT NULL AND pc.email = u.email)
-          OR (pc.phone IS NOT NULL AND pc.phone = u.mobile)
+          ON u.brand_id=pc.brand_id
+         AND ((pc.email IS NOT NULL AND pc.email = u.email)
+          OR (pc.phone IS NOT NULL AND pc.phone = u.mobile))
         LEFT JOIN user_privacy_settings ups ON ups.brand_id=u.brand_id AND ups.user_id = u.id
         WHERE pc.brand_id=? AND pc.user_id = ?
         ORDER BY COALESCE(NULLIF(pc.display_name, ''), u.name, pc.email, pc.phone) ASC, pc.id ASC
