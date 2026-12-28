@@ -6,7 +6,7 @@ mfa_log('Login request received', ['identifier_type' => filter_var($identifier, 
 if ($identifier===''||$password==='') fail('Identifier and password are required');
 require_enabled_brand();
 $brandId = current_brand_id();
-$st=db()->prepare('SELECT u.*, COALESCE(s.session_version,0) AS session_version FROM users u LEFT JOIN user_session_versions s ON s.user_id=u.id WHERE u.brand_id=? AND (u.email=? OR u.mobile=? OR u.user_id=?) LIMIT 1');
+$st=db()->prepare('SELECT u.*, COALESCE(s.session_version,0) AS session_version FROM users u LEFT JOIN user_session_versions s ON s.user_id=u.id AND s.brand_id=u.brand_id WHERE u.brand_id=? AND (u.email=? OR u.mobile=? OR u.user_id=?) LIMIT 1');
 $st->execute([$brandId,strtolower($identifier),$mobileIdentifier,strtolower($identifier)]); $u=$st->fetch();
 if(!$u||!password_verify($password,$u['password_hash'])) {
     mfa_log('Login credentials rejected');
