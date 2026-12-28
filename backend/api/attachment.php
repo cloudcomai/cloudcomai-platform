@@ -7,18 +7,18 @@ $preview = ($_GET['preview'] ?? '') === '1';
 $thumbnail = ($_GET['thumbnail'] ?? '') === '1';
 if ($id <= 0) fail('Invalid attachment', 400);
 
-$st = db()->prepare('SELECT a.*,m.chat_id,m.sender_id,c.type AS chat_type FROM message_attachments a JOIN messages m ON m.id=a.message_id AND m.deleted_for_everyone=0 JOIN chats c ON c.id=m.chat_id WHERE a.id=?');
-$st->execute([$id]);
+$st = db()->prepare('SELECT a.*,m.chat_id,m.sender_id,c.type AS chat_type FROM message_attachments a JOIN messages m ON m.id=a.message_id AND m.deleted_for_everyone=0 JOIN chats c ON c.id=m.chat_id WHERE a.id=? AND a.brand_id=? AND m.brand_id=? AND c.brand_id=?');
+$st->execute([$id, current_brand_id(), current_brand_id(), current_brand_id()]);
 $a = $st->fetch();
 if (!$a) fail('Attachment not found', 404);
 assert_visible_message((int)$a['message_id'], (int)$user['id']);
 
-$member = db()->prepare('SELECT 1 FROM chat_members WHERE chat_id=? AND user_id=? AND status="active"');
-$member->execute([(int)$a['chat_id'], $user['id']]);
+$member = db()->prepare('SELECT 1 FROM chat_members WHERE chat_id=? AND brand_id=? AND user_id=? AND status="active"');
+$member->execute([(int)$a['chat_id'], current_brand_id(), $user['id']]);
 if (!$member->fetch()) fail('Not a member', 403);
 
-$cleared = db()->prepare('SELECT cleared_through_message_id FROM chat_user_states WHERE chat_id=? AND user_id=? LIMIT 1');
-$cleared->execute([(int)$a['chat_id'], $user['id']]);
+$cleared = db()->prepare('SELECT cleared_through_message_id FROM chat_user_states WHERE chat_id=? AND brand_id=? AND user_id=? LIMIT 1');
+$cleared->execute([(int)$a['chat_id'], current_brand_id(), $user['id']]);
 $clearedThrough = (int)($cleared->fetchColumn() ?: 0);
 if ((int)$a['message_id'] <= $clearedThrough) fail('Attachment not found', 404);
 
@@ -68,8 +68,8 @@ if ($preview) {
     $trustedSender = is_trusted_user((int)$a['sender_id'], (int)$user['id']);
     $authorizedPreview = (int)$a['sender_id'] === (int)$user['id'] || $a['download_policy'] === 'ALLOW' || $trustedSender;
     if (!$authorizedPreview && $a['download_policy'] === 'APPROVAL_REQUIRED') {
-        $q = db()->prepare('SELECT 1 FROM attachment_download_requests WHERE attachment_id=? AND requester_id=? AND status="APPROVED"');
-        $q->execute([$id, $user['id']]);
+        $q = db()->prepare('SELECT 1 FROM attachment_download_requests WHERE attachment_id=? AND brand_id=? AND requester_id=? AND status="APPROVED"');
+        $q->execute([$id, current_brand_id(), $user['id']]);
         $authorizedPreview = (bool)$q->fetch();
     }
 }
