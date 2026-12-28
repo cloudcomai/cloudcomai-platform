@@ -92,3 +92,12 @@ Configure these GitHub Actions variables:
 - TextTora: `TEXTTORA_EXPO_PUBLIC_API_BASE_URL=https://www.texttora.com/apiapp/api`, `TEXTTORA_EAS_PROJECT_ID`, `TEXTTORA_ANDROID_PACKAGE`, and `TEXTTORA_IOS_BUNDLE_ID`.
 
 The TextTora API URL and EAS project are intentionally not allowed to fall back to CloudComAI values. Preview builds accept the existing CloudComAI development API origin; production builds accept only the approved HTTPS production origins. Production native builds remain restricted to `main` and require the explicit `BUILD` confirmation. These workflow changes do not enable TextTora on the backend or perform a store submission.
+
+
+## Domain-first web brand selection and public legal links
+
+The web application is built once and selects its presentation brand at runtime from the request hostname. The hostname registry takes precedence over `VITE_APP_BRAND`; the build variable remains a fallback for localhost, preview hosts, and development. CloudComAI host entries include `cloudcomai.com`, `www.cloudcomai.com`, and the existing freedev development hosts. TextTora accepts `www.texttora.com` and `texttora.com`. Add future hostnames to the matching brand's `web.hosts` list rather than creating another workflow or build artifact.
+
+Terms and Privacy links are generated from the active browser origin, so each brand uses the same paths on its own domain: `/#terms` and `/#privacy`. These are shareable client-side routes and reuse the current legal document content. The active brand name and configured support email are applied at render time. The shared support address is configured with `VITE_CLOUDCOMAI_SUPPORT_EMAIL`; set `VITE_TEXTTORA_SUPPORT_EMAIL` only when TextTora needs a separate address. Hash routes avoid requiring additional server rewrite rules.
+
+Domain selection affects client presentation only. Backend host allowlisting and brand-bound authorization remain the security boundary; TextTora remains disabled until its separate activation approval.

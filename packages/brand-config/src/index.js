@@ -11,12 +11,35 @@ export function resolveBrand(value = DEFAULT_BRAND_ID) {
   return brand;
 }
 
-export function getBuildBrand(env = {}) {
-  const brand = resolveBrand(env.VITE_APP_BRAND || env.EXPO_PUBLIC_APP_BRAND || env.CLOUDCOMAI_BRAND || DEFAULT_BRAND_ID);
+export function resolveBrandFromHostname(hostname) {
+  const host = String(hostname || '').trim().toLowerCase().replace(/\.$/, '');
+  if (!host) return null;
+  return Object.values(BRANDS).find(brand =>
+    (brand.web.hosts || []).some(knownHost => String(knownHost).toLowerCase() === host)
+  ) || null;
+}
+
+export function getBuildBrand(env = {}, locationRef = globalThis.location) {
+  // A configured public hostname is authoritative; build variables are fallback
+  // for localhost, previews, native builds, and hosts not in the registry.
+  const hostnameBrand = resolveBrandFromHostname(locationRef?.hostname);
+  const brand = hostnameBrand || resolveBrand(
+    env.VITE_APP_BRAND || env.EXPO_PUBLIC_APP_BRAND || env.CLOUDCOMAI_BRAND || DEFAULT_BRAND_ID
+  );
   const brandEmail = env['VITE_' + brand.id.toUpperCase() + '_SUPPORT_EMAIL'];
   const sharedEmail = env.VITE_CLOUDCOMAI_SUPPORT_EMAIL || env.VITE_SUPPORT_EMAIL;
   const fallbackEmail = brand.id === 'texttora' ? (sharedEmail || BRANDS.cloudcomai.legal.supportEmail) : sharedEmail;
-  return { ...brand, legal: { ...brand.legal, supportEmail: String(brandEmail || fallbackEmail || brand.legal.supportEmail || '').trim() } };
+  const origin = String(locationRef?.origin || '');
+  const publicOrigin = origin.startsWith('https://') || origin.startsWith('http://') ? origin : '';
+  return {
+    ...brand,
+    legal: {
+      ...brand.legal,
+      termsUrl: publicOrigin ? `${publicOrigin}/#terms` : brand.legal.termsUrl,
+      privacyUrl: publicOrigin ? `${publicOrigin}/#privacy` : brand.legal.privacyUrl,
+      supportEmail: String(brandEmail || fallbackEmail || brand.legal.supportEmail || '').trim()
+    }
+  };
 }
 
 export function applyWebBrandMetadata(brand, documentRef = globalThis.document, baseUrl = '/') {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   BellRing,
@@ -95,7 +95,30 @@ function SectionHeading({ id, eyebrow, title, description, inverse = false }) {
 
 export default function HomePage({ user, onLogin, onRegister, onOpenApp, onLogout }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [legalDocument, setLegalDocument] = useState(null);
+  const [legalDocument, setLegalDocument] = useState(() => {
+    const route = window.location.hash.replace(/^#/, '').toLowerCase();
+    return route === 'terms' || route === 'privacy' ? route : null;
+  });
+
+  useEffect(() => {
+    const syncLegalRoute = () => {
+      const route = window.location.hash.replace(/^#/, '').toLowerCase();
+      setLegalDocument(route === 'terms' || route === 'privacy' ? route : null);
+    };
+    window.addEventListener('hashchange', syncLegalRoute);
+    return () => window.removeEventListener('hashchange', syncLegalRoute);
+  }, []);
+
+  const openLegalDocument = type => {
+    setLegalDocument(type);
+    if (window.location.hash !== `#${type}`) window.location.hash = type;
+  };
+  const closeLegalDocument = () => {
+    setLegalDocument(null);
+    if (['#terms', '#privacy'].includes(window.location.hash)) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  };
 
   const closeMenu = () => setMobileMenuOpen(false);
 
@@ -132,10 +155,10 @@ export default function HomePage({ user, onLogin, onRegister, onOpenApp, onLogou
           </section>
           <div className="landing-container" style={{ textAlign: 'center', marginTop: 36 }}>
             {APP_BRAND.legal.supportEmail && <a href={'mailto:' + APP_BRAND.legal.supportEmail}>{APP_BRAND.legal.supportEmail}</a>}
-            <button type="button" onClick={() => setLegalDocument('terms')}>Terms of Service</button>
-            <button type="button" onClick={() => setLegalDocument('privacy')}>Privacy Policy</button>
-            {legalDocument === 'terms' && <TermsModal onClose={() => setLegalDocument(null)} />}
-            {legalDocument === 'privacy' && <PrivacyPolicyModal onClose={() => setLegalDocument(null)} />}
+            <button type="button" onClick={() => openLegalDocument('terms')}>Terms of Service</button>
+            <button type="button" onClick={() => openLegalDocument('privacy')}>Privacy Policy</button>
+            {legalDocument === 'terms' && <TermsModal onClose={closeLegalDocument} />}
+            {legalDocument === 'privacy' && <PrivacyPolicyModal onClose={closeLegalDocument} />}
           </div>
         </main>
         <footer className="landing-footer">
@@ -392,8 +415,8 @@ export default function HomePage({ user, onLogin, onRegister, onOpenApp, onLogou
           </div>
           {APP_BRAND.id === 'cloudcomai' && <div>
             <h3>Legal</h3>
-            <button type="button" onClick={() => setLegalDocument('privacy')}>Privacy Policy</button>
-            <button type="button" onClick={() => setLegalDocument('terms')}>Terms & Conditions</button>
+            <button type="button" onClick={() => openLegalDocument('privacy')}>Privacy Policy</button>
+            <button type="button" onClick={() => openLegalDocument('terms')}>Terms & Conditions</button>
           </div>}
           <div>
             <h3>Account</h3>
@@ -414,8 +437,8 @@ export default function HomePage({ user, onLogin, onRegister, onOpenApp, onLogou
         </div>
       </footer>
 
-      {APP_BRAND.id === 'cloudcomai' && legalDocument === 'terms' && <TermsModal onClose={() => setLegalDocument(null)} />}
-      {APP_BRAND.id === 'cloudcomai' && legalDocument === 'privacy' && <PrivacyPolicyModal onClose={() => setLegalDocument(null)} />}
+      {APP_BRAND.id === 'cloudcomai' && legalDocument === 'terms' && <TermsModal onClose={closeLegalDocument} />}
+      {APP_BRAND.id === 'cloudcomai' && legalDocument === 'privacy' && <PrivacyPolicyModal onClose={closeLegalDocument} />}
     </div>
   );
 }

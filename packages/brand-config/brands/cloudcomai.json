@@ -7,7 +7,12 @@
   "themeColor": "#3157d5",
   "backgroundColor": "#000000",
   "web": {
-    "hosts": [],
+    "hosts": [
+      "cloudcomai.com",
+      "www.cloudcomai.com",
+      "cloudcomai-dev.freedev.app",
+      "cloudcomai.freedev.app"
+    ],
     "title": "CloudComAI — Secure Chats. Smart Features. Total Control.",
     "manifestName": "CloudComAI Messenger",
     "manifestShortName": "CloudComAI",
