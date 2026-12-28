@@ -188,7 +188,7 @@ if ($method === 'GET') {
     }
     if ($action === 'comments') {
         $postId=(int)($_GET['post_id'] ?? 0);$post=cc_authorized_post($pdo,$postId,$userId);
-        $stmt=$pdo->prepare('SELECT c.id,c.post_id,c.parent_comment_id,c.author_id,c.body,c.edited_at,c.created_at,u.name FROM creator_clicks_comments c INNER JOIN users u ON u.id=c.author_id WHERE c.brand_id=? AND c.post_id=? AND c.deleted_at IS NULL ORDER BY COALESCE(c.parent_comment_id,c.id) ASC,(c.parent_comment_id IS NOT NULL) ASC,c.id ASC LIMIT 200');
+        $stmt=$pdo->prepare('SELECT c.id,c.post_id,c.parent_comment_id,c.author_id,c.body,c.edited_at,c.created_at,u.name FROM creator_clicks_comments c INNER JOIN users u ON u.id=c.author_id AND u.brand_id=c.brand_id WHERE c.brand_id=? AND c.post_id=? AND c.deleted_at IS NULL ORDER BY COALESCE(c.parent_comment_id,c.id) ASC,(c.parent_comment_id IS NOT NULL) ASC,c.id ASC LIMIT 200');
         $stmt->execute([current_brand_id(),$postId]);out(['comments'=>$stmt->fetchAll(),'can_comment'=>cc_interaction_allowed($post,'comment'),'is_owner'=>!empty($post['_owner'])]);
     }
     if ($action === 'directory') {
@@ -322,9 +322,9 @@ if ($method === 'GET') {
     }
     $stmt = $pdo->prepare('SELECT p.id,p.creator_id,p.content_type,p.body,p.media_manifest,p.audience,p.reaction_policy,p.comment_policy,p.share_policy,p.save_policy,p.created_at,p.updated_at,p.expires_at,
         c.display_name,u.name,
-        (SELECT COUNT(*) FROM creator_clicks_reactions r WHERE r.post_id=p.id) AS reaction_count,
-        (SELECT COUNT(*) FROM creator_clicks_post_views v WHERE v.post_id=p.id) AS view_count,
-        (SELECT r.reaction FROM creator_clicks_reactions r WHERE r.post_id=p.id AND r.user_id=? LIMIT 1) AS my_reaction,
+        (SELECT COUNT(*) FROM creator_clicks_reactions r WHERE r.brand_id=p.brand_id AND r.post_id=p.id) AS reaction_count,
+        (SELECT COUNT(*) FROM creator_clicks_post_views v WHERE v.brand_id=p.brand_id AND v.post_id=p.id) AS view_count,
+        (SELECT r.reaction FROM creator_clicks_reactions r WHERE r.brand_id=p.brand_id AND r.post_id=p.id AND r.user_id=? LIMIT 1) AS my_reaction,
         CASE WHEN p.creator_id=? THEN 1 ELSE 0 END AS is_owner, 1 AS is_following
         FROM creator_clicks_posts p
         INNER JOIN creator_clicks_profiles c ON c.user_id=p.creator_id AND c.brand_id=p.brand_id AND c.channel_deleted_at IS NULL

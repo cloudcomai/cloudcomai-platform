@@ -40,7 +40,7 @@ if ($method === 'GET') {
     if (!$message) fail('Message not found', 404);
     if (!in_array($message['type'], ['private', 'group'], true)) out(['eligible' => false, 'is_sender' => (int)$message['sender_id'] === (int)$user['id'], 'read' => false, 'read_by' => []]);
 
-    $receipts = db()->prepare('SELECT r.user_id,u.name,r.read_at FROM message_read_receipts r INNER JOIN users u ON u.id=r.user_id WHERE r.brand_id=? AND r.message_id=? AND r.user_id<>? ORDER BY r.read_at ASC,r.user_id ASC');
+    $receipts = db()->prepare('SELECT r.user_id,u.name,r.read_at FROM message_read_receipts r INNER JOIN users u ON u.id=r.user_id AND u.brand_id=r.brand_id WHERE r.brand_id=? AND r.message_id=? AND r.user_id<>? ORDER BY r.read_at ASC,r.user_id ASC');
     $receipts->execute([current_brand_id(),$messageId, (int)$message['sender_id']]);
     $rows = $receipts->fetchAll();
     $readBy = array_map(static fn(array $row): array => ['user_id'=>(int)$row['user_id'],'name'=>$row['name'],'read_at'=>$row['read_at']], $rows);

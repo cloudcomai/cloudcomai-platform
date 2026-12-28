@@ -95,7 +95,7 @@ if ($method === 'GET') {
          AND other_cm.user_id<>cm.user_id
          AND other_cm.status="active"
         LEFT JOIN users other_user ON other_user.id=other_cm.user_id AND other_user.brand_id=c.brand_id
-        LEFT JOIN user_privacy_settings other_privacy ON other_privacy.user_id=other_user.id
+        LEFT JOIN user_privacy_settings other_privacy ON other_privacy.user_id=other_user.id AND other_privacy.brand_id=other_user.brand_id
         LEFT JOIN user_blocks blocked_by_me ON blocked_by_me.brand_id=c.brand_id AND blocked_by_me.user_id=cm.user_id AND blocked_by_me.blocked_user_id=other_user.id
         LEFT JOIN user_blocks blocked_me ON blocked_me.brand_id=c.brand_id AND blocked_me.user_id=other_user.id AND blocked_me.blocked_user_id=cm.user_id
         WHERE c.brand_id=? AND cm.user_id = ?
