@@ -107,7 +107,7 @@ jobs:
           mkdir -p .deploy/backend/config
           cp -R backend/api backend/lib .deploy/backend/
           cp backend/.htaccess backend/api-contract.json .deploy/backend/
-          cp backend/config/config.example.php .deploy/backend/config/config.example.php
+          cp backend/config/config.infinityfree-dev.example.php .deploy/backend/config/config.infinityfree-dev.example.php
           rm -f .deploy/backend/api/deploy-backup.php .deploy/backend/api/deploy-migrate.php .deploy/backend/api/restore-backup.php
 
       - name: Check hosting file-size limits
