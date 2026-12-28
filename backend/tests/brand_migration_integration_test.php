@@ -420,7 +420,7 @@ try {
         check($rejected,$message);
     }
     $admin->exec("SET @cloudcomai_brand_id=2");
-    $admin->exec("INSERT INTO stories (brand_id,user_id,content,expires_at) VALUES (2,$textPollUser,'TextTora story',UTC_TIMESTAMP()+INTERVAL 1 DAY)");
+    $admin->exec("INSERT INTO stories (brand_id,user_id,type,content,expires_at) VALUES (2,$textPollUser,'text','TextTora story',UTC_TIMESTAMP()+INTERVAL 1 DAY)");
     $textStoryId=(int)$admin->lastInsertId();
     $crossBrandStoryViewRejected=false;
     try{$admin->exec("INSERT INTO story_views (brand_id,story_id,viewer_id) VALUES (2,$textStoryId,$cloudPollUser)");}catch(PDOException $error){$crossBrandStoryViewRejected=true;}
