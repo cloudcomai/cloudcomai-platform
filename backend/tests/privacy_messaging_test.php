@@ -345,6 +345,16 @@ try {
     check((int)$admin->query('SELECT COUNT(*) FROM notification_history')->fetchColumn()===$notificationCount,'Failed send left partial notifications');
     check((int)$admin->query('SELECT hidden FROM chat_user_states WHERE chat_id=1 AND user_id=1')->fetchColumn()===1,'Failed send changed chat visibility');
     $admin->exec('RENAME TABLE unavailable_delivery_queue TO notification_delivery_queue');
+    // Restart the isolated PHP worker after the deliberate missing-table fault so
+    // its PDO connection cannot retain stale metadata from the renamed table.
+    if (is_resource($process)) { proc_terminate($process); proc_close($process); $process = null; }
+    $process = proc_open([PHP_BINARY, '-S', '127.0.0.1:18765', '-t', $root . '/api', $root . '/api/index.php'], [0=>['pipe','r'],1=>['file',$root.'/server.log','a'],2=>['file',$root.'/server.log','a']], $pipes);
+    check(is_resource($process), 'Unable to restart local test API after simulated delivery failure');
+    for ($attempt=0; $attempt<50; $attempt++) {
+        $socket = @fsockopen('127.0.0.1', 18765, $errno, $errstr, .1);
+        if ($socket) { fclose($socket); break; }
+        usleep(100000);
+    }
     request('POST','v1/messages',1,['chat_id'=>1,'body'=>'successful retry fixture'],201);
     check((int)$admin->query('SELECT COUNT(*) FROM messages')->fetchColumn()===$messageCount+1,'Retry did not create exactly one message');
     require __DIR__ . '/account_backup_cases.php';
