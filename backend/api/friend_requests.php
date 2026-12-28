@@ -60,8 +60,8 @@ if ($action === 'send') {
     $pdo = db();
     try {
         $pdo->beginTransaction();
-        $insert = $pdo->prepare('INSERT INTO friend_requests (requester_id,recipient_id,status) VALUES (?,?,"pending")');
-        $insert->execute([$viewerId, $targetId]);
+        $insert = $pdo->prepare('INSERT INTO friend_requests (brand_id,requester_id,recipient_id,status) VALUES (?,?,?,"pending")');
+        $insert->execute([current_brand_id(),$viewerId, $targetId]);
         $requestId = (int)$pdo->lastInsertId();
         queue_user_notification(
             $targetId,
@@ -115,7 +115,7 @@ if ($action === 'accept' || $action === 'decline' || $action === 'block') {
 
     db()->beginTransaction();
     try {
-        $block = db()->prepare('INSERT IGNORE INTO user_blocks (user_id,blocked_user_id) VALUES (?,?)');
+        $block = db()->prepare('INSERT IGNORE INTO user_blocks (brand_id,user_id,blocked_user_id) VALUES (?,?,?)');
         $block->execute([$viewerId, (int)$request['requester_id']]);
         $update = db()->prepare('UPDATE friend_requests SET status="blocked",responded_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=? AND recipient_id=? AND status="pending"');
         $update->execute([$requestId,current_brand_id(), $viewerId]);
