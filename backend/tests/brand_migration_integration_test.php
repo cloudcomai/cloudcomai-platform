@@ -215,14 +215,16 @@ try {
     $admin->exec("INSERT INTO story_views(story_id,viewer_id) VALUES(1,1)");
     $admin->exec("INSERT INTO story_groups(story_id,chat_id) VALUES(1,1)");
     // Minimal legacy fixtures for remaining brand-scoped account-owned tables.
-    foreach (["user_mfa_state","user_chat_preferences","user_session_versions","message_user_states","chat_user_states","user_privacy_settings","group_invites","group_shortcuts","user_interests","polls","poll_options","poll_votes","live_locations","calls","group_attachment_access","message_attachments","attachment_download_requests","google_oauth_states","google_accounts","google_contacts","message_deletions","file_cleanup_queue","profile_visibility","saved_messages","group_role_events","message_send_requests","user_session_devices","phone_contacts","account_backup_settings","account_backups","account_backup_versions","message_mentions","message_read_receipts","public_chat_reports","public_chat_restrictions","user_chat_backgrounds"] as $table) {
+    foreach (["user_mfa_state","user_chat_preferences","user_session_versions","message_user_states","chat_user_states","user_privacy_settings","group_invites","group_shortcuts","user_interests","polls","poll_options","poll_votes","live_locations","calls","group_attachment_access","message_attachments","attachment_download_requests","google_oauth_states","google_accounts","google_contacts","message_deletions","file_cleanup_queue","profile_visibility","saved_messages","group_role_events","message_send_requests","phone_contacts","account_backup_settings","account_backups","account_backup_versions","message_mentions","message_read_receipts","public_chat_reports","public_chat_restrictions","user_chat_backgrounds"] as $table) {
         $admin->exec("CREATE TABLE `$table` (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY) ENGINE=InnoDB");
     }
+    $admin->exec("CREATE TABLE user_session_devices (device_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,session_id CHAR(32) NOT NULL,INDEX idx_session_devices_session (session_id)) ENGINE=InnoDB");
+    $admin->exec("INSERT INTO user_session_devices(device_id,session_id) VALUES(1,REPEAT('2',32))");
     $remainingMigration=(string)file_get_contents(__DIR__.'/../database/migrations/050_brand_scope_remaining_account_data.sql');
     $admin->exec($remainingMigration);
     $admin->exec($remainingMigration);
     $admin->exec("SET @cloudcomai_brand_id=2");
-    foreach (["user_mfa_state","user_chat_preferences","user_session_versions","message_user_states","chat_user_states","user_privacy_settings","group_invites","group_shortcuts","user_interests","polls","poll_options","poll_votes","live_locations","calls","group_attachment_access","message_attachments","attachment_download_requests","google_oauth_states","google_accounts","google_contacts","message_deletions","file_cleanup_queue","profile_visibility","saved_messages","group_role_events","message_send_requests","user_session_devices","phone_contacts","account_backup_settings","account_backups","account_backup_versions","message_mentions","message_read_receipts","public_chat_reports","public_chat_restrictions","user_chat_backgrounds"] as $table) {
+    foreach (["user_mfa_state","user_chat_preferences","user_session_versions","message_user_states","chat_user_states","user_privacy_settings","group_invites","group_shortcuts","user_interests","polls","poll_options","poll_votes","live_locations","calls","group_attachment_access","message_attachments","attachment_download_requests","google_oauth_states","google_accounts","google_contacts","message_deletions","file_cleanup_queue","profile_visibility","saved_messages","group_role_events","message_send_requests","phone_contacts","account_backup_settings","account_backups","account_backup_versions","message_mentions","message_read_receipts","public_chat_reports","public_chat_restrictions","user_chat_backgrounds"] as $table) {
         $admin->exec("INSERT INTO `$table` () VALUES ()");
         $brandValue = (int)$admin->query("SELECT brand_id FROM `$table` ORDER BY id DESC LIMIT 1")->fetchColumn();
         check($brandValue === 2, "Remaining account-owned writes must inherit brand 2 for $table.");
@@ -294,6 +296,43 @@ try {
         $fkCheck->execute([$table,$fkName]);
         check((int)$fkCheck->fetchColumn() === 1, "Brand registry foreign key must exist for $table.");
     }
+
+    $relationshipMigration=(string)file_get_contents(__DIR__.'/../database/migrations/052_brand_relationship_foreign_keys.sql');
+    $admin->exec($relationshipMigration);
+    $admin->exec($relationshipMigration);
+    $admin->exec("INSERT INTO notification_history(brand_id,user_id,category,title,body) VALUES(2,2,'system','TextTora notification','TextTora notification body')");
+    $textNotificationId=(int)$admin->lastInsertId();
+    $textDeviceId=(int)$admin->query("SELECT id FROM notification_devices WHERE brand_id=2 AND user_id=2 LIMIT 1")->fetchColumn();
+    $admin->exec("INSERT INTO notification_delivery_queue(brand_id,notification_id,device_id) VALUES(2,$textNotificationId,$textDeviceId)");
+    $admin->exec("SET @cloudcomai_brand_id=2");
+    $admin->exec("INSERT INTO user_session_devices(brand_id,device_id,session_id) VALUES(2,$textDeviceId,REPEAT('3',32))");
+    $admin->exec("DELETE FROM user_session_devices WHERE device_id=1");
+    $relationshipChecks = [
+        ["INSERT INTO otp_challenges(brand_id,challenge_hash,user_id,purpose,otp_hash,expires_at) VALUES(1,REPEAT('9',64),2,'registration',REPEAT('8',60),UTC_TIMESTAMP()+INTERVAL 5 MINUTE)", "OTP challenge must not reference a user from another brand."],
+        ["INSERT INTO password_reset_tokens(brand_id,user_id,token_hash,expires_at) VALUES(1,2,REPEAT('7',64),UTC_TIMESTAMP()+INTERVAL 30 MINUTE)", "Password reset token must not reference a user from another brand."],
+        ["INSERT INTO trusted_login_devices(brand_id,user_id,token_hash,device_label,created_at,last_used_at) VALUES(1,2,REPEAT('6',64),'cross-brand',UTC_TIMESTAMP(),UTC_TIMESTAMP())", "Remembered device must not reference a user from another brand."],
+        ["INSERT INTO user_sessions(id,token_hash,brand_id,user_id,device_label,created_at,expires_at) VALUES(REPEAT('4',32),REPEAT('4',64),1,2,'cross-brand',UTC_TIMESTAMP(),UTC_TIMESTAMP()+INTERVAL 1 DAY)", "Session must not reference a user from another brand."],
+        ["INSERT INTO notification_devices(brand_id,user_id,platform,token) VALUES(1,2,'ANDROID','cross-brand-token')", "Notification device must not reference a user from another brand."],
+        ["INSERT INTO notification_history(brand_id,user_id,category,title,body) VALUES(1,2,'system','cross-brand','cross-brand')", "Notification history must not reference a user from another brand."],
+        ["INSERT INTO user_notification_preferences(brand_id,user_id,enabled) VALUES(1,2,1)", "Notification preferences must not reference a user from another brand."],
+        ["INSERT INTO notification_delivery_queue(brand_id,notification_id,device_id) VALUES(1,1,$textDeviceId)", "Notification delivery must not mix brands."],
+        ["INSERT INTO user_session_devices(brand_id,device_id,session_id) VALUES(2,1,REPEAT('2',32))", "Session-device mapping must not mix brands."]
+    ];
+    foreach ($relationshipChecks as [$sql,$message]) {
+        $rejected=false;
+        try { $admin->exec($sql); } catch (PDOException $error) { $rejected=true; }
+        check($rejected,$message);
+    }
+    $nullUserOtp=$admin->prepare("INSERT INTO otp_challenges(brand_id,challenge_hash,user_id,purpose,otp_hash,expires_at) VALUES(2,?,NULL,'registration',?,UTC_TIMESTAMP()+INTERVAL 5 MINUTE)");
+    $nullUserOtp->execute([str_repeat('5',64),str_repeat('4',60)]);
+    check((int)$admin->query("SELECT COUNT(*) FROM otp_challenges WHERE brand_id=2 AND user_id IS NULL AND challenge_hash=REPEAT('5',64)")->fetchColumn()===1,'Registration OTP challenges without a user must remain supported.');
+    $relationshipFkNames=['fk_bscope_otp_user','fk_bscope_password_reset_user','fk_bscope_trusted_device_user','fk_bscope_session_user','fk_bscope_notification_device_user','fk_bscope_notification_history_user','fk_bscope_notification_preferences_user','fk_bscope_delivery_notification','fk_bscope_delivery_device','fk_bscope_session_device_device','fk_bscope_session_device_session'];
+    foreach($relationshipFkNames as $fkName){
+        $fkCheck=$admin->prepare("SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND constraint_name=? AND constraint_type='FOREIGN KEY'");
+        $fkCheck->execute([$fkName]);
+        check((int)$fkCheck->fetchColumn()===1,"Brand relationship foreign key must exist: $fkName");
+    }
+
     $admin->exec("SET @cloudcomai_brand_id=99");
     $unknownBrandRejected=false;
     try{$admin->exec("INSERT INTO user_mfa_state () VALUES ()");}catch(PDOException $error){$unknownBrandRejected=true;}
