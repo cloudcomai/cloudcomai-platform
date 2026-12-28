@@ -33,7 +33,7 @@ See [`backend/README.md`](backend/README.md). Production credentials and generat
 ## Deployment
 
 - InfinityFree Dev deployment uses the dedicated manual `.github/workflows/deploy-infinityfree-dev.yml` workflow. See [Dev environment setup](docs/DEV_INFINITYFREE_SETUP.md).
-- The legacy `.github/workflows/deploy-infinityfree.yml` workflow is retained for review and must not be used as the new Dev deployment path.
+- The legacy `.github/workflows/deploy-infinityfree.yml` workflow is disabled; use the dedicated Dev workflow instead.
 - GoDaddy production deployment uses the separate, manual
   `.github/workflows/deploy-godaddy.yml` after it has been merged into `main`.
 - Complete the [GoDaddy production setup](deployment/GODADDY_PRODUCTION.md)
