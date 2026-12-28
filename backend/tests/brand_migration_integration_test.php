@@ -160,6 +160,9 @@ try {
     $crossBrandMessageRejected = false;
     try { $admin->exec("INSERT INTO messages(id,chat_id,sender_id,body) VALUES(3,2,1,'cross-brand message')"); } catch (PDOException $error) { $crossBrandMessageRejected = true; }
     check($crossBrandMessageRejected, 'A user from another brand must not send a chat message.');
+    $wrongContextChatUpdateRejected=false;
+    try{$admin->exec("UPDATE chats SET name='wrong-brand update' WHERE id=1");}catch(PDOException $error){$wrongContextChatUpdateRejected=true;}
+    check($wrongContextChatUpdateRejected,'Chat updates must reject a different active brand even when the chat remains internally consistent.');
     $admin->exec("SET @cloudcomai_brand_id=2");
     $admin->exec("INSERT INTO chats(id,type,owner_id,name) VALUES(3,'public',NULL,'TextTora public room')");
     check((int)$admin->query("SELECT brand_id FROM chats WHERE id=3")->fetchColumn() === 2, 'Ownerless public rooms must use the request brand context.');
@@ -187,6 +190,9 @@ try {
     check((int)$admin->query("SELECT brand_id FROM friend_requests WHERE requester_id=1 AND recipient_id=3")->fetchColumn()===1,'Legacy friend requests must be backfilled to CloudComAI.');
     check((int)$admin->query("SELECT brand_id FROM trusted_users WHERE owner_user_id=1 AND trusted_user_id=3")->fetchColumn()===1,'Legacy trusted-user relationships must be backfilled to CloudComAI.');
     $admin->exec("SET @cloudcomai_brand_id=2");
+    $wrongContextSocialWriteRejected=false;
+    try{$admin->exec("INSERT INTO friend_requests(requester_id,recipient_id) VALUES(3,1)");}catch(PDOException $error){$wrongContextSocialWriteRejected=true;}
+    check($wrongContextSocialWriteRejected,'Social relationship writes must reject a different active brand even when both users share another brand.');
     $admin->exec("INSERT INTO user_blocks(user_id,blocked_user_id) VALUES(2,$textFriendId)");
     $admin->exec("INSERT INTO friend_requests(requester_id,recipient_id) VALUES(2,$textFriendId)");
     $admin->exec("INSERT INTO trusted_users(owner_user_id,trusted_user_id) VALUES(2,$textFriendId)");
@@ -242,6 +248,9 @@ try {
     $crossBrandStoryViewRejected=false;
     try{$admin->exec("INSERT INTO story_views(story_id,viewer_id) VALUES(2,1)");}catch(PDOException $error){$crossBrandStoryViewRejected=true;}
     check($crossBrandStoryViewRejected,'A user from another brand must not view a story.');
+    $wrongContextStoryViewRejected=false;
+    try{$admin->exec("INSERT INTO story_views(story_id,viewer_id) VALUES(1,3)");}catch(PDOException $error){$wrongContextStoryViewRejected=true;}
+    check($wrongContextStoryViewRejected,'Story-view writes must reject a different active brand even when story and viewer share another brand.');
     $crossBrandStoryGroupRejected=false;
     try{$admin->exec("INSERT INTO story_groups(story_id,chat_id) VALUES(2,1)");}catch(PDOException $error){$crossBrandStoryGroupRejected=true;}
     check($crossBrandStoryGroupRejected,'A story must not target a group from another brand.');
