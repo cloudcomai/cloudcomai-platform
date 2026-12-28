@@ -70,6 +70,7 @@ try {
     copy_backend(dirname(__DIR__), $root);
     $config = ['db' => ['host'=>'127.0.0.1','name'=>$database,'user'=>'root','pass'=>$password,'charset'=>'utf8mb4'], 'app'=>['token_secret'=>'integration-test-secret','backup_encryption_key'=>'integration-test-backup-key-32-bytes-only','backup_cron_secret'=>'integration-test-retired-cron-secret','allowed_origins'=>[]]];
     file_put_contents($root . '/config/config.php', '<?php return ' . var_export($config, true) . ';');
+    putenv('CLOUDCOMAI_API_DEBUG=1');
     $process = proc_open([PHP_BINARY, '-S', '127.0.0.1:18765', '-t', $root . '/api', $root . '/api/index.php'], [0=>['pipe','r'],1=>['file',$root.'/server.log','a'],2=>['file',$root.'/server.log','a']], $pipes);
     check(is_resource($process), 'Unable to start local test API');
     for ($attempt=0; $attempt<50; $attempt++) {
