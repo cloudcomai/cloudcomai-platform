@@ -26,9 +26,7 @@ export function getBuildBrand(env = {}, locationRef = globalThis.location) {
   const brand = hostnameBrand || resolveBrand(
     env.VITE_APP_BRAND || env.EXPO_PUBLIC_APP_BRAND || env.CLOUDCOMAI_BRAND || DEFAULT_BRAND_ID
   );
-  const brandEmail = env['VITE_' + brand.id.toUpperCase() + '_SUPPORT_EMAIL'];
-  const sharedEmail = env.VITE_CLOUDCOMAI_SUPPORT_EMAIL || env.VITE_SUPPORT_EMAIL;
-  const fallbackEmail = brand.id === 'texttora' ? (sharedEmail || BRANDS.cloudcomai.legal.supportEmail) : sharedEmail;
+  const sharedEmail = env.VITE_SUPPORT_EMAIL;
   const origin = String(locationRef?.origin || '');
   const publicOrigin = origin.startsWith('https://') || origin.startsWith('http://') ? origin : '';
   return {
@@ -37,7 +35,7 @@ export function getBuildBrand(env = {}, locationRef = globalThis.location) {
       ...brand.legal,
       termsUrl: publicOrigin ? `${publicOrigin}/#terms` : brand.legal.termsUrl,
       privacyUrl: publicOrigin ? `${publicOrigin}/#privacy` : brand.legal.privacyUrl,
-      supportEmail: String(brandEmail || fallbackEmail || brand.legal.supportEmail || '').trim()
+      supportEmail: String(sharedEmail || BRANDS.cloudcomai.legal.supportEmail || brand.legal.supportEmail || '').trim()
     }
   };
 }

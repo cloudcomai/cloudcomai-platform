@@ -31,11 +31,11 @@ test('web metadata is applied from the selected brand registry', () => {
   assert.equal(elements.get('meta[name="theme-color"]:content'), '#3157d5');
 });
 
-test('TextTora inherits the shared support email and supports a brand-specific override', () => {
-  const shared = getBuildBrand({ VITE_APP_BRAND: 'texttora', VITE_CLOUDCOMAI_SUPPORT_EMAIL: 'support@cloudcomai.com' });
-  assert.equal(shared.legal.supportEmail, 'support@cloudcomai.com');
-  const overridden = getBuildBrand({ VITE_APP_BRAND: 'texttora', VITE_CLOUDCOMAI_SUPPORT_EMAIL: 'support@cloudcomai.com', VITE_TEXTTORA_SUPPORT_EMAIL: 'help@texttora.com' });
-  assert.equal(overridden.legal.supportEmail, 'help@texttora.com');
+test('both brands use one shared configurable support email', () => {
+  const shared = 'support@example.com';
+  assert.equal(getBuildBrand({ VITE_APP_BRAND: 'cloudcomai', VITE_SUPPORT_EMAIL: shared }).legal.supportEmail, shared);
+  assert.equal(getBuildBrand({ VITE_APP_BRAND: 'texttora', VITE_SUPPORT_EMAIL: shared }).legal.supportEmail, shared);
+  assert.equal(getBuildBrand({ VITE_APP_BRAND: 'texttora' }).legal.supportEmail, BRANDS.cloudcomai.legal.supportEmail);
 });
 
 test('configured domains select the brand ahead of a conflicting build-time default', () => {
@@ -49,7 +49,7 @@ test('configured domains select the brand ahead of a conflicting build-time defa
 
 test('legal URLs are generated from the active brand domain and support email remains configurable', () => {
   const texttora = getBuildBrand(
-    { VITE_CLOUDCOMAI_SUPPORT_EMAIL: 'support@cloudcomai.com' },
+    { VITE_SUPPORT_EMAIL: 'support@cloudcomai.com' },
     { hostname: 'www.texttora.com', origin: 'https://www.texttora.com' }
   );
   assert.equal(texttora.legal.termsUrl, 'https://www.texttora.com/#terms');
