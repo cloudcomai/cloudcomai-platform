@@ -80,6 +80,22 @@ check(str_contains($sessionMigration, 'uq_user_sessions_brand_token'), 'Session 
 foreach (['user_mfa_state','user_chat_preferences','message_user_states','chat_user_states','polls','live_locations','calls','message_attachments','google_contacts','account_backups','message_mentions','message_read_receipts','public_chat_reports','public_chat_restrictions','user_chat_backgrounds'] as $table) {
     check(str_contains($remainingMigration, $table), 'Remaining account-data migration must cover ' . $table . '.');
 }
+$remainingTables = ['user_mfa_state','user_chat_preferences','user_session_versions','message_user_states','chat_user_states','user_privacy_settings','group_invites','group_shortcuts','user_interests','polls','poll_options','poll_votes','live_locations','calls','group_attachment_access','message_attachments','attachment_download_requests','google_oauth_states','google_accounts','google_contacts','message_deletions','file_cleanup_queue','profile_visibility','saved_messages','group_role_events','message_send_requests','user_session_devices','phone_contacts','account_backup_settings','account_backups','account_backup_versions','message_mentions','message_read_receipts','public_chat_reports','public_chat_restrictions','user_chat_backgrounds'];
+foreach ($remainingTables as $table) {
+    $pattern = '/CREATE TABLE IF NOT EXISTS `?' . preg_quote($table, '/') . '`?\\s*\\((.*?)\\)\\s*ENGINE=/s';
+    check(preg_match($pattern, $fresh, $match) === 1, 'Fresh-install schema must define ' . $table . '.');
+    check(preg_match('/\\bbrand_id\\s+BIGINT UNSIGNED NOT NULL DEFAULT 1\\b/i', $match[1]) === 1, 'Fresh-install ' . $table . ' must include its CloudComAI brand partition.');
+    check(str_contains($match[1], 'idx_bscope_' . $table), 'Fresh-install ' . $table . ' must include its brand index.');
+}
+$chatMigration = (string)file_get_contents($root . '/database/migrations/046_brand_scoped_chat_core.sql');
+$socialMigration = (string)file_get_contents($root . '/database/migrations/047_brand_scoped_social_graph.sql');
+$storyMigration = (string)file_get_contents($root . '/database/migrations/048_brand_scoped_stories.sql');
+$creatorMigration = (string)file_get_contents($root . '/database/migrations/049_brand_scoped_creator_clicks.sql');
+check(str_contains($chatMigration, '@cloudcomai_brand_id=OLD.brand_id'), 'Chat updates must enforce the active brand context.');
+check(str_contains($socialMigration, '@cloudcomai_brand_id='), 'Social relationship triggers must enforce the active brand context.');
+check(str_contains($storyMigration, '@cloudcomai_brand_id='), 'Story triggers must enforce the active brand context.');
+check(str_contains($creatorMigration, '@cloudcomai_brand_id='), 'Creator Clicks triggers must enforce the active brand context.');
+check(str_contains($remainingMigration, '@cloudcomai_brand_id=OLD.brand_id'), 'Remaining account-data updates must enforce the active brand context.');
 
 
 echo "brand_context_test.php passed\n";
