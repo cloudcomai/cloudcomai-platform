@@ -23,8 +23,8 @@ if ($method === 'GET') {
     $aroundId = (int)($_GET['around_id'] ?? 0);
     $beforeId = (int)($_GET['before_id'] ?? 0);
 
-    $membershipQuery = db()->prepare('SELECT COALESCE(cus.cleared_through_message_id,0) AS cleared_through_message_id FROM chat_members cm LEFT JOIN chat_user_states cus ON cus.chat_id=cm.chat_id AND cus.user_id=cm.user_id WHERE cm.chat_id=? AND cm.user_id=? AND cm.status="active"');
-    $membershipQuery->execute([$chatId, $user['id']]);
+    $membershipQuery = db()->prepare('SELECT COALESCE(cus.cleared_through_message_id,0) AS cleared_through_message_id FROM chat_members cm LEFT JOIN chat_user_states cus ON cus.chat_id=cm.chat_id AND cus.brand_id=cm.brand_id AND cus.user_id=cm.user_id WHERE cm.chat_id=? AND cm.brand_id=? AND cm.user_id=? AND cm.status="active"');
+    $membershipQuery->execute([$chatId,current_brand_id(), $user['id']]);
     $membership = $membershipQuery->fetch();
     if (!$membership) fail('Not a member', 403);
     $clearedThrough = (int)$membership['cleared_through_message_id'];
@@ -32,15 +32,15 @@ if ($method === 'GET') {
     // Expire temporary group-wide attachment access on the first chat sync after
     // the deadline and publish one system message for all active group members.
     $pdo = db();
-    $chatTypeQuery = $pdo->prepare('SELECT type,owner_id FROM chats WHERE id=? LIMIT 1');
-    $chatTypeQuery->execute([$chatId]);
+    $chatTypeQuery = $pdo->prepare('SELECT type,owner_id FROM chats WHERE id=? AND brand_id=? LIMIT 1');
+    $chatTypeQuery->execute([$chatId,current_brand_id()]);
     $chatInfo = $chatTypeQuery->fetch();
     if ($chatInfo && $chatInfo['type'] === 'group') {
-        $expire = $pdo->prepare('UPDATE group_attachment_access SET revoked_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE chat_id=? AND grant_scope="group" AND member_id=0 AND (download_enabled=1 OR forward_enabled=1) AND expires_at IS NOT NULL AND expires_at<=UTC_TIMESTAMP() AND revoked_at IS NULL');
-        $expire->execute([$chatId]);
+        $expire = $pdo->prepare('UPDATE group_attachment_access SET revoked_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE chat_id=? AND brand_id=? AND grant_scope="group" AND member_id=0 AND (download_enabled=1 OR forward_enabled=1) AND expires_at IS NOT NULL AND expires_at<=UTC_TIMESTAMP() AND revoked_at IS NULL');
+        $expire->execute([$chatId,current_brand_id()]);
         if ($expire->rowCount() > 0) {
-            $pdo->prepare('INSERT INTO messages(chat_id,sender_id,type,body,created_at) VALUES(?, ?, "system", ?, UTC_TIMESTAMP())')
-                ->execute([$chatId, (int)$chatInfo['owner_id'], 'Download and forwarding access closed. The temporary group attachment access period has expired.']);
+            $pdo->prepare('INSERT INTO messages(brand_id,chat_id,sender_id,type,body,created_at) VALUES(?,?, ?, "system", ?, UTC_TIMESTAMP())')
+                ->execute([current_brand_id(),$chatId, (int)$chatInfo['owner_id'], 'Download and forwarding access closed. The temporary group attachment access period has expired.']);
         }
     }
     $after = max($after, $clearedThrough);
@@ -50,16 +50,16 @@ if ($method === 'GET') {
                    CASE WHEN c.type='public' AND m.sender_id<>? AND NOT EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.brand_id=c.brand_id AND fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=m.sender_id) OR (fr.requester_id=m.sender_id AND fr.recipient_id=?))) THEN 1 ELSE 0 END AS show_profile,
                    CASE WHEN COALESCE(rus.hidden,0)=0 AND hidden_reply.user_id IS NULL THEN r.body ELSE NULL END AS reply_to_text,
                    CASE WHEN COALESCE(rus.hidden,0)=0 AND hidden_reply.user_id IS NULL THEN ru.name ELSE NULL END AS reply_to_sender_name
-            FROM messages m LEFT JOIN users u ON u.id=m.sender_id AND u.brand_id=m.brand_id LEFT JOIN user_chat_preferences ucp ON ucp.user_id=m.sender_id INNER JOIN chats c ON c.id=m.chat_id AND c.brand_id=m.brand_id AND c.brand_id=m.brand_id
+            FROM messages m LEFT JOIN users u ON u.id=m.sender_id AND u.brand_id=m.brand_id LEFT JOIN user_chat_preferences ucp ON ucp.user_id=m.sender_id AND ucp.brand_id=m.brand_id INNER JOIN chats c ON c.id=m.chat_id AND c.brand_id=m.brand_id
             LEFT JOIN messages r ON r.id=m.reply_to_message_id AND r.brand_id=m.brand_id AND r.deleted_for_everyone=0 AND (r.expires_at IS NULL OR r.expires_at>UTC_TIMESTAMP())
-            LEFT JOIN users ru ON ru.id=r.sender_id AND ru.brand_id=r.brand_id AND ru.brand_id=r.brand_id LEFT JOIN public_chat_hidden_users hidden_reply ON c.type='public' AND hidden_reply.brand_id=c.brand_id AND hidden_reply.user_id=? AND hidden_reply.hidden_user_id=r.sender_id LEFT JOIN message_user_states rus ON rus.message_id=r.id AND rus.user_id=?
-            LEFT JOIN message_user_states mus ON mus.message_id=m.id AND mus.user_id=?
-            WHERE m.chat_id=? AND m.id>? AND COALESCE(mus.hidden,0)=0 AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP()) AND NOT (c.type='public' AND EXISTS (SELECT 1 FROM public_chat_hidden_users h WHERE h.brand_id=c.brand_id AND h.user_id=? AND h.hidden_user_id=m.sender_id))
+            LEFT JOIN users ru ON ru.id=r.sender_id AND ru.brand_id=r.brand_id AND ru.brand_id=r.brand_id LEFT JOIN public_chat_hidden_users hidden_reply ON c.type='public' AND hidden_reply.brand_id=c.brand_id AND hidden_reply.user_id=? AND hidden_reply.hidden_user_id=r.sender_id LEFT JOIN message_user_states rus ON rus.message_id=r.id AND rus.brand_id=r.brand_id AND rus.user_id=?
+            LEFT JOIN message_user_states mus ON mus.message_id=m.id AND mus.brand_id=m.brand_id AND mus.user_id=?
+            WHERE m.brand_id=? AND m.chat_id=? AND m.id>? AND COALESCE(mus.hidden,0)=0 AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP()) AND NOT (c.type='public' AND EXISTS (SELECT 1 FROM public_chat_hidden_users h WHERE h.brand_id=c.brand_id AND h.user_id=? AND h.hidden_user_id=m.sender_id))
             ORDER BY m.id DESC LIMIT 101
         SQL;
-        $st=$pdo->prepare($contextSql);$st->execute([$user['id'],$user['id'],$user['id'],$user['id'],$user['id'],$user['id'],$chatId,$clearedThrough,$user['id']]);$older=$st->fetchAll();
+        $st=$pdo->prepare($contextSql);$st->execute([$user['id'],$user['id'],$user['id'],$user['id'],$user['id'],$user['id'],current_brand_id(),$chatId,$clearedThrough,$user['id']]);$older=$st->fetchAll();
         $targetFound=false;foreach($older as $row){if((int)$row['id']===$aroundId){$targetFound=true;break;}}
-        if(!$targetFound){$target=$pdo->prepare(str_replace('m.id>?','m.id=?',$contextSql));$target->execute([$user['id'],$user['id'],$user['id'],$user['id'],$user['id'],$user['id'],$chatId,$aroundId,$user['id']]);$targetRow=$target->fetch();if(!$targetRow)fail('Message not found',404);$older[]=$targetRow;}
+        if(!$targetFound){$target=$pdo->prepare(str_replace('m.id>?','m.id=?',$contextSql));$target->execute([$user['id'],$user['id'],$user['id'],$user['id'],$user['id'],$user['id'],current_brand_id(),$chatId,$aroundId,$user['id']]);$targetRow=$target->fetch();if(!$targetRow)fail('Message not found',404);$older[]=$targetRow;}
         $older=array_reverse($older);
         $newerSql=str_replace(['m.id>?','ORDER BY m.id DESC LIMIT 101'],['m.id>?','ORDER BY m.id ASC LIMIT 101'],$contextSql);$newer=$pdo->prepare($newerSql);$newer->execute([$user['id'],$user['id'],$user['id'],$user['id'],$user['id'],$user['id'],$chatId,$aroundId,$user['id']]);
         $messages=array_merge($older,$newer->fetchAll());$unique=[];foreach($messages as $row)$unique[(int)$row['id']]=$row;$messages=array_values($unique);usort($messages,static fn($a,$b)=>(int)$a['id']<=>(int)$b['id']);
@@ -77,22 +77,22 @@ if ($method === 'GET') {
                CASE WHEN COALESCE(rus.hidden,0)=0 THEN r.body ELSE NULL END AS reply_to_text,
                CASE WHEN COALESCE(rus.hidden,0)=0 THEN ru.name ELSE NULL END AS reply_to_sender_name
         FROM messages m
-        LEFT JOIN users u ON u.id=m.sender_id
-        LEFT JOIN user_chat_preferences ucp ON ucp.user_id=m.sender_id
+        LEFT JOIN users u ON u.id=m.sender_id AND u.brand_id=m.brand_id
+        LEFT JOIN user_chat_preferences ucp ON ucp.user_id=m.sender_id AND ucp.brand_id=m.brand_id
         INNER JOIN chats c ON c.id=m.chat_id AND c.brand_id=m.brand_id
         LEFT JOIN messages r ON r.id=m.reply_to_message_id AND r.brand_id=m.brand_id AND r.id>? AND r.deleted_for_everyone=0 AND (r.expires_at IS NULL OR r.expires_at>UTC_TIMESTAMP())
         LEFT JOIN users ru ON ru.id=r.sender_id AND ru.brand_id=r.brand_id
         LEFT JOIN public_chat_hidden_users hidden_reply ON c.type='public' AND hidden_reply.brand_id=c.brand_id AND hidden_reply.user_id=? AND hidden_reply.hidden_user_id=r.sender_id
-        LEFT JOIN message_user_states rus ON rus.message_id=r.id AND rus.user_id=?
-        LEFT JOIN message_user_states mus ON mus.message_id=m.id AND mus.user_id=?
-        WHERE m.chat_id=? AND m.id>?
+        LEFT JOIN message_user_states rus ON rus.message_id=r.id AND rus.brand_id=r.brand_id AND rus.user_id=?
+        LEFT JOIN message_user_states mus ON mus.message_id=m.id AND mus.brand_id=m.brand_id AND mus.user_id=?
+        WHERE m.brand_id=? AND m.chat_id=? AND m.id>?
           AND COALESCE(mus.hidden,0)=0
           AND NOT (c.type='public' AND EXISTS (SELECT 1 FROM public_chat_hidden_users h WHERE h.brand_id=c.brand_id AND h.user_id=? AND h.hidden_user_id=m.sender_id))
           AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP())
     SQL;
-    $params = [$user['id'], $user['id'], $user['id'], $clearedThrough, $user['id'], $user['id'], $user['id'], $chatId, $after, $user['id']];
+    $params = [$user['id'], $user['id'], $user['id'], $clearedThrough, $user['id'], $user['id'], $user['id'], current_brand_id(),$chatId, $after, $user['id']];
     if ($search !== '') {
-        $sql .= ' AND (m.body LIKE ? OR EXISTS (SELECT 1 FROM message_attachments ma WHERE ma.message_id=m.id AND ma.original_filename LIKE ?))';
+        $sql .= ' AND (m.body LIKE ? OR EXISTS (SELECT 1 FROM message_attachments ma WHERE ma.brand_id=m.brand_id AND ma.message_id=m.id AND ma.original_filename LIKE ?))';
         $like = '%' . $search . '%';
         $params[] = $like;
         $params[] = $like;
@@ -123,13 +123,13 @@ if ($method === 'GET') {
         // Synchronize edits separately so they cannot consume the new-message page.
         $updatesSql = str_replace('m.id>?', 'm.id>=? AND m.id<=? AND m.edited_at>=?', $sql);
         $updates = db()->prepare(str_replace(' LIMIT 200', '', $updatesSql));
-        $updates->execute([$user['id'],$user['id'],$user['id'],$clearedThrough,$user['id'],$user['id'],$user['id'],$chatId,max($clearedThrough,$syncFrom-1),$requestedAfter,$since,$user['id']]);
+        $updates->execute([$user['id'],$user['id'],$user['id'],$clearedThrough,$user['id'],$user['id'],$user['id'],current_brand_id(),$chatId,max($clearedThrough,$syncFrom-1),$requestedAfter,$since,$user['id']]);
         $messages = array_merge($updates->fetchAll(), $messages);
-        $removed = db()->prepare('SELECT m.id FROM messages m INNER JOIN chats c ON c.id=m.chat_id AND c.brand_id=m.brand_id LEFT JOIN message_user_states mus ON mus.message_id=m.id AND mus.user_id=? WHERE m.chat_id=? AND m.id>=? AND m.id<=? AND (COALESCE(mus.hidden,0)=1 OR m.id<=? OR m.expires_at<=UTC_TIMESTAMP() OR (c.type="public" AND EXISTS (SELECT 1 FROM public_chat_hidden_users h WHERE h.brand_id=c.brand_id AND h.user_id=? AND h.hidden_user_id=m.sender_id)))');
-        $removed->execute([$user['id'],$chatId,$syncFrom,$requestedAfter,$clearedThrough,$user['id']]);
+        $removed = db()->prepare('SELECT m.id FROM messages m INNER JOIN chats c ON c.id=m.chat_id AND c.brand_id=m.brand_id LEFT JOIN message_user_states mus ON mus.message_id=m.id AND mus.brand_id=m.brand_id AND mus.user_id=? WHERE m.brand_id=? AND m.chat_id=? AND m.id>=? AND m.id<=? AND (COALESCE(mus.hidden,0)=1 OR m.id<=? OR m.expires_at<=UTC_TIMESTAMP() OR (c.type="public" AND EXISTS (SELECT 1 FROM public_chat_hidden_users h WHERE h.brand_id=c.brand_id AND h.user_id=? AND h.hidden_user_id=m.sender_id)))');
+        $removed->execute([$user['id'],current_brand_id(),$chatId,$syncFrom,$requestedAfter,$clearedThrough,$user['id']]);
         $removedIds = array_map('intval', $removed->fetchAll(PDO::FETCH_COLUMN));
-        $purged = db()->prepare('SELECT message_id FROM message_deletions WHERE chat_id=? AND message_id>=? AND message_id<=?');
-        $purged->execute([$chatId,$syncFrom,$requestedAfter]);
+        $purged = db()->prepare('SELECT message_id FROM message_deletions WHERE brand_id=? AND chat_id=? AND message_id>=? AND message_id<=?');
+        $purged->execute([current_brand_id(),$chatId,$syncFrom,$requestedAfter]);
         $removedIds = array_values(array_unique(array_merge($removedIds, array_map('intval', $purged->fetchAll(PDO::FETCH_COLUMN)))));
     }
     hydrate_message_state($messages,(int)$user['id']);
@@ -168,8 +168,8 @@ if ($method === 'POST') {
         $body = json_encode(['latitude' => $latitude, 'longitude' => $longitude, 'label' => $label], JSON_UNESCAPED_SLASHES);
     }
 
-    $membershipQuery = db()->prepare('SELECT c.type AS chat_type,c.retention_seconds,COALESCE(cus.cleared_through_message_id,0) AS cleared_through_message_id FROM chats c INNER JOIN chat_members cm ON cm.chat_id=c.id LEFT JOIN chat_user_states cus ON cus.chat_id=c.id AND cus.user_id=cm.user_id WHERE c.id=? AND cm.user_id=? AND cm.status="active"');
-    $membershipQuery->execute([$chatId, $user['id']]);
+    $membershipQuery = db()->prepare('SELECT c.type AS chat_type,c.retention_seconds,COALESCE(cus.cleared_through_message_id,0) AS cleared_through_message_id FROM chats c INNER JOIN chat_members cm ON cm.chat_id=c.id AND cm.brand_id=c.brand_id LEFT JOIN chat_user_states cus ON cus.chat_id=c.id AND cus.brand_id=c.brand_id AND cus.user_id=cm.user_id WHERE c.id=? AND c.brand_id=? AND cm.brand_id=c.brand_id AND cm.user_id=? AND cm.status="active"');
+    $membershipQuery->execute([$chatId,current_brand_id(), $user['id']]);
     $membership = $membershipQuery->fetch();
     if (!$membership) fail('Not a member', 403);
     if ($membership['chat_type'] === 'public' && $type === 'text') {
@@ -180,8 +180,8 @@ if ($method === 'POST') {
     assert_chat_allows_messages($chatId, (int)$user['id']);
     if ($reply) {
         if ($reply <= (int)$membership['cleared_through_message_id']) fail('Invalid reply target');
-        $replyQuery = db()->prepare('SELECT r.id FROM messages r INNER JOIN chats rc ON rc.id=r.chat_id AND rc.brand_id=r.brand_id LEFT JOIN message_user_states mus ON mus.message_id=r.id AND mus.user_id=? WHERE r.id=? AND r.chat_id=? AND r.deleted_for_everyone=0 AND COALESCE(mus.hidden,0)=0 AND (r.expires_at IS NULL OR r.expires_at>UTC_TIMESTAMP()) AND NOT (rc.type="public" AND EXISTS (SELECT 1 FROM public_chat_hidden_users h WHERE h.brand_id=rc.brand_id AND h.user_id=? AND h.hidden_user_id=r.sender_id))');
-        $replyQuery->execute([$user['id'], $reply, $chatId, $user['id']]);
+        $replyQuery = db()->prepare('SELECT r.id FROM messages r INNER JOIN chats rc ON rc.id=r.chat_id AND rc.brand_id=r.brand_id LEFT JOIN message_user_states mus ON mus.message_id=r.id AND mus.brand_id=r.brand_id AND mus.user_id=? WHERE r.id=? AND r.brand_id=? AND r.chat_id=? AND r.deleted_for_everyone=0 AND COALESCE(mus.hidden,0)=0 AND (r.expires_at IS NULL OR r.expires_at>UTC_TIMESTAMP()) AND NOT (rc.type="public" AND EXISTS (SELECT 1 FROM public_chat_hidden_users h WHERE h.brand_id=rc.brand_id AND h.user_id=? AND h.hidden_user_id=r.sender_id))');
+        $replyQuery->execute([$user['id'], $reply,current_brand_id(), $chatId, $user['id']]);
         if (!$replyQuery->fetch()) fail('Invalid reply target');
     }
     $expires = $membership['retention_seconds'] ? gmdate('Y-m-d H:i:s', time() + (int)$membership['retention_seconds']) : null;
@@ -195,13 +195,13 @@ if ($method === 'POST') {
             $fingerprintPayload = [$chatId,$type,$body,$reply];
             if ($mentionIds) $fingerprintPayload[] = $mentionIds;
             $fingerprint=hash('sha256',json_encode($fingerprintPayload));
-            $pdo->prepare('INSERT INTO message_send_requests(user_id,client_id,request_hash) VALUES(?,?,?) ON DUPLICATE KEY UPDATE client_id=VALUES(client_id)')->execute([$user['id'],$clientId,$fingerprint]);
-            $request=$pdo->prepare('SELECT request_hash,message_id FROM message_send_requests WHERE user_id=? AND client_id=? FOR UPDATE');
-            $request->execute([$user['id'],$clientId]); $existing=$request->fetch();
+            $pdo->prepare('INSERT INTO message_send_requests(brand_id,user_id,client_id,request_hash) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE client_id=VALUES(client_id)')->execute([current_brand_id(),$user['id'],$clientId,$fingerprint]);
+            $request=$pdo->prepare('SELECT request_hash,message_id FROM message_send_requests WHERE brand_id=? AND user_id=? AND client_id=? FOR UPDATE');
+            $request->execute([current_brand_id(),$user['id'],$clientId]); $existing=$request->fetch();
             if (!hash_equals($existing['request_hash'],$fingerprint)) { $pdo->rollBack(); fail('This retry key belongs to a different message',409); }
             if ($existing['message_id']) {
-                $found=$pdo->prepare('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body,m.created_at,m.expires_at,m.reply_to_message_id,u.name AS sender_name,COALESCE(ucp.font_color,\'default\') AS sender_font_color FROM messages m INNER JOIN users u ON u.id=m.sender_id LEFT JOIN user_chat_preferences ucp ON ucp.user_id=m.sender_id WHERE m.id=? AND m.deleted_for_everyone=0 AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP())');
-                $found->execute([$existing['message_id']]); $replayed=$found->fetch();
+                $found=$pdo->prepare('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body,m.created_at,m.expires_at,m.reply_to_message_id,u.name AS sender_name,COALESCE(ucp.font_color,\'default\') AS sender_font_color FROM messages m INNER JOIN users u ON u.id=m.sender_id AND u.brand_id=m.brand_id LEFT JOIN user_chat_preferences ucp ON ucp.user_id=m.sender_id AND ucp.brand_id=m.brand_id WHERE m.id=? AND m.brand_id=? AND m.deleted_for_everyone=0 AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP())');
+                $found->execute([$existing['message_id'],current_brand_id()]); $replayed=$found->fetch();
                 if (!$replayed) { $pdo->rollBack(); fail('This message was already sent and is no longer available',409); }
                 assert_visible_message((int)$replayed['id'],(int)$user['id']);
                 $pdo->commit();
@@ -209,11 +209,11 @@ if ($method === 'POST') {
                 out(['message'=>$replayed,'replayed'=>true],201);
             }
         }
-        $st = $pdo->prepare('INSERT INTO messages(chat_id,sender_id,type,body,reply_to_message_id,expires_at,created_at) VALUES(?,?,?,?,?,?,?)');
-        $st->execute([$chatId,$user['id'],$type,$body,$reply ?: null,$expires,$createdAt]);
+        $st = $pdo->prepare('INSERT INTO messages(brand_id,chat_id,sender_id,type,body,reply_to_message_id,expires_at,created_at) VALUES(?,?,?,?,?,?,?,?)');
+        $st->execute([current_brand_id(),$chatId,$user['id'],$type,$body,$reply ?: null,$expires,$createdAt]);
         $messageId = (int)$pdo->lastInsertId();
-        if ($clientId !== null) $pdo->prepare('UPDATE message_send_requests SET message_id=? WHERE user_id=? AND client_id=?')->execute([$messageId,$user['id'],$clientId]);
-        $pdo->prepare('UPDATE chat_user_states SET hidden=0,updated_at=UTC_TIMESTAMP() WHERE chat_id=? AND user_id=?')->execute([$chatId, $user['id']]);
+        if ($clientId !== null) $pdo->prepare('UPDATE message_send_requests SET message_id=? WHERE brand_id=? AND user_id=? AND client_id=?')->execute([$messageId,current_brand_id(),$user['id'],$clientId]);
+        $pdo->prepare('UPDATE chat_user_states SET hidden=0,updated_at=UTC_TIMESTAMP() WHERE chat_id=? AND brand_id=? AND user_id=?')->execute([$chatId,current_brand_id(), $user['id']]);
         reconcile_message_mentions($messageId, $chatId, (int)$user['id'], $mentionIds);
         create_chat_notifications($chatId, (int)$user['id'], (string)$user['name'], $type === 'location' ? 'Shared a location' : $body, $messageId);
         $pdo->commit();
@@ -223,7 +223,7 @@ if ($method === 'POST') {
         fail('Unable to send message', 500);
     }
 
-    $created = db()->prepare('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body,m.reply_to_message_id,m.edit_count,m.edited_at,m.created_at,m.expires_at,u.name AS sender_name,COALESCE(ucp.font_color,\'default\') AS sender_font_color,r.body AS reply_to_text,ru.name AS reply_to_sender_name FROM messages m INNER JOIN users u ON u.id=m.sender_id LEFT JOIN user_chat_preferences ucp ON ucp.user_id=m.sender_id LEFT JOIN messages r ON r.id=m.reply_to_message_id AND r.brand_id=m.brand_id AND r.deleted_for_everyone=0 LEFT JOIN users ru ON ru.id=r.sender_id AND ru.brand_id=r.brand_id WHERE m.id=? AND m.brand_id=?');
+    $created = db()->prepare('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body,m.reply_to_message_id,m.edit_count,m.edited_at,m.created_at,m.expires_at,u.name AS sender_name,COALESCE(ucp.font_color,\'default\') AS sender_font_color,r.body AS reply_to_text,ru.name AS reply_to_sender_name FROM messages m INNER JOIN users u ON u.id=m.sender_id LEFT JOIN user_chat_preferences ucp ON ucp.user_id=m.sender_id AND ucp.brand_id=m.brand_id LEFT JOIN messages r ON r.id=m.reply_to_message_id AND r.brand_id=m.brand_id AND r.deleted_for_everyone=0 LEFT JOIN users ru ON ru.id=r.sender_id AND ru.brand_id=r.brand_id WHERE m.id=? AND m.brand_id=?');
     $created->execute([$messageId,current_brand_id()]);
     $message = $created->fetch();
     out(['message' => [
@@ -239,16 +239,16 @@ if ($method === 'DELETE') {
     if ($messageId <= 0) fail('Message id is required');
     if (!in_array($scope, ['self', 'everyone'], true)) fail('Delete scope must be self or everyone');
 
-    $messageQuery = db()->prepare('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body,m.created_at,CASE WHEN m.created_at<=UTC_TIMESTAMP() AND m.created_at>=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 8 HOUR) THEN 1 ELSE 0 END AS within_delete_window FROM messages m INNER JOIN chat_members cm ON cm.chat_id=m.chat_id AND cm.user_id=? AND cm.status="active" WHERE m.id=? AND m.deleted_for_everyone=0 LIMIT 1');
-    $messageQuery->execute([$user['id'], $messageId]);
+    $messageQuery = db()->prepare('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body,m.created_at,CASE WHEN m.created_at<=UTC_TIMESTAMP() AND m.created_at>=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 8 HOUR) THEN 1 ELSE 0 END AS within_delete_window FROM messages m INNER JOIN chat_members cm ON cm.chat_id=m.chat_id AND cm.brand_id=m.brand_id AND cm.user_id=? AND cm.status="active" WHERE m.id=? AND m.brand_id=? AND m.deleted_for_everyone=0 LIMIT 1');
+    $messageQuery->execute([$user['id'], $messageId,current_brand_id()]);
     $message = $messageQuery->fetch();
     if (!$message) fail('Message not found', 404);
 
     if ($scope === 'self') {
         deactivate_message_mentions($messageId, (int)$user['id']);
-        $st = db()->prepare('INSERT INTO message_user_states(message_id,user_id,hidden) VALUES(?,?,1) ON DUPLICATE KEY UPDATE hidden=1');
-        $st->execute([$messageId, $user['id']]);
-        db()->prepare('DELETE FROM saved_messages WHERE user_id=? AND message_id=?')->execute([$user['id'],$messageId]);
+        $st = db()->prepare('INSERT INTO message_user_states(brand_id,message_id,user_id,hidden) VALUES(?,?,?,1) ON DUPLICATE KEY UPDATE hidden=1');
+        $st->execute([current_brand_id(),$messageId, $user['id']]);
+        db()->prepare('DELETE FROM saved_messages WHERE brand_id=? AND user_id=? AND message_id=?')->execute([current_brand_id(),$user['id'],$messageId]);
         db()->prepare('DELETE q FROM notification_delivery_queue q INNER JOIN notification_history n ON n.id=q.notification_id AND n.brand_id=q.brand_id WHERE n.brand_id=? AND n.user_id=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(n.data_json,"$.message_id")) AS UNSIGNED)=?')->execute([current_brand_id(),$user['id'],$messageId]);
         db()->prepare('DELETE FROM notification_history WHERE brand_id=? AND user_id=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.message_id")) AS UNSIGNED)=?')->execute([current_brand_id(),$user['id'],$messageId]);
         out(['message' => 'Message deleted for you', 'message_id' => $messageId, 'scope' => 'self']);
@@ -258,8 +258,8 @@ if ($method === 'DELETE') {
     if ((int)($message['within_delete_window'] ?? 0) !== 1) {
         fail('Delete for everyone is available only within 8 hours. You can still delete this message for yourself.', 403);
     }
-    $attachmentQuery = db()->prepare('SELECT storage_path FROM message_attachments WHERE message_id=?');
-    $attachmentQuery->execute([$messageId]);
+    $attachmentQuery = db()->prepare('SELECT storage_path FROM message_attachments WHERE brand_id=? AND message_id=?');
+    $attachmentQuery->execute([current_brand_id(),$messageId]);
     $attachmentPaths = $attachmentQuery->fetchAll(PDO::FETCH_COLUMN);
     $pollId = 0;
     if ($message['type'] === 'poll') {
@@ -270,17 +270,17 @@ if ($method === 'DELETE') {
     $pdo = db();
     try {
         $pdo->beginTransaction();
-        $pdo->prepare('DELETE FROM attachment_download_requests WHERE attachment_id IN (SELECT id FROM message_attachments WHERE message_id=?)')->execute([$messageId]);
-        $pdo->prepare('DELETE FROM message_attachments WHERE message_id=?')->execute([$messageId]);
+        $pdo->prepare('DELETE FROM attachment_download_requests WHERE brand_id=? AND attachment_id IN (SELECT id FROM message_attachments WHERE brand_id=? AND message_id=?)')->execute([current_brand_id(),current_brand_id(),$messageId]);
+        $pdo->prepare('DELETE FROM message_attachments WHERE brand_id=? AND message_id=?')->execute([$messageId]);
         $pdo->prepare('DELETE FROM saved_messages WHERE message_id=?')->execute([$messageId]);
-        $pdo->prepare('DELETE FROM message_user_states WHERE message_id=?')->execute([$messageId]);
+        $pdo->prepare('DELETE FROM message_user_states WHERE brand_id=? AND message_id=?')->execute([$messageId]);
         deactivate_message_mentions($messageId);
         if ($pollId > 0) {
-            $pdo->prepare('DELETE FROM poll_votes WHERE poll_id=?')->execute([$pollId]);
-            $pdo->prepare('DELETE FROM poll_options WHERE poll_id=?')->execute([$pollId]);
-            $pdo->prepare('DELETE FROM polls WHERE id=?')->execute([$pollId]);
+            $pdo->prepare('DELETE FROM poll_votes WHERE brand_id=? AND poll_id=?')->execute([$pollId]);
+            $pdo->prepare('DELETE FROM poll_options WHERE brand_id=? AND poll_id=?')->execute([$pollId]);
+            $pdo->prepare('DELETE FROM polls WHERE brand_id=? AND id=?')->execute([$pollId]);
         }
-        $pdo->prepare('UPDATE messages SET body=?,deleted_for_everyone=1,edited_at=UTC_TIMESTAMP() WHERE id=?')->execute(['Text has been deleted by sender', $messageId]);
+        $pdo->prepare('UPDATE messages SET body=?,deleted_for_everyone=1,edited_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=?')->execute(['Text has been deleted by sender', $messageId,current_brand_id()]);
         $pdo->prepare('DELETE q FROM notification_delivery_queue q INNER JOIN notification_history n ON n.id=q.notification_id AND n.brand_id=q.brand_id WHERE q.brand_id=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(n.data_json,"$.message_id")) AS UNSIGNED)=?')->execute([current_brand_id(),$messageId]);
         $pdo->prepare('DELETE FROM notification_history WHERE brand_id=? AND CAST(JSON_UNQUOTE(JSON_EXTRACT(data_json,"$.message_id")) AS UNSIGNED)=?')->execute([current_brand_id(),$messageId]);
         $pdo->commit();
