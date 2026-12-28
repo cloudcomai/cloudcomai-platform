@@ -17,7 +17,8 @@ env:
 jobs:
   deploy:
     name: Validate, build, and deploy
-    # Retired: use deploy-infinityfree-dev.yml for the isolated Dev account.    if: false
+    # Retired: use deploy-infinityfree-dev.yml for the isolated Dev account.
+    if: false
     runs-on: ubuntu-latest
 
     steps:
