@@ -8,6 +8,8 @@ foreach ($backupTables as $table) {
 }
 $backupMigration = file_get_contents(__DIR__ . '/../database/migrations/016_account_backup.sql');
 $admin->exec($backupMigration); $admin->exec($backupMigration);
+$remainingBrandMigration = file_get_contents(__DIR__ . '/../database/migrations/050_brand_scope_remaining_account_data.sql');
+$admin->exec($remainingBrandMigration);
 foreach ($structures as $table=>$sql) check($admin->query("SHOW CREATE TABLE `$table`")->fetch(PDO::FETCH_NUM)[1] === $sql, "Fresh/upgrade backup schema differs: $table");
 check((int)$admin->query("SELECT COUNT(*) FROM schema_migrations WHERE version='016_account_backup.sql'")->fetchColumn()===1,'Fresh install did not record backup migration');
 
