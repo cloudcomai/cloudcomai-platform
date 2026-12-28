@@ -32,6 +32,8 @@ foreach ($structures as $table=>$expected) check(lifecycle_schema_snapshot($admi
 // base fresh-install schema until the ordered migration runner reaches 054.
 $remainingRelationshipMigration=file_get_contents(__DIR__.'/../database/migrations/054_brand_scoped_account_relationships.sql');
 $admin->exec($remainingRelationshipMigration); $admin->exec($remainingRelationshipMigration);
+$idempotencyMigration=file_get_contents(__DIR__.'/../database/migrations/056_brand_scoped_message_idempotency.sql');
+$admin->exec($idempotencyMigration); $admin->exec($idempotencyMigration);
 
 $admin->exec("INSERT INTO chats(id,type,name,owner_id,retention_seconds) VALUES(100,'group','Lifecycle fixture',1,3600)");
 $admin->exec("INSERT INTO chat_members(chat_id,user_id,role,status) VALUES(100,1,'owner','active'),(100,2,'member','active')");
@@ -141,7 +143,9 @@ check((int)$admin->query("SELECT COUNT(*) FROM saved_messages WHERE message_id=$
 check((int)$admin->query("SELECT COUNT(*) FROM message_attachments WHERE message_id=$id")->fetchColumn()===0,'Cleanup retained attachment metadata');
 check((int)$admin->query("SELECT COUNT(*) FROM message_read_receipts WHERE message_id=$id")->fetchColumn()===0,'Cleanup retained message read receipts');
 check((int)$admin->query("SELECT COUNT(*) FROM message_mentions WHERE message_id=$id")->fetchColumn()===0,'Cleanup retained message mentions');
-check((int)$admin->query("SELECT COUNT(*) FROM message_send_requests WHERE message_id=$id")->fetchColumn()===0,'Cleanup retained message send requests');
+$retryTombstone=$admin->prepare('SELECT request_hash,message_id FROM message_send_requests WHERE brand_id=1 AND user_id=1 AND client_id=?');
+$retryTombstone->execute([$send['client_message_id']]); $retryTombstoneRow=$retryTombstone->fetch();
+check($retryTombstoneRow && $retryTombstoneRow['message_id']===null && hash_equals($retryTombstoneRow['request_hash'],hash('sha256',json_encode([100,'text','Exactly once 😀',0]))),'Cleanup did not preserve the idempotency tombstone after expiring its message');
 $retainedReport=$admin->query("SELECT message_id,incident_key FROM public_chat_reports WHERE chat_id=100 AND incident_key='message:$id'")->fetch();
 check($retainedReport && $retainedReport['message_id']===null && $retainedReport['incident_key']==="message:$id",'Cleanup did not preserve the moderation report while detaching the expired message reference');
 check((int)$admin->query("SELECT COUNT(*) FROM message_deletions WHERE message_id=$id")->fetchColumn()===1,'Cleanup did not preserve the durable message tombstone');

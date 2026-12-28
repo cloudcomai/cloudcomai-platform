@@ -359,7 +359,7 @@ try {
         $record=$admin->prepare('INSERT INTO schema_migrations(version,executed_at) VALUES(?,UTC_TIMESTAMP())');
         $record->execute([$version]);
     }
-    foreach(range(42,55) as $number){
+    foreach(range(42,56) as $number){
         $version=sprintf('%03d_', $number);
         $applied=$admin->prepare('SELECT COUNT(*) FROM schema_migrations WHERE version LIKE ?');
         $applied->execute([$version.'%']);
@@ -371,6 +371,8 @@ try {
     check($freshRegistryFks>=60,'Fresh install plus migrations must install the brand registry foreign keys.');
     $freshRelationshipFks=(int)$admin->query("SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND constraint_type='FOREIGN KEY' AND constraint_name LIKE 'fk_bscope_%'")->fetchColumn();
     check($freshRelationshipFks===83,'Fresh install plus migrations must install all 83 same-brand relationship foreign keys.');
+    $idempotencyPk=$admin->query("SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='message_send_requests' AND index_name='PRIMARY'")->fetchColumn();
+    check($idempotencyPk==='brand_id,user_id,client_id','Message retry keys must be unique within a brand, not across all brands.');
     check((int)$admin->query("SELECT enabled FROM brands WHERE brand_key='texttora'")->fetchColumn()===0,'Fresh install must keep TextTora disabled.');
     $tombstoneFk=(int)$admin->query("SELECT COUNT(*) FROM information_schema.key_column_usage WHERE constraint_schema=DATABASE() AND table_name='message_deletions' AND column_name='message_id' AND referenced_table_name='messages'")->fetchColumn();
     check($tombstoneFk===0,'Durable message tombstones must not depend on physically retained messages.');
@@ -378,6 +380,11 @@ try {
     $admin->exec("INSERT INTO users (brand_id,name,email,password_hash,dob,gender) VALUES (1,'Cloud poll owner','poll-cloud@example.test','hash-cloud','1990-01-01','Male'),(2,'Text poll owner','poll-text@example.test','hash-text','1990-01-01','Male')");
     $cloudPollUser=(int)$admin->query("SELECT id FROM users WHERE email='poll-cloud@example.test'")->fetchColumn();
     $textPollUser=(int)$admin->query("SELECT id FROM users WHERE email='poll-text@example.test'")->fetchColumn();
+    $admin->exec("SET @cloudcomai_brand_id=1");
+    $admin->exec("INSERT INTO message_send_requests (brand_id,user_id,client_id,request_hash) VALUES (1,$cloudPollUser,'same-client-key',REPEAT('a',64))");
+    $admin->exec("SET @cloudcomai_brand_id=2");
+    $admin->exec("INSERT INTO message_send_requests (brand_id,user_id,client_id,request_hash) VALUES (2,$textPollUser,'same-client-key',REPEAT('b',64))");
+    check((int)$admin->query("SELECT COUNT(*) FROM message_send_requests WHERE client_id='same-client-key'")->fetchColumn()===2,'Different brands must be able to reuse the same message idempotency key.');
     $admin->exec("SET @cloudcomai_brand_id=1");
     $admin->exec("INSERT INTO chats (brand_id,type,owner_id) VALUES (1,'group',$cloudPollUser)");
     $cloudPollChat=(int)$admin->lastInsertId();

@@ -195,10 +195,13 @@ if ($method === 'POST') {
             $fingerprintPayload = [$chatId,$type,$body,$reply];
             if ($mentionIds) $fingerprintPayload[] = $mentionIds;
             $fingerprint=hash('sha256',json_encode($fingerprintPayload));
-            $pdo->prepare('INSERT IGNORE INTO message_send_requests(brand_id,user_id,client_id,request_hash) VALUES(?,?,?,?)')->execute([current_brand_id(),$user['id'],$clientId,$fingerprint]);
+            $requestInsert=$pdo->prepare('INSERT IGNORE INTO message_send_requests(brand_id,user_id,client_id,request_hash) VALUES(?,?,?,?)');
+            $requestInsert->execute([current_brand_id(),$user['id'],$clientId,$fingerprint]);
+            $requestWasInserted = $requestInsert->rowCount() === 1;
             $request=$pdo->prepare('SELECT request_hash,message_id FROM message_send_requests WHERE brand_id=? AND user_id=? AND client_id=? FOR UPDATE');
             $request->execute([current_brand_id(),$user['id'],$clientId]); $existing=$request->fetch();
-            if (!hash_equals($existing['request_hash'],$fingerprint)) { $pdo->rollBack(); fail('This retry key belongs to a different message',409); }
+            if (!$existing || !hash_equals($existing['request_hash'],$fingerprint)) { $pdo->rollBack(); fail('This retry key belongs to a different message',409); }
+            if (!$requestWasInserted && $existing['message_id'] === null) { $pdo->rollBack(); fail('This message was already sent and is no longer available',409); }
             if ($existing['message_id']) {
                 $found=$pdo->prepare('SELECT m.id,m.chat_id,m.sender_id,m.type,m.body,m.created_at,m.expires_at,m.reply_to_message_id,u.name AS sender_name,COALESCE(ucp.font_color,\'default\') AS sender_font_color FROM messages m INNER JOIN users u ON u.id=m.sender_id AND u.brand_id=m.brand_id LEFT JOIN user_chat_preferences ucp ON ucp.user_id=m.sender_id AND ucp.brand_id=m.brand_id WHERE m.id=? AND m.brand_id=? AND m.deleted_for_everyone=0 AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP())');
                 $found->execute([$existing['message_id'],current_brand_id()]); $replayed=$found->fetch();

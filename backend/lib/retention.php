@@ -44,7 +44,9 @@ function cleanup_expired_content(PDO $pdo, string $backendRoot, int $batchSize =
             $execute("DELETE FROM message_user_states WHERE brand_id=? AND message_id IN ($marks)", array_merge([$brandId],$ids));
             $execute("DELETE FROM message_read_receipts WHERE brand_id=? AND message_id IN ($marks)", array_merge([$brandId],$ids));
             $execute("DELETE FROM message_mentions WHERE brand_id=? AND message_id IN ($marks)", array_merge([$brandId],$ids));
-            $execute("DELETE FROM message_send_requests WHERE brand_id=? AND message_id IN ($marks)", array_merge([$brandId],$ids));
+            // Keep idempotency tombstones after message expiry so late retries cannot
+            // create a second message with a previously accepted client request key.
+            $execute("UPDATE message_send_requests SET message_id=NULL WHERE brand_id=? AND message_id IN ($marks)", array_merge([$brandId],$ids));
             // Moderation reports outlive expired message content; keep the report and incident key.
             $execute("UPDATE public_chat_reports SET message_id=NULL WHERE brand_id=? AND message_id IN ($marks)", array_merge([$brandId],$ids));
             $execute("DELETE FROM saved_messages WHERE brand_id=? AND message_id IN ($marks)", array_merge([$brandId],$ids));
