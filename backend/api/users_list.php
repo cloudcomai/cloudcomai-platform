@@ -8,7 +8,7 @@ if ($method === 'GET') {
         SELECT u.id, u.name, u.user_id,
                CASE WHEN u.updated_at IS NOT NULL AND u.updated_at >= UTC_TIMESTAMP() - INTERVAL 90 SECOND AND COALESCE(ups.hide_online_status,0)=0 THEN 1 ELSE 0 END AS online
         FROM users u
-        LEFT JOIN user_privacy_settings ups ON ups.user_id=u.id
+        LEFT JOIN user_privacy_settings ups ON ups.brand_id=u.brand_id AND ups.user_id=u.id
         WHERE u.brand_id=? AND u.id != ? AND u.account_status="active"
           AND NOT EXISTS (
               SELECT 1 FROM user_blocks ub
