@@ -99,3 +99,18 @@ test('notification push-token project ID comes from the resolved Expo runtime co
   assert.ok(notifications.includes('Constants.expoConfig?.extra?.eas?.projectId'));
   assert.ok(!notifications.includes("from '../../app.json'"));
 });
+
+
+test('mobile preview and production workflows require an explicit brand and select matching API/EAS configuration', () => {
+  const preview = fs.readFileSync(new URL('../../../.github/workflows/build-mobile-preview.yml', import.meta.url), 'utf8');
+  const production = fs.readFileSync(new URL('../../../.github/workflows/build-mobile-production.yml', import.meta.url), 'utf8');
+  for (const workflow of [preview, production]) {
+    assert.match(workflow, /inputs:\n      brand:/);
+    assert.match(workflow, /CLOUDCOMAI_BRAND: \\$\\{\\{ inputs\\.brand \\}\\}/);
+    assert.match(workflow, /TEXTTORA_EXPO_PUBLIC_API_BASE_URL/);
+    assert.match(workflow, /TEXTTORA_EAS_PROJECT_ID/);
+    assert.match(workflow, /texttora:https:\\/\\/www\\.texttora\\.com\\/apiapp\\/api/);
+  }
+  assert.match(preview, /cloudcomai:https:\\/\\/cloudcomai\\.freedev\\.app\\/apiapp\\/api/);
+  assert.match(production, /GITHUB_REF.*refs\\/heads\\/main/);
+});

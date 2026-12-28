@@ -80,3 +80,15 @@ TextTora requires its own deployment variables before the workflow can target it
 The current workflow uses the existing GoDaddy FTP credentials and migration token for the hosting account. Configure distinct web/API directories for each brand. The workflow never deploys based on an arbitrary URL: the selected brand determines the target, and domain validation confirms it. TextTora remains disabled in the backend until its independent release gates are approved.
 
 A deployment of either brand does not activate the other brand. Production deployment and migration still require the workflow's explicit confirmation and database-readiness checks.
+
+
+## Mobile CI build selection
+
+Both **Build Brand Mobile Preview** and **Build Brand Mobile Production** ask for an explicit brand at workflow dispatch. The selected brand controls the Expo app identity, EAS project, and API base URL; these are not inferred from a global repository brand variable.
+
+Configure these GitHub Actions variables:
+
+- CloudComAI: existing `EXPO_PUBLIC_API_BASE_URL`, `CLOUDCOMAI_EAS_PROJECT_ID` (or legacy `EAS_PROJECT_ID`), and its Android/iOS identifiers.
+- TextTora: `TEXTTORA_EXPO_PUBLIC_API_BASE_URL=https://www.texttora.com/apiapp/api`, `TEXTTORA_EAS_PROJECT_ID`, `TEXTTORA_ANDROID_PACKAGE`, and `TEXTTORA_IOS_BUNDLE_ID`.
+
+The TextTora API URL and EAS project are intentionally not allowed to fall back to CloudComAI values. Preview builds accept the existing CloudComAI development API origin; production builds accept only the approved HTTPS production origins. Production native builds remain restricted to `main` and require the explicit `BUILD` confirmation. These workflow changes do not enable TextTora on the backend or perform a store submission.
