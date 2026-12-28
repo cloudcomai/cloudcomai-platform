@@ -41,7 +41,7 @@ jobs:
     environment: production
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-      EAS_PROJECT_ID: ${{ inputs.brand == 'texttora' && vars.TEXTTORA_EAS_PROJECT_ID || (inputs.brand == 'cloudcomai' && (vars.CLOUDCOMAI_EAS_PROJECT_ID || vars.EAS_PROJECT_ID)) }}
+      EAS_PROJECT_ID: ${{ inputs.brand == 'texttora' && vars.TEXTTORA_EAS_PROJECT_ID || (inputs.brand == 'cloudcomai' && (vars.CLOUDCOMAI_EAS_PROJECT_ID || vars.EAS_PROJECT_ID)) || '' }}
       CLOUDCOMAI_BRAND: ${{ inputs.brand }}
       CLOUDCOMAI_ANDROID_PACKAGE: ${{ vars.CLOUDCOMAI_ANDROID_PACKAGE }}
       CLOUDCOMAI_IOS_BUNDLE_ID: ${{ vars.CLOUDCOMAI_IOS_BUNDLE_ID }}
@@ -50,7 +50,7 @@ jobs:
       TEXTTORA_ANDROID_PACKAGE: ${{ vars.TEXTTORA_ANDROID_PACKAGE }}
       TEXTTORA_IOS_BUNDLE_ID: ${{ vars.TEXTTORA_IOS_BUNDLE_ID }}
       TEXTTORA_EAS_PROJECT_ID: ${{ vars.TEXTTORA_EAS_PROJECT_ID }}
-      EXPO_PUBLIC_API_BASE_URL: ${{ inputs.brand == 'texttora' && vars.TEXTTORA_EXPO_PUBLIC_API_BASE_URL || (inputs.brand == 'cloudcomai' && vars.EXPO_PUBLIC_API_BASE_URL) }}
+      EXPO_PUBLIC_API_BASE_URL: ${{ inputs.brand == 'texttora' && vars.TEXTTORA_EXPO_PUBLIC_API_BASE_URL || (inputs.brand == 'cloudcomai' && vars.EXPO_PUBLIC_API_BASE_URL) || '' }}
       BUILD_PLATFORM: ${{ inputs.platform }}
       BUILD_CONFIRMATION: ${{ inputs.confirmation }}
       ENABLE_GOOGLE_DRIVE_ARTIFACT_UPLOAD: ${{ vars.ENABLE_GOOGLE_DRIVE_ARTIFACT_UPLOAD || 'false' }}
