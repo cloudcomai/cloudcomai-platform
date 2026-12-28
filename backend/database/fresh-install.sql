@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS trusted_login_devices (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_used_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     revoked_at DATETIME NULL,
-    UNIQUE KEY uq_trusted_login_devices_token (token_hash),
+    UNIQUE KEY uq_trusted_login_devices_brand_token (brand_id, token_hash),
     INDEX idx_trusted_login_devices_brand_user (brand_id, user_id, revoked_at, last_used_at),
     INDEX idx_trusted_login_devices_user (user_id, revoked_at, last_used_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -674,7 +674,7 @@ CREATE TABLE IF NOT EXISTS user_sessions (
     last_seen_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     expires_at DATETIME NOT NULL,
     revoked_at DATETIME NULL,
-    UNIQUE KEY uq_user_sessions_token (token_hash),
+    UNIQUE KEY uq_user_sessions_brand_token (brand_id, token_hash),
     INDEX idx_user_sessions_brand_active (brand_id, user_id, revoked_at, expires_at),
     INDEX idx_user_sessions_active (user_id, revoked_at, expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

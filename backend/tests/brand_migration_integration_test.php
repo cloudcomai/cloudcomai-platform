@@ -243,7 +243,7 @@ try {
     check($crossBrandStoryGroupRejected,'A story must not target a group from another brand.');
 
     $admin->exec("INSERT INTO trusted_login_devices (brand_id,user_id,token_hash,device_label,created_at,last_used_at) VALUES (2,2,REPEAT('1',64),'TextTora device',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
-    $admin->exec("INSERT INTO user_sessions (id,token_hash,brand_id,user_id,device_label,created_at,expires_at) VALUES (REPEAT('2',32),REPEAT('3',64),2,2,'TextTora session',UTC_TIMESTAMP(),UTC_TIMESTAMP()+INTERVAL 1 DAY)");
+    $admin->exec("INSERT INTO user_sessions (id,token_hash,brand_id,user_id,device_label,created_at,expires_at) VALUES (REPEAT('3',32),REPEAT('2',64),2,2,'TextTora session',UTC_TIMESTAMP(),UTC_TIMESTAMP()+INTERVAL 1 DAY)");
     check((int)$admin->query("SELECT brand_id FROM trusted_login_devices WHERE token_hash=REPEAT('1',64)")->fetchColumn() === 2, 'Trusted login devices must retain their brand partition.');
     check((int)$admin->query("SELECT brand_id FROM user_sessions WHERE token_hash=REPEAT('3',64)")->fetchColumn() === 2, 'Sessions must retain their brand partition.');
     $brand = $admin->query("SELECT enabled FROM brands WHERE brand_key='texttora'")->fetchColumn();
