@@ -60,7 +60,7 @@ function deploymentDbBackup(PDO $pdo, string $home, string $databaseName, string
             $write(['type' => 'create_table', 'sql' => $createSql]);
             $columnRows = $pdo->prepare('SELECT COLUMN_NAME, DATA_TYPE, EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION');
             $columnRows->execute([$table]);
-            $columns = array_values(array_filter($columnRows->fetchAll(PDO::FETCH_ASSOC), static fn(array $column): bool => stripos((string)$column['EXTRA'], 'GENERATED') === false));
+            $columns = array_values(array_filter($columnRows->fetchAll(PDO::FETCH_ASSOC), static fn(array $column): bool => preg_match('/(?:VIRTUAL|STORED)\\s+GENERATED/i', (string)$column['EXTRA']) !== 1));
             $columnNames = array_map(static fn(array $c): string => (string)$c['COLUMN_NAME'], $columns);
             $binaryTypes = ['binary','varbinary','tinyblob','blob','mediumblob','longblob','bit','geometry','point','linestring','polygon','multipoint','multilinestring','multipolygon','geometrycollection'];
             $binary = [];
@@ -202,6 +202,18 @@ function deploymentDbRestore(PDO $pdo, string $home, string $databaseName, strin
     $emergency = deploymentDbBackup($pdo, $home, $databaseName, 'recovery', false);
     try {
         deploymentDbApplyArchive($pdo, $path);
+        $restoredObjects = $pdo->query('SHOW FULL TABLES')->fetchAll(PDO::FETCH_NUM);
+        if (count($restoredObjects) !== (int)($metadata['table_count'] ?? -1)) {
+            throw new RuntimeException('Restored table count does not match the verified snapshot.');
+        }
+        $restoredRows = 0;
+        foreach ($restoredObjects as $object) {
+            if (strtoupper((string)($object[1] ?? '')) !== 'BASE TABLE') throw new RuntimeException('Restored database contains an unexpected non-table object.');
+            $restoredRows += (int)$pdo->query('SELECT COUNT(*) FROM ' . deploymentDbQuoteIdentifier((string)$object[0]))->fetchColumn();
+        }
+        if ($restoredRows !== (int)($metadata['row_count'] ?? -1)) {
+            throw new RuntimeException('Restored row count does not match the verified snapshot.');
+        }
     } catch (Throwable $restoreError) {
         try {
             $emergencyPath = $directory . '/' . $emergency['backup'];

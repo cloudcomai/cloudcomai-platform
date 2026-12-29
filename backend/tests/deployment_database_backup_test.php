@@ -15,25 +15,26 @@ function deployment_backup_check(bool $ok, string $message): void { if (!$ok) th
 try {
     $admin->exec("CREATE DATABASE `{$db}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
     $pdo = new PDO("mysql:host=127.0.0.1;dbname={$db};charset=utf8mb4", 'root', $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
-    $pdo->exec("CREATE TABLE entries (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, body TEXT NOT NULL, payload VARBINARY(32) NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE entries (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, body TEXT NOT NULL, payload VARBINARY(32) NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE audit (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, entry_id BIGINT UNSIGNED NOT NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TRIGGER entries_after_insert AFTER INSERT ON entries FOR EACH ROW INSERT INTO audit(entry_id) VALUES (NEW.id)");
-    $insert = $pdo->prepare('INSERT INTO entries(body,payload) VALUES (?,?)');
-    $insert->execute(['before snapshot 😀', "\0\xffbinary"]);
+    $insert = $pdo->prepare('INSERT INTO entries(body,payload,created_at) VALUES (?,?,?)');
+    $insert->execute(['before snapshot 😀', "\0\xffbinary", '2025-01-01 12:00:00']);
     $snapshot = deploymentDbBackup($pdo, $home, $db, 'cloudcomai');
     deployment_backup_check($snapshot['tables'] === 2 && $snapshot['rows'] === 2, 'Backup metadata did not report the expected tables and rows.');
-    $insert->execute(['after snapshot', 'changed']);
+    $insert->execute(['after snapshot', 'changed', '2026-01-01 12:00:00']);
     $pdo->exec('CREATE TABLE should_disappear (id INT PRIMARY KEY) ENGINE=InnoDB');
     $restored = deploymentDbRestore($pdo, $home, $db, $snapshot['backup']);
     deployment_backup_check($restored['backup'] === $snapshot['backup'], 'Restore returned the wrong snapshot.');
     deployment_backup_check((int)$pdo->query('SELECT COUNT(*) FROM entries')->fetchColumn() === 1, 'Restore did not return the original application rows.');
     deployment_backup_check((string)$pdo->query('SELECT body FROM entries WHERE id=1')->fetchColumn() === 'before snapshot 😀', 'UTF-8 content did not round-trip.');
     deployment_backup_check($pdo->query('SELECT payload FROM entries WHERE id=1')->fetchColumn() === "\0\xffbinary", 'Binary content did not round-trip.');
+    deployment_backup_check((string)$pdo->query('SELECT created_at FROM entries WHERE id=1')->fetchColumn() === '2025-01-01 12:00:00', 'Default-generated timestamp column did not round-trip.');
     deployment_backup_check((int)$pdo->query('SELECT COUNT(*) FROM audit')->fetchColumn() === 1, 'Trigger side effects were not restored to the snapshot.');
     $triggerCount = $pdo->prepare("SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=? AND TRIGGER_NAME='entries_after_insert'");
     $triggerCount->execute([$db]);
     deployment_backup_check((int)$triggerCount->fetchColumn() === 1, 'Trigger definition was not restored.');
-    $insert->execute(['trigger restored', 'ok']);
+    $insert->execute(['trigger restored', 'ok', '2026-01-02 12:00:00']);
     deployment_backup_check((int)$pdo->query('SELECT COUNT(*) FROM audit')->fetchColumn() === 2, 'Restored trigger did not execute.');
 
     $pdo->exec('CREATE VIEW unsupported_view AS SELECT id FROM entries');
