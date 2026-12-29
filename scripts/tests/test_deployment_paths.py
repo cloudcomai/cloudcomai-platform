@@ -16,7 +16,20 @@ class DeploymentPathIsolationTests(unittest.TestCase):
                 "public_html/cloudcomai", "/public_html/texttora/apiapp/",
             )
 
-    def test_rejects_selected_web_root_containing_other_brand_api(self):
+    def test_allows_one_shared_api_directory_for_both_brands(self):
+        validate_cross_brand_paths(
+            "/public_html/cloudcomai/", "/public_html/apiapp/",
+            "/public_html/texttora/", "/public_html/apiapp/",
+        )
+
+    def test_rejects_different_overlapping_api_directories(self):
+        with self.assertRaisesRegex(ValueError, "overlaps"):
+            validate_cross_brand_paths(
+                "/public_html/cloudcomai/", "/public_html/apiapp/",
+                "/public_html/texttora/", "/public_html/apiapp/nested/",
+            )
+
+    def test_rejects_web_root_containing_other_brand_api(self):
         with self.assertRaisesRegex(ValueError, "overlaps"):
             validate_cross_brand_paths(
                 "/public_html/", "/public_html/apiapp/",
