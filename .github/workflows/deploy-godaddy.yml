@@ -271,6 +271,7 @@ jobs:
         env:
           VITE_APP_BRAND: ${{ inputs.brand }}
           VITE_API_BASE_URL: ${{ steps.brand.outputs.api_url }}
+          VITE_SUPPORT_EMAIL: ${{ vars.VITE_SUPPORT_EMAIL }}
           VITE_MESSAGE_POLL_INTERVAL_MS: 3000
         run: pnpm --filter @cloudcomai/web exec vite build --base="${{ steps.brand.outputs.web_base_path }}"
 
@@ -489,20 +490,35 @@ jobs:
       - name: Verify production backend and clean callback route
         shell: bash
         env:
+          BRAND: ${{ inputs.brand }}
           PRODUCTION_API_URL: ${{ steps.brand.outputs.api_url }}
         run: |
           set -euo pipefail
-          health_response="$(curl --fail --silent --show-error \
-            --retry 5 \
-            --retry-delay 10 \
-            --retry-all-errors \
-            "${PRODUCTION_API_URL}/v1/health")"
-          echo "${health_response}"
-          echo "${health_response}" | jq -e '.status == "ok"' >/dev/null
+          health_file="$(mktemp)"
+          health_code="$(curl --silent --show-error --output "${health_file}" --write-out '%{http_code}' "${PRODUCTION_API_URL}/v1/health" || true)"
+          cat "${health_file}"
+          if [[ "${BRAND}" == "texttora" && "${health_code}" == "503" ]] &&
+             jq -e '.message == "This application is not available yet"' "${health_file}" >/dev/null; then
+            echo "TextTora backend is deployed and correctly remains disabled."
+          elif [[ "${health_code}" == "200" ]] && jq -e '.status == "ok"' "${health_file}" >/dev/null; then
+            echo "Selected brand backend is healthy and enabled."
+          else
+            echo "::error::Backend health verification failed (HTTP ${health_code})."
+            exit 1
+          fi
 
-          callback_response="$(curl --fail --silent --show-error \
-            "${PRODUCTION_API_URL}/v1/integrations/google/callback")"
-          echo "${callback_response}" | grep -Fq 'Invalid Google authorization response'
+          callback_file="$(mktemp)"
+          callback_code="$(curl --silent --show-error --output "${callback_file}" --write-out '%{http_code}' "${PRODUCTION_API_URL}/v1/integrations/google/callback" || true)"
+          if [[ "${BRAND}" == "texttora" && "${callback_code}" == "503" ]] &&
+             jq -e '.message == "This application is not available yet"' "${callback_file}" >/dev/null; then
+            echo "TextTora OAuth callback is present and blocked by the disabled-brand gate."
+          elif [[ "${callback_code}" == "200" ]] && grep -Fq 'Invalid Google authorization response' "${callback_file}"; then
+            echo "Selected brand OAuth callback route is responding."
+          else
+            echo "::error::OAuth callback route verification failed (HTTP ${callback_code})."
+            cat "${callback_file}"
+            exit 1
+          fi
 
       - name: Deploy production web application
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
