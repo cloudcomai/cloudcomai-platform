@@ -157,6 +157,8 @@ export default function HomePage({ user, onLogin, onRegister, onOpenApp, onLogou
             {APP_BRAND.legal.supportEmail && <a href={'mailto:' + APP_BRAND.legal.supportEmail}>{APP_BRAND.legal.supportEmail}</a>}
             <button type="button" onClick={() => openLegalDocument('terms')}>Terms of Service</button>
             <button type="button" onClick={() => openLegalDocument('privacy')}>Privacy Policy</button>
+            <a className="landing-legal-full-link" href={APP_BRAND.legal.termsUrl}>Open full Terms</a>
+            <a className="landing-legal-full-link" href={APP_BRAND.legal.privacyUrl}>Open full Privacy Policy</a>
             {legalDocument === 'terms' && <TermsModal onClose={closeLegalDocument} />}
             {legalDocument === 'privacy' && <PrivacyPolicyModal onClose={closeLegalDocument} />}
           </div>
@@ -417,6 +419,8 @@ export default function HomePage({ user, onLogin, onRegister, onOpenApp, onLogou
             <h3>Legal</h3>
             <button type="button" onClick={() => openLegalDocument('privacy')}>Privacy Policy</button>
             <button type="button" onClick={() => openLegalDocument('terms')}>Terms & Conditions</button>
+            <a href={APP_BRAND.legal.termsUrl}>Full Terms</a>
+            <a href={APP_BRAND.legal.privacyUrl}>Full Privacy Policy</a>
           </div>}
           <div>
             <h3>Account</h3>

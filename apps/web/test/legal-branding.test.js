@@ -16,6 +16,8 @@ test('TextTora legal documents use TextTora identity and canonical domain withou
     const rendered = formatBrandLegalDocument(document, brand);
     assert.match(rendered, /TextTora/);
     assert.match(rendered, /www\.texttora\.com/);
+  assert.equal(brand.legal.termsUrl, 'https://www.texttora.com/terms');
+  assert.equal(brand.legal.privacyUrl, 'https://www.texttora.com/privacy');
     assert.match(rendered, /support@cloudcomai\.com/);
     assert.doesNotMatch(rendered.replaceAll('support@cloudcomai.com', ''), /CloudComAI/i);
     assert.doesNotMatch(rendered.replaceAll('support@cloudcomai.com', ''), /cloudcomai\.com/i);

@@ -8,6 +8,9 @@ import ChatDirectory from './components/ChatDirectory';
 import ChatCanvas from './components/ChatCanvas';
 import Auth from './components/Auth';
 import HomePage from './components/HomePage';
+import TermsModal from './components/TermsModal';
+import PrivacyPolicyModal from './components/PrivacyPolicyModal';
+import { screenFromLocation as resolveScreenFromLocation } from './utils/webRoutes.js';
 import GroupMembershipModal from './components/GroupMembershipModal';
 import PublicChatManagePanel from './components/PublicChatManagePanel';
 import GroupCreationModal from './components/GroupCreationModal';
@@ -57,15 +60,7 @@ const inviteTokenFromLocation = () => {
     catch { return ''; }
 };
 
-const screenFromLocation = () => {
-    if (passwordResetLink(window.location.href).present) return 'reset';
-
-    const route = window.location.hash.replace(/^#/, '').toLowerCase();
-    if (route.startsWith('invite=')) return 'invite';
-    if (route === 'app' || route.startsWith('app/')) return 'app';
-    if (['login', 'register', 'forgot'].includes(route)) return route;
-    return 'home';
-};
+const screenFromLocation = () => resolveScreenFromLocation(window.location, passwordResetLink(window.location.href).present);
 
 const tabFromLocation = () => { const route = window.location.hash.replace(/^#/, '').toLowerCase(); return route.startsWith('app/public') ? 'public' : route.startsWith('app/groups') ? 'groups' : route.startsWith('app/people') ? 'people' : 'chats'; };
 const publicRoomIdFromLocation = () => { const match = window.location.hash.match(/^#app\/public\/(\d+)/i); return match ? Number(match[1]) : 0; };
@@ -257,6 +252,8 @@ function CloudComAIWebApp() {
             app: `${APP_BRAND.name} Messenger`,
             interests: `Interests | ${APP_BRAND.name}`,
             invite: `Group invitation | ${APP_BRAND.name}`,
+            terms: `${APP_BRAND.name} Terms of Service`,
+            privacy: `${APP_BRAND.name} Privacy Policy`,
         };
         document.title = pageTitles[screen] || pageTitles.home;
     }, [screen]);
@@ -777,6 +774,9 @@ function CloudComAIWebApp() {
         if (chatFilter === 'unread') return matchesSearch && c.unread > 0;
         return matchesSearch;
     });
+
+    if (screen === 'terms') return <TermsModal standalone />;
+    if (screen === 'privacy') return <PrivacyPolicyModal standalone />;
 
     if (token && !appTheme && !isDesktopViewport) return <div className="theme-onboarding"><ThemePicker required value={DEFAULT_APP_THEME_ID} onChange={chooseAppTheme} /></div>;
 

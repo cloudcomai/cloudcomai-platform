@@ -52,10 +52,10 @@ test('legal URLs are generated from the active brand domain and support email re
     { VITE_SUPPORT_EMAIL: 'support@cloudcomai.com' },
     { hostname: 'www.texttora.com', origin: 'https://www.texttora.com' }
   );
-  assert.equal(texttora.legal.termsUrl, 'https://www.texttora.com/#terms');
-  assert.equal(texttora.legal.privacyUrl, 'https://www.texttora.com/#privacy');
+  assert.equal(texttora.legal.termsUrl, 'https://www.texttora.com/terms');
+  assert.equal(texttora.legal.privacyUrl, 'https://www.texttora.com/privacy');
   assert.equal(texttora.legal.supportEmail, 'support@cloudcomai.com');
   const cloudcomai = getBuildBrand({}, { hostname: 'www.cloudcomai.com', origin: 'https://www.cloudcomai.com' });
-  assert.equal(cloudcomai.legal.termsUrl, 'https://www.cloudcomai.com/#terms');
-  assert.equal(cloudcomai.legal.privacyUrl, 'https://www.cloudcomai.com/#privacy');
+  assert.equal(cloudcomai.legal.termsUrl, 'https://www.cloudcomai.com/terms');
+  assert.equal(cloudcomai.legal.privacyUrl, 'https://www.cloudcomai.com/privacy');
 });
