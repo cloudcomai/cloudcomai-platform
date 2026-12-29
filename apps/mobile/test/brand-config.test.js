@@ -57,6 +57,17 @@ test('CloudComAI native identifiers and default Expo configuration remain unchan
   });
 });
 
+test('CloudComAI preview builds use the separate preview app identity', () => {
+  withEnv({ CLOUDCOMAI_BRAND: 'cloudcomai', EXPO_PUBLIC_APP_BRAND: null, EAS_PROJECT_ID: null, CLOUDCOMAI_NATIVE_BUILD: 'preview', ANDROID_VERSION_CODE: null }, appConfig => {
+    const base = JSON.parse(fs.readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo;
+    const result = appConfig({ config: base });
+    assert.equal(result.name, 'CloudComAI Test');
+    assert.equal(result.scheme, 'cloudcomai-test');
+    assert.equal(result.android.package, 'com.cloudcomai.mobile.preview');
+    assert.equal(result.ios.bundleIdentifier, 'com.cloudcomai.mobile');
+  });
+});
+
 test('CloudComAI native identifiers can be overridden independently by environment', () => {
   withEnv({ CLOUDCOMAI_BRAND: 'cloudcomai', EXPO_PUBLIC_APP_BRAND: null, EAS_PROJECT_ID: null, CLOUDCOMAI_ANDROID_PACKAGE: 'com.example.cloudcomai', CLOUDCOMAI_IOS_BUNDLE_ID: 'com.example.cloudcomai.ios', CLOUDCOMAI_EAS_PROJECT_ID: '11111111-1111-4111-8111-111111111111', CLOUDCOMAI_NATIVE_BUILD: null, ANDROID_VERSION_CODE: null }, appConfig => {
     const base = JSON.parse(fs.readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo;

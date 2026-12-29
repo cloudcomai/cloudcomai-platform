@@ -29,6 +29,7 @@ env:
   EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
   EAS_PROJECT_ID: ${{ inputs.brand == 'texttora' && vars.TEXTTORA_EAS_PROJECT_ID || (inputs.brand == 'cloudcomai' && (vars.CLOUDCOMAI_EAS_PROJECT_ID || vars.EAS_PROJECT_ID)) || '' }}
   CLOUDCOMAI_BRAND: ${{ inputs.brand }}
+  CLOUDCOMAI_NATIVE_BUILD: preview
   CLOUDCOMAI_ANDROID_PACKAGE: ${{ vars.CLOUDCOMAI_ANDROID_PACKAGE }}
   CLOUDCOMAI_IOS_BUNDLE_ID: ${{ vars.CLOUDCOMAI_IOS_BUNDLE_ID }}
   CLOUDCOMAI_EAS_PROJECT_ID: ${{ vars.CLOUDCOMAI_EAS_PROJECT_ID }}
