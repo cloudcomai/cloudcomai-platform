@@ -111,7 +111,11 @@ jobs:
           esac
           python3 scripts/validate_deployment_paths.py "${web_dir}" "${api_dir}" "${other_dirs[0]}" "${other_dirs[1]}"
           test "${GODADDY_COMMON_ROOT_DIR}" = "/public_html/" || { echo "::error::GODADDY_COMMON_ROOT_DIR must be /public_html/."; exit 1; }
-          test "${web_dir}" = "/public_html/cloudcomai/" -o "${web_dir}" = "/public_html/texttora/" || { echo "::error::Brand web directories must be direct children of /public_html/."; exit 1; }
+          case "${BRAND}" in
+            cloudcomai) expected_web_dir="/public_html/cloudcomai/" ;;
+            texttora) expected_web_dir="/public_html/texttora/" ;;
+          esac
+          test "${web_dir}" = "${expected_web_dir}" || { echo "::error::The selected brand has an incorrect frontend directory."; exit 1; }
           test "${api_dir}" = "/public_html/apiapp/" || { echo "::error::Both brands must use the shared /public_html/apiapp/ backend."; exit 1; }
           {
             echo "web_dir=${web_dir}"
@@ -204,7 +208,10 @@ jobs:
           fi
 
           [[ "${GODADDY_COMMON_ROOT_DIR}" == "/public_html/" ]] || { echo "::error::GODADDY_COMMON_ROOT_DIR must be /public_html/."; invalid=1; }
-          [[ "${GODADDY_WEB_DIR}" == "/public_html/cloudcomai/" || "${GODADDY_WEB_DIR}" == "/public_html/texttora/" ]] || { echo "::error::Brand frontend directory must be /public_html/cloudcomai/ or /public_html/texttora/."; invalid=1; }
+          case "${BRAND}:${GODADDY_WEB_DIR}" in
+            cloudcomai:/public_html/cloudcomai/|texttora:/public_html/texttora/) ;;
+            *) echo "::error::Selected brand frontend directory does not match its configured public_html subdirectory."; invalid=1 ;;
+          esac
           [[ "${GODADDY_API_DIR}" == "/public_html/apiapp/" ]] || { echo "::error::Both brands must deploy to the shared /public_html/apiapp/ backend."; invalid=1; }
           [[ "${GODADDY_WEB_BASE_PATH}" == "/" ]] || { echo "::error::Both domain-root frontends must use Vite base /."; invalid=1; }
 
