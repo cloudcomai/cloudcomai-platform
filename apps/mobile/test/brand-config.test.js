@@ -133,3 +133,21 @@ test('CloudComAI OTA workflow resolves the brand-specific EAS project with legac
   assert.ok(ota.includes('CLOUDCOMAI_BRAND: cloudcomai'));
   assert.ok(ota.includes('CLOUDCOMAI_EAS_PROJECT_ID: ${{ vars.CLOUDCOMAI_EAS_PROJECT_ID }}'));
 });
+
+
+test('mobile brand resolver rejects an explicitly unknown brand instead of falling back to CloudComAI', () => {
+  const brandSource = fs.readFileSync(new URL('../src/utils/brand.js', import.meta.url), 'utf8');
+  assert.ok(brandSource.includes('resolveBrand(configuredBrand)'));
+  assert.ok(!brandSource.includes("BRAND_NAMES[configuredBrand] || BRAND_NAMES.cloudcomai"));
+});
+
+test('mobile user-facing copy uses the active brand name', () => {
+  const platform = fs.readFileSync(new URL('../src/services/platform.js', import.meta.url), 'utf8');
+  const guidance = fs.readFileSync(new URL('../src/components/SmartGuidanceCenter.js', import.meta.url), 'utf8');
+  assert.ok(platform.includes('A ${APP_BRAND.name} backup is available'));
+  assert.ok(guidance.includes('{APP_BRAND.name} guidance'));
+  assert.ok(guidance.includes('Your ${APP_BRAND.name} account'));
+  assert.ok(!platform.includes('A CloudComAI backup is available'));
+  assert.ok(!guidance.includes('CloudComAI guidance'));
+  assert.ok(!guidance.includes('Your CloudComAI account'));
+});
