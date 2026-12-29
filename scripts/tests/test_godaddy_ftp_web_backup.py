@@ -61,6 +61,38 @@ class WebBackupValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "unsafe path"):
             self.module.read_manifest()
 
+    def test_verifies_restored_remote_files_and_preserves_excluded_paths(self):
+        self.write_backup()
+        class FakeFTP:
+            files = {
+                "/public_html/texttora/index.html": b"<html></html>",
+                "/public_html/texttora/assets/app.js": b"console.log('ok')",
+            }
+            def mlsd(self, path):
+                if path == "/public_html/texttora":
+                    return iter([("index.html", {"type": "file"}), ("assets", {"type": "dir"}), ("apiapp", {"type": "dir"}), (".well-known", {"type": "dir"})])
+                if path.endswith("/assets"):
+                    return iter([("app.js", {"type": "file"})])
+                return iter([])
+            def retrbinary(self, command, callback):
+                callback(self.files[command[5:]])
+        self.module.verify_remote_tree(FakeFTP())
+
+    def test_detects_corrupt_restored_remote_file(self):
+        self.write_backup()
+        class FakeFTP:
+            def mlsd(self, path):
+                if path == "/public_html/texttora":
+                    return iter([("index.html", {"type": "file"}), ("assets", {"type": "dir"})])
+                if path.endswith("/assets"):
+                    return iter([("app.js", {"type": "file"})])
+                return iter([])
+            def retrbinary(self, command, callback):
+                path = command[5:]
+                callback(b"corrupt" if path.endswith("app.js") else b"<html></html>")
+        with self.assertRaisesRegex(RuntimeError, "verification failed"):
+            self.module.verify_remote_tree(FakeFTP())
+
     def test_preserves_api_and_well_known_directories(self):
         self.assertEqual(self.module.EXCLUDED_TOP_LEVEL, {"apiapp", ".well-known"})
         self.assertNotEqual(self.module.REMOTE_ROOT, "/")

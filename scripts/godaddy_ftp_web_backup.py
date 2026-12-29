@@ -107,7 +107,6 @@ def upload_tree(ftp, local_dir, remote_dir):
 
 
 def file_sha256(path):
-    import hashlib
     digest = hashlib.sha256()
     with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
@@ -116,7 +115,6 @@ def file_sha256(path):
 
 
 def create_manifest():
-    import json
     files = []
     for path in sorted(p for p in LOCAL_ROOT.rglob("*") if p.is_file() and p.name != MANIFEST_NAME):
         relative = path.relative_to(LOCAL_ROOT).as_posix()
@@ -137,7 +135,7 @@ def read_manifest():
     expected = {}
     for item in manifest["files"]:
         relative = item.get("path")
-        if not isinstance(relative, str) or not relative or relative.startswith("/") or "\\\\" in relative:
+        if not isinstance(relative, str) or not relative or relative.startswith("/") or "\\" in relative:
             raise RuntimeError("Web backup manifest contains an unsafe path.")
         parts = pathlib.PurePosixPath(relative).parts
         if any(part in {"", ".", ".."} for part in parts) or parts[0] in EXCLUDED_TOP_LEVEL or relative == MANIFEST_NAME:
@@ -159,7 +157,7 @@ def verify_remote_tree(ftp):
 
     def walk(remote_dir, relative_dir=""):
         for name, kind in list_entries(ftp, remote_dir):
-            if not name or name in {".", ".."} or "/" in name or "\\\\" in name:
+            if not name or name in {".", ".."} or "/" in name or "\\" in name:
                 raise RuntimeError("FTP server returned an unsafe path while verifying restored files.")
             relative = posixpath.join(relative_dir, name) if relative_dir else name
             if not relative_dir and name in EXCLUDED_TOP_LEVEL:
@@ -168,7 +166,6 @@ def verify_remote_tree(ftp):
             if kind == "dir":
                 walk(remote_path, relative)
             else:
-                import hashlib
                 digest = hashlib.sha256()
                 size = 0
                 def consume(chunk):
