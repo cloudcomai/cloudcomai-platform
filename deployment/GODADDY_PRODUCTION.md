@@ -52,7 +52,7 @@ TextTora requires its own variables before it can be selected:
 - `TEXTTORA_PRODUCTION_WEB_URL` — canonical value: `https://www.texttora.com`
 - `TEXTTORA_PRODUCTION_API_URL` — canonical value: `https://www.texttora.com/apiapp/api`
 
-Use distinct web and API directories for each brand. The workflow rejects missing or overlapping targets and validates the URLs against the selected brand. Both brands currently use the same GoDaddy FTP credentials and migration token; no second deployment workflow is required.
+Use distinct web and API directories for each brand. The API directory may be nested inside its own web root (for example, `/public_html/apiapp/` under `/public_html/`), but the web directory must not be nested inside the API directory. The workflow rejects missing, incorrectly nested, or cross-brand-overlapping targets and validates the URLs against the selected brand. Both brands currently use the same GoDaddy FTP credentials and migration token; no second deployment workflow is required.
 
 The deployment lock is global across brands. Do not remove or narrow it: both deployments share the same database and migration history.
 

@@ -26,9 +26,18 @@ def paths_overlap(left: str, right: str) -> bool:
 
 
 def validate_cross_brand_paths(selected_web: str, selected_api: str, other_web: str, other_api: str) -> None:
+    selected_web_path = normalize_remote_dir(selected_web)
+    selected_api_path = normalize_remote_dir(selected_api)
+    if selected_web_path == selected_api_path:
+        raise ValueError("Selected web and API directories must be different.")
+    if selected_web_path.startswith(selected_api_path.rstrip("/") + "/"):
+        raise ValueError(
+            f"Selected web directory {selected_web_path} cannot be nested inside "
+            f"the selected API directory {selected_api_path}. The API directory may be nested inside the web root."
+        )
     selected = {
-        "selected web": normalize_remote_dir(selected_web),
-        "selected API": normalize_remote_dir(selected_api),
+        "selected web": selected_web_path,
+        "selected API": selected_api_path,
     }
     other = {}
     if other_web.strip():

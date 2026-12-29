@@ -30,6 +30,19 @@ class DeploymentPathIsolationTests(unittest.TestCase):
                 "/public_html/shared/", "/public_html/texttora/apiapp/",
             )
 
+    def test_rejects_selected_web_nested_inside_api_directory(self):
+        with self.assertRaisesRegex(ValueError, "cannot be nested inside"):
+            validate_cross_brand_paths(
+                "/public_html/apiapp/web/", "/public_html/apiapp/",
+                "/public_html/texttora/", "/public_html/texttora/apiapp/",
+            )
+
+    def test_allows_api_nested_inside_selected_web_root(self):
+        validate_cross_brand_paths(
+            "/public_html/cloudcomai/", "/public_html/cloudcomai/apiapp/",
+            "/public_html/texttora/", "/public_html/texttora/apiapp/",
+        )
+
     def test_allows_sibling_brand_roots(self):
         validate_cross_brand_paths(
             "/public_html/cloudcomai/", "/public_html/cloudcomai/apiapp/",
