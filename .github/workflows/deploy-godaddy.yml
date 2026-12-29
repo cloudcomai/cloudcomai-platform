@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       brand:
-        description: Brand whose domain and isolated hosting directories will receive this deployment.
+        description: Brand frontend directory; both brands use the common root and shared backend.
         required: true
         default: cloudcomai
         type: choice
@@ -57,6 +57,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  GODADDY_COMMON_ROOT_DIR: ${{ vars.GODADDY_COMMON_ROOT_DIR }}
   CLOUDCOMAI_WEB_DIR: ${{ vars.GODADDY_WEB_DIR }}
   CLOUDCOMAI_API_DIR: ${{ vars.GODADDY_API_DIR }}
   CLOUDCOMAI_WEB_BASE_PATH: ${{ vars.GODADDY_WEB_BASE_PATH || '/' }}
@@ -109,6 +110,9 @@ jobs:
             *) echo "::error::Unsupported brand. Choose cloudcomai or texttora."; exit 1 ;;
           esac
           python3 scripts/validate_deployment_paths.py "${web_dir}" "${api_dir}" "${other_dirs[0]}" "${other_dirs[1]}"
+          test "${GODADDY_COMMON_ROOT_DIR}" = "/public_html/" || { echo "::error::GODADDY_COMMON_ROOT_DIR must be /public_html/."; exit 1; }
+          test "${web_dir}" = "/public_html/cloudcomai/" -o "${web_dir}" = "/public_html/texttora/" || { echo "::error::Brand web directories must be direct children of /public_html/."; exit 1; }
+          test "${api_dir}" = "/public_html/apiapp/" || { echo "::error::Both brands must use the shared /public_html/apiapp/ backend."; exit 1; }
           {
             echo "web_dir=${web_dir}"
             echo "api_dir=${api_dir}"
@@ -126,7 +130,7 @@ jobs:
             echo "INITIAL: assumes backend/database/fresh-install.sql has already been imported."
             echo "INITIAL: skips production backup and versioned migrations."
           else
-            echo "RELEASE: creates a production backup, runs pending migrations, then deploys."
+            echo "RELEASE: backs up the shared backend/database, runs pending migrations, deploys the shared backend, selected frontend, and common root rewrite rules."
           fi
 
       - name: Validate production configuration
@@ -149,7 +153,7 @@ jobs:
           set -euo pipefail
           invalid=0
 
-          for variable_name in FTP_SERVER FTP_USERNAME FTP_PASSWORD GODADDY_WEB_DIR GODADDY_API_DIR; do
+          for variable_name in FTP_SERVER FTP_USERNAME FTP_PASSWORD GODADDY_COMMON_ROOT_DIR GODADDY_WEB_DIR GODADDY_API_DIR; do
             if [ -z "${!variable_name}" ]; then
               echo "::error::Missing required production setting: ${variable_name}"
               invalid=1
@@ -198,6 +202,11 @@ jobs:
             echo "::error::Web and API deployment directories must be different."
             invalid=1
           fi
+
+          [[ "${GODADDY_COMMON_ROOT_DIR}" == "/public_html/" ]] || { echo "::error::GODADDY_COMMON_ROOT_DIR must be /public_html/."; invalid=1; }
+          [[ "${GODADDY_WEB_DIR}" == "/public_html/cloudcomai/" || "${GODADDY_WEB_DIR}" == "/public_html/texttora/" ]] || { echo "::error::Brand frontend directory must be /public_html/cloudcomai/ or /public_html/texttora/."; invalid=1; }
+          [[ "${GODADDY_API_DIR}" == "/public_html/apiapp/" ]] || { echo "::error::Both brands must deploy to the shared /public_html/apiapp/ backend."; invalid=1; }
+          [[ "${GODADDY_WEB_BASE_PATH}" == "/" ]] || { echo "::error::Both domain-root frontends must use Vite base /."; invalid=1; }
 
           case "${GODADDY_WEB_BASE_PATH}" in
             /|/*/) ;;
@@ -282,6 +291,7 @@ jobs:
           rm -rf .deploy
           mkdir -p \
             .deploy/backend/config \
+            .deploy/root \
             .deploy/backup \
             .deploy/migrations/api \
             .deploy/migrations/lib \
@@ -296,6 +306,7 @@ jobs:
             cp backend/cron_cleanup.php .deploy/backend/
           fi
           cp backend/.htaccess backend/api-contract.json .deploy/backend/
+          cp deployment/godaddy-root.htaccess .deploy/root/.htaccess
           cp backend/config/config.example.php .deploy/backend/config/
 
           # Deployment endpoints are isolated from the public application API.
@@ -325,7 +336,7 @@ jobs:
           port: 21
           local-dir: ./.deploy/backup/
           server-dir: ${{ steps.brand.outputs.api_dir }}deploy-migrations/backup/
-          state-name: .${{ inputs.brand }}-godaddy-backup-tools-state.json
+          state-name: .shared-godaddy-backup-tools-state.json
 
       - name: Create verified backend source backup
         id: backup
@@ -337,11 +348,11 @@ jobs:
           FTP_USERNAME: ${{ secrets.GODADDY_FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.GODADDY_FTP_PASSWORD }}
           GODADDY_API_DIR: ${{ steps.brand.outputs.api_dir }}
-          PRODUCTION_API_URL: ${{ steps.brand.outputs.api_url }}
+          SHARED_BACKEND_API_URL: ${{ vars.PRODUCTION_API_URL }}
           BACKUP_DIR: .deploy/production-backup
         run: |
           set -euo pipefail
-          deployment_url="${PRODUCTION_API_URL%/api}/deploy-migrations"
+          deployment_url="${SHARED_BACKEND_API_URL%/api}/deploy-migrations"
           response_file="$(mktemp)"
 
           http_code="$(curl --silent --show-error \
@@ -389,10 +400,10 @@ jobs:
         shell: bash
         env:
           MIGRATION_TOKEN: ${{ secrets.GODADDY_MIGRATION_TOKEN }}
-          PRODUCTION_API_URL: ${{ steps.brand.outputs.api_url }}
+          SHARED_BACKEND_API_URL: ${{ vars.PRODUCTION_API_URL }}
         run: |
           set -euo pipefail
-          deployment_url="${PRODUCTION_API_URL%/api}/deploy-migrations"
+          deployment_url="${SHARED_BACKEND_API_URL%/api}/deploy-migrations"
           response_file="$(mktemp)"
           http_code="$(curl --silent --show-error --retry 2 --output "${response_file}" --write-out '%{http_code}' \
             -X POST -H "Authorization: Bearer ${MIGRATION_TOKEN}" -H "Accept: application/json" \
@@ -423,7 +434,7 @@ jobs:
           port: 21
           local-dir: ./.deploy/migrations/
           server-dir: ${{ steps.brand.outputs.api_dir }}deploy-migrations/
-          state-name: .${{ inputs.brand }}-godaddy-migration-state.json
+          state-name: .shared-godaddy-migration-state.json
           exclude: |
             backup/**
 
@@ -433,10 +444,10 @@ jobs:
         shell: bash
         env:
           MIGRATION_TOKEN: ${{ secrets.GODADDY_MIGRATION_TOKEN }}
-          PRODUCTION_API_URL: ${{ steps.brand.outputs.api_url }}
+          SHARED_BACKEND_API_URL: ${{ vars.PRODUCTION_API_URL }}
         run: |
           set -euo pipefail
-          deployment_url="${PRODUCTION_API_URL%/api}/deploy-migrations"
+          deployment_url="${SHARED_BACKEND_API_URL%/api}/deploy-migrations"
           response_file="$(mktemp)"
 
           http_code="$(curl --silent --show-error \
@@ -479,7 +490,7 @@ jobs:
           port: 21
           local-dir: ./.deploy/backend/
           server-dir: ${{ steps.brand.outputs.api_dir }}
-          state-name: .${{ inputs.brand }}-godaddy-backend-state.json
+          state-name: .shared-godaddy-backend-state.json
           exclude: |
             **/.git*
             **/.git*/**
@@ -536,6 +547,19 @@ jobs:
             **/.git*/**
             apiapp/**
             .well-known/**
+            .htaccess
+
+      - name: Deploy common root hostname routing
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.GODADDY_FTP_SERVER }}
+          username: ${{ secrets.GODADDY_FTP_USERNAME }}
+          password: ${{ secrets.GODADDY_FTP_PASSWORD }}
+          protocol: ftp
+          port: 21
+          local-dir: ./.deploy/root/
+          server-dir: ${{ env.GODADDY_COMMON_ROOT_DIR }}
+          state-name: .godaddy-common-root-routing-state.json
 
       - name: Verify production web application
         env:
