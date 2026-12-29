@@ -9,16 +9,16 @@ RewriteRule ^\.well-known(?:/|$) - [END]
 
 # CloudComAI frontend: /public_html/cloudcomai/
 RewriteCond %{HTTP_HOST} ^(?:www\.)?(?:cloudcomai\.com|app\.cloudcomai\.com)$ [NC]
-RewriteCond %{DOCUMENT_ROOT}/cloudcomai/$1 -f [OR]
-RewriteCond %{DOCUMENT_ROOT}/cloudcomai/$1 -d
+RewriteCond %{DOCUMENT_ROOT}/cloudcomai%{REQUEST_URI} -f [OR]
+RewriteCond %{DOCUMENT_ROOT}/cloudcomai%{REQUEST_URI} -d
 RewriteRule ^(.*)$ cloudcomai/$1 [END]
 RewriteCond %{HTTP_HOST} ^(?:www\.)?(?:cloudcomai\.com|app\.cloudcomai\.com)$ [NC]
 RewriteRule ^.*$ cloudcomai/index.html [END]
 
 # TextTora frontend: /public_html/texttora/
 RewriteCond %{HTTP_HOST} ^(?:www\.)?texttora\.com$ [NC]
-RewriteCond %{DOCUMENT_ROOT}/texttora/$1 -f [OR]
-RewriteCond %{DOCUMENT_ROOT}/texttora/$1 -d
+RewriteCond %{DOCUMENT_ROOT}/texttora%{REQUEST_URI} -f [OR]
+RewriteCond %{DOCUMENT_ROOT}/texttora%{REQUEST_URI} -d
 RewriteRule ^(.*)$ texttora/$1 [END]
 RewriteCond %{HTTP_HOST} ^(?:www\.)?texttora\.com$ [NC]
 RewriteRule ^.*$ texttora/index.html [END]
