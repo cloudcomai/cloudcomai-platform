@@ -41,7 +41,7 @@ on:
           - auto
           - already_applied
       database_ready:
-        description: Select YES only after fresh-install.sql is imported for INITIAL, or after a current DB backup exists for RELEASE.
+        description: Select YES only after the target database is provisioned and ready.
         required: true
         default: "NO"
         type: choice
@@ -131,7 +131,7 @@ jobs:
             echo "INITIAL: assumes backend/database/fresh-install.sql has already been imported."
             echo "INITIAL: skips production backup and versioned migrations."
           else
-            echo "RELEASE: creates a production backup, runs pending migrations, then deploys."
+            echo "RELEASE: creates verified filesystem and shared-database backups, runs pending migrations, then deploys."
           fi
 
       - name: Validate production configuration

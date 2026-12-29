@@ -12,7 +12,7 @@ function deploymentDbQuoteIdentifier(string $value): string {
     return '`' . str_replace('`', '``', $value) . '`';
 }
 
-function deploymentDbBackup(PDO $pdo, string $home, string $databaseName, string $brandKey): array {
+function deploymentDbBackup(PDO $pdo, string $home, string $databaseName, string $brandKey, bool $pruneOld = true): array {
     $directory = rtrim($home, '/') . '/deployment-database-backups';
     if (!is_dir($directory) && !mkdir($directory, 0750, true) && !is_dir($directory)) {
         throw new RuntimeException('Unable to create protected database backup directory.');
@@ -65,7 +65,9 @@ function deploymentDbBackup(PDO $pdo, string $home, string $databaseName, string
             $binaryTypes = ['binary','varbinary','tinyblob','blob','mediumblob','longblob','bit','geometry','point','linestring','polygon','multipoint','multilinestring','multipolygon','geometrycollection'];
             $binary = [];
             foreach ($columns as $column) $binary[(string)$column['COLUMN_NAME']] = in_array(strtolower((string)$column['DATA_TYPE']), $binaryTypes, true);
-            $select = $pdo->query("SELECT * FROM {$quoted}");
+            if ($columnNames === []) throw new RuntimeException("Table {$table} has no exportable columns.");
+            $selectColumns = implode(', ', array_map('deploymentDbQuoteIdentifier', $columnNames));
+            $select = $pdo->query("SELECT {$selectColumns} FROM {$quoted}");
             while ($row = $select->fetch(PDO::FETCH_ASSOC)) {
                 $values = [];
                 foreach ($columnNames as $column) {
@@ -117,9 +119,11 @@ function deploymentDbBackup(PDO $pdo, string $home, string $databaseName, string
         @unlink($path); @unlink($metadataPath);
         throw new RuntimeException('Unable to write database backup metadata.');
     }
-    $archives = glob($directory . '/shared-db-*.jsonl.gz') ?: [];
-    usort($archives, static fn(string $a, string $b): int => filemtime($b) <=> filemtime($a));
-    foreach (array_slice($archives, 5) as $old) { @unlink($old); @unlink($old . '.json'); }
+    if ($pruneOld) {
+        $archives = glob($directory . '/shared-db-*.jsonl.gz') ?: [];
+        usort($archives, static fn(string $a, string $b): int => filemtime($b) <=> filemtime($a));
+        foreach (array_slice($archives, 5) as $old) { @unlink($old); @unlink($old . '.json'); }
+    }
     return ['backup' => $name, 'size' => $size, 'sha256' => $checksum, 'tables' => count($tables), 'rows' => $rowsWritten];
 }
 
@@ -195,7 +199,7 @@ function deploymentDbRestore(PDO $pdo, string $home, string $databaseName, strin
     $validatedTables = deploymentDbValidateArchive($path);
     if ($validatedTables !== (int)($metadata['table_count'] ?? -1)) throw new RuntimeException('Database backup table count does not match its metadata.');
     // Preserve the pre-restore state so an interrupted restore can be recovered.
-    $emergency = deploymentDbBackup($pdo, $home, $databaseName, 'recovery');
+    $emergency = deploymentDbBackup($pdo, $home, $databaseName, 'recovery', false);
     try {
         deploymentDbApplyArchive($pdo, $path);
     } catch (Throwable $restoreError) {
