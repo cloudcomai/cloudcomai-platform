@@ -191,3 +191,12 @@ jobs:
         env:
           CLOUDCOMAI_RUN_DB_TESTS: '1'
           CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
+
+  docker-deployment:
+    name: Docker deployment simulation
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run isolated GoDaddy-layout deployment simulation
+        run: bash deployment/docker/test-deployment.sh
