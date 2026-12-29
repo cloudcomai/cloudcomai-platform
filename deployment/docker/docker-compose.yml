@@ -42,7 +42,9 @@ services:
       DB_PASSWORD: cloudcomai_test_only
     volumes:
       - cloudcomai_test_site:/var/www/html
-      - ../../backend:/var/www/html/apiapp:ro
+      # This is a disposable local test container. Keep the backend mount writable
+      # so Docker can create the nested config.php bind-mount target below.
+      - ../../backend:/var/www/html/apiapp
       - ./config.local.php:/var/www/html/apiapp/config/config.php:ro
       - ../godaddy-root.htaccess:/var/www/html/.htaccess:ro
 
