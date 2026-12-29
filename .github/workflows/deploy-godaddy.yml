@@ -505,34 +505,7 @@ jobs:
             "${PRODUCTION_API_URL}/v1/integrations/google/callback")"
           echo "${callback_response}" | grep -Fq 'Invalid Google authorization response'
 
-      - name: Create verified production web filesystem backup
-        id: web_backup
-        if: inputs.deployment_mode == 'release'
-        shell: bash
-        env:
-          FTP_SERVER: ${{ secrets.GODADDY_FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.GODADDY_FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.GODADDY_FTP_PASSWORD }}
-          GODADDY_WEB_DIR: ${{ steps.brand.outputs.web_dir }}
-          BACKUP_DIR: .deploy/production-web-backup
-        run: |
-          set -euo pipefail
-          python3 scripts/godaddy_ftp_web_backup.py backup
-          tar -czf .deploy/${{ inputs.brand }}-production-web-backup.tar.gz -C .deploy production-web-backup
-          test -s .deploy/${{ inputs.brand }}-production-web-backup.tar.gz
-          echo "backup_ready=true" >> "${GITHUB_OUTPUT}"
-
-      - name: Preserve production web backup artifact
-        if: inputs.deployment_mode == 'release' && steps.web_backup.outputs.backup_ready == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ inputs.brand }}-production-web-backup-${{ github.run_id }}
-          path: .deploy/${{ inputs.brand }}-production-web-backup.tar.gz
-          if-no-files-found: error
-          retention-days: 7
-
       - name: Deploy production web application
-        id: web_deploy
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.GODADDY_FTP_SERVER }}
@@ -630,17 +603,3 @@ jobs:
           fi
 
           echo "::warning::Previous backend files were restored from the server-side compressed backup."
-      - name: Restore previous web application after a failed release deployment
-        if: ${{ failure() && inputs.deployment_mode == 'release' && steps.web_deploy.outcome != 'skipped' && steps.web_backup.outputs.backup_ready == 'true' }}
-        shell: bash
-        env:
-          FTP_SERVER: ${{ secrets.GODADDY_FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.GODADDY_FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.GODADDY_FTP_PASSWORD }}
-          GODADDY_WEB_DIR: ${{ steps.brand.outputs.web_dir }}
-          BACKUP_DIR: .deploy/production-web-backup
-        run: |
-          set -euo pipefail
-          python3 scripts/godaddy_ftp_web_backup.py restore
-          echo "::warning::Previous web files were restored. The apiapp and .well-known directories were preserved."
-

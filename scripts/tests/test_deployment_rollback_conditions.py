@@ -18,15 +18,17 @@ class DeploymentRollbackConditionTests(unittest.TestCase):
         self.assertIn("id: backend_deploy", self.workflow)
         self.assertIn("steps.backend_deploy.outcome != 'skipped'", self.workflow)
 
-    def test_web_restore_requires_web_deployment_attempt(self):
-        self.assertIn("id: web_deploy", self.workflow)
-        self.assertIn("steps.web_deploy.outcome != 'skipped'", self.workflow)
+    def test_web_filesystem_backup_and_rollback_are_not_required(self):
+        self.assertNotIn("Create verified production web filesystem backup", self.workflow)
+        self.assertNotIn("Restore previous web application after a failed release deployment", self.workflow)
+        self.assertNotIn("id: web_backup", self.workflow)
 
     def test_all_rollbacks_require_failure_and_verified_backups(self):
-        self.assertEqual(self.workflow.count("failure() && inputs.deployment_mode == 'release'"), 3)
+        self.assertEqual(self.workflow.count("failure() && inputs.deployment_mode == 'release'"), 2)
         self.assertIn("steps.db_backup.outputs.backup_name != ''", self.workflow)
         self.assertIn("steps.backup.outputs.backup_name != ''", self.workflow)
-        self.assertIn("steps.web_backup.outputs.backup_ready == 'true'", self.workflow)
+        self.assertIn("id: backend_deploy", self.workflow)
+        self.assertIn("steps.backend_deploy.outcome != 'skipped'", self.workflow)
 
 if __name__ == "__main__":
     unittest.main()
