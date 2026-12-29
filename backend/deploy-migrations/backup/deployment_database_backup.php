@@ -22,6 +22,7 @@ function deploymentDbBackup(PDO $pdo, string $home, string $databaseName, string
     $path = $directory . '/' . $name;
     $stream = gzopen($path, 'wb9');
     if ($stream === false) throw new RuntimeException('Unable to open database backup archive.');
+    @chmod($path, 0600);
     $tables = [];
     $rowsWritten = 0;
     $transactionStarted = false;
@@ -120,7 +121,8 @@ function deploymentDbBackup(PDO $pdo, string $home, string $databaseName, string
         throw new RuntimeException('Unable to write database backup metadata.');
     }
     if ($pruneOld) {
-        $archives = glob($directory . '/shared-db-*.jsonl.gz') ?: [];
+        @chmod($metadataPath, 0600);
+    $archives = glob($directory . '/shared-db-*.jsonl.gz') ?: [];
         usort($archives, static fn(string $a, string $b): int => filemtime($b) <=> filemtime($a));
         foreach (array_slice($archives, 5) as $old) { @unlink($old); @unlink($old . '.json'); }
     }
@@ -169,7 +171,7 @@ function deploymentDbValidateArchive(string $archivePath): int {
             else throw new RuntimeException('Database backup contains an invalid SQL record.');
             $records++;
         }
-        if (gzerror($stream) !== false || $records === 0 || $tables === 0) {
+        if ($records === 0 || $tables === 0) {
             throw new RuntimeException('Database backup archive is incomplete or empty.');
         }
     } finally {
