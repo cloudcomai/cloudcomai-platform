@@ -8,21 +8,139 @@ declare(strict_types=1);
  * It is written outside public_html. The format avoids parsing arbitrary SQL
  * delimiters when restoring trigger bodies.
  */
+function deploymentDbEncryptionKey(string $secret): string {
+    if (strlen($secret) < 32 || preg_match('/(?:GENERATE_|CHANGE_ME|YOUR_)/i', $secret)) {
+        throw new RuntimeException('A real 32-character deployment database backup encryption key must be configured.');
+    }
+    if (!function_exists('sodium_crypto_secretstream_xchacha20poly1305_init_push')) {
+        throw new RuntimeException('The PHP sodium extension is required for encrypted deployment database backups.');
+    }
+    return hash('sha256', $secret, true);
+}
+
+function deploymentDbWriteAll($stream, string $data): void {
+    $offset = 0;
+    $length = strlen($data);
+    while ($offset < $length) {
+        $written = fwrite($stream, substr($data, $offset));
+        if ($written === false || $written === 0) throw new RuntimeException('Unable to write encrypted database backup data.');
+        $offset += $written;
+    }
+}
+
+function deploymentDbReadExact($stream, int $length): string {
+    $data = '';
+    while (strlen($data) < $length) {
+        $chunk = fread($stream, $length - strlen($data));
+        if ($chunk === false || $chunk === '') throw new RuntimeException('Encrypted database backup is truncated.');
+        $data .= $chunk;
+    }
+    return $data;
+}
+
+function deploymentDbEncryptFile(string $source, string $destination, string $secret): void {
+    $key = deploymentDbEncryptionKey($secret);
+    $input = fopen($source, 'rb');
+    $output = fopen($destination, 'wb');
+    if ($input === false || $output === false) {
+        if (is_resource($input)) fclose($input);
+        if (is_resource($output)) fclose($output);
+        sodium_memzero($key);
+        throw new RuntimeException('Unable to initialize encrypted database backup output.');
+    }
+    @chmod($destination, 0600);
+    try {
+        [$state, $header] = sodium_crypto_secretstream_xchacha20poly1305_init_push($key);
+        deploymentDbWriteAll($output, "CCDB-SNAPSHOT-1\0" . $header);
+        do {
+            $chunk = fread($input, 65536);
+            if ($chunk === false) throw new RuntimeException('Unable to read compressed database snapshot.');
+            $final = feof($input);
+            if ($chunk === '' && !$final) continue;
+            $tag = $final
+                ? SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL
+                : SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_MESSAGE;
+            $ciphertext = sodium_crypto_secretstream_xchacha20poly1305_push($state, $chunk, '', $tag);
+            deploymentDbWriteAll($output, pack('N', strlen($ciphertext)) . $ciphertext);
+        } while (!$final);
+        if (!fflush($output)) throw new RuntimeException('Unable to flush encrypted database snapshot.');
+    } catch (Throwable $error) {
+        @unlink($destination);
+        throw $error;
+    } finally {
+        fclose($input);
+        fclose($output);
+        sodium_memzero($key);
+    }
+}
+
+function deploymentDbDecryptFile(string $source, string $destination, string $secret): void {
+    $key = deploymentDbEncryptionKey($secret);
+    $input = fopen($source, 'rb');
+    $output = fopen($destination, 'wb');
+    if ($input === false || $output === false) {
+        if (is_resource($input)) fclose($input);
+        if (is_resource($output)) fclose($output);
+        sodium_memzero($key);
+        throw new RuntimeException('Unable to initialize encrypted database restore.');
+    }
+    @chmod($destination, 0600);
+    try {
+        $magic = deploymentDbReadExact($input, strlen("CCDB-SNAPSHOT-1\0"));
+        if ($magic !== "CCDB-SNAPSHOT-1\0") throw new RuntimeException('Unknown encrypted database backup format.');
+        $header = deploymentDbReadExact($input, SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_HEADERBYTES);
+        $state = sodium_crypto_secretstream_xchacha20poly1305_init_pull($header, $key);
+        if ($state === false) throw new RuntimeException('Encrypted database backup header is invalid.');
+        $finalSeen = false;
+        while (true) {
+            $first = fread($input, 1);
+            if ($first === false) throw new RuntimeException('Unable to read encrypted database backup.');
+            if ($first === '' && feof($input)) break;
+            if ($first === '') continue;
+            $length = unpack('Nlength', $first . deploymentDbReadExact($input, 3))['length'];
+            if ($length < SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_ABYTES || $length > 65536 + SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_ABYTES) {
+                throw new RuntimeException('Encrypted database backup contains an invalid chunk length.');
+            }
+            $ciphertext = deploymentDbReadExact($input, $length);
+            $opened = sodium_crypto_secretstream_xchacha20poly1305_pull($state, $ciphertext);
+            if ($opened === false) throw new RuntimeException('Encrypted database backup authentication failed.');
+            [$plaintext, $tag] = $opened;
+            deploymentDbWriteAll($output, $plaintext);
+            if ($tag === SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL) {
+                $finalSeen = true;
+                if (fread($input, 1) !== '') throw new RuntimeException('Encrypted database backup contains trailing data.');
+                break;
+            }
+        }
+        if (!$finalSeen) throw new RuntimeException('Encrypted database backup is missing its final authentication tag.');
+        if (!fflush($output)) throw new RuntimeException('Unable to flush decrypted database snapshot.');
+    } catch (Throwable $error) {
+        @unlink($destination);
+        throw $error;
+    } finally {
+        fclose($input);
+        fclose($output);
+        sodium_memzero($key);
+    }
+}
+
 function deploymentDbQuoteIdentifier(string $value): string {
     return '`' . str_replace('`', '``', $value) . '`';
 }
 
-function deploymentDbBackup(PDO $pdo, string $home, string $databaseName, string $brandKey, bool $pruneOld = true): array {
+function deploymentDbBackup(PDO $pdo, string $home, string $databaseName, string $brandKey, string $encryptionSecret, bool $pruneOld = true): array {
     $directory = rtrim($home, '/') . '/deployment-database-backups';
     if (!is_dir($directory) && !mkdir($directory, 0750, true) && !is_dir($directory)) {
         throw new RuntimeException('Unable to create protected database backup directory.');
     }
     $stamp = gmdate('Ymd-His') . '-' . bin2hex(random_bytes(4));
-    $name = 'shared-db-' . $stamp . '.jsonl.gz';
+    deploymentDbEncryptionKey($encryptionSecret);
+    $name = 'shared-db-' . $stamp . '.jsonl.gz.enc';
     $path = $directory . '/' . $name;
-    $stream = gzopen($path, 'wb9');
-    if ($stream === false) throw new RuntimeException('Unable to open database backup archive.');
-    @chmod($path, 0600);
+    $plainPath = $path . '.plain.gz';
+    $stream = gzopen($plainPath, 'wb9');
+    if ($stream === false) throw new RuntimeException('Unable to open temporary database backup archive.');
+    @chmod($plainPath, 0600);
     $tables = [];
     $rowsWritten = 0;
     $transactionStarted = false;
@@ -96,15 +214,18 @@ function deploymentDbBackup(PDO $pdo, string $home, string $databaseName, string
     } catch (Throwable $error) {
         if ($transactionStarted && $pdo->inTransaction()) $pdo->rollBack();
         gzclose($stream);
+        @unlink($plainPath);
         @unlink($path);
         throw $error;
     }
-    if (!gzclose($stream)) { @unlink($path); throw new RuntimeException('Unable to finalize database backup archive.'); }
+    if (!gzclose($stream)) { @unlink($plainPath); throw new RuntimeException('Unable to finalize temporary database backup archive.'); }
+    try { deploymentDbEncryptFile($plainPath, $path, $encryptionSecret); }
+    finally { @unlink($plainPath); }
     $size = filesize($path);
     $checksum = hash_file('sha256', $path);
     if ($size === false || $size <= 0 || $checksum === false) { @unlink($path); throw new RuntimeException('Database backup verification failed.'); }
     $metadata = [
-        'format' => 1,
+        'format' => 2,
         'backup' => $name,
         'database_fingerprint' => hash('sha256', $databaseName),
         'brand_requested' => $brandKey,
@@ -120,9 +241,9 @@ function deploymentDbBackup(PDO $pdo, string $home, string $databaseName, string
         @unlink($path); @unlink($metadataPath);
         throw new RuntimeException('Unable to write database backup metadata.');
     }
+    @chmod($metadataPath, 0600);
     if ($pruneOld) {
-        @chmod($metadataPath, 0600);
-    $archives = glob($directory . '/shared-db-*.jsonl.gz') ?: [];
+        $archives = glob($directory . '/shared-db-*.jsonl.gz.enc') ?: [];
         usort($archives, static fn(string $a, string $b): int => filemtime($b) <=> filemtime($a));
         foreach (array_slice($archives, 5) as $old) { @unlink($old); @unlink($old . '.json'); }
     }
@@ -180,8 +301,8 @@ function deploymentDbValidateArchive(string $archivePath): int {
     return $tables;
 }
 
-function deploymentDbRestore(PDO $pdo, string $home, string $databaseName, string $backupName): array {
-    if (!preg_match('/^shared-db-[0-9]{8}-[0-9]{6}-[a-f0-9]{8}\.jsonl\.gz$/', $backupName)) {
+function deploymentDbRestore(PDO $pdo, string $home, string $databaseName, string $backupName, string $encryptionSecret): array {
+    if (!preg_match('/^shared-db-[0-9]{8}-[0-9]{6}-[a-f0-9]{8}\.jsonl\.gz\.enc$/', $backupName)) {
         throw new RuntimeException('Invalid database backup identifier.');
     }
     $directory = rtrim($home, '/') . '/deployment-database-backups';
@@ -198,12 +319,18 @@ function deploymentDbRestore(PDO $pdo, string $home, string $databaseName, strin
         (int)($metadata['archive_bytes'] ?? -1) !== (int)filesize($path)) {
         throw new RuntimeException('Database backup verification or target database validation failed.');
     }
-    $validatedTables = deploymentDbValidateArchive($path);
-    if ($validatedTables !== (int)($metadata['table_count'] ?? -1)) throw new RuntimeException('Database backup table count does not match its metadata.');
-    // Preserve the pre-restore state so an interrupted restore can be recovered.
-    $emergency = deploymentDbBackup($pdo, $home, $databaseName, 'recovery', false);
+    $restorePath = tempnam($directory, '.database-restore-');
+    if ($restorePath === false) throw new RuntimeException('Unable to create a protected temporary restore file.');
+    @chmod($restorePath, 0600);
     try {
-        deploymentDbApplyArchive($pdo, $path);
+        deploymentDbDecryptFile($path, $restorePath, $encryptionSecret);
+        $validatedTables = deploymentDbValidateArchive($restorePath);
+        if ($validatedTables !== (int)($metadata['table_count'] ?? -1)) throw new RuntimeException('Database backup table count does not match its metadata.');
+    } catch (Throwable $error) { @unlink($restorePath); throw $error; }
+    // Preserve the pre-restore state so an interrupted restore can be recovered.
+    $emergency = deploymentDbBackup($pdo, $home, $databaseName, 'recovery', $encryptionSecret, false);
+    try {
+        deploymentDbApplyArchive($pdo, $restorePath);
         $restoredObjects = $pdo->query('SHOW FULL TABLES')->fetchAll(PDO::FETCH_NUM);
         if (count($restoredObjects) !== (int)($metadata['table_count'] ?? -1)) {
             throw new RuntimeException('Restored table count does not match the verified snapshot.');
@@ -219,11 +346,21 @@ function deploymentDbRestore(PDO $pdo, string $home, string $databaseName, strin
     } catch (Throwable $restoreError) {
         try {
             $emergencyPath = $directory . '/' . $emergency['backup'];
-            deploymentDbApplyArchive($pdo, $emergencyPath);
+            $emergencyPlain = tempnam($directory, '.database-emergency-restore-');
+            if ($emergencyPlain === false) throw new RuntimeException('Unable to create emergency recovery workspace.');
+            @chmod($emergencyPlain, 0600);
+            try {
+                deploymentDbDecryptFile($emergencyPath, $emergencyPlain, $encryptionSecret);
+                deploymentDbValidateArchive($emergencyPlain);
+                deploymentDbApplyArchive($pdo, $emergencyPlain);
+            } finally { @unlink($emergencyPlain); }
         } catch (Throwable $recoveryError) {
-            throw new RuntimeException('Database restore failed and emergency recovery also failed: ' . $recoveryError->getMessage(), 0, $restoreError);
+            @unlink($restorePath);
+        throw new RuntimeException('Database restore failed and emergency recovery also failed: ' . $recoveryError->getMessage(), 0, $restoreError);
         }
+        @unlink($restorePath);
         throw new RuntimeException('Database restore failed; the pre-restore database was recovered.', 0, $restoreError);
     }
+    @unlink($restorePath);
     return ['backup' => $backupName, 'emergency_backup' => $emergency['backup'], 'tables' => (int)($metadata['table_count'] ?? 0)];
 }

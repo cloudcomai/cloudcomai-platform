@@ -23,11 +23,11 @@ Inputs:
 
 **Important:** `initial` is a database-installation mode, not a per-brand first-deployment mode. Both brands share the same database. Do not import `fresh-install.sql` or select `initial` merely because TextTora is being prepared. A normal brand release uses `release`.
 
-For a normal `release`, the workflow creates a production filesystem backup, applies pending versioned migrations when `migration_mode=auto`, deploys the selected brand's backend and web build, and runs health/callback/web checks. If migration automation is blocked by the hosting provider, follow the workflow's manual-migration instructions and rerun only after verifying every pending migration was applied.
+For a normal `release`, the workflow creates a production filesystem backup and an encrypted, checksum-verified snapshot of the shared MySQL database before applying pending versioned migrations. It then deploys the selected brand's backend and web build and runs health/callback/web checks. If a later release step fails, the workflow attempts to restore the shared database snapshot and previous backend files. Review the Actions logs and verify both brands after any rollback. If migration automation is blocked by the hosting provider, follow the workflow's manual-migration instructions and rerun only after verifying every pending migration was applied.
 
 ## 2. GitHub configuration
 
-Create a GitHub environment named `production` and enable approval protection where available.
+Create a GitHub environment named `production` and enable approval protection where available. Keep production deployment approval enabled even while the products are pre-launch.
 
 Keep these shared secrets:
 
@@ -66,9 +66,11 @@ Both brands use the same shared support mailbox configured through `SUPPORT_EMAI
 
 Google OAuth configuration is brand-specific under `google.brands`. CloudComAI may continue to use its legacy top-level OAuth values, but TextTora must have its own OAuth client and callback URI. See [Google Contacts setup](../backend/docs/GOOGLE_CONTACTS_SETUP.md).
 
-The FTP workflow excludes `config/`, `storage/`, and uploaded content. Production configuration and user files remain server-managed. Keep the existing production `token_secret`; changing it invalidates tokens and prevents existing encrypted Google refresh tokens from being decrypted.
+The FTP workflow excludes `config/`, `storage/`, and uploaded content. Production configuration and user files remain server-managed. Keep the existing production `token_secret`; changing it invalidates tokens and prevents existing encrypted Google refresh tokens from being decrypted. Set `app.backup_encryption_key` to a randomly generated secret of at least 32 characters. It must be kept private and stable: the deployment workflow uses it to encrypt and authenticate shared-database snapshots and needs the same value to restore them. Do not reuse the migration token or commit this key.
 
 ## 4. Shared database preparation
+
+The release backup endpoint requires HTTPS, the migration bearer token, POST, and a configured `app.backup_encryption_key`. PHP's sodium extension must be enabled. Backups are encrypted with authenticated secretstream encryption, stored outside the public web directory with restrictive file permissions, and verified by checksum and metadata before restore. Keep the encryption key backed up securely: losing it makes existing snapshots unrecoverable. The workflow retains the five newest database snapshots.
 
 ### First-ever installation only
 
@@ -109,4 +111,4 @@ Before TextTora activation, separately verify its domain and TLS, host allowlist
 
 The workflow checks the selected API health endpoint, Google callback endpoint, and selected web origin after deployment. The callback probe intentionally omits OAuth parameters and expects a safe invalid-response page; it does not authorize an account.
 
-For a release failure, the workflow attempts to restore the previous backend filesystem backup while preserving server configuration, storage, and migration tooling. It does not automatically restore the database or all partially uploaded web files. Keep a verified database export and the previous web build until post-deployment verification is complete.
+For a release failure, the workflow attempts to restore the encrypted shared-database snapshot and previous backend filesystem backup while preserving server configuration, storage, and migration tooling. The workflow does not yet restore partially uploaded web files. Because the products are pre-launch, a shared maintenance-mode/drain mechanism is intentionally deferred; do not use this rollback approach once end users are actively writing data without first adding a coordinated maintenance window and reviewing the rollback policy.

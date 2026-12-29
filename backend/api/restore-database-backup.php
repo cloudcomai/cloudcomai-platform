@@ -22,7 +22,7 @@ try {
     $pdo = new PDO("mysql:host={$d['host']};dbname={$d['name']};charset=" . ($d['charset'] ?? 'utf8mb4'),$d['user'],$d['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false]);
     $lock = $pdo->query("SELECT GET_LOCK('cloudcomai_deployment_database', 30)")->fetchColumn();
     if ((int)$lock !== 1) throw new RuntimeException('Could not acquire the shared database deployment lock.');
-    try { $result = deploymentDbRestore($pdo,$home,(string)$d['name'],$backup); }
+    try { $result = deploymentDbRestore($pdo,$home,(string)$d['name'],$backup,(string)($config['app']['backup_encryption_key'] ?? '')); }
     finally { $pdo->query("SELECT RELEASE_LOCK('cloudcomai_deployment_database')"); }
     dbRestoreReply(['success'=>true]+$result,200);
 } catch (Throwable $e) { dbRestoreReply(['success'=>false,'error'=>'Database restore failed.','details'=>$e->getMessage()],500); }

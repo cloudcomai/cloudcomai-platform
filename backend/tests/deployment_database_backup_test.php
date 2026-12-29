@@ -11,6 +11,7 @@ $admin = new PDO('mysql:host=127.0.0.1;charset=utf8mb4', 'root', $password, [PDO
 $db = 'cloudcomai_deploy_backup_' . bin2hex(random_bytes(5));
 $otherDb = $db . '_other';
 $home = sys_get_temp_dir() . '/cloudcomai-deploy-db-' . bin2hex(random_bytes(5));
+$secret = 'unit-test-deployment-database-backup-secret';
 function deployment_backup_check(bool $ok, string $message): void { if (!$ok) throw new RuntimeException($message); }
 try {
     $admin->exec("CREATE DATABASE `{$db}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
@@ -20,11 +21,15 @@ try {
     $pdo->exec("CREATE TRIGGER entries_after_insert AFTER INSERT ON entries FOR EACH ROW INSERT INTO audit(entry_id) VALUES (NEW.id)");
     $insert = $pdo->prepare('INSERT INTO entries(body,payload,created_at) VALUES (?,?,?)');
     $insert->execute(['before snapshot 😀', "\0\xffbinary", '2025-01-01 12:00:00']);
-    $snapshot = deploymentDbBackup($pdo, $home, $db, 'cloudcomai');
+    $snapshot = deploymentDbBackup($pdo, $home, $db, 'cloudcomai', $secret);
     deployment_backup_check($snapshot['tables'] === 2 && $snapshot['rows'] === 2, 'Backup metadata did not report the expected tables and rows.');
+    $encryptedArchive = $home . '/deployment-database-backups/' . $snapshot['backup'];
+    deployment_backup_check(str_ends_with($snapshot['backup'], '.enc') && !str_contains((string)file_get_contents($encryptedArchive), 'before snapshot'), 'Database backup was not encrypted at rest.');
+    try { deploymentDbRestore($pdo, $home, $db, $snapshot['backup'], 'wrong-encryption-secret-that-is-long-enough'); throw new RuntimeException('Encrypted backup accepted an incorrect key.'); }
+    catch (RuntimeException $error) { deployment_backup_check(str_contains($error->getMessage(), 'authentication failed'), 'Incorrect encryption key failed for an unexpected reason.'); }
     $insert->execute(['after snapshot', 'changed', '2026-01-01 12:00:00']);
     $pdo->exec('CREATE TABLE should_disappear (id INT PRIMARY KEY) ENGINE=InnoDB');
-    $restored = deploymentDbRestore($pdo, $home, $db, $snapshot['backup']);
+    $restored = deploymentDbRestore($pdo, $home, $db, $snapshot['backup'], $secret);
     deployment_backup_check($restored['backup'] === $snapshot['backup'], 'Restore returned the wrong snapshot.');
     deployment_backup_check((int)$pdo->query('SELECT COUNT(*) FROM entries')->fetchColumn() === 1, 'Restore did not return the original application rows.');
     deployment_backup_check((string)$pdo->query('SELECT body FROM entries WHERE id=1')->fetchColumn() === 'before snapshot 😀', 'UTF-8 content did not round-trip.');
@@ -38,14 +43,14 @@ try {
     deployment_backup_check((int)$pdo->query('SELECT COUNT(*) FROM audit')->fetchColumn() === 2, 'Restored trigger did not execute.');
 
     $pdo->exec('CREATE VIEW unsupported_view AS SELECT id FROM entries');
-    try { deploymentDbBackup($pdo, $home, $db, 'cloudcomai'); throw new RuntimeException('Backup unexpectedly accepted a view.'); }
+    try { deploymentDbBackup($pdo, $home, $db, 'cloudcomai', $secret); throw new RuntimeException('Backup unexpectedly accepted a view.'); }
     catch (RuntimeException $error) { deployment_backup_check(str_contains($error->getMessage(), 'unsupported views'), 'Unsupported view failed for an unexpected reason.'); }
     $pdo->exec('DROP VIEW unsupported_view');
 
     $admin->exec("CREATE DATABASE `{$otherDb}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
     $other = new PDO("mysql:host=127.0.0.1;dbname={$otherDb};charset=utf8mb4", 'root', $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $other->exec('CREATE TABLE untouched (id INT PRIMARY KEY) ENGINE=InnoDB');
-    try { deploymentDbRestore($other, $home, $otherDb, $snapshot['backup']); throw new RuntimeException('Restore accepted a backup for another database.'); }
+    try { deploymentDbRestore($other, $home, $otherDb, $snapshot['backup'], $secret); throw new RuntimeException('Restore accepted a backup for another database.'); }
     catch (RuntimeException $error) { deployment_backup_check(str_contains($error->getMessage(), 'target database'), 'Cross-database restore failed for an unexpected reason.'); }
     deployment_backup_check((int)$other->query('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME="untouched"')->fetchColumn() === 1, 'Rejected cross-database restore modified the target database.');
     $admin->exec("DROP DATABASE `{$otherDb}`");

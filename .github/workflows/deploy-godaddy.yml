@@ -400,7 +400,7 @@ jobs:
           deployment_url="${PRODUCTION_API_URL%/api}/deploy-migrations"
           response_file="$(mktemp)"
           http_code="$(curl --silent --show-error --retry 2 --output "${response_file}" --write-out '%{http_code}' \
-            -H "Authorization: Bearer ${MIGRATION_TOKEN}" -H "Accept: application/json" \
+            -X POST -H "Authorization: Bearer ${MIGRATION_TOKEN}" -H "Accept: application/json" \
             "${deployment_url}/backup/deploy-database-backup.php" || true)"
           echo "Database backup HTTP status: ${http_code}"
           cat "${response_file}" || true
