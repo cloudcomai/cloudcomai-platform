@@ -428,6 +428,7 @@ jobs:
             backup/**
 
       - name: Run versioned production database migrations
+        id: migrate
         if: inputs.deployment_mode == 'release' && inputs.migration_mode == 'auto'
         shell: bash
         env:
@@ -468,6 +469,7 @@ jobs:
           echo "Proceeding only because database_ready=YES was explicitly confirmed."
 
       - name: Deploy PHP backend
+        id: backend_deploy
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.GODADDY_FTP_SERVER }}
@@ -530,6 +532,7 @@ jobs:
           retention-days: 7
 
       - name: Deploy production web application
+        id: web_deploy
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.GODADDY_FTP_SERVER }}
@@ -558,7 +561,7 @@ jobs:
             "${PRODUCTION_WEB_URL}"
 
       - name: Restore shared MySQL database after a failed release
-        if: ${{ failure() && inputs.deployment_mode == 'release' && steps.db_backup.outputs.backup_name != '' }}
+        if: ${{ failure() && inputs.deployment_mode == 'release' && inputs.migration_mode == 'auto' && steps.migrate.outcome != 'skipped' && steps.db_backup.outputs.backup_name != '' }}
         shell: bash
         env:
           MIGRATION_TOKEN: ${{ secrets.GODADDY_MIGRATION_TOKEN }}
@@ -584,7 +587,7 @@ jobs:
           echo "::warning::The shared MySQL database was restored from the verified pre-deployment snapshot."
 
       - name: Restore previous backend after a failed release deployment
-        if: ${{ failure() && inputs.deployment_mode == 'release' && steps.backup.outputs.backup_name != '' }}
+        if: ${{ failure() && inputs.deployment_mode == 'release' && steps.backend_deploy.outcome != 'skipped' && steps.backup.outputs.backup_name != '' }}
         shell: bash
         env:
           MIGRATION_TOKEN: ${{ secrets.GODADDY_MIGRATION_TOKEN }}
@@ -628,7 +631,7 @@ jobs:
 
           echo "::warning::Previous backend files were restored from the server-side compressed backup."
       - name: Restore previous web application after a failed release deployment
-        if: ${{ failure() && inputs.deployment_mode == 'release' && steps.web_backup.outputs.backup_ready == 'true' }}
+        if: ${{ failure() && inputs.deployment_mode == 'release' && steps.web_deploy.outcome != 'skipped' && steps.web_backup.outputs.backup_ready == 'true' }}
         shell: bash
         env:
           FTP_SERVER: ${{ secrets.GODADDY_FTP_SERVER }}
