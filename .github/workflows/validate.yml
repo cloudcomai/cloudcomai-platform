@@ -33,6 +33,9 @@ jobs:
       - name: Test GoDaddy web backup validation
         run: python3 scripts/tests/test_godaddy_ftp_web_backup.py
 
+      - name: Test GoDaddy backend FTP backup validation
+        run: python3 scripts/tests/test_godaddy_ftp_backup.py
+
       - name: Test cross-brand deployment directory isolation
         run: python3 scripts/tests/test_deployment_paths.py
 

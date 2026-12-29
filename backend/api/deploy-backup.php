@@ -141,6 +141,30 @@ if ($returnCode !== 0 || !is_file($backupFile) || filesize($backupFile) <= 0) {
     exit;
 }
 
+// Verify the gzip/tar archive and ensure it contains the backend API and
+// library trees before retaining or advertising it as a recovery point.
+$inspectCommand = sprintf('tar -tzf %s 2>&1', escapeshellarg($backupFile));
+$archiveEntries = [];
+$inspectCode = 0;
+exec($inspectCommand, $archiveEntries, $inspectCode);
+$hasApiFiles = false;
+$hasLibraryFiles = false;
+foreach ($archiveEntries as $entry) {
+    $entry = ltrim(trim($entry), './');
+    $hasApiFiles = $hasApiFiles || str_starts_with($entry, 'apiapp/api/');
+    $hasLibraryFiles = $hasLibraryFiles || str_starts_with($entry, 'apiapp/lib/');
+}
+if ($inspectCode !== 0 || !$hasApiFiles || !$hasLibraryFiles || !chmod($backupFile, 0600)) {
+    @unlink($backupFile);
+    http_response_code(500);
+    echo json_encode([
+        'success' => false,
+        'error' => 'Compressed deployment backup failed integrity, content, or permission verification.',
+        'details' => trim(implode("\n", $archiveEntries)),
+    ], JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
 // Retain the five newest backups. Older archives are removed only after the
 // new archive has been verified successfully.
 $backups = glob($backupDirectory . '/' . $brandKey . '-apiapp-*.tar.gz') ?: [];
