@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/../../lib/bootstrap.php';
+require_enabled_brand();
 require_once __DIR__ . '/../../lib/google_contacts.php';
 
 $brandKey = current_brand_key();

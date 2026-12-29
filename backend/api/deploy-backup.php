@@ -118,7 +118,7 @@ $backupFile = $backupDirectory . '/' . $brandKey . '-apiapp-' . $timestamp . '.t
 // Create the archive from the public_html directory. The backup directory is
 // outside public_html, so it cannot recursively include itself.
 $command = sprintf(
-    'tar -czf %s -C %s apiapp 2>&1',
+    'tar --exclude=apiapp/config --exclude=apiapp/storage --exclude=apiapp/deploy-migrations -czf %s -C %s apiapp 2>&1',
     escapeshellarg($backupFile),
     escapeshellarg($documentRoot)
 );

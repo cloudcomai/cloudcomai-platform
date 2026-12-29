@@ -1,34 +1,44 @@
 #!/usr/bin/env python3
-"""Regression tests for deployment rollback step boundaries."""
+"""Regression tests for the user's backup-only deployment policy."""
 from pathlib import Path
 import unittest
 
-WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "deploy-godaddy.yml"
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / ".github" / "workflows" / "deploy-godaddy.yml"
 
-class DeploymentRollbackConditionTests(unittest.TestCase):
+
+class DeploymentBackupPolicyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.workflow = WORKFLOW.read_text(encoding="utf-8")
+        cls.backup_endpoint = (ROOT / "backend" / "api" / "deploy-backup.php").read_text(encoding="utf-8")
 
-    def test_database_restore_requires_automated_migration_attempt(self):
-        self.assertIn("id: migrate", self.workflow)
-        self.assertIn("inputs.migration_mode == 'auto' && steps.migrate.outcome != 'skipped'", self.workflow)
+    def test_database_and_backend_source_backups_remain_required(self):
+        self.assertIn("Create verified backend source backup", self.workflow)
+        self.assertIn("Create and verify shared MySQL database backup", self.workflow)
+        self.assertIn("deploy-backup.php", self.workflow)
+        self.assertIn("deploy-database-backup.php", self.workflow)
 
-    def test_backend_restore_requires_backend_deployment_attempt(self):
-        self.assertIn("id: backend_deploy", self.workflow)
-        self.assertIn("steps.backend_deploy.outcome != 'skipped'", self.workflow)
+    def test_restore_and_rollback_are_not_part_of_deployment(self):
+        for fragment in (
+            "Restore shared MySQL database after a failed release",
+            "Restore previous backend after a failed release deployment",
+            "/backup/restore-backup.php",
+            "/backup/restore-database-backup.php",
+            "godaddy_ftp_backup.py restore",
+        ):
+            self.assertNotIn(fragment, self.workflow)
 
     def test_web_filesystem_backup_and_rollback_are_not_required(self):
-        self.assertNotIn("Create verified production web filesystem backup", self.workflow)
-        self.assertNotIn("Restore previous web application after a failed release deployment", self.workflow)
+        self.assertNotIn("production web filesystem backup", self.workflow.lower())
+        self.assertNotIn("Restore previous web application", self.workflow)
         self.assertNotIn("id: web_backup", self.workflow)
 
-    def test_all_rollbacks_require_failure_and_verified_backups(self):
-        self.assertEqual(self.workflow.count("failure() && inputs.deployment_mode == 'release'"), 2)
-        self.assertIn("steps.db_backup.outputs.backup_name != ''", self.workflow)
-        self.assertIn("steps.backup.outputs.backup_name != ''", self.workflow)
-        self.assertIn("id: backend_deploy", self.workflow)
-        self.assertIn("steps.backend_deploy.outcome != 'skipped'", self.workflow)
+    def test_backend_source_backup_excludes_server_config_and_user_data(self):
+        self.assertIn("--exclude=apiapp/config", self.backup_endpoint)
+        self.assertIn("--exclude=apiapp/storage", self.backup_endpoint)
+        self.assertIn("--exclude=apiapp/deploy-migrations", self.backup_endpoint)
+
 
 if __name__ == "__main__":
     unittest.main()

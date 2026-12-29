@@ -36,8 +36,19 @@ function db(): PDO {
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
         ]);
+        $brandKey = current_brand_key();
+        $brandId = current_brand_id();
+        $brandDefinition = configured_brands()[$brandKey] ?? [];
+        if (!filter_var($brandDefinition['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            fail('This application is not available yet', 503);
+        }
         $brandScope = $pdo->prepare('SET @cloudcomai_brand_id = ?');
-        $brandScope->execute([current_brand_id()]);
+        $brandScope->execute([$brandId]);
+        $brandGate = $pdo->prepare('SELECT enabled FROM brands WHERE id=? AND brand_key=? LIMIT 1');
+        $brandGate->execute([$brandId, $brandKey]);
+        if ((int)$brandGate->fetchColumn() !== 1) {
+            fail('This application is not available yet', 503);
+        }
     }
     return $pdo;
 }
