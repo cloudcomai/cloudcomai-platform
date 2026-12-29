@@ -46,6 +46,9 @@ def validate_cross_brand_paths(selected_web: str, selected_api: str, other_web: 
         other["other-brand API"] = normalize_remote_dir(other_api)
     for selected_name, selected_path in selected.items():
         for other_name, other_path in other.items():
+            # Both brands intentionally point to the exact same backend directory.
+            if selected_name == "selected API" and other_name == "other-brand API" and selected_path == other_path:
+                continue
             if paths_overlap(selected_path, other_path):
                 raise ValueError(
                     f"{selected_name} directory {selected_path} overlaps "
