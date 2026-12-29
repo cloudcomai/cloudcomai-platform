@@ -129,6 +129,11 @@ jobs:
         run: php backend/tests/notification_push_test.php
       - name: Test account backup
         run: php backend/tests/account_backup_test.php
+      - name: Test deployment database backup and restore
+        run: php backend/tests/deployment_database_backup_test.php
+        env:
+          CLOUDCOMAI_RUN_DB_TESTS: '1'
+          CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
       - name: Test forwarded messages
         run: php backend/tests/forward_message_test.php
       - name: Test group attachment access
