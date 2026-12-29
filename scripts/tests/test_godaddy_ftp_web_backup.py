@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Unit checks for the GoDaddy web backup's safety validation."""
+import importlib.util
+import os
+import pathlib
+import tempfile
+import unittest
+from unittest.mock import patch
+
+SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "godaddy_ftp_web_backup.py"
+
+
+class WebBackupValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.env = patch.dict(os.environ, {
+            "FTP_SERVER": "ftp.invalid",
+            "FTP_USERNAME": "test",
+            "FTP_PASSWORD": "test",
+            "GODADDY_WEB_DIR": "/public_html/texttora",
+        })
+        self.env.start()
+        spec = importlib.util.spec_from_file_location("godaddy_ftp_web_backup_tested", SCRIPT)
+        self.module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.module)
+        self.temp = tempfile.TemporaryDirectory()
+        self.module.LOCAL_ROOT = pathlib.Path(self.temp.name) / "backup"
+
+    def tearDown(self):
+        self.temp.cleanup()
+        self.env.stop()
+
+    def test_requires_index_and_nonempty_backup(self):
+        self.module.LOCAL_ROOT.mkdir()
+        with self.assertRaisesRegex(RuntimeError, "index.html"):
+            self.module.verify_backup()
+
+    def test_accepts_valid_web_backup(self):
+        self.module.LOCAL_ROOT.mkdir()
+        (self.module.LOCAL_ROOT / "index.html").write_text("<html></html>", encoding="utf-8")
+        assets = self.module.LOCAL_ROOT / "assets"
+        assets.mkdir()
+        (assets / "app.js").write_text("console.log('ok')", encoding="utf-8")
+        self.module.verify_backup()
+
+    def test_preserves_api_and_well_known_directories(self):
+        self.assertEqual(self.module.EXCLUDED_TOP_LEVEL, {"apiapp", ".well-known"})
+        self.assertNotEqual(self.module.REMOTE_ROOT, "/")
+
+
+if __name__ == "__main__":
+    unittest.main()

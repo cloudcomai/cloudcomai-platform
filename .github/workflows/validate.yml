@@ -30,6 +30,9 @@ jobs:
           sudo rm -f /etc/apt/sources.list.d/google-chrome.list
           sudo apt-get -o Acquire::Retries=3 update
           sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends apache2
+      - name: Test GoDaddy web backup validation
+        run: python3 scripts/tests/test_godaddy_ftp_web_backup.py
+
       - name: Run storage access tests
         run: python3 backend/tests/storage_access_test.py
 

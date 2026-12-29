@@ -312,7 +312,7 @@ function deploymentDbRestore(PDO $pdo, string $home, string $databaseName, strin
         throw new RuntimeException('Requested database backup was not found.');
     }
     $metadata = json_decode((string)file_get_contents($metadataPath), true, 512, JSON_THROW_ON_ERROR);
-    if (($metadata['format'] ?? null) !== 1 ||
+    if (($metadata['format'] ?? null) !== 2 ||
         !hash_equals($backupName, (string)($metadata['backup'] ?? '')) ||
         !hash_equals(hash('sha256', $databaseName), (string)($metadata['database_fingerprint'] ?? '')) ||
         !hash_equals((string)($metadata['archive_sha256'] ?? ''), (string)hash_file('sha256', $path)) ||
