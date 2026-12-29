@@ -11,5 +11,5 @@ test('web build injects selected brand metadata and brand-specific public assets
   assert.match(viteConfig, /brand\.web\.icons\.favicon/);
   assert.match(viteConfig, /brands\/\$\{brand\.id\}\/site\.webmanifest/);
   assert.match(deploymentWorkflow, /VITE_APP_BRAND: \$\{\{ inputs\.brand \}\}/);
-  assert.match(deploymentWorkflow, /VITE_SUPPORT_EMAIL: \\\$\\{\\{ vars\\.VITE_SUPPORT_EMAIL \\}\\}/);
+  assert.ok(deploymentWorkflow.includes('VITE_SUPPORT_EMAIL: ${{ vars.VITE_SUPPORT_EMAIL }}'));
 });
