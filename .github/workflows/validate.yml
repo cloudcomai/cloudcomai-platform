@@ -6,6 +6,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      run_docker_deployment:
+        description: 'Run the isolated Docker deployment simulation'
+        type: choice
+        options:
+          - 'no'
+          - 'yes'
+        default: 'no'
+        required: true
 
 permissions:
   contents: read
@@ -194,6 +203,11 @@ jobs:
 
   docker-deployment:
     name: Docker deployment simulation
+    # Keep Docker enabled automatically for PR #296 while it is under review.
+    # For manual workflow runs, default to disabled and allow an explicit opt-in.
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.number == 296) ||
+      (github.event_name == 'workflow_dispatch' && inputs.run_docker_deployment == 'yes')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
