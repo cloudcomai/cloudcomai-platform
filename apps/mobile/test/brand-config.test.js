@@ -57,6 +57,11 @@ test('CloudComAI native identifiers and default Expo configuration remain unchan
   });
 });
 
+test('EAS preview profile preserves the native preview variant for remote builds', () => {
+  const eas = JSON.parse(fs.readFileSync(new URL('../eas.json', import.meta.url), 'utf8'));
+  assert.equal(eas.build.preview.env.CLOUDCOMAI_NATIVE_BUILD, 'preview');
+});
+
 test('CloudComAI preview builds use the separate preview app identity', () => {
   withEnv({ CLOUDCOMAI_BRAND: 'cloudcomai', EXPO_PUBLIC_APP_BRAND: null, EAS_PROJECT_ID: null, CLOUDCOMAI_NATIVE_BUILD: 'preview', ANDROID_VERSION_CODE: null }, appConfig => {
     const base = JSON.parse(fs.readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo;
