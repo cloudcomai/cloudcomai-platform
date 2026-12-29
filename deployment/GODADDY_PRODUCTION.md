@@ -27,6 +27,9 @@ The frontend directories are siblings of `apiapp/`; neither brand gets a second 
 
 **Domain document-root requirement:** Configure TextTora as an alias/parked domain or another GoDaddy-supported domain mapping that shares `/public_html/`. Do not configure its document root as `/public_html/texttora/`—that folder is the frontend's physical storage directory, not the domain document root. If the GoDaddy plan does not allow both domains to share `/public_html/`, stop before deployment and confirm a supported shared-document-root option with GoDaddy. Do not rely on a rewrite rule to access a sibling directory outside a domain's document root.
 
+
+Before the first cutover, download and retain the current `/public_html/.htaccess`. If it contains GoDaddy/PHP handler directives, security headers, redirects, or other hosting-specific rules, merge those required directives into `deployment/godaddy-root.htaccess` before deploying it; do not blindly discard hosting rules. The workflow replaces the root `.htaccess` with the repository-managed common file.
+
 The common rewrite file is maintained in the repository at `deployment/godaddy-root.htaccess` and uploaded as `/public_html/.htaccess`. It leaves `/apiapp/` and `/.well-known/` requests alone, maps CloudComAI hostnames to `/cloudcomai/`, and maps TextTora hostnames to `/texttora/`. It serves each brand's `index.html` for client-side routes.
 
 ## 2. GoDaddy preparation and cutover order
