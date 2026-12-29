@@ -174,3 +174,47 @@ test('mobile user-facing copy uses the active brand name', () => {
   assert.ok(!guidance.includes('CloudComAI guidance'));
   assert.ok(!guidance.includes('Your CloudComAI account'));
 });
+
+
+test('Android without EAS workflow selects brand-specific preview API and artifact names', () => {
+  const workflow = fs.readFileSync(new URL('../../../.github/workflows/build-android-gradle.yml', import.meta.url), 'utf8');
+  assert.ok(workflow.includes('brand:'));
+  assert.ok(workflow.includes('options: [cloudcomai, texttora]'));
+  assert.ok(workflow.includes("CLOUDCOMAI_BRAND: ${{ inputs.brand || 'cloudcomai' }}"));
+  assert.ok(workflow.includes("vars.TEXTTORA_EXPO_PUBLIC_API_BASE_URL || 'http://www.texttora.com/apiapp/api'"));
+  assert.ok(workflow.includes('com.texttora.mobile.test'));
+  assert.ok(workflow.includes("&& 'TextTora' || 'CloudComAI'"));
+  assert.ok(workflow.includes('TextTora is preview-only'));
+});
+
+test('TextTora Android-only preview needs no iOS bundle ID or EAS project', () => {
+  withEnv({ CLOUDCOMAI_BRAND: 'texttora', EXPO_PUBLIC_APP_BRAND: null, CLOUDCOMAI_ANDROID_ONLY_BUILD: 'true', TEXTTORA_ANDROID_PACKAGE: 'com.texttora.mobile.test', TEXTTORA_IOS_BUNDLE_ID: null, TEXTTORA_EAS_PROJECT_ID: null, EAS_PROJECT_ID: null, CLOUDCOMAI_NATIVE_BUILD: 'preview', ANDROID_VERSION_CODE: null }, appConfig => {
+    const base = JSON.parse(fs.readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo;
+    const result = appConfig({ config: base });
+    assert.equal(result.name, 'TextTora Test');
+    assert.equal(result.android.package, 'com.texttora.mobile.test');
+    assert.equal(result.extra.appBrand, 'texttora');
+    assert.equal(result.extra.eas, undefined);
+    assert.equal(result.updates.enabled, false);
+  });
+});
+
+
+test('CloudComAI Android-only preview preserves its existing EAS identity and update URL', () => {
+  withEnv({ CLOUDCOMAI_BRAND: 'cloudcomai', EXPO_PUBLIC_APP_BRAND: null, CLOUDCOMAI_ANDROID_ONLY_BUILD: 'true', CLOUDCOMAI_NATIVE_BUILD: 'preview', ANDROID_VERSION_CODE: null }, appConfig => {
+    const base = JSON.parse(fs.readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo;
+    const result = appConfig({ config: base });
+    assert.equal(result.extra.eas.projectId, '8b5d2701-7628-494f-8d43-6df16f026fab');
+    assert.equal(result.updates.url, 'https://u.expo.dev/8b5d2701-7628-494f-8d43-6df16f026fab');
+  });
+});
+
+
+test('TextTora Android preview permits HTTP only for its own API host', () => {
+  const plugin = fs.readFileSync(new URL('../plugins/with-texttora-http-preview.cjs', import.meta.url), 'utf8');
+  assert.ok(plugin.includes("process.env.CLOUDCOMAI_BRAND !== 'texttora'"));
+  assert.ok(plugin.includes('cleartextTrafficPermitted="false"'));
+  assert.ok(plugin.includes('cleartextTrafficPermitted="true"'));
+  assert.ok(plugin.includes('<domain includeSubdomains="false">www.texttora.com</domain>'));
+  assert.ok(plugin.includes("application.$['android:networkSecurityConfig'] = '@xml/network_security_config'"));
+});
