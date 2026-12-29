@@ -28,7 +28,7 @@ return [
                 'device_id' => '',
             ],
         ],
-        // Server-side hostname allowlist. TextTora remains disabled until every data domain is brand-scoped.
+        // Server-side hostname allowlist and per-brand activation. The shared database registry must also enable each brand.
         'brands' => [
             'cloudcomai' => [
                 'id' => 1, 'enabled' => true,
@@ -38,10 +38,10 @@ return [
                 'hosts' => ['www.cloudcomai.com', 'cloudcomai.com', 'app.cloudcomai.com', 'localhost', '127.0.0.1'],
             ],
             'texttora' => [
-                'id' => 2, 'enabled' => false,
+                'id' => 2, 'enabled' => true,
                 'name' => 'TextTora',
-                'web_url' => 'https://www.texttora.com',
-                'base_url' => 'https://www.texttora.com/apiapp/api',
+                'web_url' => 'http://www.texttora.com',
+                'base_url' => 'http://www.texttora.com/apiapp/api',
                 'hosts' => ['www.texttora.com', 'texttora.com'],
             ],
         ],
@@ -51,6 +51,8 @@ return [
             'https://app.cloudcomai.com',
             'https://www.texttora.com',
             'https://texttora.com',
+            'http://www.texttora.com',
+            'http://texttora.com',
         ],
         'token_secret' => 'GENERATE_ONCE_AND_KEEP_THIS_PRODUCTION_SECRET_STABLE',
         // Keep these values outside source control in production. backup_dir must not be web-readable.
@@ -78,8 +80,9 @@ return [
                 'redirect_uri' => 'https://www.cloudcomai.com/apiapp/api/v1/integrations/google/callback',
             ],
             'texttora' => [
-                'client_id' => 'YOUR_TEXTTORA_GOOGLE_OAUTH_CLIENT_ID',
-                'client_secret' => 'YOUR_TEXTTORA_GOOGLE_OAUTH_CLIENT_SECRET',
+                'client_id' => '774204333970-vrocmagll1ffn00bcu86stde42l024me.apps.googleusercontent.com',
+                // Loaded at runtime from the server environment; never store the secret in this file.
+                'client_secret' => '',
                 'redirect_uri' => 'https://www.texttora.com/apiapp/api/v1/integrations/google/callback',
             ],
         ],

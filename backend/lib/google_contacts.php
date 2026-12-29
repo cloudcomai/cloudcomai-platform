@@ -9,6 +9,12 @@ function google_config(): array
     // CloudComAI keeps its legacy top-level settings. Additional brands must
     // explicitly configure their own OAuth client and callback URI.
     $google = $googleRoot['brands'][$brandKey] ?? ($brandKey === 'cloudcomai' ? $googleRoot : []);
+    // TextTora's OAuth secret is supplied only through the server environment.
+    // It must never fall back to CloudComAI credentials or a committed placeholder.
+    if ($brandKey === 'texttora') {
+        $secret = getenv('TEXTTORA_GOOGLE_CLIENT_SECRET');
+        $google['client_secret'] = is_string($secret) ? trim($secret) : '';
+    }
     foreach (['client_id', 'client_secret', 'redirect_uri'] as $key) {
         if (empty($google[$key])) {
             fail('Google integration is not configured', 503);

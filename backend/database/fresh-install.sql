@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS brands (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO brands (id, brand_key, display_name, enabled)
-VALUES (1, 'cloudcomai', 'CloudComAI', 1), (2, 'texttora', 'TextTora', 0)
+VALUES (1, 'cloudcomai', 'CloudComAI', 1), (2, 'texttora', 'TextTora', 1)
 ON DUPLICATE KEY UPDATE brand_key=VALUES(brand_key), display_name=VALUES(display_name);
 
 CREATE TABLE IF NOT EXISTS users (
@@ -866,7 +866,8 @@ VALUES
     ('042_multi_brand_identity_foundation.sql', UTC_TIMESTAMP()),
     ('043_brand_scoped_recovery_and_otp.sql', UTC_TIMESTAMP()),
     ('044_brand_scoped_sessions.sql', UTC_TIMESTAMP()),
-    ('045_brand_scoped_notifications.sql', UTC_TIMESTAMP())
+    ('045_brand_scoped_notifications.sql', UTC_TIMESTAMP()),
+    ('057_texttora_brand_activation.sql', UTC_TIMESTAMP())
 ON DUPLICATE KEY UPDATE executed_at = executed_at;
 
 SET FOREIGN_KEY_CHECKS = 1;

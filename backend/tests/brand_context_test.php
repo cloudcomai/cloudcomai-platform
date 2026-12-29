@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../lib/brand_context.php';
+require_once __DIR__ . '/../lib/google_contacts.php';
 
 function fail(string $message, int $status = 400): never {
     throw new RuntimeException($status . ':' . $message);
@@ -11,6 +12,7 @@ function check(bool $condition, string $message): void {
 }
 
 putenv('SUPPORT_EMAIL=');
+putenv('TEXTTORA_GOOGLE_CLIENT_SECRET=');
 
 $config = ['app' => [
     'web_url' => 'https://legacy-cloudcomai.example/app/',
@@ -59,6 +61,25 @@ try {
 $_SERVER['HTTP_HOST'] = 'www.cloudcomai.com';
 $_SERVER['HTTP_X_BRAND'] = 'texttora';
 check(current_brand_key() === 'cloudcomai', 'Client brand headers must be ignored.');
+
+$exampleConfig = require __DIR__ . '/../config/config.example.php';
+check(($exampleConfig['app']['brands']['texttora']['enabled'] ?? false) === true, 'TextTora must be enabled in the deployable backend configuration.');
+check(($exampleConfig['app']['brands']['texttora']['base_url'] ?? '') === 'http://www.texttora.com/apiapp/api', 'TextTora API base URL must use its own HTTP hostname and the shared API path.');
+check(in_array('http://www.texttora.com', $exampleConfig['app']['allowed_origins'], true), 'TextTora HTTP origin must be permitted while SSL is deferred.');
+
+$config['google'] = ['brands' => ['texttora' => ['client_id' => 'texttora-client-id', 'redirect_uri' => 'https://www.texttora.com/apiapp/api/v1/integrations/google/callback']]];
+putenv('TEXTTORA_GOOGLE_CLIENT_SECRET=texttora-test-secret');
+$_SERVER['HTTP_HOST'] = 'texttora.example';
+$google = google_config();
+check(($google['client_secret'] ?? '') === 'texttora-test-secret', 'TextTora Google OAuth must read its client secret from the server environment.');
+putenv('TEXTTORA_GOOGLE_CLIENT_SECRET=');
+try {
+    google_config();
+    throw new RuntimeException('TextTora Google OAuth unexpectedly accepted a missing environment secret.');
+} catch (RuntimeException $error) {
+    check(str_contains($error->getMessage(), '503:Google integration is not configured'), 'Missing TextTora OAuth secret must fail closed.');
+}
+$_SERVER['HTTP_HOST'] = 'www.cloudcomai.com';
 
 $root = dirname(__DIR__);
 $fresh = (string)file_get_contents($root . '/database/fresh-install.sql');

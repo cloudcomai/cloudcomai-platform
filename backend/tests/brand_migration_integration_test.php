@@ -338,8 +338,11 @@ try {
     try{$admin->exec("INSERT INTO user_mfa_state () VALUES ()");}catch(PDOException $error){$unknownBrandRejected=true;}
     check($unknownBrandRejected,'Customer data must not reference an unregistered brand.');
     $admin->exec("SET @cloudcomai_brand_id=1");
+    $activationMigration = (string)file_get_contents(__DIR__ . '/../database/migrations/057_texttora_brand_activation.sql');
+    $admin->exec($activationMigration);
+    $admin->exec($activationMigration);
     $brand = $admin->query("SELECT enabled FROM brands WHERE brand_key='texttora'")->fetchColumn();
-    check((int)$brand === 0, 'TextTora must remain disabled by default.');
+    check((int)$brand === 1, 'The activation migration must enable the registered TextTora brand idempotently.');
 
     // Exercise the consolidated fresh-install schema followed by the same
     // ordered migration discovery used by backend/scripts/migrate.php.
@@ -359,7 +362,7 @@ try {
         $record=$admin->prepare('INSERT INTO schema_migrations(version,executed_at) VALUES(?,UTC_TIMESTAMP())');
         $record->execute([$version]);
     }
-    foreach(range(42,56) as $number){
+    foreach(range(42,57) as $number){
         $version=sprintf('%03d_', $number);
         $applied=$admin->prepare('SELECT COUNT(*) FROM schema_migrations WHERE version LIKE ?');
         $applied->execute([$version.'%']);
@@ -373,7 +376,7 @@ try {
     check($freshRelationshipFks===83,'Fresh install plus migrations must install all 83 same-brand relationship foreign keys.');
     $idempotencyPk=$admin->query("SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='message_send_requests' AND index_name='PRIMARY'")->fetchColumn();
     check($idempotencyPk==='brand_id,user_id,client_id','Message retry keys must be unique within a brand, not across all brands.');
-    check((int)$admin->query("SELECT enabled FROM brands WHERE brand_key='texttora'")->fetchColumn()===0,'Fresh install must keep TextTora disabled.');
+    check((int)$admin->query("SELECT enabled FROM brands WHERE brand_key='texttora'")->fetchColumn()===1,'Fresh install must register TextTora as enabled.');
     $tombstoneFk=(int)$admin->query("SELECT COUNT(*) FROM information_schema.key_column_usage WHERE constraint_schema=DATABASE() AND table_name='message_deletions' AND column_name='message_id' AND referenced_table_name='messages'")->fetchColumn();
     check($tombstoneFk===0,'Durable message tombstones must not depend on physically retained messages.');
     // Polls, options and votes must reference same-brand parents and users.

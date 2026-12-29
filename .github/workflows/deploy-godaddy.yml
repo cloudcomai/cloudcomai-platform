@@ -172,8 +172,8 @@ jobs:
               [[ "${PRODUCTION_API_URL}" == "https://www.cloudcomai.com/apiapp/api" || "${PRODUCTION_API_URL}" == "https://cloudcomai.com/apiapp/api" || "${PRODUCTION_API_URL}" == "https://app.cloudcomai.com/apiapp/api" ]] || { echo "::error::CloudComAI API URL does not match selected brand."; invalid=1; }
               ;;
             texttora)
-              [[ "${PRODUCTION_WEB_URL}" == "https://www.texttora.com" ]] || { echo "::error::TextTora web URL must be https://www.texttora.com."; invalid=1; }
-              [[ "${PRODUCTION_API_URL}" == "https://www.texttora.com/apiapp/api" ]] || { echo "::error::TextTora API URL must be https://www.texttora.com/apiapp/api."; invalid=1; }
+              [[ "${PRODUCTION_WEB_URL}" == "http://www.texttora.com" ]] || { echo "::error::TextTora web URL must be http://www.texttora.com while SSL is deferred."; invalid=1; }
+              [[ "${PRODUCTION_API_URL}" == "http://www.texttora.com/apiapp/api" ]] || { echo "::error::TextTora API URL must be http://www.texttora.com/apiapp/api while SSL is deferred."; invalid=1; }
               ;;
             *) echo "::error::Unsupported deployment brand."; invalid=1 ;;
           esac
@@ -207,10 +207,10 @@ jobs:
               ;;
           esac
 
-          case "${PRODUCTION_WEB_URL}" in
-            https://*) ;;
+          case "${BRAND}:${PRODUCTION_WEB_URL}" in
+            cloudcomai:https://*|texttora:http://www.texttora.com) ;;
             *)
-              echo "::error::PRODUCTION_WEB_URL must use HTTPS."
+              echo "::error::Production web URL scheme/host does not match the selected brand."
               invalid=1
               ;;
           esac
@@ -220,10 +220,10 @@ jobs:
             invalid=1
           fi
 
-          case "${PRODUCTION_API_URL}" in
-            https://*/apiapp/api) ;;
+          case "${BRAND}:${PRODUCTION_API_URL}" in
+            cloudcomai:https://*/apiapp/api|texttora:http://www.texttora.com/apiapp/api) ;;
             *)
-              echo "::error::PRODUCTION_API_URL must use HTTPS and end with /apiapp/api."
+              echo "::error::Production API URL scheme/host/path does not match the selected brand."
               invalid=1
               ;;
           esac

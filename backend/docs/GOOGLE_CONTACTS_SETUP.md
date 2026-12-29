@@ -17,22 +17,25 @@ In the server-only `config/config.php`, configure each brand independently:
             'redirect_uri' => 'https://www.cloudcomai.com/apiapp/api/v1/integrations/google/callback',
         ],
         'texttora' => [
-            'client_id' => 'TEXTTORA_GOOGLE_CLIENT_ID',
-            'client_secret' => 'TEXTTORA_GOOGLE_CLIENT_SECRET',
+            'client_id' => '774204333970-vrocmagll1ffn00bcu86stde42l024me.apps.googleusercontent.com',
+            // google_config() reads this value from TEXTTORA_GOOGLE_CLIENT_SECRET at runtime.
+            'client_secret' => '',
             'redirect_uri' => 'https://www.texttora.com/apiapp/api/v1/integrations/google/callback',
         ],
     ],
 ],
 ```
 
-Use only the credentials for the brand whose OAuth client is being configured. Register the exact matching redirect URI in that Google Cloud OAuth Web application. The TextTora example is configuration guidance only: TextTora remains disabled until its production release and activation gates are approved.
+Use only the credentials for the brand whose OAuth client is being configured. Register the exact matching redirect URI in that Google Cloud OAuth Web application. TextTora's backend and database activation are prepared by the brand configuration and migration in this release; production activation still requires the server configuration and approved deployment.
 
 The OAuth request uses:
 
 - `https://www.googleapis.com/auth/contacts.readonly`
 - `https://www.googleapis.com/auth/userinfo.email`
 
-No Gmail scope is requested. Keep OAuth client secrets in the server-only configuration, never in frontend/mobile code or repository variables.
+No Gmail scope is requested. Keep OAuth client secrets out of source control, frontend/mobile code, and repository variables. Configure the TextTora secret as the server environment variable `TEXTTORA_GOOGLE_CLIENT_SECRET`; the backend reads it at runtime. The Google Cloud project ID is `texttora` and is project metadata, not a secret.
+
+The TextTora web/API base URLs may use HTTP while SSL is deferred. The registered Google OAuth callback remains HTTPS in this configuration; the callback flow cannot be exercised on the TextTora domain until SSL is enabled.
 
 ## 2. API endpoints
 

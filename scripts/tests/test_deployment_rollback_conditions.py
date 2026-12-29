@@ -34,6 +34,11 @@ class DeploymentBackupPolicyTests(unittest.TestCase):
         self.assertNotIn("Restore previous web application", self.workflow)
         self.assertNotIn("id: web_backup", self.workflow)
 
+    def test_texttora_http_domain_and_api_urls_are_explicitly_allowed(self):
+        self.assertIn('http://www.texttora.com', self.workflow)
+        self.assertIn('http://www.texttora.com/apiapp/api', self.workflow)
+        self.assertIn('https://www.cloudcomai.com', self.workflow)
+
     def test_backend_source_backup_excludes_server_config_and_user_data(self):
         self.assertIn("--exclude=apiapp/config", self.backup_endpoint)
         self.assertIn("--exclude=apiapp/storage", self.backup_endpoint)

@@ -1,6 +1,6 @@
 -- Multi-brand identity foundation (D-MB-02).
--- Existing rows are backfilled to CloudComAI. TextTora stays disabled until
--- every customer-data table and workflow has equivalent isolation.
+-- Existing rows are backfilled to CloudComAI. TextTora is enabled after the
+-- brand-scoped schema and isolation checks are applied by the release migrations.
 CREATE TABLE IF NOT EXISTS brands (
     id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
     brand_key VARCHAR(40) NOT NULL,
@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS brands (
 INSERT INTO brands (id, brand_key, display_name, enabled)
 VALUES
     (1, 'cloudcomai', 'CloudComAI', 1),
-    (2, 'texttora', 'TextTora', 0)
+    (2, 'texttora', 'TextTora', 1)
 ON DUPLICATE KEY UPDATE
     brand_key = VALUES(brand_key),
     display_name = VALUES(display_name);
@@ -92,6 +92,6 @@ PREPARE brand_stmt FROM @add_brand_fk;
 EXECUTE brand_stmt;
 DEALLOCATE PREPARE brand_stmt;
 
--- Existing rows receive brand_id=1. Do not enable TextTora until the remaining
--- user-owned tables, tokens, sessions, jobs, files, caches, search, exports,
--- reports, imports and admin queries are fully scoped and security-tested.
+-- Existing rows receive brand_id=1. Follow-up migrations 043-056 apply the
+-- remaining brand-owned table and relationship scopes. Migration 057 enables
+-- TextTora in an existing database after those migrations have been applied.
