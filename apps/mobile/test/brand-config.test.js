@@ -112,6 +112,10 @@ test('mobile preview and production workflows require an explicit brand and sele
     assert.ok(workflow.includes('texttora:https://www.texttora.com/apiapp/api'));
   }
   assert.ok(preview.includes('cloudcomai:https://cloudcomai.freedev.app/apiapp/api'));
+  assert.equal((preview.match(/case "\$CLOUDCOMAI_BRAND:\$EXPO_PUBLIC_API_BASE_URL"/g) || []).length, 2,
+    'Both Android and iOS preview jobs must validate the brand/API pairing.');
+  assert.doesNotMatch(preview, /case "\$EXPO_PUBLIC_API_BASE_URL" in/,
+    'Preview builds must not accept an arbitrary API host for either brand.');
   assert.ok(production.includes('refs/heads/main'));
 });
 

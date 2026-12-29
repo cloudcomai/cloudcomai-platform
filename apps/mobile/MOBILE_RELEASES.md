@@ -28,6 +28,8 @@ CloudComAI preview builds may also use the existing development API at `https://
 
 TextTora native identifiers and EAS project ID must be separately registered and configured before a TextTora build. Its Android/iOS signing credentials, Google services configuration, push credentials, and EAS project configuration must also be prepared independently. A successful native build does not enable TextTora backend access.
 
+For Android Firebase/FCM, configure the selected EAS project's `ANDROID_GOOGLE_SERVICES_FILE` as an EAS **file** environment variable for each environment used by that brand (at minimum `preview` and `production`). It must point to that brand's own `google-services.json`; never reuse CloudComAI's file for TextTora. The app config reads this file variable when generating the Android native configuration. Configure Android signing credentials and iOS distribution/APNs credentials in the corresponding EAS project using EAS credentials management. Those credentials are scoped to the EAS project, so TextTora must use its own project and credentials. The shared GitHub `EXPO_TOKEN` only authorizes the build request; it does not replace per-project Firebase, signing, or APNs setup.
+
 ## 2. Build preview binaries
 
 Run **Build Brand Mobile Preview** and explicitly select:

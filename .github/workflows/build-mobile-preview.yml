@@ -57,6 +57,7 @@ jobs:
           set -euo pipefail
 
           echo "Brand: $CLOUDCOMAI_BRAND"
+          echo "Brand: $CLOUDCOMAI_BRAND"
           echo "Build platform: ${{ inputs.platform }}"
           echo "EAS profile: preview"
           echo "EXPO_TOKEN configured: $([ -n "$EXPO_TOKEN" ] && echo YES || echo NO)"
@@ -248,10 +249,10 @@ jobs:
             fi
           fi
 
-          case "$EXPO_PUBLIC_API_BASE_URL" in
-            https://*/apiapp/api) ;;
+          case "$CLOUDCOMAI_BRAND:$EXPO_PUBLIC_API_BASE_URL" in
+            cloudcomai:https://www.cloudcomai.com/apiapp/api|cloudcomai:https://cloudcomai.com/apiapp/api|cloudcomai:https://app.cloudcomai.com/apiapp/api|cloudcomai:https://cloudcomai.freedev.app/apiapp/api|texttora:https://www.texttora.com/apiapp/api) ;;
             *)
-              echo "::error::EXPO_PUBLIC_API_BASE_URL must use HTTPS and end with /apiapp/api."
+              echo "::error::The selected brand requires its own approved HTTPS API base URL."
               exit 1
               ;;
           esac
