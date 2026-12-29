@@ -7,15 +7,16 @@ pnpm install --frozen-lockfile
 
 mkdir -p /site/cloudcomai /site/texttora
 
+# Deliberately use the reserved .invalid domain so local builds can never call production APIs.
 echo "Building CloudComAI frontend..."
 VITE_APP_BRAND=cloudcomai \
-VITE_API_BASE_URL=https://www.cloudcomai.com/apiapp/api \
+VITE_API_BASE_URL=https://api.test.invalid/apiapp/api \
   pnpm --filter @cloudcomai/web exec vite build --base=/
 cp -a apps/web/dist/. /site/cloudcomai/
 
 echo "Building TextTora frontend..."
 VITE_APP_BRAND=texttora \
-VITE_API_BASE_URL=https://www.texttora.com/apiapp/api \
+VITE_API_BASE_URL=https://api.test.invalid/apiapp/api \
   pnpm --filter @cloudcomai/web exec vite build --base=/
 cp -a apps/web/dist/. /site/texttora/
 
