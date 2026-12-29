@@ -128,3 +128,73 @@ After TextTora deployment, verify:
 - Shared cron jobs and storage preserve brand isolation.
 
 Once SSL is installed for TextTora, update its website/API URLs and allowed origins to HTTPS, update the GitHub TextTora URL variables, and verify redirects and OAuth callback URLs. Do not change the shared directory layout.
+
+
+## 7. Apache `.htaccess` responsibilities and rule reference
+
+There are two intentionally separate Apache configuration files. Keep their responsibilities separate: the document-root file selects the frontend by hostname, while the backend file protects PHP backend resources.
+
+### 7.1 Shared document-root file: `/public_html/.htaccess`
+
+Source of truth: `deployment/godaddy-root.htaccess`. The deployment workflow publishes this file to the shared document root.
+
+| Rule / behavior | Purpose |
+| --- | --- |
+| `Options -MultiViews` | Prevent Apache content negotiation from unexpectedly matching frontend routes to similarly named files. |
+| `RewriteEngine On` | Enables the hostname-aware rewrite rules. |
+| `^apiapp(?:/|$)` with `[END]` | Excludes the complete shared `/apiapp/` path from frontend rewrites. Requests continue to the existing PHP backend and its own `.htaccess`. |
+| `^\\.well-known(?:/|$)` with `[END]` | Leaves certificate-validation and other well-known paths available at the document root. |
+| CloudComAI host condition | Matches `cloudcomai.com`, `www.cloudcomai.com`, and the configured `app.cloudcomai.com` hostname. |
+| TextTora host condition | Matches `texttora.com` and `www.texttora.com`. |
+| Physical-file/directory checks | Existing files and directories are internally mapped into the matching brand directory, preserving asset paths at the domain root. |
+| SPA fallback | Requests that are not existing files/directories are internally served from that brand's `index.html`, allowing React client-side routes to work on refresh. |
+| Final forbidden rule | Rejects unexpected hostnames rather than serving either brand's frontend by default. |
+
+The rules are internal rewrites; they do not redirect the browser to `/cloudcomai/` or `/texttora/`. For example, a browser request to `https://www.cloudcomai.com/assets/app.js` remains on that URL while Apache serves the file from `/public_html/cloudcomai/assets/app.js`.
+
+The root file must not contain brand-specific API rewrites. Both domains use the same public API path, `/apiapp/api`, and the same physical backend directory. The root exclusion must therefore remain before the frontend rules.
+
+**HTTP/HTTPS behavior:** Hostname routing is independent of `%{HTTPS}`; it does not force an HTTP-to-HTTPS redirect. This is intentional while TextTora SSL is deferred. CloudComAI continues using HTTPS, and TextTora temporarily uses its approved HTTP website/API URLs. Once TextTora SSL is installed, update application URLs/origins and GitHub variables as described above; add an HTTPS redirect only as a separately tested hosting change.
+
+**Legacy path:** The old root rule excluded `/appapi`. The agreed production API path is now `/apiapp`. Do not keep or add an `/appapi` exception unless a separately verified legacy endpoint still requires it. Confirm callers and integrations before retiring any legacy path.
+
+### 7.2 Shared backend file: `/public_html/apiapp/.htaccess`
+
+This file already exists on the GoDaddy host and is server-managed. Preserve it during deployments; do not replace it with the root rewrite file or copy brand-specific frontend rules into it.
+
+| Existing directive / rule | Security or operational purpose |
+| --- | --- |
+| `Options -Indexes` | Disables directory listings. |
+| `LimitRequestBody 73400320` | Sets the request-body limit to 73,400,320 bytes (70 MiB) to accommodate large chat attachment batches plus multipart overhead. |
+| `RewriteEngine On` | Enables backend path protection rules. |
+| Block `storage`, `config`, `database`, `sql`, `lib`, `tests`, and `cron` | Denies direct web access to sensitive backend directories. |
+| Block `uploads/creator-clicks` | Prevents direct access to private Creator Clicks media; media must be delivered through the authenticated API/audience check. |
+| Block `cron_cleanup.php`, `error_log`, and `cron_debug.log` | Prevents direct access to sensitive maintenance endpoints and logs. |
+| `X-Content-Type-Options: nosniff` | Prevents browsers from MIME-sniffing responses. |
+| `Referrer-Policy: strict-origin-when-cross-origin` | Limits referrer information sent to other origins. |
+| `X-Frame-Options: DENY` | Prevents the backend responses from being embedded in frames. |
+| `FilesMatch` for `config.php` and `config.example.php` | Denies direct HTTP access to configuration files. |
+
+The backend file's current directives are preserved as-is for the dual-brand rollout. Both brands inherit the same backend protections because both requests reach the same `/public_html/apiapp/` directory. Brand authorization and data isolation remain enforced by the PHP application and its server-side brand resolution; Apache path protection is not a substitute for application-level authorization.
+
+### 7.3 Required deployment and verification checks
+
+Before the first root rewrite cutover:
+
+1. Download a backup of the live `/public_html/.htaccess`.
+2. Confirm the complete CloudComAI production build is present in `/public_html/cloudcomai/` before enabling the new root rewrite.
+3. Confirm the existing `/public_html/apiapp/.htaccess` and `/public_html/apiapp/config/config.php` remain in place.
+4. Deploy CloudComAI first, then install the common root rewrite, and verify CloudComAI before deploying TextTora.
+5. Deploy TextTora only after its separate release/activation approval.
+
+After cutover, test all of the following:
+
+- CloudComAI homepage, a client-side route refresh, and static assets.
+- TextTora homepage, a client-side route refresh, and static assets over HTTP while SSL is pending.
+- `/apiapp/api` on both hostnames; both must reach the same backend.
+- A harmless backend health/API request and the normal authenticated API flows.
+- Direct requests to protected backend paths/files are denied.
+- `/.well-known/` remains reachable for its intended validation use.
+- An unrecognized hostname does not receive either brand's frontend.
+
+If a cutover causes unexpected behavior, restore the backed-up root `.htaccess` to return to the previous root routing while investigating. Do not delete, overwrite, or relax the backend `apiapp/.htaccess` protections as a troubleshooting shortcut. Re-test both brands and the shared API after any routing change.
