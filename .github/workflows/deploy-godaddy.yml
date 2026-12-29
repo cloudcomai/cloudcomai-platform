@@ -108,12 +108,7 @@ jobs:
               ;;
             *) echo "::error::Unsupported brand. Choose cloudcomai or texttora."; exit 1 ;;
           esac
-          for other_dir in "${other_dirs[@]}"; do
-            if [ -n "${other_dir}" ] && { [ "${other_dir}" = "${web_dir}" ] || [ "${other_dir}" = "${api_dir}" ]; }; then
-              echo "::error::Selected brand deployment directories overlap another brand's configured target."
-              exit 1
-            fi
-          done
+          python3 scripts/validate_deployment_paths.py "${web_dir}" "${api_dir}" "${other_dirs[0]}" "${other_dirs[1]}"
           {
             echo "web_dir=${web_dir}"
             echo "api_dir=${api_dir}"
