@@ -25,6 +25,8 @@ Both `www.cloudcomai.com` and `www.texttora.com` must use **`/public_html/` as t
 
 The frontend directories are siblings of `apiapp/`; neither brand gets a second backend. The backend's public URL path remains `/apiapp/api` on both domains.
 
+For GoDaddy Web Hosting (cPanel), open **cPanel Admin → Domains**. When adding TextTora as a shared-root alias, choose **Create a New Domain**, enter `texttora.com`, and select **Share document root** so it uses the primary `/public_html/` directory. GoDaddy's instructions: [Add Alias Domains](https://www.godaddy.com/en-in/help/add-alias-domains-to-my-web-hosting-cpanel-16150). If TextTora is already listed as an addon domain with a separate document root, check **Domains → Manage** and change its document root to `/public_html/` if the account permits it: [Change an addon domain document root](https://www.godaddy.com/help/change-my-addon-domain-or-subdomain-root-folder-for-web-hosting-cpanel-16170). Keep the physical `/public_html/texttora/` folder; only the domain's document-root mapping changes.
+
 **Domain document-root requirement:** Configure TextTora as an alias/parked domain or another GoDaddy-supported domain mapping that shares `/public_html/`. Do not configure its document root as `/public_html/texttora/`—that folder is the frontend's physical storage directory, not the domain document root. If the GoDaddy plan does not allow both domains to share `/public_html/`, stop before deployment and confirm a supported shared-document-root option with GoDaddy. Do not rely on a rewrite rule to access a sibling directory outside a domain's document root.
 
 
