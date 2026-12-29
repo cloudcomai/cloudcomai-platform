@@ -116,6 +116,9 @@ test('mobile preview and production workflows require an explicit brand and sele
     'Both Android and iOS preview jobs must validate the brand/API pairing.');
   assert.doesNotMatch(preview, /case "\$EXPO_PUBLIC_API_BASE_URL" in/,
     'Preview builds must not accept an arbitrary API host for either brand.');
+  const previewIos = preview.slice(preview.indexOf('  ios:'));
+  assert.ok(previewIos.includes('node apps/mobile/scripts/configure-build-env.mjs preview'),
+    'The iOS preview job must inject the selected brand API URL into the EAS profile.');
   assert.ok(production.includes('refs/heads/main'));
 });
 

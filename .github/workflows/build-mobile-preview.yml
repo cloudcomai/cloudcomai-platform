@@ -213,6 +213,7 @@ jobs:
         run: |
           set -euo pipefail
 
+          echo "Brand: $CLOUDCOMAI_BRAND"
           echo "Build platform: ${{ inputs.platform }}"
           echo "EAS profile: preview"
           echo "EXPO_TOKEN configured: $([ -n "$EXPO_TOKEN" ] && echo YES || echo NO)"
@@ -279,6 +280,9 @@ jobs:
 
       - name: Link app config to EAS project
         run: node apps/mobile/scripts/configure-eas-project.mjs
+
+      - name: Inject validated API URL into preview EAS profile
+        run: node apps/mobile/scripts/configure-build-env.mjs preview
 
       - name: Build iOS preview IPA on EAS
         working-directory: apps/mobile
