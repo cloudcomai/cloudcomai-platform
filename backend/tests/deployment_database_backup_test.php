@@ -22,7 +22,7 @@ try {
     $insert = $pdo->prepare('INSERT INTO entries(body,payload,created_at) VALUES (?,?,?)');
     $insert->execute(['before snapshot 😀', "\0\xffbinary", '2025-01-01 12:00:00']);
     $snapshot = deploymentDbBackup($pdo, $home, $db, 'cloudcomai', $secret);
-    deployment_backup_check($snapshot['tables'] === 2 && $snapshot['rows'] === 2, 'Backup metadata did not report the expected tables and rows.');
+    deployment_backup_check($snapshot['tables'] === 2 && $snapshot['rows'] === 2 && $snapshot['encrypted'] === true, 'Encrypted backup metadata did not report the expected tables, rows and mode.');
     $encryptedArchive = $home . '/deployment-database-backups/' . $snapshot['backup'];
     deployment_backup_check(str_ends_with($snapshot['backup'], '.enc') && !str_contains((string)file_get_contents($encryptedArchive), 'before snapshot'), 'Database backup was not encrypted at rest.');
     try { deploymentDbRestore($pdo, $home, $db, $snapshot['backup'], 'wrong-encryption-secret-that-is-long-enough'); throw new RuntimeException('Encrypted backup accepted an incorrect key.'); }
@@ -54,7 +54,21 @@ try {
     catch (RuntimeException $error) { deployment_backup_check(str_contains($error->getMessage(), 'target database'), 'Cross-database restore failed for an unexpected reason.'); }
     deployment_backup_check((int)$other->query('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME="untouched"')->fetchColumn() === 1, 'Rejected cross-database restore modified the target database.');
     $admin->exec("DROP DATABASE `{$otherDb}`");
-    echo "Deployment database backup, checksum, shared-database restore, UTF-8/binary rows, trigger recovery and cross-database protections passed.\n";
+
+    // Empty configuration explicitly permits a private, unencrypted backup.
+    $plainSnapshot = deploymentDbBackup($pdo, $home, $db, 'cloudcomai', '');
+    deployment_backup_check($plainSnapshot['encrypted'] === false && str_ends_with($plainSnapshot['backup'], '.jsonl.gz'), 'Missing encryption key did not select the unencrypted backup mode.');
+    $plainArchive = $home . '/deployment-database-backups/' . $plainSnapshot['backup'];
+    $plainMetadata = json_decode((string)file_get_contents($plainArchive . '.json'), true, 512, JSON_THROW_ON_ERROR);
+    deployment_backup_check(($plainMetadata['encrypted'] ?? null) === false && ($plainMetadata['format'] ?? null) === 3, 'Unencrypted backup metadata did not identify its format and encryption state.');
+    $plainInsert = $pdo->prepare('INSERT INTO entries(body,payload,created_at) VALUES (?,?,?)');
+    $plainInsert->execute(['after unencrypted snapshot', 'plain', '2026-02-01 12:00:00']);
+    $plainRestored = deploymentDbRestore($pdo, $home, $db, $plainSnapshot['backup'], '');
+    deployment_backup_check($plainRestored['backup'] === $plainSnapshot['backup'], 'Unencrypted restore returned the wrong snapshot.');
+    deployment_backup_check((int)$pdo->query('SELECT COUNT(*) FROM entries')->fetchColumn() === 1, 'Unencrypted restore did not restore the original rows.');
+    try { deploymentDbBackup($pdo, $home, $db, 'cloudcomai', 'CHANGE_ME_invalid_short'); throw new RuntimeException('Invalid configured encryption key silently downgraded to unencrypted mode.'); }
+    catch (RuntimeException $error) { deployment_backup_check(str_contains($error->getMessage(), '32-character'), 'Invalid configured encryption key failed for an unexpected reason.'); }
+    echo "Deployment database encrypted/unencrypted backup, restore, integrity, UTF-8/binary rows, trigger recovery and cross-database protections passed.\n";
 } finally {
     $admin->exec("DROP DATABASE IF EXISTS `{$otherDb}`");
     $admin->exec("DROP DATABASE IF EXISTS `{$db}`");
