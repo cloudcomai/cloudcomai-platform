@@ -50,6 +50,15 @@ try {
     check(str_contains($error->getMessage(), '503:This application is not available yet'), 'Disabled brand returned the wrong failure.');
 }
 
+// Production TextTora hostnames must both resolve, including a normal host:port header.
+$config['app']['brands']['texttora']['hosts'] = ['www.texttora.com', 'texttora.com'];
+$_SERVER['HTTP_HOST'] = 'WWW.TEXTTORA.COM';
+check(current_brand_key() === 'texttora', 'The production TextTora www hostname must resolve case-insensitively.');
+$_SERVER['HTTP_HOST'] = 'www.texttora.com:8080';
+check(current_brand_key() === 'texttora', 'The production TextTora hostname must resolve when a port is present.');
+$_SERVER['HTTP_HOST'] = 'texttora.com';
+check(current_brand_key() === 'texttora', 'The production TextTora apex hostname must resolve.');
+
 $_SERVER['HTTP_HOST'] = 'attacker.example';
 try {
     current_brand_key();
@@ -65,6 +74,8 @@ check(current_brand_key() === 'cloudcomai', 'Client brand headers must be ignore
 $exampleConfig = require __DIR__ . '/../config/config.example.php';
 check(($exampleConfig['app']['brands']['texttora']['enabled'] ?? false) === true, 'TextTora must be enabled in the deployable backend configuration.');
 check(($exampleConfig['app']['brands']['texttora']['base_url'] ?? '') === 'http://www.texttora.com/apiapp/api', 'TextTora API base URL must use its own HTTP hostname and the shared API path.');
+check(in_array('www.texttora.com', $exampleConfig['app']['brands']['texttora']['hosts'] ?? [], true), 'TextTora www hostname must be included in the deployable host allowlist.');
+check(in_array('texttora.com', $exampleConfig['app']['brands']['texttora']['hosts'] ?? [], true), 'TextTora apex hostname must be included in the deployable host allowlist.');
 check(in_array('http://www.texttora.com', $exampleConfig['app']['allowed_origins'], true), 'TextTora HTTP origin must be permitted while SSL is deferred.');
 
 $config['google'] = ['brands' => ['texttora' => ['client_id' => 'texttora-client-id', 'redirect_uri' => 'https://www.texttora.com/apiapp/api/v1/integrations/google/callback']]];
