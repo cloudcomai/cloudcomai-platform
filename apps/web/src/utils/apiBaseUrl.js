@@ -1,4 +1,6 @@
-export function resolveApiBaseUrl({ configuredUrl = '' } = {}) {
+const TEXTTORA_HTTP_HOSTS = new Set(['texttora.com', 'www.texttora.com']);
+
+export function resolveApiBaseUrl({ configuredUrl = '', brand = 'cloudcomai' } = {}) {
   const candidate = typeof configuredUrl === 'string' ? configuredUrl.trim() : '';
   if (!candidate) {
     throw new TypeError('VITE_API_BASE_URL is required. Configure the production API URL before building the web app.');
@@ -8,11 +10,16 @@ export function resolveApiBaseUrl({ configuredUrl = '' } = {}) {
   try {
     url = new URL(candidate);
   } catch {
-    throw new TypeError('VITE_API_BASE_URL must be an absolute HTTPS URL');
+    throw new TypeError('VITE_API_BASE_URL must be an absolute URL');
   }
 
-  if (url.protocol !== 'https:') {
-    throw new TypeError('The CloudComAI API must use HTTPS');
+  const isApprovedTextToraHttpUrl =
+    brand === 'texttora' &&
+    url.protocol === 'http:' &&
+    TEXTTORA_HTTP_HOSTS.has(url.hostname);
+
+  if (url.protocol !== 'https:' && !isApprovedTextToraHttpUrl) {
+    throw new TypeError('The API must use HTTPS; HTTP is temporarily allowed only for TextTora production hosts.');
   }
   if (
     url.hostname === 'localhost' ||
