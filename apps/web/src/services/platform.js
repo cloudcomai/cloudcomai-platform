@@ -7,6 +7,7 @@ import {
 
 export const API_BASE_URL = resolveApiBaseUrl({
   configuredUrl: import.meta.env.VITE_API_BASE_URL,
+  brand: import.meta.env.VITE_APP_BRAND || 'cloudcomai',
 });
 
 const storage = createWebStorageAdapter(window.localStorage);
