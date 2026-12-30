@@ -183,10 +183,7 @@ export default function HomePage({ user, onLogin, onRegister, onOpenApp, onLogou
             <div className="landing-hero-copy">
               <span className="landing-eyebrow landing-eyebrow-dark"><ShieldCheck size={15} /> Privacy-first communication</span>
               <h1>Secure Chats.<br />Smart Features.<br /><span>Total Control.</span></h1>
-              <p>
-                {APP_BRAND.name} brings private conversations, groups, registered-contact discovery,
-                attachment approvals and mobile-ready notifications into one focused experience.
-              </p>
+              <p>{APP_BRAND.description}</p>
               <div className="landing-hero-actions">
                 <button className="landing-button landing-button-primary" type="button" onClick={user ? onOpenApp : onRegister}>
                   {user ? `Open ${APP_BRAND.name}` : 'Create your account'} <ArrowRight size={18} />
