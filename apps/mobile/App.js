@@ -1576,20 +1576,6 @@ const styles = StyleSheet.create({mentionSuggestions:{maxHeight:180,borderTopWid
 });
 
 
-function TextToraPrelaunch() {
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#090d18', justifyContent: 'center', alignItems: 'center', padding: 28 }}>
-      <Image source={AUTH_BRAND_LOGO} style={{ width: 190, height: 120 }} resizeMode="contain" />
-      <Text style={{ color: '#ffffff', fontSize: 28, fontWeight: '700', marginTop: 18 }}>{APP_BRAND.name}</Text>
-      <Text style={{ color: '#c7d0e0', fontSize: 16, marginTop: 8, textAlign: 'center' }}>{APP_BRAND.tagline}</Text>
-      <Text style={{ color: '#aab5c8', fontSize: 14, lineHeight: 22, marginTop: 28, textAlign: 'center' }}>
-        Separate TextTora accounts are being prepared. Sign-in and registration will be enabled after the brand-specific backend and data isolation are ready.
-      </Text>
-    </SafeAreaView>
-  );
-}
-
 export default function App() {
-  if (APP_BRAND.id === 'texttora') return <TextToraPrelaunch />;
   return <CloudComAIMobileApp />;
 }
