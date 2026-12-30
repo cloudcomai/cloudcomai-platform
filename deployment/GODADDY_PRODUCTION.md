@@ -37,15 +37,15 @@ The common rewrite file is maintained in the repository at `deployment/godaddy-r
 ## 2. GoDaddy preparation and cutover order
 
 1. Keep the existing `/public_html/apiapp/` backend and its live `config/`, `storage/`, and `deploy-migrations/` directories.
-2. Confirm `/public_html/cloudcomai/` and `/public_html/texttora/` exist. The deployment workflow creates/populates the selected frontend directory.
+2. Confirm `/public_html/apiapp/` is the existing live backend with its server-managed `config.php`, `.htaccess`, storage, and migration directories. The FTP frontend uploads create missing `/public_html/cloudcomai/` and/or `/public_html/texttora/` directories as they upload files; no manual empty frontend folders are required. The shared API directory is not bootstrapped as a new empty directory because release backup and health checks must reach the existing live backend.
 3. Configure both domains to share `/public_html/` as their document root. Keep the TextTora apex-to-`www` redirect in the GoDaddy domain settings if already configured.
 4. Confirm that `www.cloudcomai.com/apiapp/api` still reaches the existing backend.
 5. Configure the GitHub variables and secrets in section 3.
-6. **Deploy CloudComAI first** using the updated workflow. It publishes the CloudComAI frontend to `/public_html/cloudcomai/` and then installs the common root rewrite file. Verify CloudComAI before proceeding.
-7. Deploy TextTora using the same workflow. It publishes only the TextTora frontend directory and keeps the same root rewrite and backend.
-8. Verify both websites and both API hostnames. Do not enable TextTora until its separate release checks and activation approval are complete.
+6. For a coordinated release, choose `brand=both`. The workflow builds CloudComAI and TextTora separately, uploads them to `/public_html/cloudcomai/` and `/public_html/texttora/`, deploys the shared backend once, and updates the common root rewrite once. It also runs shared backup and migration operations only once.
+7. Alternatively, choose `cloudcomai` or `texttora` for a single-frontend release. Each run still deploys the shared backend once and refreshes the common root rewrite.
+8. Verify both websites and both API hostnames after a `both` deployment. Do not enable TextTora until its separate release checks and activation approval are complete.
 
-The first deployment that installs the common root rewrite changes CloudComAI from the old physical root frontend to `/public_html/cloudcomai/`. Deploy CloudComAI first so that the destination contains a complete build before the rewrite is switched on.
+For the first root-rewrite cutover, the CloudComAI frontend must be included in the deployment so its complete build exists in `/public_html/cloudcomai/` before the common routing file is installed. The `both` option satisfies this and prepares both frontend directories in the same run.
 
 ## 3. GitHub Actions configuration
 
@@ -85,7 +85,7 @@ Reuse the existing secrets; do not create duplicate TextTora FTP credentials:
 - `/public_html/.htaccess` is shared and managed by the deployment workflow. Do not maintain separate root rewrite files per brand.
 - `/public_html/apiapp/config/config.php` is the single server-managed PHP configuration. Create it from `backend/config/config.example.php`, supply the real GoDaddy MySQL credentials, and configure both brand entries and host allowlists.
 - Keep the database credentials, token secrets, OAuth client secrets, and backup encryption key out of the public web root and out of frontend builds. Do not create a public `/public_html/.env`.
-- Frontend `VITE_*` values are build-time values supplied by GitHub Actions. The workflow builds the selected brand with its own `VITE_APP_BRAND` and API URL; both builds use Vite base `/`.
+- Frontend `VITE_*` values are build-time values supplied by GitHub Actions. The workflow builds each selected brand with its own `VITE_APP_BRAND` and API URL; both builds use Vite base `/`. For `brand=both`, the two builds are staged separately before either is uploaded.
 - Configure both HTTP and HTTPS TextTora origins while SSL is deferred and retain the existing CloudComAI origins. Remove the temporary HTTP TextTora origins after HTTPS cutover.
 - Keep Google OAuth credentials brand-specific. TextTora must never inherit CloudComAI's OAuth client secret.
 - Keep the existing production `token_secret` stable. Set a private, random `app.backup_encryption_key` of at least 32 characters and retain it securely; it is required to decrypt database backups.
@@ -95,14 +95,14 @@ Reuse the existing secrets; do not create duplicate TextTora FTP credentials:
 
 Both brands use the same MySQL database and migration history. Import `backend/database/fresh-install.sql` only for the first-ever installation of the shared application. Do not import it again for TextTora.
 
-For a normal deployment of either brand:
+For a normal deployment:
 
 1. Select `deployment_mode=release`.
 2. Prefer `migration_mode=auto`.
 3. Select `database_ready=YES` only after confirming a current backup/readiness.
-4. Choose the brand to build and deploy.
+4. Choose `brand=cloudcomai`, `brand=texttora`, or `brand=both`.
 
-The workflow serializes all deployments globally. Each release backs up the shared database and shared backend, applies pending migrations once using the common migration history, deploys the shared backend, deploys only the selected frontend directory, and refreshes the common root rewrite file. A TextTora release does not create another backend or database.
+The workflow serializes all deployments globally. Every release backs up the shared database and backend once, applies pending migrations once using the common migration history, and deploys the shared PHP backend once. The `both` option builds and uploads each frontend to its own directory, then refreshes the common root rewrite once. A single-brand release uploads only that brand's frontend but still uses the same shared backend and database.
 
 Use `deployment_mode=initial` only for the first-ever shared database installation after importing the consolidated fresh-install schema. Never use it merely because TextTora is being deployed.
 
