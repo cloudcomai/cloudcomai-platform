@@ -17,6 +17,13 @@ try {
     if ($expected === '' || !preg_match('/^Bearer\s+(.+)$/i',$auth,$m) || !hash_equals($expected,trim($m[1]))) dbBackupReply(['success'=>false,'error'=>'Unauthorized.'],401);
     $app = dirname(__DIR__, 2);
     $config = require $app . '/config/config.php';
+    // Database snapshots contain sensitive production data and must stay outside web root.
+    $documentRoot = realpath((string)($_SERVER['DOCUMENT_ROOT'] ?? ''));
+    $homePath = realpath($home);
+    if ($documentRoot !== false && $homePath !== false &&
+        ($homePath === $documentRoot || str_starts_with($homePath, $documentRoot . DIRECTORY_SEPARATOR))) {
+        throw new RuntimeException('Database backup directory must be outside the public document root.');
+    }
     $d = $config['db'];
     $pdo = new PDO("mysql:host={$d['host']};dbname={$d['name']};charset=" . ($d['charset'] ?? 'utf8mb4'),$d['user'],$d['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false]);
     $lock = $pdo->query("SELECT GET_LOCK('cloudcomai_deployment_database', 30)")->fetchColumn();

@@ -88,7 +88,7 @@ Reuse the existing secrets; do not create duplicate TextTora FTP credentials:
 - Frontend `VITE_*` values are build-time values supplied by GitHub Actions. The workflow builds each selected brand with its own `VITE_APP_BRAND` and API URL; both builds use Vite base `/`. For `brand=both`, the two builds are staged separately before either is uploaded.
 - Configure both HTTP and HTTPS TextTora origins while SSL is deferred and retain the existing CloudComAI origins. Remove the temporary HTTP TextTora origins after HTTPS cutover.
 - Keep Google OAuth credentials brand-specific. TextTora must never inherit CloudComAI's OAuth client secret.
-- Keep the existing production `token_secret` stable. Set a private, random `app.backup_encryption_key` of at least 32 characters and retain it securely; it is required to decrypt database backups.
+- Keep the existing production `token_secret` stable. If `app.backup_encryption_key` is configured with a valid random value of at least 32 characters, database snapshots are encrypted with PHP Sodium. If it is empty or absent, deployment snapshots are stored unencrypted but remain compressed, checksum-verified, and protected outside the public document root with restrictive file permissions. A non-empty invalid/placeholder key fails the backup; it never silently falls back to plaintext. Treat unencrypted snapshots as highly sensitive and restrict host-level access.
 - Backend FTP deployment excludes `config/`, `storage/`, and `deploy-migrations/`. Frontend deployment excludes `.htaccess`, `apiapp/`, and `.well-known/`. The common root rewrite is deployed separately to `/public_html/`.
 
 ## 5. Shared database and deployment behavior
@@ -106,7 +106,7 @@ The workflow serializes all deployments globally. Every release backs up the sha
 
 Use `deployment_mode=initial` only for the first-ever shared database installation after importing the consolidated fresh-install schema. Never use it merely because TextTora is being deployed.
 
-The backup endpoint requires HTTPS and the configured migration token. PHP sodium must be enabled. The workflow verifies the encrypted shared database snapshot before continuing. If automated migration is blocked by the hosting provider, follow the workflow's manual-migration instructions and verify all pending migrations before selecting `migration_mode=already_applied`.
+The backup endpoint requires HTTPS and the configured migration token. PHP sodium must be enabled. The workflow verifies the shared database snapshot before continuing. Snapshots are encrypted when a valid `app.backup_encryption_key` is configured; if the key is absent, a compressed unencrypted snapshot is permitted and is stored outside the public document root with restrictive permissions. A configured but invalid key or unavailable Sodium extension fails closed; Sodium is not required when the key is absent. If automated migration is blocked by the hosting provider, follow the workflow's manual-migration instructions and verify all pending migrations before selecting `migration_mode=already_applied`.
 
 The workflow does not back up or automatically restore frontend files. If a frontend upload fails, inspect its FTP deployment state and redeploy the intended build. Backend/database rollback behavior is described in the workflow logs; review every rollback step.
 
