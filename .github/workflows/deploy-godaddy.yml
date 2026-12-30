@@ -667,6 +667,10 @@ jobs:
             health_code="$(curl --silent --show-error --output "$health_file" --write-out '%{http_code}' "$api_url/v1/health" || true)"
             if [[ "$brand" == "texttora" && "$health_code" == "503" ]] && jq -e '.message == "This application is not available yet"' "$health_file" >/dev/null; then
               echo "TextTora backend is deployed and correctly remains disabled."
+            elif [[ "$health_code" == "421" ]] && jq -e '.message == "Unknown application host"' "$health_file" >/dev/null; then
+              echo "::error::The live backend rejected the TextTora hostname. Update the existing /public_html/apiapp/config/config.php so app.brands.texttora.hosts includes www.texttora.com (and texttora.com if the apex hostname is used). Preserve the other production settings; do not replace config.php with config.example.php. No database migration is needed for this hostname correction. Re-run deployment only after the live config is corrected."
+              cat "$health_file"
+              exit 1
             elif [[ "$health_code" == "200" ]] && jq -e '.status == "ok"' "$health_file" >/dev/null; then
               echo "$brand backend health check passed."
             else
