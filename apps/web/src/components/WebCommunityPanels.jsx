@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { mediaUrl, platformApi } from '../services/platform';
+import { APP_BRAND } from '../brand.js';
 
 const relationshipLabel = relationship => {
   const status = relationship?.status || 'none';
@@ -245,7 +246,7 @@ export function PublicChatManagementPanel({ chat, user, close, onLeave }) {
       });
       setNotice(data?.duplicate
         ? 'This report was already submitted. Duplicate reports are not counted; messages from this user remain hidden from you in public chats.'
-        : 'Report submitted. Messages from this user are now hidden from you in public chats. You will receive a private confirmation in CloudComAI Alerts.');
+        : `Report submitted. Messages from this user are now hidden from you in public chats. You will receive a private confirmation in ${APP_BRAND.name} Alerts.`);
       setSelectedUser(null); setDetails('');
       const hidden = await platformApi.getPublicChatHiddenUsers(Number(chat.id));
       setHiddenUsers(Array.isArray(hidden.data.hidden_users) ? hidden.data.hidden_users : []);
@@ -287,7 +288,7 @@ export function PublicChatManagementPanel({ chat, user, close, onLeave }) {
   };
 
   const renderUser = item => {
-    const name = item.name || 'CloudComAI user';
+    const name = item.name || `${APP_BRAND.name} user`;
     const id = Number(item.id);
     const relationship = item.relationship || { status: 'none' };
     const state = relationshipLabel(relationship);

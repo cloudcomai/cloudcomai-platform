@@ -19,15 +19,15 @@ if ($method === 'PUT') {
 
     $pdo = db();
     foreach ($ids as $hiddenId) {
-        $valid = $pdo->prepare('SELECT 1 FROM users WHERE id=? AND account_status="active" LIMIT 1');
-        $valid->execute([$hiddenId]);
-        if (!$valid->fetchColumn() || !story_contact_relationship($userId, $hiddenId)) fail('Only active saved CloudComAI contacts can be hidden', 422);
+        $valid = $pdo->prepare('SELECT 1 FROM users WHERE id=? AND brand_id=? AND account_status="active" LIMIT 1');
+        $valid->execute([$hiddenId,current_brand_id()]);
+        if (!$valid->fetchColumn() || !story_contact_relationship($userId, $hiddenId)) fail('Only active saved contacts in this brand can be hidden', 422);
     }
     $pdo->beginTransaction();
     try {
-        $pdo->prepare('DELETE FROM user_story_hidden_contacts WHERE user_id=?')->execute([$userId]);
-        $insert = $pdo->prepare('INSERT INTO user_story_hidden_contacts(user_id,hidden_user_id,created_at) VALUES(?,?,UTC_TIMESTAMP())');
-        foreach ($ids as $hiddenId) $insert->execute([$userId, $hiddenId]);
+        $pdo->prepare('DELETE FROM user_story_hidden_contacts WHERE brand_id=? AND user_id=?')->execute([current_brand_id(),$userId]);
+        $insert = $pdo->prepare('INSERT INTO user_story_hidden_contacts(brand_id,user_id,hidden_user_id,created_at) VALUES(?,?,?,UTC_TIMESTAMP())');
+        foreach ($ids as $hiddenId) $insert->execute([current_brand_id(),$userId, $hiddenId]);
         $pdo->commit();
     } catch (Throwable $error) {
         if ($pdo->inTransaction()) $pdo->rollBack();
@@ -49,29 +49,29 @@ if ($method === 'POST') {
         $ownerId = (int)$story['user_id'];
         if (users_block_state($userId, $ownerId)['blocked']) fail('This contact is blocked', 403);
         $pdo = db();
-        $target = $pdo->prepare('SELECT id,name,account_status FROM users WHERE id=? LIMIT 1');
-        $target->execute([$ownerId]);
+        $target = $pdo->prepare('SELECT id,name,account_status FROM users WHERE id=? AND brand_id=? LIMIT 1');
+        $target->execute([$ownerId,current_brand_id()]);
         $owner = $target->fetch();
         if (!$owner || $owner['account_status'] !== 'active') fail('Moment owner is unavailable', 404);
         $pdo->beginTransaction();
         try {
-            $existing = $pdo->prepare('SELECT c.id FROM chats c INNER JOIN chat_members a ON a.chat_id=c.id AND a.user_id=? AND a.status="active" INNER JOIN chat_members b ON b.chat_id=c.id AND b.user_id=? AND b.status="active" WHERE c.type="private" LIMIT 1');
-            $existing->execute([$userId, $ownerId]);
+            $existing = $pdo->prepare('SELECT c.id FROM chats c INNER JOIN chat_members a ON a.chat_id=c.id AND a.brand_id=c.brand_id AND a.user_id=? AND a.status="active" INNER JOIN chat_members b ON b.chat_id=c.id AND b.brand_id=c.brand_id AND b.user_id=? AND b.status="active" WHERE c.brand_id=? AND c.type="private" LIMIT 1');
+            $existing->execute([$userId, $ownerId,current_brand_id()]);
             $chatId = (int)($existing->fetchColumn() ?: 0);
             if (!$chatId) {
                 $retention = chat_retention_seconds('private');
-                $create = $pdo->prepare('INSERT INTO chats(type,name,owner_id,retention_seconds,created_at) VALUES("private",NULL,?,?,UTC_TIMESTAMP())');
-                $create->execute([$userId, $retention]);
+                $create = $pdo->prepare('INSERT INTO chats(brand_id,type,name,owner_id,retention_seconds,created_at) VALUES(?,"private",NULL,?,?,UTC_TIMESTAMP())');
+                $create->execute([current_brand_id(),$userId, $retention]);
                 $chatId = (int)$pdo->lastInsertId();
-                $member = $pdo->prepare('INSERT INTO chat_members(chat_id,user_id,role,status,joined_at) VALUES(?,?,"member","active",UTC_TIMESTAMP())');
-                $member->execute([$chatId, $userId]);
-                $member->execute([$chatId, $ownerId]);
+                $member = $pdo->prepare('INSERT INTO chat_members(brand_id,chat_id,user_id,role,status,joined_at) VALUES(?,?,?,"member","active",UTC_TIMESTAMP())');
+                $member->execute([current_brand_id(),$chatId, $userId]);
+                $member->execute([current_brand_id(),$chatId, $ownerId]);
             }
             assert_chat_allows_messages($chatId, $userId);
             $messageBody = 'Replied to your status: ' . $replyBody . '  [moment:' . $storyId . ']';
             $expiry = gmdate('Y-m-d H:i:s', time() + chat_retention_seconds('private'));
-            $insert = $pdo->prepare('INSERT INTO messages(chat_id,sender_id,type,body,created_at,expires_at) VALUES(?,?, "text", ?, UTC_TIMESTAMP(), ?)');
-            $insert->execute([$chatId, $userId, $messageBody, $expiry]);
+            $insert = $pdo->prepare('INSERT INTO messages(brand_id,chat_id,sender_id,type,body,created_at,expires_at) VALUES(?,?,?, "text", ?, UTC_TIMESTAMP(), ?)');
+            $insert->execute([current_brand_id(),$chatId, $userId, $messageBody, $expiry]);
             $messageId = (int)$pdo->lastInsertId();
             create_chat_notifications($chatId, $userId, (string)$user['name'], $messageBody, $messageId);
             $pdo->commit();
@@ -86,11 +86,11 @@ if ($method === 'POST') {
     if ($action === 'view') {
         $storyId = (int)($data['story_id'] ?? 0);
         if ($storyId <= 0 || !can_view_story($storyId, $userId)) fail('Moment not found or expired', 404);
-        $storyOwner = db()->prepare('SELECT user_id FROM stories WHERE id=? LIMIT 1');
-        $storyOwner->execute([$storyId]);
+        $storyOwner = db()->prepare('SELECT user_id FROM stories WHERE id=? AND brand_id=? LIMIT 1');
+        $storyOwner->execute([$storyId,current_brand_id()]);
         if ((int)$storyOwner->fetchColumn() === $userId) out(['story_id' => $storyId, 'counted' => false, 'count' => storyViewCount($storyId)]);
-        $stmt = db()->prepare('INSERT IGNORE INTO story_views(story_id,viewer_id,viewed_at) VALUES(?,?,UTC_TIMESTAMP())');
-        $stmt->execute([$storyId, $userId]);
+        $stmt = db()->prepare('INSERT IGNORE INTO story_views(brand_id,story_id,viewer_id,viewed_at) VALUES(?,?,?,UTC_TIMESTAMP())');
+        $stmt->execute([current_brand_id(),$storyId, $userId]);
         out(['story_id' => $storyId, 'counted' => $stmt->rowCount() > 0, 'count' => storyViewCount($storyId)]);
     }
 
@@ -113,8 +113,8 @@ if ($method === 'POST') {
 
     // A user can only target groups where they are currently an active member.
     foreach ($groupIds as $groupId) {
-        $member = db()->prepare('SELECT 1 FROM chats c INNER JOIN chat_members cm ON cm.chat_id=c.id AND cm.user_id=? AND cm.status="active" WHERE c.id=? AND c.type="group" LIMIT 1');
-        $member->execute([$userId, $groupId]);
+        $member = db()->prepare('SELECT 1 FROM chats c INNER JOIN chat_members cm ON cm.chat_id=c.id AND cm.brand_id=c.brand_id AND cm.user_id=? AND cm.status="active" WHERE c.id=? AND c.brand_id=? AND c.type="group" LIMIT 1');
+        $member->execute([$userId, $groupId,current_brand_id()]);
         if (!$member->fetchColumn()) fail('One or more selected groups are no longer available', 422);
     }
 
@@ -140,12 +140,12 @@ if ($method === 'POST') {
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $stmt = $pdo->prepare('INSERT INTO stories(user_id,type,content,audience,created_at,expires_at) VALUES(?,?,?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP()+INTERVAL 36 HOUR)');
-        $stmt->execute([$userId, $type, is_string($content) ? $content : json_encode($content, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $audience]);
+        $stmt = $pdo->prepare('INSERT INTO stories(brand_id,user_id,type,content,audience,created_at,expires_at) VALUES(?,?,?,?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP()+INTERVAL 36 HOUR)');
+        $stmt->execute([current_brand_id(),$userId, $type, is_string($content) ? $content : json_encode($content, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $audience]);
         $storyId = (int)$pdo->lastInsertId();
         if ($groupIds) {
-            $insertGroup = $pdo->prepare('INSERT INTO story_groups(story_id,chat_id) VALUES(?,?)');
-            foreach ($groupIds as $groupId) $insertGroup->execute([$storyId, $groupId]);
+            $insertGroup = $pdo->prepare('INSERT INTO story_groups(brand_id,story_id,chat_id) VALUES(?,?,?)');
+            foreach ($groupIds as $groupId) $insertGroup->execute([current_brand_id(),$storyId, $groupId]);
         }
         $pdo->commit();
     } catch (Throwable $error) {
@@ -168,19 +168,19 @@ if ($method === 'DELETE') {
 if ($method === 'GET') {
     $action = strtolower(trim((string)($_GET['action'] ?? 'list')));
     if ($action === 'privacy') {
-        $stmt = db()->prepare('SELECT hidden_user_id FROM user_story_hidden_contacts WHERE user_id=? ORDER BY hidden_user_id');
-        $stmt->execute([$userId]);
+        $stmt = db()->prepare('SELECT hidden_user_id FROM user_story_hidden_contacts WHERE brand_id=? AND user_id=? ORDER BY hidden_user_id');
+        $stmt->execute([current_brand_id(),$userId]);
         out(['hidden_user_ids' => array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN))]);
     }
     if ($action === 'viewers') {
         $storyId = (int)($_GET['story_id'] ?? 0);
         if ($storyId <= 0) fail('Moment id is required', 422);
-        $owner = db()->prepare('SELECT id,user_id FROM stories WHERE id=? AND deleted_at IS NULL LIMIT 1');
-        $owner->execute([$storyId]);
+        $owner = db()->prepare('SELECT id,user_id FROM stories WHERE id=? AND brand_id=? AND deleted_at IS NULL LIMIT 1');
+        $owner->execute([$storyId,current_brand_id()]);
         $story = $owner->fetch();
         if (!$story || (int)$story['user_id'] !== $userId) fail('Viewer details are available only to the Moment owner', 403);
-        $stmt = db()->prepare('SELECT sv.viewer_id,u.name,u.user_id AS username,sv.viewed_at FROM story_views sv INNER JOIN users u ON u.id=sv.viewer_id AND u.account_status="active" WHERE sv.story_id=? ORDER BY sv.viewed_at DESC');
-        $stmt->execute([$storyId]);
+        $stmt = db()->prepare('SELECT sv.viewer_id,u.name,u.user_id AS username,sv.viewed_at FROM story_views sv INNER JOIN users u ON u.id=sv.viewer_id AND u.brand_id=sv.brand_id AND u.account_status="active" WHERE sv.brand_id=? AND sv.story_id=? ORDER BY sv.viewed_at DESC');
+        $stmt->execute([current_brand_id(),$storyId]);
         $viewers = array_map(static function(array $row): array {
             $row['avatar_url'] = 'v1/media?type=user&id=' . (int)$row['viewer_id'];
             return $row;
@@ -191,14 +191,14 @@ if ($method === 'GET') {
     $stmt = db()->prepare('SELECT s.id,s.user_id,s.type,s.content,s.audience,s.created_at,s.expires_at,u.name,
         CASE WHEN s.user_id=? THEN 1 ELSE 0 END AS is_owner,
         CASE WHEN sv.viewer_id IS NULL THEN 0 ELSE 1 END AS watched,
-        (SELECT COUNT(*) FROM story_views vcount WHERE vcount.story_id=s.id) AS view_count
-        FROM stories s INNER JOIN users u ON u.id=s.user_id AND u.account_status="active"
-        LEFT JOIN story_views sv ON sv.story_id=s.id AND sv.viewer_id=?
-        WHERE s.expires_at>UTC_TIMESTAMP() AND s.deleted_at IS NULL
-        AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.user_id=? AND b.blocked_user_id=s.user_id) OR (b.blocked_user_id=? AND b.user_id=s.user_id))
-        AND (s.user_id=? OR NOT EXISTS (SELECT 1 FROM user_story_hidden_contacts h WHERE h.user_id=s.user_id AND h.hidden_user_id=?))
+        (SELECT COUNT(*) FROM story_views vcount WHERE vcount.brand_id=s.brand_id AND vcount.story_id=s.id) AS view_count
+        FROM stories s INNER JOIN users u ON u.id=s.user_id AND u.brand_id=? AND u.account_status="active"
+        LEFT JOIN story_views sv ON sv.story_id=s.id AND sv.brand_id=s.brand_id AND sv.viewer_id=?
+        WHERE s.brand_id=? AND s.expires_at>UTC_TIMESTAMP() AND s.deleted_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.brand_id=? AND ((b.user_id=? AND b.blocked_user_id=s.user_id) OR (b.blocked_user_id=? AND b.user_id=s.user_id)))
+        AND (s.user_id=? OR NOT EXISTS (SELECT 1 FROM user_story_hidden_contacts h WHERE h.brand_id=? AND h.user_id=s.user_id AND h.hidden_user_id=?))
         ORDER BY watched ASC,s.created_at DESC,s.id DESC LIMIT 200');
-    $stmt->execute([$userId,$userId,$userId,$userId,$userId,$userId]);
+    $stmt->execute([$userId,current_brand_id(),$userId,current_brand_id(),current_brand_id(),$userId,$userId,$userId,current_brand_id(),$userId]);
     $stories = [];
     foreach ($stmt->fetchAll() as $row) {
         if (!can_view_story((int)$row['id'], $userId)) continue;
@@ -233,20 +233,20 @@ function ensureStoryViewsTable(): void {
 }
 
 function deleteStory(int $storyId, int $userId): void {
-    $stmt = db()->prepare('UPDATE stories SET deleted_at=UTC_TIMESTAMP() WHERE id=? AND user_id=? AND deleted_at IS NULL');
-    $stmt->execute([$storyId, $userId]);
+    $stmt = db()->prepare('UPDATE stories SET deleted_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=? AND user_id=? AND deleted_at IS NULL');
+    $stmt->execute([$storyId,current_brand_id(), $userId]);
     if ($stmt->rowCount() === 0) fail('Moment not found or already deleted', 404);
 }
 
 function storyViewCount(int $storyId): int {
-    $stmt = db()->prepare('SELECT COUNT(*) FROM story_views WHERE story_id=?');
-    $stmt->execute([$storyId]);
+    $stmt = db()->prepare('SELECT COUNT(*) FROM story_views WHERE brand_id=? AND story_id=?');
+    $stmt->execute([current_brand_id(),$storyId]);
     return (int)$stmt->fetchColumn();
 }
 
 function findVisibleStory(int $storyId, int $viewerId): ?array {
     if (!can_view_story($storyId, $viewerId)) return null;
-    $stmt = db()->prepare('SELECT id,user_id,audience,expires_at FROM stories WHERE id=? AND deleted_at IS NULL AND expires_at>UTC_TIMESTAMP() LIMIT 1');
-    $stmt->execute([$storyId]);
+    $stmt = db()->prepare('SELECT id,user_id,audience,expires_at FROM stories WHERE id=? AND brand_id=? AND deleted_at IS NULL AND expires_at>UTC_TIMESTAMP() LIMIT 1');
+    $stmt->execute([$storyId,current_brand_id()]);
     return $stmt->fetch() ?: null;
 }

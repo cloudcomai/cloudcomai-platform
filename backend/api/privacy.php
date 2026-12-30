@@ -74,11 +74,11 @@ function user_storage_summary(int $userId): array {
             COUNT(*) AS file_count,
             COALESCE(SUM(a.file_size),0) AS total_bytes
         FROM message_attachments a
-        INNER JOIN messages m ON m.id=a.message_id
-        WHERE m.sender_id=? AND m.deleted_for_everyone=0
+        INNER JOIN messages m ON m.id=a.message_id AND m.brand_id=a.brand_id
+        WHERE a.brand_id=? AND m.brand_id=? AND m.sender_id=? AND m.deleted_for_everyone=0
         GROUP BY category
     SQL);
-    $st->execute([$userId]);
+    $st->execute([current_brand_id(),current_brand_id(),$userId]);
     foreach ($st->fetchAll() as $row) {
         $category = (string)$row['category'];
         if (!isset($categories[$category])) continue;
@@ -93,11 +93,11 @@ if ($method === 'GET') {
     $blocked = $pdo->prepare(<<<'SQL'
         SELECT u.id,u.name,u.user_id,b.created_at
         FROM user_blocks b
-        INNER JOIN users u ON u.id=b.blocked_user_id
-        WHERE b.user_id=?
+        INNER JOIN users u ON u.id=b.blocked_user_id AND u.brand_id=b.brand_id
+        WHERE b.brand_id=? AND b.user_id=?
         ORDER BY LOWER(u.name),u.id
     SQL);
-    $blocked->execute([$user['id']]);
+    $blocked->execute([current_brand_id(),$user['id']]);
     $blockedUsers = $blocked->fetchAll();
     foreach ($blockedUsers as &$blockedUser) $blockedUser['id'] = (int)$blockedUser['id'];
     unset($blockedUser);
@@ -122,10 +122,10 @@ if ($method === 'PUT') {
     $chatBackgrounds = $backgroundsProvided ? normalize_chat_backgrounds($data['chat_backgrounds']) : ($current['chat_backgrounds'] ?? []);
     $settings['chat_backgrounds'] = $chatBackgrounds;
     $pdo->beginTransaction();
-    $pdo->prepare('INSERT INTO profile_visibility(user_id,share_email,share_mobile,share_age,share_gender) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE share_email=VALUES(share_email),share_mobile=VALUES(share_mobile),share_age=VALUES(share_age),share_gender=VALUES(share_gender)')->execute([$user['id'],(int)$settings['share_email'],(int)$settings['share_mobile'],(int)$settings['share_age'],(int)$settings['share_gender']]);
+    $pdo->prepare('INSERT INTO profile_visibility(brand_id,user_id,share_email,share_mobile,share_age,share_gender) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE share_email=VALUES(share_email),share_mobile=VALUES(share_mobile),share_age=VALUES(share_age),share_gender=VALUES(share_gender)')->execute([current_brand_id(),$user['id'],(int)$settings['share_email'],(int)$settings['share_mobile'],(int)$settings['share_age'],(int)$settings['share_gender']]);
     $st = $pdo->prepare(<<<'SQL'
-        INSERT INTO user_privacy_settings(user_id,hide_online_status,media_auto_download,screenshot_alerts,updated_at)
-        VALUES(?,?,?,?,UTC_TIMESTAMP())
+        INSERT INTO user_privacy_settings(brand_id,user_id,hide_online_status,media_auto_download,screenshot_alerts,updated_at)
+        VALUES(?,?,?,?,?,UTC_TIMESTAMP())
         ON DUPLICATE KEY UPDATE
             hide_online_status=VALUES(hide_online_status),
             media_auto_download=VALUES(media_auto_download),
@@ -133,6 +133,7 @@ if ($method === 'PUT') {
             updated_at=UTC_TIMESTAMP()
     SQL);
     $st->execute([
+        current_brand_id(),
         $user['id'],
         $settings['hide_online_status'] ? 1 : 0,
         $settings['media_auto_download'] ? 1 : 0,
@@ -140,8 +141,8 @@ if ($method === 'PUT') {
     ]);
     if ($backgroundsProvided) {
         $backgroundJson = json_encode($chatBackgrounds, JSON_UNESCAPED_SLASHES);
-        $backgroundStmt = $pdo->prepare('INSERT INTO user_chat_backgrounds(user_id,backgrounds_json,updated_at) VALUES(?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE backgrounds_json=VALUES(backgrounds_json),updated_at=UTC_TIMESTAMP()');
-        $backgroundStmt->execute([$user['id'], $backgroundJson]);
+        $backgroundStmt = $pdo->prepare('INSERT INTO user_chat_backgrounds(brand_id,user_id,backgrounds_json,updated_at) VALUES(?,?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE backgrounds_json=VALUES(backgrounds_json),updated_at=UTC_TIMESTAMP()');
+        $backgroundStmt->execute([current_brand_id(),$user['id'], $backgroundJson]);
     }
     $pdo->commit();
     out(['settings' => $settings]);
@@ -151,15 +152,15 @@ if ($method === 'POST') {
     $data = input();
     $blockedUserId = (int)($data['user_id'] ?? 0);
     if ($blockedUserId <= 0 || $blockedUserId === (int)$user['id']) fail('A valid contact is required');
-    $target = $pdo->prepare('SELECT id,name,user_id FROM users WHERE id=? AND account_status="active" LIMIT 1');
-    $target->execute([$blockedUserId]);
+    $target = $pdo->prepare('SELECT id,name,user_id FROM users WHERE id=? AND brand_id=? AND account_status="active" LIMIT 1');
+    $target->execute([$blockedUserId,current_brand_id()]);
     $blockedUser = $target->fetch();
     if (!$blockedUser) fail('Contact not found', 404);
 
     $pdo->beginTransaction();
     try {
-        $pdo->prepare('INSERT IGNORE INTO user_blocks(user_id,blocked_user_id,created_at) VALUES(?,?,UTC_TIMESTAMP())')->execute([$user['id'], $blockedUserId]);
-        $pdo->prepare('UPDATE friend_requests SET status="blocked",responded_at=UTC_TIMESTAMP() WHERE status="pending" AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))')->execute([$user['id'],$blockedUserId,$blockedUserId,$user['id']]);
+        $pdo->prepare('INSERT IGNORE INTO user_blocks(brand_id,user_id,blocked_user_id,created_at) VALUES(?,?,?,UTC_TIMESTAMP())')->execute([current_brand_id(),$user['id'], $blockedUserId]);
+        $pdo->prepare('UPDATE friend_requests SET status="blocked",responded_at=UTC_TIMESTAMP() WHERE brand_id=? AND status="pending" AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))')->execute([current_brand_id(),$user['id'],$blockedUserId,$blockedUserId,$user['id']]);
         $pdo->commit();
     } catch (Throwable $error) {
         if ($pdo->inTransaction()) $pdo->rollBack();
@@ -176,8 +177,8 @@ if ($method === 'POST') {
 if ($method === 'DELETE') {
     $blockedUserId = (int)($_GET['user_id'] ?? 0);
     if ($blockedUserId <= 0) fail('Blocked contact id is required');
-    $st = $pdo->prepare('DELETE FROM user_blocks WHERE user_id=? AND blocked_user_id=?');
-    $st->execute([$user['id'], $blockedUserId]);
+    $st = $pdo->prepare('DELETE FROM user_blocks WHERE brand_id=? AND user_id=? AND blocked_user_id=?');
+    $st->execute([current_brand_id(),$user['id'], $blockedUserId]);
     out(['message' => 'Contact unblocked', 'user_id' => $blockedUserId]);
 }
 

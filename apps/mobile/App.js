@@ -1,4 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { resolveBrand } from '../../packages/brand-config/src/index.js';
+
+const APP_BRAND = resolveBrand(process.env.EXPO_PUBLIC_APP_BRAND || 'cloudcomai');
+const AUTH_BRAND_LOGO = APP_BRAND.id === 'texttora' ? require('./assets/brands/texttora/splash-logo.png') : require('./assets/splash-logo.png');
 import { ApiRoute } from '@cloudcomai/api-client';
 import {
   ActivityIndicator,
@@ -134,8 +138,8 @@ function AuthScreen({ onAuthenticated }) {
   const register = async () => {
     if (busy) return;
     if (!name.trim()) { setError('Full name is required.'); return; }
-    if (userId.trim() && !/^[A-Za-z0-9]{4,20}$/.test(userId.trim())) { setError('CloudComAI User ID must be 4–20 characters and contain only letters and numbers.'); return; }
-    if (!email.trim() && !mobile.trim() && !userId.trim()) { setError('Email, mobile number or CloudComAI User ID is required.'); return; }
+    if (userId.trim() && !/^[A-Za-z0-9]{4,20}$/.test(userId.trim())) { setError(`${APP_BRAND.name} User ID must be 4–20 characters and contain only letters and numbers.`); return; }
+    if (!email.trim() && !mobile.trim() && !userId.trim()) { setError(`Email, mobile number or ${APP_BRAND.name} User ID is required.`); return; }
     if (!dob.trim()) { setError('Date of birth is required in YYYY-MM-DD format.'); return; }
     if (password.length < 8) { setError('Password must contain at least 8 characters.'); return; }
     if (password !== confirmPassword) { setError('Passwords do not match.'); return; }
@@ -214,13 +218,13 @@ function AuthScreen({ onAuthenticated }) {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.loginCard}>
-            <Image source={require('./assets/splash-logo.png')} style={styles.authLogo} resizeMode="contain" />
+            <Image source={AUTH_BRAND_LOGO} style={styles.authLogo} resizeMode="contain" />
             <Text style={styles.title}>{mode === 'login' ? 'Welcome back' : mode === 'forgot' ? 'Reset your password' : mode === 'verify' ? 'Verify your account' : 'Create your account'}</Text>
             <Text style={styles.subtitle}>
               {mode === 'login'
-                ? 'Sign in once and CloudComAI will keep you signed in securely on this device.'
+                ? `Sign in once and ${APP_BRAND.name} will keep you signed in securely on this device.`
                 : mode === 'forgot' ? 'We’ll email a reset link to your registered address. Open it in your browser, choose a new password, then return here to sign in.'
-                : mode === 'verify' ? 'Enter the six-digit code sent to your registered email and mobile number.' : 'Create your CloudComAI account to start secure conversations.'}
+                : mode === 'verify' ? 'Enter the six-digit code sent to your registered email and mobile number.' : `Create your ${APP_BRAND.name} account to start secure conversations.`}
             </Text>
 
             {mode === 'verify' ? (
@@ -243,7 +247,7 @@ function AuthScreen({ onAuthenticated }) {
             ) : (
               <>
                 <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Full name" placeholderTextColor="#7f8aa3" />
-                <TextInput style={styles.input} value={userId} onChangeText={value => { setUserId(value); setUserIdTouched(true); }} autoCapitalize="none" autoCorrect={false} maxLength={20} placeholder="CloudComAI User ID (e.g. test1234)" placeholderTextColor="#7f8aa3" accessibilityLabel="CloudComAI User ID, 4 to 20 letters and numbers" />
+                <TextInput style={styles.input} value={userId} onChangeText={value => { setUserId(value); setUserIdTouched(true); }} autoCapitalize="none" autoCorrect={false} maxLength={20} placeholder={`${APP_BRAND.name} User ID (e.g. test1234)`} placeholderTextColor="#7f8aa3" accessibilityLabel={`${APP_BRAND.name} User ID, 4 to 20 letters and numbers`} />
                 <Text style={styles.userIdHint}>Use 4–20 letters and numbers only, e.g. test1234.</Text>
                 {userIdTouched && userId.length > 0 && !userIdFormatValid ? <Text style={styles.error} accessibilityLiveRegion="polite">User ID must be 4–20 characters and contain letters and numbers only.</Text> : null}
                 <TextInput style={styles.input} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} placeholder="Email address" placeholderTextColor="#7f8aa3" />
@@ -843,7 +847,7 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
             <ContactAvatar
               key={String(chat.other_user_id)}
               userId={chat.other_user_id}
-              name={chat.name || 'CloudComAI user'}
+              name={chat.name || `${APP_BRAND.name} user`}
               username={chat.other_user_username || chat.username}
               imageUri={chat.other_user_photo_url || chat.photo_url || mediaUrl('user', chat.other_user_id, chat.other_user_image_version || chat.image_version || '')}
               size={headerAvatarSize}
@@ -1139,7 +1143,7 @@ function ChatsScreen({ session, privacySettings, onLogout, onSettings, initialCh
         return true;
       }
       lastBackPressRef.current = now;
-      ToastAndroid.show('Press back again to exit CloudComAI', ToastAndroid.SHORT);
+      ToastAndroid.show(`Press back again to exit ${APP_BRAND.name}`, ToastAndroid.SHORT);
       return true;
     });
     return () => subscription.remove();
@@ -1185,7 +1189,7 @@ function ChatsScreen({ session, privacySettings, onLogout, onSettings, initialCh
     <SafeAreaView style={[styles.mobileHome,{backgroundColor:appTheme.colors.background}]} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar barStyle="light-content" backgroundColor={appTheme.colors.background} />
       <View style={[styles.mobileTopBar,{backgroundColor:appTheme.colors.background,borderBottomColor:appTheme.colors.border}]}>
-        <View style={styles.mobileBrand}><Image source={require('./assets/app-icon.png')} style={styles.mobileBrandIcon} resizeMode="contain" /><Text style={[styles.mobileBrandText,{color:appTheme.colors.text}]}>CloudComAI</Text></View>
+        <View style={styles.mobileBrand}><Image source={require('./assets/app-icon.png')} style={styles.mobileBrandIcon} resizeMode="contain" /><Text style={[styles.mobileBrandText,{color:appTheme.colors.text}]}>{APP_BRAND.name}</Text></View>
         <View style={styles.mobileTopActions}>
           <Pressable
             style={styles.topIconButton}
@@ -1318,7 +1322,7 @@ function AppLockScreen({ onUnlocked }) {
   return <SafeAreaView style={styles.loginPage} edges={['top','bottom','left','right']}>
     <View style={styles.appLockCard}>
       <Image source={require('./assets/app-icon.png')} style={styles.appLockIcon} resizeMode="contain" />
-      <Text style={styles.title}>CloudComAI locked</Text>
+      <Text style={styles.title}>{APP_BRAND.name} locked</Text>
       <Text style={styles.subtitle}>Enter your App Lock PIN to continue.</Text>
       <TextInput
         autoFocus
@@ -1466,7 +1470,7 @@ function AppContent() {
     await sessionManager.setSession(next); setSession(next);
   };
 
-  if (!ready) return <SafeAreaView style={styles.splash} edges={['top', 'bottom', 'left', 'right']}><Image source={require('./assets/splash-logo.png')} style={styles.splashLogo} resizeMode="contain" /><ActivityIndicator color="#3157d5" /><Text style={styles.splashText}>Loading CloudComAI…</Text></SafeAreaView>;
+  if (!ready) return <SafeAreaView style={styles.splash} edges={['top', 'bottom', 'left', 'right']}><Image source={require('./assets/splash-logo.png')} style={styles.splashLogo} resizeMode="contain" /><ActivityIndicator color="#3157d5" /><Text style={styles.splashText}>Loading {APP_BRAND.name}…</Text></SafeAreaView>;
   if (!session) return <AuthScreen onAuthenticated={async nextSession => {
     setSession(nextSession);
     setAppLocked(await isAppLockEnabled());
@@ -1495,12 +1499,12 @@ function AppContent() {
   />;
 }
 
-export default function App() {
+function CloudComAIMobileApp() {
   useEffect(() => {
     // Apply capture protection for the entire mobile app, not only while a chat is open.
     // Android uses FLAG_SECURE to block screenshots and screen recordings. iOS has
     // platform limitations and cannot reliably prevent user-initiated screenshots/recordings.
-    const appCaptureProtectionKey = 'cloudcomai-app-wide-capture-protection';
+    const appCaptureProtectionKey = `${APP_BRAND.id}-app-wide-capture-protection`;
     ScreenCapture.preventScreenCaptureAsync(appCaptureProtectionKey).catch(() => {});
     return () => {
       ScreenCapture.allowScreenCaptureAsync(appCaptureProtectionKey).catch(() => {});
@@ -1570,3 +1574,8 @@ const styles = StyleSheet.create({mentionSuggestions:{maxHeight:180,borderTopWid
     appPage: { flex: 1, backgroundColor: '#f5f7fb' }, chatKeyboard: { flex: 1 }, header: { paddingHorizontal: 20, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#3157d5' }, headerTitle: { color: '#fff', fontSize: 18, fontWeight: '800', flexShrink: 1 }, headerUser: { marginTop: 2, color: '#dbe4ff', fontSize: 12 }, logout: { color: '#fff', fontWeight: '700' }, back: { color: '#fff', fontWeight: '700', width: 54 }, deleteChat: { color: '#fee2e2', fontWeight: '700', textAlign: 'right', minWidth: 54 }, tabs: { flexDirection: 'row', padding: 8, margin: 14, borderRadius: 12, backgroundColor: '#e5eaf4' }, tab: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 9 }, activeTab: { backgroundColor: '#fff' }, tabText: { color: '#69758b', fontWeight: '700' }, activeTabText: { color: '#3157d5' },
   scrollToBottomButton: { position: 'absolute', right: 14, bottom: 12, width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } }, scrollToBottomIcon: { fontSize: 22, fontWeight: '800', lineHeight: 24 }, chatHeaderActions: { flexDirection: 'row', alignItems: 'center', gap: 8 }, headerActionText: { fontSize: 18 }, loader: { marginTop: 50 }, messageArea: { flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden' }, list: { paddingHorizontal: 14, paddingBottom: 24 }, emptyList: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' }, emptyText: { color: '#718096', textAlign: 'center', padding: 18 }, listError: { marginHorizontal: 16, marginBottom: 8, padding: 10, borderRadius: 8, color: '#b91c1c', backgroundColor: '#fee2e2' }, chatRow: { minHeight: 76, marginBottom: 9, padding: 12, flexDirection: 'row', alignItems: 'center', borderRadius: 14, backgroundColor: '#fff' }, avatar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: '#dfe6ff', overflow: 'hidden' }, avatarImage: { ...StyleSheet.absoluteFillObject, width: 48, height: 48, zIndex: 2 }, avatarFallback: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' }, avatarText: { color: '#3157d5', fontSize: 18, fontWeight: '800' }, chatMeta: { flex: 1, marginHorizontal: 12 }, chatName: { color: '#172033', fontWeight: '700', fontSize: 15 }, preview: { marginTop: 5, color: '#778196', fontSize: 12 }, unread: { minWidth: 24, height: 24, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#3157d5' }, unreadText: { color: '#fff', fontSize: 11, fontWeight: '700' }, messageList: { flexGrow: 1, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 18, justifyContent: 'flex-end' }, messageBubble: { alignSelf: 'flex-start', maxWidth: '82%', marginBottom: 9, padding: 11, borderRadius: 14, backgroundColor: '#fff' }, myMessage: { alignSelf: 'flex-end', backgroundColor: '#dfe6ff' }, messageImage: { width: 220, height: 220, maxWidth: '100%', borderRadius: 10, marginBottom: 8, backgroundColor: '#e5eaf4' }, attachmentLabel: { color: '#3157d5', fontSize: 14, fontWeight: '600' }, messageText: { color: '#172033', fontSize: 15 }, messageTime: { alignSelf: 'flex-end', marginTop: 4, color: '#778196', fontSize: 10 }, emojiStrip: { flexGrow: 0, maxHeight: 54, borderTopWidth: 1, borderTopColor: '#edf0f5', backgroundColor: '#fff' }, emojiStripContent: { paddingHorizontal: 8, alignItems: 'center', gap: 4 }, emojiButton: { width: 42, height: 48, alignItems: 'center', justifyContent: 'center' }, emojiText: { fontSize: 26 }, mediaComposerFooter: { flexShrink: 0 }, composer: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 10, minHeight: 64, borderTopWidth: 1, borderTopColor: '#dfe4ee', backgroundColor: '#fff' }, emojiToggle: { minHeight: 46, width: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#f3f4f6', flexShrink: 0 }, emojiToggleText: { fontSize: 24 }, attachButton: { minHeight: 46, width: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#e5eaf4', flexShrink: 0 }, attachText: { color: '#3157d5', fontSize: 22 }, composerInput: { flex: 1, minWidth: 0, maxHeight: 100, minHeight: 44, paddingHorizontal: 13, paddingVertical: 11, borderWidth: 1, borderColor: '#d8deea', borderRadius: 12, color: '#172033' }, sendButton: { minHeight: 46, minWidth: 56, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#3157d5', flexShrink: 0 }, sendText: { color: '#fff', fontWeight: '700' },
 });
+
+
+export default function App() {
+  return <CloudComAIMobileApp />;
+}

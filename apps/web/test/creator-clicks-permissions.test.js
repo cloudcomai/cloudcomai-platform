@@ -76,7 +76,7 @@ test('Web publishing sends audience and four independent interaction policies to
   assert.match(panel,/publishAudience/);
   assert.match(panel,/publishPolicies/);
   assert.match(client,/publishCreatorClick\(body, options = \{\}, settings = \{\}\)/);
-  assert.match(api,/INSERT INTO creator_clicks_posts\(creator_id,content_type,body,media_manifest,audience,reaction_policy,comment_policy,share_policy,save_policy/);
+  assert.match(api,/INSERT INTO creator_clicks_posts\(brand_id,creator_id,content_type,body,media_manifest,audience,reaction_policy,comment_policy,share_policy,save_policy/);
 });
 
 
@@ -140,7 +140,7 @@ test('Web Following loads followed creators from a dedicated relationship query,
   assert.match(panel,/setFollowingCreators\(following\?\.data\?\.creators \|\| \[\]\)/);
   assert.match(client,/listCreatorClicksFollowingCreators\(options = \{\}\)/);
   assert.match(api,/action === 'following_creators'/);
-  assert.match(api,/WHERE f\.follower_id=\?/);
+  assert.match(api,/WHERE f\.brand_id=\? AND f\.follower_id=\?/);
   assert.match(panel,/followedCreators\.map\(creator =>/);
   assert.doesNotMatch(panel,/followedCreators\.slice\(0,18\)/);
 });

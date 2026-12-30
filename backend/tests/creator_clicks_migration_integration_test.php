@@ -47,6 +47,8 @@ try {
     $chatCountBefore = (int)$admin->query('SELECT COUNT(*) FROM chats')->fetchColumn();
     $admin->exec(file_get_contents($root . '/database/migrations/038_creator_clicks_integrity.sql'));
     $admin->exec(file_get_contents($root . '/database/migrations/039_creator_clicks_comment_replies.sql'));
+    $admin->exec(file_get_contents($root . '/database/migrations/040_creator_clicks_post_editing.sql'));
+    $admin->exec(file_get_contents($root . '/database/migrations/041_creator_clicks_safety_controls.sql'));
 
     $approved = (int)$admin->query('SELECT COUNT(*) FROM creator_clicks_follows WHERE follower_id=2 AND creator_id=1')->fetchColumn();
     cc_migration_check($approved === 1, 'Approved follow requests were not reconciled into follower relationships');
@@ -80,8 +82,60 @@ try {
     }
     cc_migration_check($duplicateRejected, 'Database did not reject a second active pending follow request');
     cc_migration_check((int)$admin->query('SELECT COUNT(*) FROM chats')->fetchColumn() === $chatCountBefore, 'Creator Clicks migrations changed Chat records');
+    // The same Creator Clicks feature set can exist independently for TextTora accounts.
+    $admin->exec("INSERT INTO users(user_id,name,email,password_hash,dob,gender,brand_id,updated_at) VALUES('text-creator','Text Creator','text-creator@example.test','not-exported','1990-01-01','Male',2,UTC_TIMESTAMP())");
+    $textCreatorId=(int)$admin->lastInsertId();
+    $admin->exec("INSERT INTO users(user_id,name,email,password_hash,dob,gender,brand_id,updated_at) VALUES('text-follower','Text Follower','text-follower@example.test','not-exported','1990-01-01','Female',2,UTC_TIMESTAMP())");
+    $textFollowerId=(int)$admin->lastInsertId();
+    $brandMigration=(string)file_get_contents($root.'/database/migrations/049_brand_scoped_creator_clicks.sql');
+    $admin->exec($brandMigration);
+    $admin->exec($brandMigration);
+    cc_migration_check((int)$admin->query("SELECT brand_id FROM creator_clicks_profiles WHERE user_id=1")->fetchColumn()===1,'Legacy Creator Clicks profiles must be backfilled to CloudComAI.');
+    cc_migration_check((int)$admin->query("SELECT brand_id FROM creator_clicks_posts WHERE id=1")->fetchColumn()===1,'Legacy Creator Clicks posts must be backfilled to CloudComAI.');
+    cc_migration_check((int)$admin->query("SELECT brand_id FROM creator_clicks_follows WHERE follower_id=2 AND creator_id=1")->fetchColumn()===1,'Legacy Creator Clicks follows must be backfilled to CloudComAI.');
+    $admin->exec("INSERT INTO creator_clicks_profiles(user_id,channel_id,display_name,channel_name) VALUES($textCreatorId,UUID(),'Text Creator','Text Creator Channel')");
+    $admin->exec("INSERT INTO creator_clicks_posts(creator_id,content_type,body,created_at,feed_expires_at,expires_at) VALUES($textCreatorId,'text','TextTora post',UTC_TIMESTAMP(),UTC_TIMESTAMP()+INTERVAL 1 DAY,UTC_TIMESTAMP()+INTERVAL 90 DAY)");
+    $textPostId=(int)$admin->lastInsertId();
+    $admin->exec("INSERT INTO creator_clicks_follows(follower_id,creator_id) VALUES($textFollowerId,$textCreatorId)");
+    $admin->exec("INSERT INTO creator_clicks_reactions(post_id,user_id,reaction) VALUES($textPostId,$textFollowerId,'like')");
+    $admin->exec("INSERT INTO creator_clicks_post_views(post_id,viewer_id) VALUES($textPostId,$textFollowerId)");
+    $admin->exec("INSERT INTO creator_clicks_reports(post_id,reporter_id,reason) VALUES($textPostId,$textFollowerId,'spam')");
+    $admin->exec("INSERT INTO creator_clicks_blocks(blocker_id,blocked_id) VALUES($textCreatorId,$textFollowerId)");
+    $admin->exec("INSERT INTO creator_clicks_media_cleanup(creator_id,filename) VALUES($textCreatorId,'texttora-media.jpg')");
+    $admin->exec("INSERT INTO creator_clicks_follow_requests(follower_id,creator_id,status) VALUES($textFollowerId,$textCreatorId,'pending')");
+    $admin->exec("INSERT INTO creator_clicks_comments(post_id,author_id,body) VALUES($textPostId,$textFollowerId,'TextTora comment')");
+    $textCommentId=(int)$admin->lastInsertId();
+    $admin->exec("INSERT INTO creator_clicks_saved_posts(user_id,post_id) VALUES($textFollowerId,$textPostId)");
+    $admin->exec("INSERT INTO creator_clicks_comment_reports(comment_id,reporter_id,reason) VALUES($textCommentId,$textCreatorId,'spam')");
+    $admin->exec("INSERT INTO creator_clicks_mutes(user_id,creator_id) VALUES($textFollowerId,$textCreatorId)");
+    $admin->exec("INSERT INTO creator_clicks_safety_reports(reporter_id,creator_id,target_type,target_id,reason) VALUES($textFollowerId,$textCreatorId,'post',$textPostId,'spam')");
+    foreach ([
+        ['creator_clicks_profiles','user_id',$textCreatorId],
+        ['creator_clicks_posts','creator_id',$textCreatorId],
+        ['creator_clicks_follows','follower_id',$textFollowerId],
+        ['creator_clicks_reactions','user_id',$textFollowerId],
+        ['creator_clicks_post_views','viewer_id',$textFollowerId],
+        ['creator_clicks_reports','reporter_id',$textFollowerId],
+        ['creator_clicks_blocks','blocker_id',$textCreatorId],
+        ['creator_clicks_media_cleanup','creator_id',$textCreatorId],
+        ['creator_clicks_follow_requests','follower_id',$textFollowerId],
+        ['creator_clicks_comments','author_id',$textFollowerId],
+        ['creator_clicks_saved_posts','user_id',$textFollowerId],
+        ['creator_clicks_comment_reports','reporter_id',$textCreatorId],
+        ['creator_clicks_mutes','user_id',$textFollowerId],
+        ['creator_clicks_safety_reports','reporter_id',$textFollowerId],
+    ] as [$table,$ownerColumn,$ownerId]) {
+        $check=$admin->prepare("SELECT brand_id FROM $table WHERE $ownerColumn=? ORDER BY brand_id DESC LIMIT 1");
+        $check->execute([$ownerId]);
+        cc_migration_check((int)$check->fetchColumn()===2,"$table must keep TextTora records in brand 2.");
+    }
+    $crossBrandFollowRejected=false;
+    try{$admin->exec("INSERT INTO creator_clicks_follows(follower_id,creator_id) VALUES(2,$textCreatorId)");}catch(PDOException $error){$crossBrandFollowRejected=true;}
+    cc_migration_check($crossBrandFollowRejected,'Creator Clicks must reject cross-brand follows.');
+    $crossBrandReactionRejected=false;
+    try{$admin->exec("INSERT INTO creator_clicks_reactions(post_id,user_id,reaction) VALUES($textPostId,2,'like')");}catch(PDOException $error){$crossBrandReactionRejected=true;}
+    cc_migration_check($crossBrandReactionRejected,'Creator Clicks must reject cross-brand post reactions.');
 
-    echo "Creator Clicks migrations 033-039 passed on isolated MySQL 8 database.\n";
 } finally {
     $admin->exec("DROP DATABASE IF EXISTS `$database`");
 }

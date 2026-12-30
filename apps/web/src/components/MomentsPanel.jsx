@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ApiRoute } from '@cloudcomai/api-client';
 import { API_BASE_URL, platformApi, sessionManager } from '../services/platform';
 import { optimizeImageForUpload } from '../utils/mediaOptimization';
+import { APP_BRAND } from '../brand.js';
 
 const MAX_TEXT = 500;
 const MAX_PHOTO = 12 * 1024 * 1024;
@@ -163,7 +164,7 @@ export default function MomentsPanel({ close, onOpenChat }) {
         <button className="moments-publish" disabled={busy} onClick={publish}>{busy?'Publishing…':'Publish Moment'}</button>
       </div>
       <div className="moments-feed-card"><div className="moments-feed-heading"><h3>Recent Moments</h3><button onClick={load}>Refresh</button></div>
-        {stories.length===0?<div className="moments-empty"><span>◌</span><strong>No Moments yet</strong><p>When your contacts share updates, they’ll appear here.</p></div>:<div className="moments-feed">{stories.map(story=><article key={story.id} className={Number(activeStory?.id)===Number(story.id)?'moment-row selected':'moment-row'}><button className="moment-open" onClick={async()=>{setActiveStory(story);try{await platformApi.viewStory(story.id);}catch{}}}><span className="moment-avatar">{String(story.user_name||story.name||'U').slice(0,1).toUpperCase()}</span><span className="moment-meta"><strong>{story.user_name||story.name||'CloudComAI user'}{story.is_owner?' · You':''}</strong><small>{story.type==='video'?'Video':story.type==='photo'?'Photo':story.content||story.caption||'Text Moment'}</small></span><span className="moment-time">{story.view_count||0} views</span></button>{story.is_owner&&<button className="moment-delete" onClick={()=>removeStory(story)}>Delete</button>}</article>)}</div>}
+        {stories.length===0?<div className="moments-empty"><span>◌</span><strong>No Moments yet</strong><p>When your contacts share updates, they’ll appear here.</p></div>:<div className="moments-feed">{stories.map(story=><article key={story.id} className={Number(activeStory?.id)===Number(story.id)?'moment-row selected':'moment-row'}><button className="moment-open" onClick={async()=>{setActiveStory(story);try{await platformApi.viewStory(story.id);}catch{}}}><span className="moment-avatar">{String(story.user_name||story.name||'U').slice(0,1).toUpperCase()}</span><span className="moment-meta"><strong>{story.user_name||story.name||`${APP_BRAND.name} user`}{story.is_owner?' · You':''}</strong><small>{story.type==='video'?'Video':story.type==='photo'?'Photo':story.content||story.caption||'Text Moment'}</small></span><span className="moment-time">{story.view_count||0} views</span></button>{story.is_owner&&<button className="moment-delete" onClick={()=>removeStory(story)}>Delete</button>}</article>)}</div>}
         {activeStory && <div className="moment-detail"><div className="moment-detail-head"><strong>{activeStory.user_name||activeStory.name||'Moment'}</strong><button onClick={()=>setActiveStory(null)}>Close</button></div>{activeStory.type === 'photo'
           ? (mediaSource ? <img src={mediaSource} alt="Moment" /> : <p>Loading photo…</p>)
           : activeStory.type === 'video'

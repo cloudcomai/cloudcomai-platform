@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { mediaUrl, platformApi } from '../services/platform';
+import { APP_BRAND } from '../utils/brand';
 
 export default function ContactSelectionModal({ visible, title = 'Select contacts', theme, excludeIds = [], initialSelectedIds = [], onCancel, onSave }) {
   const [contacts, setContacts] = useState([]);
@@ -77,7 +78,7 @@ export default function ContactSelectionModal({ visible, title = 'Select contact
                   </View>
                   <Image source={{ uri: mediaUrl('user', id, contact.image_version || contact.photo_version || '') }} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#e5e7eb' }} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: colors.text || '#172033', fontWeight: '700' }}>{contact.name || contact.display_name || contact.registered_name || 'CloudComAI contact'}</Text>
+                    <Text style={{ color: colors.text || '#172033', fontWeight: '700' }}>{contact.name || contact.display_name || contact.registered_name || `${APP_BRAND.name} contact`}</Text>
                     <Text style={{ color: colors.secondary || '#64748b', fontSize: 12 }}>User ID: @{contact.registered_user_id_text || contact.user_id || 'Unavailable'}</Text>
                   </View>
                 </Pressable>

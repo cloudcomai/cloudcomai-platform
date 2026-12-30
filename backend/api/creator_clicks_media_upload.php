@@ -7,8 +7,8 @@ require_once __DIR__ . '/../lib/media_upload.php';
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('Method not allowed', 405);
 $user = auth_user();
 $userId = (int)$user['id'];
-$profile = db()->prepare('SELECT user_id FROM creator_clicks_profiles WHERE user_id=? AND channel_deleted_at IS NULL LIMIT 1');
-$profile->execute([$userId]);
+$profile = db()->prepare('SELECT user_id FROM creator_clicks_profiles WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL LIMIT 1');
+$profile->execute([$userId,current_brand_id()]);
 if (!$profile->fetchColumn()) fail('Create an active Creator Clicks channel before uploading media', 409);
 
 $file = $_FILES['file'] ?? null;
@@ -45,7 +45,7 @@ if ($kind === 'image') {
     if ($duration > 60) fail('Each Creator Clicks video must be 60 seconds or shorter', 422);
 }
 
-$folder = dirname(__DIR__) . '/uploads/creator-clicks/' . $userId;
+$folder = dirname(__DIR__) . '/uploads/creator-clicks/brand-' . current_brand_id() . '/' . $userId;
 if (!is_dir($folder) && !mkdir($folder, 0755, true) && !is_dir($folder)) fail('Unable to prepare Creator Clicks media storage', 500);
 if (!is_writable($folder)) fail('Creator Clicks media storage is not writable', 500);
 try {

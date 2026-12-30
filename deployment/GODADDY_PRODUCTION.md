@@ -1,148 +1,200 @@
 # GoDaddy production deployment
 
-CloudComAI production is deployed as static web files plus PHP 8.3 and MySQL. The
-production workflow is separate from InfinityFree and runs only when manually
-started from `main` with an explicit production confirmation.
+CloudComAI and TextTora use two independent React frontend build directories, one shared PHP backend directory, one shared MySQL database, and one common Apache rewrite file at the hosting document root.
 
-## 1. Choose the web location
+## 1. Required GoDaddy directory and domain layout
 
-Set the repository variables to one of these supported layouts:
+Both `www.cloudcomai.com` and `www.texttora.com` must use **`/public_html/` as their document root**. The common root `.htaccess` selects the frontend from the request hostname.
 
-| Layout | `GODADDY_WEB_DIR` | `GODADDY_WEB_BASE_PATH` | Web URL |
-| --- | --- | --- | --- |
-| Replace the root website | `/public_html/` | `/` | `https://www.cloudcomai.com` |
-| Keep the application under `/app` | `/public_html/app/` | `/app/` | `https://www.cloudcomai.com/app` |
+```text
+/public_html/
+├── .htaccess                 # Common hostname-aware rewrite rules
+├── cloudcomai/               # CloudComAI React production build
+│   ├── index.html
+│   └── assets/
+├── texttora/                 # TextTora React production build
+│   ├── index.html
+│   └── assets/
+└── apiapp/                   # One shared PHP backend
+    ├── api/
+    ├── config/
+    │   └── config.php        # Server-managed; never deployed from Git
+    ├── storage/              # Shared root with brand-specific namespaces
+    └── deploy-migrations/
+```
 
-The API directory remains `/public_html/apiapp/` in both layouts. A root web
-deployment excludes `apiapp/`, so backend files are not treated as web build
-artifacts.
+The frontend directories are siblings of `apiapp/`; neither brand gets a second backend. The backend's public URL path remains `/apiapp/api` on both domains.
 
-## 2. Configure GitHub
+For GoDaddy Web Hosting (cPanel), open **cPanel Admin → Domains**. When adding TextTora as a shared-root alias, choose **Create a New Domain**, enter `texttora.com`, and select **Share document root** so it uses the primary `/public_html/` directory. GoDaddy's instructions: [Add Alias Domains](https://www.godaddy.com/en-in/help/add-alias-domains-to-my-web-hosting-cpanel-16150). If TextTora is already listed as an addon domain with a separate document root, check **Domains → Manage** and change its document root to `/public_html/` if the account permits it: [Change an addon domain document root](https://www.godaddy.com/help/change-my-addon-domain-or-subdomain-root-folder-for-web-hosting-cpanel-16170). Keep the physical `/public_html/texttora/` folder; only the domain's document-root mapping changes.
 
-Create a GitHub environment named `production`. Add approval protection there
-when the repository plan supports it.
+**Domain document-root requirement:** Configure TextTora as an alias/parked domain or another GoDaddy-supported domain mapping that shares `/public_html/`. Do not configure its document root as `/public_html/texttora/`—that folder is the frontend's physical storage directory, not the domain document root. If the GoDaddy plan does not allow both domains to share `/public_html/`, stop before deployment and confirm a supported shared-document-root option with GoDaddy. Do not rely on a rewrite rule to access a sibling directory outside a domain's document root.
 
-Add these GitHub Actions secrets:
+
+Before the first cutover, download and retain the current `/public_html/.htaccess`. If it contains GoDaddy/PHP handler directives, security headers, redirects, or other hosting-specific rules, merge those required directives into `deployment/godaddy-root.htaccess` before deploying it; do not blindly discard hosting rules. The workflow replaces the root `.htaccess` with the repository-managed common file.
+
+The common rewrite file is maintained in the repository at `deployment/godaddy-root.htaccess` and uploaded as `/public_html/.htaccess`. It leaves `/apiapp/` and `/.well-known/` requests alone, maps CloudComAI hostnames to `/cloudcomai/`, and maps TextTora hostnames to `/texttora/`. It serves each brand's `index.html` for client-side routes.
+
+## 2. GoDaddy preparation and cutover order
+
+1. Keep the existing `/public_html/apiapp/` backend and its live `config/`, `storage/`, and `deploy-migrations/` directories.
+2. Confirm `/public_html/cloudcomai/` and `/public_html/texttora/` exist. The deployment workflow creates/populates the selected frontend directory.
+3. Configure both domains to share `/public_html/` as their document root. Keep the TextTora apex-to-`www` redirect in the GoDaddy domain settings if already configured.
+4. Confirm that `www.cloudcomai.com/apiapp/api` still reaches the existing backend.
+5. Configure the GitHub variables and secrets in section 3.
+6. **Deploy CloudComAI first** using the updated workflow. It publishes the CloudComAI frontend to `/public_html/cloudcomai/` and then installs the common root rewrite file. Verify CloudComAI before proceeding.
+7. Deploy TextTora using the same workflow. It publishes only the TextTora frontend directory and keeps the same root rewrite and backend.
+8. Verify both websites and both API hostnames. Do not enable TextTora until its separate release checks and activation approval are complete.
+
+The first deployment that installs the common root rewrite changes CloudComAI from the old physical root frontend to `/public_html/cloudcomai/`. Deploy CloudComAI first so that the destination contains a complete build before the rewrite is switched on.
+
+## 3. GitHub Actions configuration
+
+Use the existing **Deploy Brand to GoDaddy Production** workflow and the GitHub `production` environment. Keep the environment approval protection enabled.
+
+### Repository/environment variables
+
+| Variable | Value |
+| --- | --- |
+| `GODADDY_COMMON_ROOT_DIR` | `/public_html/` |
+| `GODADDY_WEB_DIR` | `/public_html/cloudcomai/` |
+| `GODADDY_API_DIR` | `/public_html/apiapp/` |
+| `GODADDY_WEB_BASE_PATH` | `/` |
+| `PRODUCTION_WEB_URL` | `https://www.cloudcomai.com` |
+| `PRODUCTION_API_URL` | `https://www.cloudcomai.com/apiapp/api` |
+| `TEXTTORA_GODADDY_WEB_DIR` | `/public_html/texttora/` |
+| `TEXTTORA_GODADDY_API_DIR` | `/public_html/apiapp/` |
+| `TEXTTORA_GODADDY_WEB_BASE_PATH` | `/` |
+| `TEXTTORA_PRODUCTION_WEB_URL` | `http://www.texttora.com` |
+| `TEXTTORA_PRODUCTION_API_URL` | `http://www.texttora.com/apiapp/api` |
+
+The two API directory variables intentionally have the **same exact value**. The workflow validates that both brands use the shared `/public_html/apiapp/` directory and that their frontend directories remain separate.
+
+TextTora uses HTTP temporarily because SSL is deferred. The workflow uses the CloudComAI HTTPS API URL (`PRODUCTION_API_URL`) for shared backup and migration operations, while checking TextTora's own API health endpoint through its selected TextTora URL. This keeps deployment administration on HTTPS without changing TextTora's requested public API URL.
+
+### Shared secrets
+
+Reuse the existing secrets; do not create duplicate TextTora FTP credentials:
 
 - `GODADDY_FTP_SERVER`
 - `GODADDY_FTP_USERNAME`
 - `GODADDY_FTP_PASSWORD`
 - `GODADDY_MIGRATION_TOKEN`
 
-The migration-token value may be the existing secure GoDaddy deployment token.
-Do not use the InfinityFree FTP credentials or Google OAuth client secret as the
-migration token.
+## 4. Common hosting configuration and application config
 
-Add these repository variables:
+- `/public_html/.htaccess` is shared and managed by the deployment workflow. Do not maintain separate root rewrite files per brand.
+- `/public_html/apiapp/config/config.php` is the single server-managed PHP configuration. Create it from `backend/config/config.example.php`, supply the real GoDaddy MySQL credentials, and configure both brand entries and host allowlists.
+- Keep the database credentials, token secrets, OAuth client secrets, and backup encryption key out of the public web root and out of frontend builds. Do not create a public `/public_html/.env`.
+- Frontend `VITE_*` values are build-time values supplied by GitHub Actions. The workflow builds the selected brand with its own `VITE_APP_BRAND` and API URL; both builds use Vite base `/`.
+- Configure both HTTP and HTTPS TextTora origins while SSL is deferred and retain the existing CloudComAI origins. Remove the temporary HTTP TextTora origins after HTTPS cutover.
+- Keep Google OAuth credentials brand-specific. TextTora must never inherit CloudComAI's OAuth client secret.
+- Keep the existing production `token_secret` stable. Set a private, random `app.backup_encryption_key` of at least 32 characters and retain it securely; it is required to decrypt database backups.
+- Backend FTP deployment excludes `config/`, `storage/`, and `deploy-migrations/`. Frontend deployment excludes `.htaccess`, `apiapp/`, and `.well-known/`. The common root rewrite is deployed separately to `/public_html/`.
 
-- `GODADDY_WEB_DIR` — required; choose a layout from the table above.
-- `GODADDY_API_DIR` — required; normally `/public_html/apiapp/`.
-- `GODADDY_WEB_BASE_PATH` — optional; defaults to `/`.
-- `PRODUCTION_WEB_URL` — optional; defaults to
-  `https://www.cloudcomai.com`.
-- `PRODUCTION_API_URL` — optional; defaults to
-  `https://www.cloudcomai.com/apiapp/api`.
+## 5. Shared database and deployment behavior
 
-## 3. Configure GoDaddy-only secrets
+Both brands use the same MySQL database and migration history. Import `backend/database/fresh-install.sql` only for the first-ever installation of the shared application. Do not import it again for TextTora.
 
-Create `/public_html/apiapp/config/config.php` using
-`backend/config/config.example.php`. Supply the actual GoDaddy MySQL hostname,
-database, user and password. Do not assume that the database host is
-`localhost`; use the hostname shown in the GoDaddy database panel.
+For a normal deployment of either brand:
 
-For an existing installation, keep the current production `token_secret`.
-Changing it invalidates application tokens and prevents existing encrypted
-Google refresh tokens from being decrypted. For a fresh database, generate the
-secret once and keep it stable.
+1. Select `deployment_mode=release`.
+2. Prefer `migration_mode=auto`.
+3. Select `database_ready=YES` only after confirming a current backup/readiness.
+4. Choose the brand to build and deploy.
 
-Create this token file outside `public_html`, using GoDaddy File Manager:
+The workflow serializes all deployments globally. Each release backs up the shared database and shared backend, applies pending migrations once using the common migration history, deploys the shared backend, deploys only the selected frontend directory, and refreshes the common root rewrite file. A TextTora release does not create another backend or database.
 
-```php
-<?php
-return [
-    'migration_token' => 'THE_SAME_VALUE_AS_GODADDY_MIGRATION_TOKEN',
-];
-```
+Use `deployment_mode=initial` only for the first-ever shared database installation after importing the consolidated fresh-install schema. Never use it merely because TextTora is being deployed.
 
-Save it as `.cloudcomai_migration_token.php` in the hosting account home
-directory. It must not be committed or placed in `public_html`.
+The backup endpoint requires HTTPS and the configured migration token. PHP sodium must be enabled. The workflow verifies the encrypted shared database snapshot before continuing. If automated migration is blocked by the hosting provider, follow the workflow's manual-migration instructions and verify all pending migrations before selecting `migration_mode=already_applied`.
 
-The FTP workflow always excludes `config/`, `storage/` and uploaded content.
-Production configuration and user files therefore remain server-managed.
+The workflow does not back up or automatically restore frontend files. If a frontend upload fails, inspect its FTP deployment state and redeploy the intended build. Backend/database rollback behavior is described in the workflow logs; review every rollback step.
 
-For password recovery, set app.web_url to the actual web URL from the layout
-table (including /app when applicable), and app.mail_from to a real sender mailbox
-accepted by GoDaddy's PHP mail service. These values live in config.php and are
-not changed by repository variables. See [password recovery](../docs/password-recovery.md)
-for the recovery flow and delivery verification.
+## 6. Production verification
 
-## 4. Prepare the database
+After the CloudComAI cutover, verify:
 
-Choose exactly one workflow mode:
+- `https://www.cloudcomai.com` serves the CloudComAI frontend from `/public_html/cloudcomai/`.
+- `https://www.cloudcomai.com/apiapp/api` reaches the existing shared backend.
+- CloudComAI login, registration, media, and core chat behavior remain operational.
 
-### Fresh installation
+After TextTora deployment, verify:
 
-1. Create an empty MySQL database in GoDaddy.
-2. Import `backend/database/fresh-install.sql` once through phpMyAdmin.
-3. Create the server-only `config.php`.
-4. Run the workflow with `fresh-install-already-imported`.
+- `http://www.texttora.com` serves TextTora from `/public_html/texttora/`.
+- `http://www.texttora.com/apiapp/api` reaches the same physical backend.
+- Both domains load their own JavaScript, CSS, favicon, manifest, and other assets from the domain root (for example, `/assets/...`, not `/texttora/assets/...`).
+- Authentication and account uniqueness are brand-scoped.
+- Cross-brand access to accounts, chats, media, groups, contacts, notifications, search, exports, and background jobs is denied.
+- Shared cron jobs and storage preserve brand isolation.
 
-The workflow never imports `fresh-install.sql`, because running the consolidated
-file against an existing database could overwrite or conflict with production
-data.
+Once SSL is installed for TextTora, update its website/API URLs and allowed origins to HTTPS, update the GitHub TextTora URL variables, and verify redirects and OAuth callback URLs. Do not change the shared directory layout.
 
-### Existing production database
 
-1. Export a current database backup from GoDaddy/phpMyAdmin.
-2. Confirm the migration-token file and GitHub secret contain the same value.
-3. Run the workflow with `existing-production`.
+## 7. Apache `.htaccess` responsibilities and rule reference
 
-This mode creates a compressed filesystem backup, uploads the isolated migration
-package and applies only unapplied versioned migrations. Future migrations use
-the same workflow; the consolidated fresh-install file is not used for upgrades.
+There are two intentionally separate Apache configuration files. Keep their responsibilities separate: the document-root file selects the frontend by hostname, while the backend file protects PHP backend resources.
 
-## 5. Configure production Google OAuth
+### 7.1 Shared document-root file: `/public_html/.htaccess`
 
-Use the existing production Web application OAuth client in the GoDaddy
-`config.php`. Keep the test OAuth client only on InfinityFree.
+Source of truth: `deployment/godaddy-root.htaccess`. The deployment workflow publishes this file to the shared document root.
 
-Add this exact authorized redirect URI to the production OAuth client:
+| Rule / behavior | Purpose |
+| --- | --- |
+| `Options -MultiViews` | Prevent Apache content negotiation from unexpectedly matching frontend routes to similarly named files. |
+| `RewriteEngine On` | Enables the hostname-aware rewrite rules. |
+| `^apiapp(?:/|$)` with `[END]` | Excludes the complete shared `/apiapp/` path from frontend rewrites. Requests continue to the existing PHP backend and its own `.htaccess`. |
+| `^\\.well-known(?:/|$)` with `[END]` | Leaves certificate-validation and other well-known paths available at the document root. |
+| CloudComAI host condition | Matches `cloudcomai.com`, `www.cloudcomai.com`, and the configured `app.cloudcomai.com` hostname. |
+| TextTora host condition | Matches `texttora.com` and `www.texttora.com`. |
+| Physical-file/directory checks | Existing files and directories are internally mapped into the matching brand directory, preserving asset paths at the domain root. |
+| SPA fallback | Requests that are not existing files/directories are internally served from that brand's `index.html`, allowing React client-side routes to work on refresh. |
+| Final forbidden rule | Rejects unexpected hostnames rather than serving either brand's frontend by default. |
 
-```text
-https://www.cloudcomai.com/apiapp/api/v1/integrations/google/callback
-```
+The rules are internal rewrites; they do not redirect the browser to `/cloudcomai/` or `/texttora/`. For example, a browser request to `https://www.cloudcomai.com/assets/app.js` remains on that URL while Apache serves the file from `/public_html/cloudcomai/assets/app.js`.
 
-The old `.php` callback can remain temporarily during rollout. Remove it only
-after the clean callback succeeds in production. Ensure the Google OAuth consent
-application is published and approved for the requested Contacts scope before a
-public launch.
+The root file must not contain brand-specific API rewrites. Both domains use the same public API path, `/apiapp/api`, and the same physical backend directory. The root exclusion must therefore remain before the frontend rules.
 
-## 6. Run and verify
+**HTTP/HTTPS behavior:** Hostname routing is independent of `%{HTTPS}`; it does not force an HTTP-to-HTTPS redirect. This is intentional while TextTora SSL is deferred. CloudComAI continues using HTTPS, and TextTora temporarily uses its approved HTTP website/API URLs. Once TextTora SSL is installed, update application URLs/origins and GitHub variables as described above; add an HTTPS redirect only as a separately tested hosting change.
 
-Open **Actions → Deploy CloudComAI to GoDaddy Production → Run workflow** on
-`main` and select:
+**Legacy path:** The old root rule excluded `/appapi`. The agreed production API path is now `/apiapp`. Do not keep or add an `/appapi` exception unless a separately verified legacy endpoint still requires it. Confirm callers and integrations before retiring any legacy path.
 
-- `confirmation`: `DEPLOY`
-- the correct database mode
-- `database_ready`: `YES` only after the required database preparation
+### 7.2 Shared backend file: `/public_html/apiapp/.htaccess`
 
-The workflow validates code, builds the web application with the production API
-URL, creates the applicable backup, runs migrations when required, deploys the
-backend before the web application, and verifies:
+This file already exists on the GoDaddy host and is server-managed. Preserve it during deployments; do not replace it with the root rewrite file or copy brand-specific frontend rules into it.
 
-```text
-https://www.cloudcomai.com/apiapp/api/v1/health
-https://www.cloudcomai.com/apiapp/api/v1/integrations/google/callback
-https://www.cloudcomai.com
-```
+| Existing directive / rule | Security or operational purpose |
+| --- | --- |
+| `Options -Indexes` | Disables directory listings. |
+| `LimitRequestBody 73400320` | Sets the request-body limit to 73,400,320 bytes (70 MiB) to accommodate large chat attachment batches plus multipart overhead. |
+| `RewriteEngine On` | Enables backend path protection rules. |
+| Block `storage`, `config`, `database`, `sql`, `lib`, `tests`, and `cron` | Denies direct web access to sensitive backend directories. |
+| Block `uploads/creator-clicks` | Prevents direct access to private Creator Clicks media; media must be delivered through the authenticated API/audience check. |
+| Block `cron_cleanup.php`, `error_log`, and `cron_debug.log` | Prevents direct access to sensitive maintenance endpoints and logs. |
+| `X-Content-Type-Options: nosniff` | Prevents browsers from MIME-sniffing responses. |
+| `Referrer-Policy: strict-origin-when-cross-origin` | Limits referrer information sent to other origins. |
+| `X-Frame-Options: DENY` | Prevents the backend responses from being embedded in frames. |
+| `FilesMatch` for `config.php` and `config.example.php` | Denies direct HTTP access to configuration files. |
 
-The callback probe intentionally omits OAuth parameters and expects the safe
-"Invalid Google authorization response" page. It does not authorize an account.
+The backend file's current directives are preserved as-is for the dual-brand rollout. Both brands inherit the same backend protections because both requests reach the same `/public_html/apiapp/` directory. Brand authorization and data isolation remain enforced by the PHP application and its server-side brand resolution; Apache path protection is not a substitute for application-level authorization.
 
-## Rollback boundary
+### 7.3 Required deployment and verification checks
 
-For an existing installation, a failed workflow attempts to restore the previous
-`apiapp` filesystem backup while preserving the live `config/` directory. It
-does not restore the database export or partially uploaded web files. Keep the
-manual database export and the previous web build until production verification
-is complete.
+Before the first root rewrite cutover:
+
+1. Download a backup of the live `/public_html/.htaccess`.
+2. Confirm the complete CloudComAI production build is present in `/public_html/cloudcomai/` before enabling the new root rewrite.
+3. Confirm the existing `/public_html/apiapp/.htaccess` and `/public_html/apiapp/config/config.php` remain in place.
+4. Deploy CloudComAI first, then install the common root rewrite, and verify CloudComAI before deploying TextTora.
+5. Deploy TextTora only after its separate release/activation approval.
+
+After cutover, test all of the following:
+
+- CloudComAI homepage, a client-side route refresh, and static assets.
+- TextTora homepage, a client-side route refresh, and static assets over HTTP while SSL is pending.
+- `/apiapp/api` on both hostnames; both must reach the same backend.
+- A harmless backend health/API request and the normal authenticated API flows.
+- Direct requests to protected backend paths/files are denied.
+- `/.well-known/` remains reachable for its intended validation use.
+- An unrecognized hostname does not receive either brand's frontend.
+
+If a cutover causes unexpected behavior, restore the backed-up root `.htaccess` to return to the previous root routing while investigating. Do not delete, overwrite, or relax the backend `apiapp/.htaccess` protections as a troubleshooting shortcut. Re-test both brands and the shared API after any routing change.

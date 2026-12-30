@@ -4,8 +4,8 @@ require __DIR__ . '/../lib/bootstrap.php';
 $user = auth_user();
 if ($_SERVER['REQUEST_METHOD'] !== 'PUT') fail('Method not allowed', 405);
 
-$current = db()->prepare('SELECT dob, gender FROM users WHERE id=? LIMIT 1');
-$current->execute([$user['id']]);
+$current = db()->prepare('SELECT dob, gender FROM users WHERE id=? AND brand_id=? LIMIT 1');
+$current->execute([$user['id'],current_brand_id()]);
 $currentUser = $current->fetch();
 
 $d = input();
@@ -16,11 +16,11 @@ if ($name === '') fail('Name is required');
 if ($dob === '' || age_from_dob($dob) < 18) fail('User must be at least 18 years old');
 if (!in_array($gender, ['Male','Female'], true)) fail('Gender must be Male or Female');
 
-$st = db()->prepare('UPDATE users SET name=?, dob=?, gender=?, updated_at=UTC_TIMESTAMP() WHERE id=?');
-$st->execute([$name, $dob, $gender, $user['id']]);
+$st = db()->prepare('UPDATE users SET name=?, dob=?, gender=?, updated_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=?');
+$st->execute([$name, $dob, $gender, $user['id'],current_brand_id()]);
 
 $imageVersion = null;
-$folder = dirname(__DIR__) . '/uploads/users';
+$folder = brand_upload_directory('users');
 foreach (glob($folder . '/' . (int)$user['id'] . '.*') ?: [] as $candidate) {
     if (is_file($candidate)) {
         $imageVersion = (string)(filemtime($candidate) ?: 0) . '-' . (string)filesize($candidate);

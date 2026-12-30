@@ -38,20 +38,17 @@ In the server-only backend config, set:
 
 | Setting | Meaning | Example |
 | --- | --- | --- |
-| app.web_url | Complete location of the deployed web application, including a subdirectory if used; no query or fragment | https://www.cloudcomai.com/app |
-| app.mail_from | Real sender mailbox accepted by the hosting PHP mail service | support@cloudcomai.com |
+| app.brands[brand].web_url | Complete web URL for the active brand, including a subdirectory if used; no query or fragment | https://www.cloudcomai.com |
+| `SUPPORT_EMAIL` environment variable | Shared sender mailbox used by both brands through the hosting PHP mail service | support@cloudcomai.com |
 
-For a root website, use https://www.cloudcomai.com as app.web_url. For local
-development, a URL such as http://localhost:5173 is accepted. Reset URLs always
-come from this configuration, never the requesting browser's Origin or Host.
+Each brand must define its own `app.brands[brand].web_url`; CloudComAI retains `app.web_url` as a legacy fallback. The sender address is shared: `SUPPORT_EMAIL` takes precedence, with the legacy shared `app.mail_from` setting as fallback. For local development, a URL such as http://localhost:5173 is accepted. Reset URLs always come from server configuration, never the requesting browser's Origin or Host.
 
-The backend uses the hosting account's PHP mail() transport and configured
-envelope sender. There is no SMTP service configured by this change. Check that
+The backend uses the hosting account's PHP mail() transport and the same configured envelope sender for both brands. There is no SMTP service configured by this change. Check that
 the host permits outgoing mail, accepts the sender, and delivers to both inbox
 and spam folders. Server logs report configuration or transport failures without
 logging reset tokens. A successful HTTP response does not prove inbox delivery.
 GitHub deployment preserves the server-only config, so changing a repository
-variable does not update app.web_url or app.mail_from on the server.
+variable does not update `app.web_url` or the server-side `SUPPORT_EMAIL` setting.
 
 ## Security and upgrade behavior
 

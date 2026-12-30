@@ -1,8 +1,17 @@
-name: Build CloudComAI Mobile Preview
+name: Build Brand Mobile Preview
+run-name: Build ${{ inputs.brand }} mobile preview (${{ inputs.platform }})
 
 on:
   workflow_dispatch:
     inputs:
+      brand:
+        description: Brand whose native app and API should be used
+        required: true
+        default: cloudcomai
+        type: choice
+        options:
+          - cloudcomai
+          - texttora
       platform:
         description: Native platform to build
         required: true
@@ -18,8 +27,17 @@ permissions:
 
 env:
   EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-  EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
-  EXPO_PUBLIC_API_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL }}
+  EAS_PROJECT_ID: ${{ inputs.brand == 'texttora' && vars.TEXTTORA_EAS_PROJECT_ID || (inputs.brand == 'cloudcomai' && (vars.CLOUDCOMAI_EAS_PROJECT_ID || vars.EAS_PROJECT_ID)) || '' }}
+  CLOUDCOMAI_BRAND: ${{ inputs.brand }}
+  CLOUDCOMAI_NATIVE_BUILD: preview
+  CLOUDCOMAI_ANDROID_PACKAGE: ${{ vars.CLOUDCOMAI_ANDROID_PACKAGE }}
+  CLOUDCOMAI_IOS_BUNDLE_ID: ${{ vars.CLOUDCOMAI_IOS_BUNDLE_ID }}
+  CLOUDCOMAI_EAS_PROJECT_ID: ${{ vars.CLOUDCOMAI_EAS_PROJECT_ID }}
+  CLOUDCOMAI_ANDROID_PREVIEW_PACKAGE: ${{ vars.CLOUDCOMAI_ANDROID_PREVIEW_PACKAGE }}
+  TEXTTORA_ANDROID_PACKAGE: ${{ vars.TEXTTORA_ANDROID_PACKAGE }}
+  TEXTTORA_IOS_BUNDLE_ID: ${{ vars.TEXTTORA_IOS_BUNDLE_ID }}
+  TEXTTORA_EAS_PROJECT_ID: ${{ vars.TEXTTORA_EAS_PROJECT_ID }}
+  EXPO_PUBLIC_API_BASE_URL: ${{ inputs.brand == 'texttora' && vars.TEXTTORA_EXPO_PUBLIC_API_BASE_URL || (inputs.brand == 'cloudcomai' && vars.EXPO_PUBLIC_API_BASE_URL) || '' }}
   ENABLE_GOOGLE_DRIVE_ARTIFACT_UPLOAD: ${{ vars.ENABLE_GOOGLE_DRIVE_ARTIFACT_UPLOAD || 'false' }}
   GOOGLE_DRIVE_ARTIFACT_FOLDER_ID: ${{ vars.GOOGLE_DRIVE_ARTIFACT_FOLDER_ID || '1Qs0iWqJbn-2D46S0ef6ddaMFQgHqmY1u' }}
   RCLONE_CONFIG_CONTENT: ${{ secrets.RCLONE_CONFIG }}
@@ -39,6 +57,8 @@ jobs:
         run: |
           set -euo pipefail
 
+          echo "Brand: $CLOUDCOMAI_BRAND"
+          echo "Brand: $CLOUDCOMAI_BRAND"
           echo "Build platform: ${{ inputs.platform }}"
           echo "EAS profile: preview"
           echo "EXPO_TOKEN configured: $([ -n "$EXPO_TOKEN" ] && echo YES || echo NO)"
@@ -75,10 +95,10 @@ jobs:
             fi
           fi
 
-          case "$EXPO_PUBLIC_API_BASE_URL" in
-            https://*/apiapp/api) ;;
+          case "$CLOUDCOMAI_BRAND:$EXPO_PUBLIC_API_BASE_URL" in
+            cloudcomai:https://www.cloudcomai.com/apiapp/api|cloudcomai:https://cloudcomai.com/apiapp/api|cloudcomai:https://app.cloudcomai.com/apiapp/api|cloudcomai:https://cloudcomai.freedev.app/apiapp/api|texttora:https://www.texttora.com/apiapp/api) ;;
             *)
-              echo "::error::EXPO_PUBLIC_API_BASE_URL must use HTTPS and end with /apiapp/api."
+              echo "::error::The selected brand requires its own approved HTTPS API base URL."
               exit 1
               ;;
           esac
@@ -135,14 +155,14 @@ jobs:
           fi
 
           mkdir -p mobile-builds/android
-          curl --fail --location "$ARCHIVE_URL" --output mobile-builds/android/CloudComAI-preview.apk
+          curl --fail --location "$ARCHIVE_URL" --output mobile-builds/android/${CLOUDCOMAI_BRAND}-preview.apk
           cp android-build-view.json mobile-builds/android/build-info.json
           ls -lh mobile-builds/android
 
       - name: Store Android build
         uses: actions/upload-artifact@v4
         with:
-          name: CloudComAI-Android-Preview
+          name: ${{ inputs.brand }}-Android-Preview
           path: mobile-builds/android/
           retention-days: 30
           if-no-files-found: error
@@ -194,6 +214,7 @@ jobs:
         run: |
           set -euo pipefail
 
+          echo "Brand: $CLOUDCOMAI_BRAND"
           echo "Build platform: ${{ inputs.platform }}"
           echo "EAS profile: preview"
           echo "EXPO_TOKEN configured: $([ -n "$EXPO_TOKEN" ] && echo YES || echo NO)"
@@ -230,10 +251,10 @@ jobs:
             fi
           fi
 
-          case "$EXPO_PUBLIC_API_BASE_URL" in
-            https://*/apiapp/api) ;;
+          case "$CLOUDCOMAI_BRAND:$EXPO_PUBLIC_API_BASE_URL" in
+            cloudcomai:https://www.cloudcomai.com/apiapp/api|cloudcomai:https://cloudcomai.com/apiapp/api|cloudcomai:https://app.cloudcomai.com/apiapp/api|cloudcomai:https://cloudcomai.freedev.app/apiapp/api|texttora:https://www.texttora.com/apiapp/api) ;;
             *)
-              echo "::error::EXPO_PUBLIC_API_BASE_URL must use HTTPS and end with /apiapp/api."
+              echo "::error::The selected brand requires its own approved HTTPS API base URL."
               exit 1
               ;;
           esac
@@ -261,6 +282,9 @@ jobs:
       - name: Link app config to EAS project
         run: node apps/mobile/scripts/configure-eas-project.mjs
 
+      - name: Inject validated API URL into preview EAS profile
+        run: node apps/mobile/scripts/configure-build-env.mjs preview
+
       - name: Build iOS preview IPA on EAS
         working-directory: apps/mobile
         run: |
@@ -287,14 +311,14 @@ jobs:
           fi
 
           mkdir -p mobile-builds/ios
-          curl --fail --location "$ARCHIVE_URL" --output mobile-builds/ios/CloudComAI-preview.ipa
+          curl --fail --location "$ARCHIVE_URL" --output mobile-builds/ios/${CLOUDCOMAI_BRAND}-preview.ipa
           cp ios-build-view.json mobile-builds/ios/build-info.json
           ls -lh mobile-builds/ios
 
       - name: Store iOS build
         uses: actions/upload-artifact@v4
         with:
-          name: CloudComAI-iOS-Preview
+          name: ${{ inputs.brand }}-iOS-Preview
           path: mobile-builds/ios/
           retention-days: 30
           if-no-files-found: error

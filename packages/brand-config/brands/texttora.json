@@ -1,0 +1,44 @@
+{
+  "id": "texttora",
+  "name": "TextTora",
+  "shortName": "TextTora",
+  "tagline": "Secure Chats. Smart Features. Total Control.",
+  "description": "TextTora brings private chats, groups, registered-contact discovery, controlled sharing and mobile-ready notifications into one focused experience.",
+  "themeColor": "#3157d5",
+  "backgroundColor": "#000000",
+  "web": {
+    "hosts": [
+      "www.texttora.com",
+      "texttora.com"
+    ],
+    "title": "TextTora — Secure Chats. Smart Features. Total Control.",
+    "manifestName": "TextTora",
+    "manifestShortName": "TextTora",
+    "icons": {
+      "favicon": "/brands/texttora/favicon.ico",
+      "favicon16": "/brands/texttora/favicon-16x16.png",
+      "favicon32": "/brands/texttora/favicon-32x32.png",
+      "favicon48": "/brands/texttora/favicon-48x48.png",
+      "apple": "/brands/texttora/apple-touch-icon.png",
+      "icon192": "/brands/texttora/icon-192x192.png",
+      "icon512": "/brands/texttora/icon-512x512.png"
+    },
+    "socialImage": "/brands/texttora/icon-512x512.png",
+    "canonicalUrl": "http://www.texttora.com"
+  },
+  "mobile": {
+    "slug": "texttora",
+    "scheme": "texttora",
+    "androidPackage": null,
+    "iosBundleIdentifier": null,
+    "easProjectId": null,
+    "icon": "./assets/brands/texttora/app-icon.png",
+    "splash": "./assets/brands/texttora/splash-logo.png",
+    "adaptiveIcon": "./assets/brands/texttora/adaptive-icon-foreground.png"
+  },
+  "legal": {
+    "termsUrl": null,
+    "privacyUrl": null,
+    "supportEmail": null
+  }
+}

@@ -46,7 +46,7 @@ if ($kind === 'video') {
         fail('Moment videos must be 90 seconds or shorter. Please select the video again.', 422);
     }
 }
-$folder = dirname(__DIR__) . '/uploads/stories/' . (int)$user['id'];
+$folder = dirname(__DIR__) . '/uploads/stories/brand-' . current_brand_id() . '/' . (int)$user['id'];
 if (!is_dir($folder) && !mkdir($folder, 0755, true) && !is_dir($folder)) {
     fail('Unable to prepare Ring Bell media storage.', 500);
 }

@@ -7,6 +7,7 @@ import { ApiRoute } from '@cloudcomai/api-client';
 import { API_BASE_URL, mediaUrl, platformApi, sessionManager, uploadMobileFile } from '../services/platform';
 import { downloadCreatorClicksMedia } from '../services/creatorClicksMedia';
 import { resolveChatTheme } from '../services/chatTheme';
+import { APP_BRAND } from '../utils/brand';
 import { CreatorClicksSocialControls, CreatorClicksCommunityManager } from './CreatorClicksSocialControls';
 
 const reactions = ['👍','❤️','😂','🔥','👏','😮','😢'];
@@ -603,7 +604,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const deleteChannel = () => {
     if (Number(profile?.user_id) !== Number(user?.id)) return;
     const channelName = profile?.channel_name || profile?.display_name || 'your channel';
-    Alert.alert('Delete Creator Clicks channel?', 'Your channel will be hidden immediately. You can restore it within 30 days. After 30 days, its posts and followers will be permanently deleted. Your CloudComAI account, Chats, contacts and Moments will remain unchanged.', [
+    Alert.alert('Delete Creator Clicks channel?', `Your channel will be hidden immediately. You can restore it within 30 days. After 30 days, its posts and followers will be permanently deleted. Your ${APP_BRAND.name} account, Chats, contacts and Moments will remain unchanged.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete Channel', style: 'destructive', onPress: async () => {
         setBusy(true); setError('');
@@ -811,7 +812,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
               ))}
             </View>
             <View style={{ flex: 1 }} />
-            <Text style={{ color: mutedColor, fontSize: 11, lineHeight: 17 }}>Creator Clicks is separate from your CloudComAI Chats and Moments.</Text>
+            <Text style={{ color: mutedColor, fontSize: 11, lineHeight: 17 }}>Creator Clicks is separate from your {APP_BRAND.name} Chats and Moments.</Text>
           </View>
           <Pressable style={{ flex: 1 }} onPress={() => setCreatorMenuOpen(false)} accessibilityRole="button" accessibilityLabel="Dismiss Creator Clicks menu" />
         </View>

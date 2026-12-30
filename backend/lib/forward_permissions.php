@@ -22,23 +22,23 @@ function assert_forward_destination_contacts(int $chatId, int $senderId, string 
                 NOT EXISTS (
                     SELECT 1
                     FROM friend_requests fr
-                    WHERE fr.status="accepted"
+                    WHERE fr.brand_id=? AND fr.status="accepted"
                       AND ((fr.requester_id=? AND fr.recipient_id=cm.user_id)
                         OR (fr.requester_id=cm.user_id AND fr.recipient_id=?))
                 )
                 OR EXISTS (
                     SELECT 1
                     FROM user_blocks b
-                    WHERE (b.user_id=? AND b.blocked_user_id=cm.user_id)
-                       OR (b.user_id=cm.user_id AND b.blocked_user_id=?)
+                    WHERE b.brand_id=? AND ((b.user_id=? AND b.blocked_user_id=cm.user_id)
+                       OR (b.user_id=cm.user_id AND b.blocked_user_id=?))
                 )
             THEN 1 ELSE 0 END) AS unauthorized_count
         FROM chat_members cm
-        WHERE cm.chat_id=?
+        WHERE cm.brand_id=? AND cm.chat_id=?
           AND cm.user_id<>?
           AND cm.status="active"
     ');
-    $recipients->execute([$senderId, $senderId, $senderId, $senderId, $chatId, $senderId]);
+    $recipients->execute([current_brand_id(),$senderId,$senderId,current_brand_id(),$senderId,$senderId,current_brand_id(),$chatId,$senderId]);
     $result = $recipients->fetch() ?: [];
     $recipientCount = (int)($result['recipient_count'] ?? 0);
     if ($recipientCount < 1) {

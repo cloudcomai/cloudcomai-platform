@@ -37,7 +37,9 @@ jobs:
     environment: ${{ inputs.channel }}
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-      EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+      EAS_PROJECT_ID: ${{ vars.CLOUDCOMAI_EAS_PROJECT_ID || vars.EAS_PROJECT_ID }}
+      CLOUDCOMAI_BRAND: cloudcomai
+      CLOUDCOMAI_EAS_PROJECT_ID: ${{ vars.CLOUDCOMAI_EAS_PROJECT_ID }}
       UPDATE_CHANNEL: ${{ inputs.channel }}
       UPDATE_MESSAGE: ${{ inputs.message }}
       UPDATE_CONFIRMATION: ${{ inputs.confirmation }}

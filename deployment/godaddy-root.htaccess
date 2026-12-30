@@ -1,0 +1,27 @@
+# Shared GoDaddy document-root routing for CloudComAI and TextTora.
+# Both domains must point to /public_html/.
+Options -MultiViews
+RewriteEngine On
+
+# Keep the single shared PHP backend and certificate-validation paths untouched.
+RewriteRule ^apiapp(?:/|$) - [END]
+RewriteRule ^\.well-known(?:/|$) - [END]
+
+# CloudComAI frontend: /public_html/cloudcomai/
+RewriteCond %{HTTP_HOST} ^(?:www\.)?(?:cloudcomai\.com|app\.cloudcomai\.com)$ [NC]
+RewriteCond %{DOCUMENT_ROOT}/cloudcomai%{REQUEST_URI} -f [OR]
+RewriteCond %{DOCUMENT_ROOT}/cloudcomai%{REQUEST_URI} -d
+RewriteRule ^(.*)$ cloudcomai/$1 [END]
+RewriteCond %{HTTP_HOST} ^(?:www\.)?(?:cloudcomai\.com|app\.cloudcomai\.com)$ [NC]
+RewriteRule ^.*$ cloudcomai/index.html [END]
+
+# TextTora frontend: /public_html/texttora/
+RewriteCond %{HTTP_HOST} ^(?:www\.)?texttora\.com$ [NC]
+RewriteCond %{DOCUMENT_ROOT}/texttora%{REQUEST_URI} -f [OR]
+RewriteCond %{DOCUMENT_ROOT}/texttora%{REQUEST_URI} -d
+RewriteRule ^(.*)$ texttora/$1 [END]
+RewriteCond %{HTTP_HOST} ^(?:www\.)?texttora\.com$ [NC]
+RewriteRule ^.*$ texttora/index.html [END]
+
+# Do not expose a frontend for an unexpected hostname.
+RewriteRule ^ - [F,L]

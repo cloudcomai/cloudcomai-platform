@@ -63,7 +63,7 @@ This is the selected MVP and initial production model. Any future shared identit
   +----------------------------------------------------------+
 ```
 
-The backend is one codebase. A shared database server is acceptable initially, but every customer-owned record must be partitioned by brand and access must be enforced server-side. Physical database separation remains an option if operational, contractual, or regulatory requirements later justify it.
+The backend is one codebase and both brands will use **one shared MySQL database** initially. The selected isolation model is explicit `brand_id` partitioning: every brand-owned record must carry a non-null `brand_id` (or an equivalent immutable, database-enforced parent relationship), and access must be enforced server-side on every operation. Separate databases are not part of the initial implementation. Reconsider physical separation only if operational, contractual, performance, or regulatory requirements later justify it.
 
 ## 4. Brand configuration
 
@@ -127,6 +127,19 @@ Use independent brand-scoped identities. The logical identity key is `(brand_id,
 
 Access and refresh tokens must carry a server-issued brand claim. Validate it against the server-side session and resource on every request. Token audience/client identity should also distinguish the brand applications.
 
+## 7.1 Selected database topology
+
+**Decision D-MB-02: one shared MySQL database with strict `brand_id` isolation.**
+
+- Both brands initially share one MySQL database/schema and one application connection.
+- `brands` is a controlled registry with stable keys such as `cloudcomai` and `texttora`; arbitrary client-provided brand identifiers are never accepted.
+- Add a non-null `brand_id` to every brand-owned root and security-sensitive table. Child tables must either carry `brand_id` directly or use composite foreign keys that prove the parent belongs to the same brand. Prefer direct `brand_id` where it improves query safety and indexability.
+- Replace global uniqueness for login identifiers with brand-scoped uniqueness, e.g. `UNIQUE (brand_id, normalized_email)` and `UNIQUE (brand_id, normalized_mobile)`. Preserve existing CloudComAI identifiers during the migration.
+- All joins between brand-owned records must include matching brand scope; IDs alone are not sufficient authorization.
+- Existing production and development records are backfilled to `cloudcomai`. TextTora starts with an empty partition. No CloudComAI customer data is copied to TextTora.
+- Migrations must be additive and staged: create/register brands, add nullable columns, backfill CloudComAI, add supporting indexes and composite constraints, validate counts/orphans, then enforce `NOT NULL`. Do not deploy until every application query and asynchronous worker is brand-aware.
+- The rollout needs a verified backup, a reversible application rollout plan, and a documented rollback procedure. No production migration is authorized by this decision.
+
 ## 7. Data isolation requirements
 
 Every brand-owned table must carry a non-null `brand_id` (or an equivalent immutable brand partition key), directly or through a rigorously enforced parent relationship. Prefer explicit `brand_id` on security-sensitive and frequently queried tables.
@@ -169,7 +182,7 @@ Use an additive migration strategy.
 
 Do not infer brand from user-controlled fields during backfill. Existing production rows belong to CloudComAI unless an audited data review proves otherwise. TextTora must start with a clean, independent account/data partition. Do not copy CloudComAI customer records into TextTora.
 
-A shared MySQL database is the initial operational recommendation, not a requirement. If the schema or current hosting constraints make robust row-level partitioning impractical, use separate databases/schemas rather than weakening isolation.
+One shared MySQL database with `brand_id` isolation is the approved initial and launch topology (D-MB-02). If a later technical, contractual, regulatory, or operational requirement makes this topology unsuitable, propose a separately reviewed architecture decision; do not silently switch database topology or weaken isolation.
 
 ## 9. Files, jobs, and external services
 
@@ -200,7 +213,7 @@ Maintain two distinct store identities and build profiles:
 - Separate release channels and signing secrets.
 - Same shared React Native source and shared feature implementation.
 
-Do not change the existing CloudComAI production identity as part of introducing TextTora. Confirm final package IDs, bundle IDs, domains, sender identities, and legal URLs before release configuration is finalized.
+Do not change the existing CloudComAI production identity as part of introducing TextTora. Confirm final package IDs, bundle IDs, domains, the shared support mailbox, and legal URLs before release configuration is finalized.
 
 ## 11. Authorization and security acceptance criteria
 
@@ -236,27 +249,34 @@ The implementation is not complete until automated tests prove:
 
 **Exit:** both brands build independently; existing CloudComAI identity remains unchanged.
 
-### Phase 2 — Backend brand context
+### Phase 2 — Backend brand context and account identity (implementation in progress)
 
-- Add trusted brand resolution middleware.
-- Bind sessions/tokens to one brand.
-- Add brand-scoped repository/query boundaries and authorization tests.
+- Add trusted host-based brand resolution; ignore client-supplied brand identifiers.
+- Add a controlled `brands` registry and brand-scoped uniqueness for account email, mobile, and user ID.
+- Bind newly issued tokens to one brand; accept legacy tokens only for CloudComAI during transition.
+- Keep TextTora disabled until all customer-data domains and workflows are scoped.
+- Continue with brand-scoped sessions, MFA/recovery, repositories, and authorization tests.
 
-**Exit:** unknown/mismatched brand requests fail closed.
+**Current implementation slice:** Draft PR #296 adds the host resolver, a fail-closed TextTora gate, brand-bound token claims, brand-scoped registration/login, OTP/MFA, password recovery, session lifecycle, remembered devices, and additive schema/migration coverage. Migrations `042`–`051` are being validated on disposable MySQL databases. The implementation also scopes notification devices/history/queues and CLI delivery, chat/message state, social relationships, stories, Creator Clicks, attachment metadata and storage, profile/group media, privacy/preferences, Google Contacts, backups, polls, live locations, and supporting account-owned records. Database triggers now validate the active request brand for chat, social, story, Creator Clicks, and remaining account-owned writes/updates. Migration `051` adds foreign keys from all scoped customer-data tables to the registered `brands` table; the API and background workers require both configuration and database registry enablement. Clean-install SQL declares the remaining account-data brand columns and indexes, and deliberately runs trigger/FK migrations after the tables are created. This is still under audit and is not yet an approval to enable TextTora.
 
-### Phase 3 — Database isolation
+**Exit:** unknown/mismatched brand requests fail closed and every account/session operation is brand-bound.
 
-- Inventory tables and relationships.
-- Add/backfill CloudComAI brand scope using additive migrations.
-- Add indexes/constraints and brand-scoped access paths.
-- Create a clean TextTora partition.
+### Phase 3 — Database isolation (in progress)
 
-**Exit:** isolation and migration/rollback tests pass against disposable databases.
+- Inventory every customer-owned table, relationship, index, and query path.
+- Add/backfill CloudComAI brand scope using additive migrations; enforce brand-aware indexes and database trigger validation for relationships and request context.
+- Migration sequence currently under implementation: `042` account identity, `043` OTP/recovery, `044` sessions/remembered devices, `045` notifications, `046` chat core, `047` social graph, `048` stories, `049` Creator Clicks, `050` remaining account-owned data, and `051` brand-registry foreign keys.
+- Scope chats, messages, groups, contacts, files, notifications, calls, preferences, audit data, jobs, imports/exports, search, caches, reports, and admin operations. CLI cleanup, backups, notification delivery, and receipt checks must iterate enabled brands using trusted server-side context.
+- Keep CloudComAI media paths compatible while resolving profile/group media through the active brand; new TextTora profile/group media uses its own directory. Attachment, story, and Creator Clicks media paths are also brand-namespaced.
+- Add cross-brand negative tests for every domain and migration/rollback tests against disposable databases. Current migration integration coverage includes same-identifier accounts, OTP/recovery, sessions, notifications, chat membership/messages, social relationships, stories, Creator Clicks, and the remaining account-owned table triggers.
+- Create a clean TextTora partition only after the full isolation gate passes.
+
+**Exit:** no unscoped data path remains and all cross-brand isolation tests pass. This gate has not yet been declared complete; CI, migration backfill tests, API query audits, storage path checks, and async-job isolation tests must all pass before TextTora can be enabled.
 
 ### Phase 4 — Integrations and operations
 
 - Scope files, jobs, search, caches, notifications, imports, exports, and admin tooling.
-- Configure independent service credentials and sender identities.
+- Configure independent service credentials where required; both brands use the shared support-email sender.
 
 **Exit:** cross-brand isolation tests pass across asynchronous and external workflows.
 
@@ -284,8 +304,8 @@ The separate-account decision is final for this plan. These operational values c
 
 - Final TextTora web domain and CloudComAI/TextTora hostname mapping.
 - Final Android application ID and iOS bundle identifier for each brand.
-- Whether both brands initially share one MySQL database server or use separate databases.
-- Per-brand email/SMS sender identities and provider credentials.
+- Shared MySQL with strict `brand_id` isolation is decided. Any future move to physical database separation requires a new architecture decision.
+- One shared support-email sender; configure brand-specific SMS/provider credentials independently where required.
 - Final support, terms, and privacy URLs for each brand.
 - Whether both brands launch together or TextTora follows CloudComAI after a staged pilot.
 

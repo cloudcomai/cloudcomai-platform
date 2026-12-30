@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ApiRoute } from '@cloudcomai/api-client';
+import { APP_BRAND } from '../brand.js';
 import { Check, ChevronRight, Contact, RefreshCw, X } from 'lucide-react';
 
 export default function GoogleContactsPanel({ apiBridge, close }) {
@@ -31,7 +32,7 @@ export default function GoogleContactsPanel({ apiBridge, close }) {
 
   useEffect(() => {
     const handleGoogleMessage = event => {
-      if (event.origin !== window.location.origin || event.data?.type !== 'cloudcomai-google') return;
+      if (event.origin !== window.location.origin || event.data?.type !== `${APP_BRAND.id}-google`) return;
       setConnecting(false);
       load();
     };
@@ -45,10 +46,10 @@ export default function GoogleContactsPanel({ apiBridge, close }) {
     try {
       const data = await apiBridge(ApiRoute.GOOGLE_CONNECT, { method: 'GET' });
       if (!data.authorization_url) throw new Error('Google authorization URL was not returned.');
-      const popup = window.open(data.authorization_url, 'cloudcomai-google', 'width=520,height=700,menubar=no,toolbar=no,location=yes,resizable=yes,scrollbars=yes');
+      const popup = window.open(data.authorization_url, `${APP_BRAND.id}-google`, 'width=520,height=700,menubar=no,toolbar=no,location=yes,resizable=yes,scrollbars=yes');
       if (!popup) {
         setConnecting(false);
-        throw new Error('Please allow pop-ups for CloudComAI to connect Google.');
+        throw new Error(`Please allow pop-ups for ${APP_BRAND.name} to connect Google.`);
       }
       popup.focus();
     } catch (err) {
@@ -75,7 +76,7 @@ export default function GoogleContactsPanel({ apiBridge, close }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
         <div>
           <h3 style={{ margin: 0, fontSize: '20px' }}>Google Contacts</h3>
-          <p style={{ margin: '5px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>Connect Google to keep your CloudComAI contacts synchronized.</p>
+          <p style={{ margin: '5px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>Connect Google to keep your {APP_BRAND.name} contacts synchronized.</p>
         </div>
         <button onClick={close} style={{ background: 'none', border: 'none', color: 'var(--text-light)' }} aria-label="Close Google Contacts">
           <X size={20} />
@@ -90,7 +91,7 @@ export default function GoogleContactsPanel({ apiBridge, close }) {
         <div style={{ border: '1px solid var(--border-color)', borderRadius: '12px', padding: '22px', textAlign: 'center' }}>
           <div style={{ width: 48, height: 48, borderRadius: '12px', margin: '0 auto 12px', display: 'grid', placeItems: 'center', background: 'var(--bg-directory)', color: 'var(--primary-color)' }}><Contact size={24} /></div>
           <strong style={{ display: 'block', marginBottom: '6px' }}>Connect your Google Contacts</strong>
-          <p style={{ margin: '0 auto 16px', maxWidth: 430, fontSize: '12px', lineHeight: 1.5, color: 'var(--text-muted)' }}>CloudComAI will only request read-only access to your Google Contacts. Your Gmail messages are not requested.</p>
+          <p style={{ margin: '0 auto 16px', maxWidth: 430, fontSize: '12px', lineHeight: 1.5, color: 'var(--text-muted)' }}>{APP_BRAND.name} will only request read-only access to your Google Contacts. Your Gmail messages are not requested.</p>
           <button type="button" onClick={connectGoogle} disabled={connecting} style={primaryButtonStyle}>{connecting ? 'Opening Google…' : 'Connect Google'}</button>
         </div>
       ) : (
@@ -110,7 +111,7 @@ export default function GoogleContactsPanel({ apiBridge, close }) {
             <Contact size={20} style={{ color: 'var(--primary-color)', flex: '0 0 auto' }} />
             <div>
               <strong style={{ display: 'block', marginBottom: '4px', fontSize: '13px' }}>Registered contacts appear in People & Contacts</strong>
-              <span style={{ color: 'var(--text-muted)', fontSize: '12px', lineHeight: 1.5 }}>Only contacts that match an active CloudComAI account by email or phone are displayed there. Other imported contacts remain hidden.</span>
+              <span style={{ color: 'var(--text-muted)', fontSize: '12px', lineHeight: 1.5 }}>Only contacts that match an active {APP_BRAND.name} account by email or phone are displayed there. Other imported contacts remain hidden.</span>
             </div>
           </div>
         </>

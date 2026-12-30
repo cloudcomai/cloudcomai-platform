@@ -20,7 +20,7 @@ assert.equal(contract.routes['v1/users/trusted-user'].handler, 'trusted_user.php
 assert.deepEqual(contract.routes['v1/users/trusted-user'].methods.sort(), ['DELETE', 'GET', 'POST', 'PUT']);
 
 assert.match(trustedApi, /\$viewer = auth_user\(\)/);
-assert.match(trustedApi, /INSERT INTO trusted_users\(owner_user_id,trusted_user_id/);
+assert.match(trustedApi, /INSERT INTO trusted_users\(brand_id,owner_user_id,trusted_user_id/);
 assert.match(trustedApi, /users_block_state\(\(int\)\$viewer\['id'\], \$targetUserId\)/);
 assert.doesNotMatch(trustedApi, /\$d\[['"]isTrusted['"]\]/i);
 

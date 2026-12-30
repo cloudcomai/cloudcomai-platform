@@ -12,9 +12,9 @@ try {
         if (($_GET['status'] ?? '') === '1') out(['backup' => backup_status($userId)]);
         // Preserve the existing JSON export for older clients and explicit export=1 requests.
         $payload = build_backup_payload($userId);
-        $payload['format'] = 'cloudcomai-account-backup'; $payload['version'] = 1;
+        $payload['format'] = current_brand_key() . '-account-backup'; $payload['version'] = 1;
         $payload['exported_at'] = $payload['created_at'];
-        header('Content-Disposition: attachment; filename="cloudcomai-account-backup-' . gmdate('Ymd-His') . '.json"');
+        header('Content-Disposition: attachment; filename="' . current_brand_key() . '-account-backup-' . gmdate('Ymd-His') . '.json"');
         out($payload);
     }
     if ($method === 'PUT') out(['backup' => update_backup_settings($userId, input())]);

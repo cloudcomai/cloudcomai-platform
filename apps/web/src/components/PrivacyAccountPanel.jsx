@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import WebAppLockSettings from './WebAppLockSettings';
+import { APP_BRAND } from '../brand.js';
 import { Database, Download, EyeOff, Search, Shield, UserX, X } from 'lucide-react';
 
 const formatBytes = value => {
@@ -184,7 +185,7 @@ export default function PrivacyAccountPanel({ privacyApi, close, onSettingsChang
 
   const restoreCloudBackup = async () => {
     if (backupRequestRef.current || backupBusy || !backup.restore_available) return;
-    const confirmed = window.confirm('Restore your latest encrypted CloudComAI backup? Existing account data may be updated. Expired or deleted messages and rooms you have left cannot be restored.');
+    const confirmed = window.confirm(`Restore your latest encrypted ${APP_BRAND.name} backup? Existing account data may be updated. Expired or deleted messages and rooms you have left cannot be restored.`);
     if (!confirmed) return;
     backupRequestRef.current = true;
     setBackupBusy(true);
@@ -222,7 +223,7 @@ export default function PrivacyAccountPanel({ privacyApi, close, onSettingsChang
       const url = URL.createObjectURL(data);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = `cloudcomai-account-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      anchor.download = `${APP_BRAND.id}-account-backup-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -317,5 +318,5 @@ function ToggleRow({ label, description, checked, disabled, onChange }) {
 }
 
 function ContactRow({ contact, actionLabel, busy, onAction }) {
-  return <div className="privacy-contact-row"><div className="privacy-contact-avatar">{contact.name?.[0]?.toUpperCase() || '?'}</div><span><strong>{contact.name || 'CloudComAI user'}</strong><small>{contact.user_id ? `@${contact.user_id}` : ''}</small></span><button type="button" onClick={onAction} disabled={busy}>{busy ? 'Saving…' : actionLabel}</button></div>;
+  return <div className="privacy-contact-row"><div className="privacy-contact-avatar">{contact.name?.[0]?.toUpperCase() || '?'}</div><span><strong>{contact.name || `${APP_BRAND.name} user`}</strong><small>{contact.user_id ? `@${contact.user_id}` : ''}</small></span><button type="button" onClick={onAction} disabled={busy}>{busy ? 'Saving…' : actionLabel}</button></div>;
 }

@@ -9,7 +9,8 @@ test('Mobile exposes separate owner-only post and channel deletion confirmations
   assert.match(screen, /Delete Post/);
   assert.match(screen, /Delete Channel/);
   assert.match(screen, /Only this selected post will be deleted/);
-  assert.match(screen, /CloudComAI account, Chats, contacts and Moments will remain unchanged/);
+  assert.match(screen, /\$\{APP_BRAND\.name\} account, Chats, contacts and Moments will remain unchanged/);
+  assert.match(screen, /import \{ APP_BRAND \} from '\.\.\/utils\/brand'/);
   assert.match(screen, /Number\(post\.creator_id\) !== Number\(user\?\.id\)/);
   assert.match(screen, /Number\(profile\?\.user_id\) !== Number\(user\?\.id\)/);
   assert.match(client, /deleteCreatorClick\(postId/);

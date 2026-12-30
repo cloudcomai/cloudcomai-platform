@@ -2703,3 +2703,32 @@ select {
 .profile-image-dialog img{max-width:100%;max-height:calc(90dvh - 64px);width:auto;height:auto;object-fit:contain;align-self:center;border-radius:8px}
 .private-header-avatar-button{cursor:zoom-in;padding:0;border:0;background:transparent}
 .private-header-avatar-button:disabled{cursor:default}
+
+
+/* Standalone, crawlable legal document routes. */
+.cloudcom-legal-page {
+  min-height: 100vh; padding: 0 20px 56px; box-sizing: border-box;
+  background: #07111f; color: #e8eef7;
+}
+.cloudcom-legal-page-header {
+  width: min(920px, 100%); min-height: 76px; margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  border-bottom: 1px solid #263a54;
+}
+.cloudcom-legal-page-header > a { color: #fff; font-size: 20px; font-weight: 700; text-decoration: none; }
+.cloudcom-legal-page-header nav { display: flex; gap: 18px; }
+.cloudcom-legal-page-header nav a, .cloudcom-legal-page-footer a { color: #aebeff; text-decoration: none; }
+.cloudcom-legal-page-header nav a[aria-current="page"] { color: #fff; font-weight: 700; }
+.cloudcom-legal-page-main {
+  width: min(920px, 100%); margin: 42px auto 0; padding: 32px clamp(20px, 5vw, 56px);
+  box-sizing: border-box; background: #0b1728; border: 1px solid #263a54; border-radius: 14px;
+}
+.cloudcom-legal-page-main > h1 { margin: 0 0 28px; color: #fff; font-size: clamp(25px, 4vw, 34px); }
+.cloudcom-legal-page-main .cloudcom-terms-content { overflow: visible !important; min-height: auto !important; padding: 0 !important; font-size: 14px !important; }
+.cloudcom-legal-page-footer { padding-top: 24px; margin-top: 20px; border-top: 1px solid #263a54; }
+@media (max-width: 520px) {
+  .cloudcom-legal-page { padding: 0 12px 32px; }
+  .cloudcom-legal-page-header { min-height: 64px; }
+  .cloudcom-legal-page-header nav { gap: 12px; }
+  .cloudcom-legal-page-main { margin-top: 20px; padding: 24px 18px; }
+}

@@ -11,8 +11,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') fail('Method not allowed', 405
 $storyId = (int)($_GET['story_id'] ?? 0);
 if ($storyId <= 0) fail('Story id is required', 422);
 
-$stmt = db()->prepare('SELECT s.user_id,s.type,s.content,s.audience,s.expires_at FROM stories s WHERE s.id=? AND s.deleted_at IS NULL AND s.expires_at>UTC_TIMESTAMP() LIMIT 1');
-$stmt->execute([$storyId]);
+$stmt = db()->prepare('SELECT s.user_id,s.type,s.content,s.audience,s.expires_at FROM stories s WHERE s.id=? AND s.brand_id=? AND s.deleted_at IS NULL AND s.expires_at>UTC_TIMESTAMP() LIMIT 1');
+$stmt->execute([$storyId,current_brand_id()]);
 $story = $stmt->fetch();
 if (!$story) fail('Ring Bell not found or expired', 404);
 
@@ -22,7 +22,8 @@ if (!can_view_story($storyId, (int)$user['id'])) fail('You cannot access this Mo
 $content = json_decode((string)$story['content'], true);
 $filename = basename((string)($content['media_filename'] ?? ''));
 if ($filename === '') fail('Ring Bell media is unavailable', 404);
-$path = dirname(__DIR__) . '/uploads/stories/' . $ownerId . '/' . $filename;
+$path = dirname(__DIR__) . '/uploads/stories/brand-' . current_brand_id() . '/' . $ownerId . '/' . $filename;
+if (!is_file($path) && current_brand_id()===1) $path = dirname(__DIR__) . '/uploads/stories/' . $ownerId . '/' . $filename;
 if (!is_file($path)) fail('Ring Bell media is unavailable', 404);
 
 $mime = cloudcomai_detect_mime_type($path) ?: cloudcomai_media_mime_from_extension($filename);

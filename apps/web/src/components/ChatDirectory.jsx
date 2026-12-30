@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { MessageCircle, Search } from 'lucide-react';
 import { getAvatarInitial, getAvatarPalette } from '@cloudcomai/chat-core';
 import { mediaUrl, platformApi } from '../services/platform';
+import { APP_BRAND } from '../brand.js';
 
 const imageUrl = chat => chat?.image_url || (chat?.isGroup ? mediaUrl('group', chat?.id) : (chat?.isPublic ? '' : mediaUrl('user', chat?.other_user_id || chat?.id)));
 
@@ -102,13 +103,13 @@ export default function ChatDirectory({ onLoadMore, onJoinPublicChat, onLeavePub
             <div className="empty-state">Loading contacts...</div>
           ) : visibleContacts.length === 0 && !contactsError ? (
             <div className="empty-state">
-              {contactsTotal === 0 ? 'None of your synced contacts are registered on CloudComAI yet.' : contactsView === 'online' ? 'No contacts are online right now.' : 'No registered contacts match your search.'}
+              {contactsTotal === 0 ? `None of your synced contacts are registered on ${APP_BRAND.name} yet.` : contactsView === 'online' ? 'No contacts are online right now.' : 'No registered contacts match your search.'}
             </div>
           ) : visibleContacts.map(contact => {
             const registeredUserId = Number(contact.registered_user_id);
             const imageKey = `contact-${registeredUserId}-${contact.image_version || contact.photo_url || ''}`;
             const imageFailed = Boolean(failedImages[imageKey]);
-            const name = contact.display_name || [contact.given_name, contact.family_name].filter(Boolean).join(' ') || contact.registered_name || contact.username || 'CloudComAI user';
+            const name = contact.display_name || [contact.given_name, contact.family_name].filter(Boolean).join(' ') || contact.registered_name || contact.username || `${APP_BRAND.name} user`;
             const avatarPalette = getAvatarPalette(contact.registered_user_id || contact.registered_user_id_text || contact.username || name);
             const avatarInitial = getAvatarInitial(contact.display_name || [contact.given_name, contact.family_name].filter(Boolean).join(' ') || contact.registered_name, contact.username || contact.registered_user_id_text);
             const contactImage = contact.photo_url || mediaUrl('user', registeredUserId);
@@ -148,7 +149,7 @@ export default function ChatDirectory({ onLoadMore, onJoinPublicChat, onLeavePub
                 </div>
                 <div className="conversation-meta-summary" style={{ minWidth: 0 }}>
                   <div className="top-row"><h5 title={name}>{name}</h5></div>
-                  <div className="bottom-row"><p className="message-snippet"><MessageCircle size={13} style={{ verticalAlign: 'middle', marginRight: 5 }} />{registeredLabel || 'Registered on CloudComAI'}</p></div>
+                  <div className="bottom-row"><p className="message-snippet"><MessageCircle size={13} style={{ verticalAlign: 'middle', marginRight: 5 }} />{registeredLabel || `Registered on ${APP_BRAND.name}`}</p></div>
                 </div>
               </div>
             );

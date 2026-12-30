@@ -11,6 +11,8 @@ $password = getenv('CLOUDCOMAI_TEST_DB_PASSWORD') ?: '';
 $admin = new PDO('mysql:host=127.0.0.1;charset=utf8mb4', 'root', $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $root = sys_get_temp_dir() . '/' . $database;
 $process = null;
+$retryProcess = null;
+$apiPort = 18765;
 
 function check(bool $condition, string $message): void {
     if (!$condition) throw new RuntimeException($message);
@@ -29,10 +31,11 @@ function test_token(int $id): string {
     return base64_encode($payload . '|' . hash_hmac('sha256', $payload, 'integration-test-secret'));
 }
 function request(string $method, string $path, int $user, mixed $body = null, int $expected = 200, array $headers = []): array {
+    global $apiPort;
     $headers[] = 'Authorization: Bearer ' . test_token($user);
     if (is_array($body)) { $body = json_encode($body); $headers[] = 'Content-Type: application/json'; }
     $context = stream_context_create(['http' => ['method' => $method, 'header' => implode("\r\n", $headers), 'content' => $body ?? '', 'ignore_errors' => true, 'timeout' => 10]]);
-    $raw = file_get_contents('http://127.0.0.1:18765/' . $path, false, $context);
+    $raw = file_get_contents('http://127.0.0.1:' . $apiPort . '/' . $path, false, $context);
     preg_match('/\s(\d{3})\s/', $http_response_header[0] ?? '', $match);
     $status = (int)($match[1] ?? 0);
     check($status === $expected, "$method $path returned $status, expected $expected: " . substr((string)$raw, 0, 500));
@@ -52,6 +55,17 @@ try {
     $admin->exec('DROP TABLE user_blocks, user_privacy_settings');
     $migration = file_get_contents(__DIR__ . '/../database/migrations/006_privacy_and_security.sql');
     $admin->exec($migration); $admin->exec($migration);
+    $brandSocialMigration = file_get_contents(__DIR__ . '/../database/migrations/047_brand_scoped_social_graph.sql');
+    $admin->exec($brandSocialMigration); $admin->exec($brandSocialMigration);
+    // Apply the remaining brand partition to the legacy test schema as production migrations do.
+    foreach (["user_mfa_state","user_chat_preferences","user_session_versions","message_user_states","chat_user_states","user_privacy_settings","group_invites","group_shortcuts","user_interests","polls","poll_options","poll_votes","live_locations","calls","group_attachment_access","message_attachments","attachment_download_requests","google_oauth_states","google_accounts","google_contacts","message_deletions","file_cleanup_queue","profile_visibility","saved_messages","group_role_events","message_send_requests","user_session_devices","phone_contacts","account_backup_settings","account_backups","account_backup_versions","message_mentions","message_read_receipts","public_chat_reports","public_chat_restrictions","user_chat_backgrounds"] as $table) {
+        $exists = $admin->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?');
+        $exists->execute([$table]);
+        if (!(int)$exists->fetchColumn()) $admin->exec("CREATE TABLE `$table` (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY) ENGINE=InnoDB");
+    }
+    $remainingBrandMigration = file_get_contents(__DIR__ . '/../database/migrations/050_brand_scope_remaining_account_data.sql');
+    $admin->exec($remainingBrandMigration); $admin->exec($remainingBrandMigration);
+    $admin->exec('SET @cloudcomai_brand_id=1');
     $admin->exec("INSERT INTO users(id,user_id,name,email,password_hash,dob,gender,updated_at) VALUES (1,'alice','Alice','alice@example.test','not-exported','1990-01-01','Female',UTC_TIMESTAMP()),(2,'bob','Bob','bob@example.test','not-exported','1990-01-01','Male',UTC_TIMESTAMP()),(3,'outsider','Outsider','outsider@example.test','not-exported','1990-01-01','Male',UTC_TIMESTAMP())");
     $admin->exec("INSERT INTO chats(id,type,owner_id) VALUES(1,'private',1)");
     $admin->exec("INSERT INTO chat_members(chat_id,user_id,role,status) VALUES(1,1,'member','active'),(1,2,'member','active')");
@@ -59,6 +73,7 @@ try {
     copy_backend(dirname(__DIR__), $root);
     $config = ['db' => ['host'=>'127.0.0.1','name'=>$database,'user'=>'root','pass'=>$password,'charset'=>'utf8mb4'], 'app'=>['token_secret'=>'integration-test-secret','backup_encryption_key'=>'integration-test-backup-key-32-bytes-only','backup_cron_secret'=>'integration-test-retired-cron-secret','allowed_origins'=>[]]];
     file_put_contents($root . '/config/config.php', '<?php return ' . var_export($config, true) . ';');
+    putenv('CLOUDCOMAI_API_DEBUG=1');
     $process = proc_open([PHP_BINARY, '-S', '127.0.0.1:18765', '-t', $root . '/api', $root . '/api/index.php'], [0=>['pipe','r'],1=>['file',$root.'/server.log','a'],2=>['file',$root.'/server.log','a']], $pipes);
     check(is_resource($process), 'Unable to start local test API');
     for ($attempt=0; $attempt<50; $attempt++) {
@@ -234,7 +249,7 @@ try {
     check(!isset($backup['profile']['password_hash']) && count($backup['attachments'])===0,'Backup leaked credentials or hidden attachment');
     request('DELETE','v1/messages?id='.$voice['id'].'&scope=everyone',1);
     request('GET',"v1/attachments?id=$attachmentId&preview=1",1,null,404);
-    check(count(glob($root.'/storage/attachments/*'))===0,'Deleted media bytes remain on disk');
+    check(count(glob($root.'/storage/attachments/brand-1/*') ?: [])===0,'Deleted media bytes remain on disk');
 
     // Poll creation boundaries: private blocked; group accepts exactly 2-4 distinct options; duplicates collapse and must still leave at least 2.
     request('POST','v1/polls',1,['chat_id'=>1,'question'=>'Private blocked','options'=>['One','Two']],422);
@@ -333,6 +348,18 @@ try {
     check((int)$admin->query('SELECT COUNT(*) FROM notification_history')->fetchColumn()===$notificationCount,'Failed send left partial notifications');
     check((int)$admin->query('SELECT hidden FROM chat_user_states WHERE chat_id=1 AND user_id=1')->fetchColumn()===1,'Failed send changed chat visibility');
     $admin->exec('RENAME TABLE unavailable_delivery_queue TO notification_delivery_queue');
+    // Use a fresh PHP worker after the deliberate missing-table fault so its
+    // PDO connection cannot retain metadata from the renamed table.
+    $apiPort = 18766;
+    $retryProcess = proc_open([PHP_BINARY, '-S', '127.0.0.1:18766', '-t', $root . '/api', $root . '/api/index.php'], [0=>['pipe','r'],1=>['file',$root.'/server.log','a'],2=>['file',$root.'/server.log','a']], $retryPipes);
+    check(is_resource($retryProcess), 'Unable to start retry API worker after simulated delivery failure');
+    $retryReady = false;
+    for ($attempt=0; $attempt<50; $attempt++) {
+        $socket = @fsockopen('127.0.0.1', 18766, $errno, $errstr, .1);
+        if ($socket) { fclose($socket); $retryReady = true; break; }
+        usleep(100000);
+    }
+    check($retryReady, 'Retry API worker did not become ready');
     request('POST','v1/messages',1,['chat_id'=>1,'body'=>'successful retry fixture'],201);
     check((int)$admin->query('SELECT COUNT(*) FROM messages')->fetchColumn()===$messageCount+1,'Retry did not create exactly one message');
     require __DIR__ . '/account_backup_cases.php';
@@ -346,6 +373,7 @@ try {
     $failed = true;
 } finally {
     if (is_resource($process)) { proc_terminate($process); proc_close($process); }
+    if (is_resource($retryProcess)) { proc_terminate($retryProcess); proc_close($retryProcess); }
     $admin->exec("DROP DATABASE IF EXISTS `$database`");
     if (is_dir($root)) {
         $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);

@@ -42,5 +42,6 @@ test('API client exposes message context and public moderation endpoints',()=>{
  assert.ok(component.includes('data?.duplicate'));
  assert.ok(component.includes('duplicate report was not counted'));
  assert.ok(component.includes("incident_key:'user:'+String(selectedUser.id)"));
- assert.ok(component.includes('private confirmation in CloudComAI Alerts'));
+ assert.ok(component.includes('private confirmation in ${APP_BRAND.name} Alerts'));
+ assert.ok(component.includes("import { APP_BRAND } from '../utils/brand'"));
 });

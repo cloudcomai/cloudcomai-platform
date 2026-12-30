@@ -7,18 +7,18 @@ $preview = ($_GET['preview'] ?? '') === '1';
 $thumbnail = ($_GET['thumbnail'] ?? '') === '1';
 if ($id <= 0) fail('Invalid attachment', 400);
 
-$st = db()->prepare('SELECT a.*,m.chat_id,m.sender_id,c.type AS chat_type FROM message_attachments a JOIN messages m ON m.id=a.message_id AND m.deleted_for_everyone=0 JOIN chats c ON c.id=m.chat_id WHERE a.id=?');
-$st->execute([$id]);
+$st = db()->prepare('SELECT a.*,m.chat_id,m.sender_id,c.type AS chat_type FROM message_attachments a JOIN messages m ON m.id=a.message_id AND m.deleted_for_everyone=0 JOIN chats c ON c.id=m.chat_id WHERE a.id=? AND a.brand_id=? AND m.brand_id=? AND c.brand_id=?');
+$st->execute([$id, current_brand_id(), current_brand_id(), current_brand_id()]);
 $a = $st->fetch();
 if (!$a) fail('Attachment not found', 404);
 assert_visible_message((int)$a['message_id'], (int)$user['id']);
 
-$member = db()->prepare('SELECT 1 FROM chat_members WHERE chat_id=? AND user_id=? AND status="active"');
-$member->execute([(int)$a['chat_id'], $user['id']]);
+$member = db()->prepare('SELECT 1 FROM chat_members WHERE chat_id=? AND brand_id=? AND user_id=? AND status="active"');
+$member->execute([(int)$a['chat_id'], current_brand_id(), $user['id']]);
 if (!$member->fetch()) fail('Not a member', 403);
 
-$cleared = db()->prepare('SELECT cleared_through_message_id FROM chat_user_states WHERE chat_id=? AND user_id=? LIMIT 1');
-$cleared->execute([(int)$a['chat_id'], $user['id']]);
+$cleared = db()->prepare('SELECT cleared_through_message_id FROM chat_user_states WHERE chat_id=? AND brand_id=? AND user_id=? LIMIT 1');
+$cleared->execute([(int)$a['chat_id'], current_brand_id(), $user['id']]);
 $clearedThrough = (int)($cleared->fetchColumn() ?: 0);
 if ((int)$a['message_id'] <= $clearedThrough) fail('Attachment not found', 404);
 
@@ -26,8 +26,8 @@ $root = dirname(__DIR__);
 if ($thumbnail) {
     $thumbnailPath = trim((string)($a['thumbnail_path'] ?? ''));
     if ($thumbnailPath === '') fail('Video thumbnail is not available', 404);
-    $path = $root . '/' . ltrim($thumbnailPath, '/');
-    if (!is_file($path)) fail('Video thumbnail file not found', 404);
+    $path = brand_attachment_absolute_path($thumbnailPath, $root);
+    if ($path === null) fail('Video thumbnail file not found', 404);
     $mime = 'image/jpeg';
     header('Content-Type: ' . $mime);
     header('Cache-Control: private, max-age=3600');
@@ -38,8 +38,8 @@ if ($thumbnail) {
     exit;
 }
 
-$path = $root . '/' . ltrim($a['storage_path'], '/');
-if (!is_file($path)) fail('Attachment file not found', 404);
+$path = brand_attachment_absolute_path((string)$a['storage_path'], $root);
+if ($path === null) fail('Attachment file not found', 404);
 
 $storedMime = strtolower(trim((string)$a['mime_type']));
 $detectedMime = strtolower((string)((new finfo(FILEINFO_MIME_TYPE))->file($path) ?: ''));
@@ -68,8 +68,8 @@ if ($preview) {
     $trustedSender = is_trusted_user((int)$a['sender_id'], (int)$user['id']);
     $authorizedPreview = (int)$a['sender_id'] === (int)$user['id'] || $a['download_policy'] === 'ALLOW' || $trustedSender;
     if (!$authorizedPreview && $a['download_policy'] === 'APPROVAL_REQUIRED') {
-        $q = db()->prepare('SELECT 1 FROM attachment_download_requests WHERE attachment_id=? AND requester_id=? AND status="APPROVED"');
-        $q->execute([$id, $user['id']]);
+        $q = db()->prepare('SELECT 1 FROM attachment_download_requests WHERE attachment_id=? AND brand_id=? AND requester_id=? AND status="APPROVED"');
+        $q->execute([$id, current_brand_id(), $user['id']]);
         $authorizedPreview = (bool)$q->fetch();
     }
 }

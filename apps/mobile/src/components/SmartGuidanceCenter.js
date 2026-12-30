@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { APP_BRAND } from '../utils/brand';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 const SECTIONS = [
@@ -28,7 +29,7 @@ const SECTIONS = [
     { title: 'Broadcast text and media', body: 'Post text is limited to 300 characters. Image posts allow up to 5 images, each up to 10 MB. Video posts allow up to 3 videos, each up to 60 seconds and 100 MB. Mixed posts allow up to 5 images and 3 videos (8 media items total), subject to the same individual limits.' },
     { title: 'Feed visibility and retention', body: 'A broadcast is visible in the feed for 24 hours and is retained for up to 90 days before automatic cleanup. Feed visibility and post retention are separate periods.' },
     { title: 'Profile images', body: 'Creator Clicks profile and channel images are limited to 5 MB each.' },
-    { title: 'Channel deletion and recovery', body: 'Deleting a channel hides it immediately. The channel can be restored within 30 days. After the recovery period, the channel content and followers are permanently removed. Your CloudComAI account, chats, contacts and Moments remain.' },
+    { title: 'Channel deletion and recovery', body: `Deleting a channel hides it immediately. The channel can be restored within 30 days. After the recovery period, the channel content and followers are permanently removed. Your ${APP_BRAND.name} account, chats, contacts and Moments remain.` },
     { title: 'Live streaming', body: 'Creator Clicks Live Streaming is marked Coming Soon and is not currently available.' },
   ]},
   { id: 'public', title: 'Public Chat Rooms', intro: 'Joining, posting and community safety rules.', guides: [
@@ -114,7 +115,7 @@ export default function SmartGuidanceCenter({ theme, visible = true, onClose, em
       ) : null}
       <Modal visible={Boolean(visible && notice)} transparent animationType="fade" onRequestClose={() => setNotice(null)}>
         <View style={styles.backdrop}><View style={styles.dialog}>
-          <Text style={styles.heading}>CloudComAI guidance</Text>
+          <Text style={styles.heading}>{APP_BRAND.name} guidance</Text>
           <Text style={styles.title}>{notice?.title || 'This action is unavailable'}</Text>
           <Text style={styles.body}>{notice?.reason || 'This action is currently restricted by the feature rules.'}</Text>
           {remaining ? <Text style={styles.timer}>◷  {remaining}</Text> : null}

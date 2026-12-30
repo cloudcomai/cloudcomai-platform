@@ -128,8 +128,8 @@ test('Re-following a creator with approval policy reopens an existing follow req
 test('Creator Clicks block and unblock is exposed on Web and Mobile with a blocked-user manager', () => {
   assert.match(api, /\$action === 'blocked_creators'/);
   assert.match(api, /INSERT IGNORE INTO creator_clicks_blocks/);
-  assert.match(api, /DELETE FROM creator_clicks_blocks WHERE blocker_id=\? AND blocked_id=\?/);
-  assert.match(api, /DELETE FROM creator_clicks_follows WHERE \(follower_id=\? AND creator_id=\?\) OR \(follower_id=\? AND creator_id=\?\)/);
+  assert.match(api, /DELETE FROM creator_clicks_blocks WHERE brand_id=\? AND blocker_id=\? AND blocked_id=\?/);
+  assert.match(api, /DELETE FROM creator_clicks_follows WHERE brand_id=\? AND \(\(follower_id=\? AND creator_id=\?\) OR \(follower_id=\? AND creator_id=\?\)\)/);
   assert.match(api, /function cc_blocked/);
   assert.match(client, /listBlockedCreatorClicksUsers/);
   assert.match(client, /blockCreatorClicksUser/);
@@ -152,8 +152,8 @@ test('Creator Clicks blocks prevent channel and media access in both directions'
 
 test('Creator Clicks follow action checks the follow relationship without an undefined helper', () => {
   assert.doesNotMatch(api, /cc_is_follower\s*\(/);
-  assert.match(api, /followingCheck\s*=\s*\$pdo->prepare\('SELECT 1 FROM creator_clicks_follows WHERE follower_id=\? AND creator_id=\? LIMIT 1'\)/);
-  assert.match(api, /followingCheck->execute\(\[\$userId,\$creatorId\]\)/);
+  assert.match(api, /followingCheck\s*=\s*\$pdo->prepare\('SELECT 1 FROM creator_clicks_follows WHERE brand_id=\? AND follower_id=\? AND creator_id=\? LIMIT 1'\)/);
+  assert.match(api, /followingCheck->execute\(\[current_brand_id\(\),\$userId,\$creatorId\]\)/);
 });
 
 

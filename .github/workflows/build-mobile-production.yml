@@ -1,10 +1,18 @@
-name: Build CloudComAI Mobile Production
+name: Build Brand Mobile Production
 
-run-name: Build production mobile artifacts (${{ inputs.platform }})
+run-name: Build ${{ inputs.brand }} production mobile artifacts (${{ inputs.platform }})
 
 on:
   workflow_dispatch:
     inputs:
+      brand:
+        description: Brand whose native app and API should be used
+        required: true
+        default: cloudcomai
+        type: choice
+        options:
+          - cloudcomai
+          - texttora
       platform:
         description: Native platform to build
         required: true
@@ -33,8 +41,16 @@ jobs:
     environment: production
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-      EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
-      EXPO_PUBLIC_API_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL }}
+      EAS_PROJECT_ID: ${{ inputs.brand == 'texttora' && vars.TEXTTORA_EAS_PROJECT_ID || (inputs.brand == 'cloudcomai' && (vars.CLOUDCOMAI_EAS_PROJECT_ID || vars.EAS_PROJECT_ID)) || '' }}
+      CLOUDCOMAI_BRAND: ${{ inputs.brand }}
+      CLOUDCOMAI_ANDROID_PACKAGE: ${{ vars.CLOUDCOMAI_ANDROID_PACKAGE }}
+      CLOUDCOMAI_IOS_BUNDLE_ID: ${{ vars.CLOUDCOMAI_IOS_BUNDLE_ID }}
+      CLOUDCOMAI_EAS_PROJECT_ID: ${{ vars.CLOUDCOMAI_EAS_PROJECT_ID }}
+      CLOUDCOMAI_ANDROID_PREVIEW_PACKAGE: ${{ vars.CLOUDCOMAI_ANDROID_PREVIEW_PACKAGE }}
+      TEXTTORA_ANDROID_PACKAGE: ${{ vars.TEXTTORA_ANDROID_PACKAGE }}
+      TEXTTORA_IOS_BUNDLE_ID: ${{ vars.TEXTTORA_IOS_BUNDLE_ID }}
+      TEXTTORA_EAS_PROJECT_ID: ${{ vars.TEXTTORA_EAS_PROJECT_ID }}
+      EXPO_PUBLIC_API_BASE_URL: ${{ inputs.brand == 'texttora' && vars.TEXTTORA_EXPO_PUBLIC_API_BASE_URL || (inputs.brand == 'cloudcomai' && vars.EXPO_PUBLIC_API_BASE_URL) || '' }}
       BUILD_PLATFORM: ${{ inputs.platform }}
       BUILD_CONFIRMATION: ${{ inputs.confirmation }}
       ENABLE_GOOGLE_DRIVE_ARTIFACT_UPLOAD: ${{ vars.ENABLE_GOOGLE_DRIVE_ARTIFACT_UPLOAD || 'false' }}
@@ -50,6 +66,7 @@ jobs:
         run: |
           set -euo pipefail
 
+          echo "Brand: $CLOUDCOMAI_BRAND"
           echo "Build platform: $BUILD_PLATFORM"
           echo "EAS profiles: production, production-apk"
           echo "EXPO_TOKEN configured: $([ -n "$EXPO_TOKEN" ] && echo YES || echo NO)"
@@ -89,10 +106,10 @@ jobs:
               exit 1
             fi
           fi
-          case "$EXPO_PUBLIC_API_BASE_URL" in
-            https://*/apiapp/api) ;;
+          case "$CLOUDCOMAI_BRAND:$EXPO_PUBLIC_API_BASE_URL" in
+            cloudcomai:https://www.cloudcomai.com/apiapp/api|cloudcomai:https://cloudcomai.com/apiapp/api|cloudcomai:https://app.cloudcomai.com/apiapp/api|texttora:https://www.texttora.com/apiapp/api) ;;
             *)
-              echo "::error::EXPO_PUBLIC_API_BASE_URL must use HTTPS and end with /apiapp/api."
+              echo "::error::The selected brand requires its own approved HTTPS API base URL."
               exit 1
               ;;
           esac
@@ -195,12 +212,12 @@ jobs:
           download_build \
             android-aab-build.json \
             aab \
-            mobile-builds/android/CloudComAI-production.aab \
+            mobile-builds/android/${CLOUDCOMAI_BRAND}-production.aab \
             android-aab-build-view.json
           download_build \
             android-apk-build.json \
             apk \
-            mobile-builds/android/CloudComAI-production.apk \
+            mobile-builds/android/${CLOUDCOMAI_BRAND}-production.apk \
             android-apk-build-view.json
 
           AAB_VERSION_CODE="$(jq -r '.appBuildVersion // empty' android-aab-build-view.json)"
@@ -216,15 +233,15 @@ jobs:
 
           cp android-aab-build-view.json mobile-builds/android/aab-build-info.json
           cp android-apk-build-view.json mobile-builds/android/apk-build-info.json
-          test -s mobile-builds/android/CloudComAI-production.aab
-          test -s mobile-builds/android/CloudComAI-production.apk
+          test -s mobile-builds/android/${CLOUDCOMAI_BRAND}-production.aab
+          test -s mobile-builds/android/${CLOUDCOMAI_BRAND}-production.apk
           ls -lh mobile-builds/android
 
       - name: Store Android AAB and APK
         if: inputs.platform == 'android' || inputs.platform == 'all'
         uses: actions/upload-artifact@v4
         with:
-          name: CloudComAI-Android-Production
+          name: ${{ inputs.brand }}-Android-Production
           path: mobile-builds/android/
           retention-days: 30
           if-no-files-found: error
@@ -290,9 +307,9 @@ jobs:
             echo "- Platform: $BUILD_PLATFORM"
             echo "- Commit: $GITHUB_SHA"
             if [ "$BUILD_PLATFORM" = "android" ] || [ "$BUILD_PLATFORM" = "all" ]; then
-              echo "- Android App Bundle: CloudComAI-production.aab (Google Play)"
-              echo "- Android Package: CloudComAI-production.apk (direct installation/testing)"
-              echo "- GitHub artifact: CloudComAI-Android-Production (retained for 30 days)"
+              echo "- Android App Bundle: ${CLOUDCOMAI_BRAND}-production.aab (Google Play)"
+              echo "- Android Package: ${CLOUDCOMAI_BRAND}-production.apk (direct installation/testing)"
+              echo "- GitHub artifact: ${{ inputs.brand }}-Android-Production (retained for 30 days)"
               if [ "${ENABLE_GOOGLE_DRIVE_ARTIFACT_UPLOAD:-false}" = "true" ]; then
                 echo "- Google Drive: uploaded under production/run-${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:7}/android"
               else

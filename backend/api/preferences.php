@@ -7,8 +7,8 @@ $pdo = db();
 $method = $_SERVER['REQUEST_METHOD'];
 
 if ($method === 'GET') {
-    $st = $pdo->prepare('SELECT interest FROM user_interests WHERE user_id=? AND pinned=1 AND hidden=0 ORDER BY display_order ASC, interest ASC');
-    $st->execute([$user['id']]);
+    $st = $pdo->prepare('SELECT interest FROM user_interests WHERE brand_id=? AND user_id=? AND pinned=1 AND hidden=0 ORDER BY display_order ASC, interest ASC');
+    $st->execute([current_brand_id(),$user['id']]);
     $preferences = array_values(array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN)));
     out(['preferences' => $preferences, 'configured' => count($preferences) > 0]);
 }
@@ -30,9 +30,9 @@ if ($method === 'PUT') {
 
     try {
         $pdo->beginTransaction();
-        $pdo->prepare('DELETE FROM user_interests WHERE user_id=?')->execute([$user['id']]);
-        $insert = $pdo->prepare('INSERT INTO user_interests(user_id,interest,display_order,pinned,hidden,updated_at) VALUES(?,?,?,1,0,UTC_TIMESTAMP())');
-        foreach ($preferences as $order => $interest) $insert->execute([$user['id'], $interest, $order]);
+        $pdo->prepare('DELETE FROM user_interests WHERE brand_id=? AND user_id=?')->execute([current_brand_id(),$user['id']]);
+        $insert = $pdo->prepare('INSERT INTO user_interests(brand_id,user_id,interest,display_order,pinned,hidden,updated_at) VALUES(?,?,?, ?,1,0,UTC_TIMESTAMP())');
+        foreach ($preferences as $order => $interest) $insert->execute([current_brand_id(),$user['id'], $interest, $order]);
         $pdo->commit();
         out(['preferences' => $preferences, 'configured' => true]);
     } catch (Throwable $e) {

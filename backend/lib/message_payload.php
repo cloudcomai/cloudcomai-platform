@@ -6,8 +6,8 @@ function hydrate_message_attachments(array &$messages): void {
     if (!$messages) return;
     $viewer = auth_user();
     $chatId = (int)($messages[0]['chat_id'] ?? 0);
-    $chatTypeStmt = db()->prepare('SELECT type FROM chats WHERE id=? LIMIT 1');
-    $chatTypeStmt->execute([$chatId]);
+    $chatTypeStmt = db()->prepare('SELECT type FROM chats WHERE id=? AND brand_id=? LIMIT 1');
+    $chatTypeStmt->execute([$chatId,current_brand_id()]);
     $isGroupChat = $chatTypeStmt->fetchColumn() === 'group';
     $groupAdminOrOwner = $isGroupChat && group_attachment_is_admin_or_owner($chatId, (int)$viewer['id']);
     $groupDownloadPermission = $isGroupChat && !$groupAdminOrOwner ? group_attachment_permission($chatId, (int)$viewer['id'], 'download') : null;
@@ -15,8 +15,8 @@ function hydrate_message_attachments(array &$messages): void {
     $ids = array_values(array_filter(array_map(fn($message) => (int)($message['id'] ?? 0), $messages)));
     if (!$ids) return;
     $placeholders = implode(',', array_fill(0, count($ids), '?'));
-    $st = db()->prepare("SELECT id,message_id,original_filename,mime_type,file_size,thumbnail_path,width,height,duration_seconds,download_policy FROM message_attachments WHERE message_id IN ($placeholders) ORDER BY id ASC");
-    $st->execute($ids);
+    $st = db()->prepare("SELECT id,message_id,original_filename,mime_type,file_size,thumbnail_path,width,height,duration_seconds,download_policy FROM message_attachments WHERE brand_id=? AND message_id IN ($placeholders) ORDER BY id ASC");
+    $st->execute(array_merge([current_brand_id()],$ids));
     $attachments = [];
     foreach ($st->fetchAll() as $attachment) {
         $attachments[(int)$attachment['message_id']][] = $attachment;
@@ -64,8 +64,8 @@ function hydrate_message_polls(array &$messages, int $userId): void {
     // was restricted to group/public chats. Normalize those records to plain text
     // before clients render them so an old poll can never invoke the poll renderer.
     $messageMarks = implode(',', array_fill(0, count($messageIds), '?'));
-    $chatTypes = db()->prepare("SELECT m.id,c.type FROM messages m INNER JOIN chats c ON c.id=m.chat_id WHERE m.id IN ($messageMarks)");
-    $chatTypes->execute($messageIds);
+    $chatTypes = db()->prepare("SELECT m.id,c.type FROM messages m INNER JOIN chats c ON c.id=m.chat_id AND c.brand_id=m.brand_id WHERE m.brand_id=? AND m.id IN ($messageMarks)");
+    $chatTypes->execute(array_merge([current_brand_id()],$messageIds));
     $privatePollIds = [];
     foreach ($chatTypes->fetchAll() as $row) {
         if ((string)$row['type'] !== 'group' && (string)$row['type'] !== 'public') {
@@ -92,8 +92,8 @@ function hydrate_message_polls(array &$messages, int $userId): void {
     $pollIds = array_values(array_unique($pollIds));
     if (!$pollIds) return;
     $pollMarks = implode(',', array_fill(0, count($pollIds), '?'));
-    $pollQuery = db()->prepare("SELECT p.id,p.question,p.closes_at,po.id AS option_id,po.option_text,po.display_order,COUNT(pv.user_id) AS votes,MAX(CASE WHEN pv.user_id=? THEN 1 ELSE 0 END) AS selected FROM polls p INNER JOIN poll_options po ON po.poll_id=p.id LEFT JOIN poll_votes pv ON pv.option_id=po.id AND pv.poll_id=p.id WHERE p.id IN ($pollMarks) GROUP BY p.id,p.question,p.closes_at,po.id,po.option_text,po.display_order ORDER BY p.id ASC,po.display_order ASC,po.id ASC");
-    $pollQuery->execute(array_merge([$userId], $pollIds));
+    $pollQuery = db()->prepare("SELECT p.id,p.question,p.closes_at,po.id AS option_id,po.option_text,po.display_order,COUNT(pv.user_id) AS votes,MAX(CASE WHEN pv.user_id=? THEN 1 ELSE 0 END) AS selected FROM polls p INNER JOIN poll_options po ON po.poll_id=p.id AND po.brand_id=p.brand_id LEFT JOIN poll_votes pv ON pv.option_id=po.id AND pv.poll_id=p.id AND pv.brand_id=p.brand_id WHERE p.brand_id=? AND p.id IN ($pollMarks) GROUP BY p.id,p.question,p.closes_at,po.id,po.option_text,po.display_order ORDER BY p.id ASC,po.display_order ASC,po.id ASC");
+    $pollQuery->execute(array_merge([$userId,current_brand_id()], $pollIds));
     $pollRows = [];
     foreach ($pollQuery->fetchAll() as $row) $pollRows[(int)$row['id']][] = $row;
     foreach ($messages as &$message) {
@@ -114,11 +114,11 @@ function hydrate_message_state(array &$messages, int $userId): void {
     if (!$messages) return;
     $ids=array_map(static fn($m)=>(int)$m['id'],$messages);
     $marks=implode(',',array_fill(0,count($ids),'?'));
-    $keys=db()->prepare("SELECT message_id,client_id FROM message_send_requests WHERE user_id=? AND message_id IN ($marks)");
-    $keys->execute(array_merge([$userId],$ids));
+    $keys=db()->prepare("SELECT message_id,client_id FROM message_send_requests WHERE brand_id=? AND user_id=? AND message_id IN ($marks)");
+    $keys->execute(array_merge([current_brand_id(),$userId],$ids));
     $clientIds=$keys->fetchAll(PDO::FETCH_KEY_PAIR);
-    $saved=db()->prepare("SELECT message_id FROM saved_messages WHERE user_id=? AND message_id IN ($marks)");
-    $saved->execute(array_merge([$userId],$ids));
+    $saved=db()->prepare("SELECT message_id FROM saved_messages WHERE brand_id=? AND user_id=? AND message_id IN ($marks)");
+    $saved->execute(array_merge([current_brand_id(),$userId],$ids));
     $savedIds=array_flip($saved->fetchAll(PDO::FETCH_COLUMN));
     foreach ($messages as &$message) {
         $message['saved']=isset($savedIds[$message['id']]);
@@ -127,8 +127,8 @@ function hydrate_message_state(array &$messages, int $userId): void {
     unset($message);
 
     $groupMarks=implode(',',array_fill(0,count($ids),'?'));
-    $groupProfile = db()->prepare("SELECT m.id FROM messages m INNER JOIN chats c ON c.id=m.chat_id WHERE m.id IN ($groupMarks) AND c.type=\"group\" AND m.sender_id<>? AND NOT EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status=\"accepted\" AND ((fr.requester_id=? AND fr.recipient_id=m.sender_id) OR (fr.requester_id=m.sender_id AND fr.recipient_id=?)))");
-    $groupProfile->execute(array_merge($ids,[$userId,$userId,$userId]));
+    $groupProfile = db()->prepare("SELECT m.id FROM messages m INNER JOIN chats c ON c.id=m.chat_id AND c.brand_id=m.brand_id WHERE m.brand_id=? AND m.id IN ($groupMarks) AND c.type=\"group\" AND m.sender_id<>? AND NOT EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.brand_id=c.brand_id AND fr.status=\"accepted\" AND ((fr.requester_id=? AND fr.recipient_id=m.sender_id) OR (fr.requester_id=m.sender_id AND fr.recipient_id=?)))");
+    $groupProfile->execute(array_merge([current_brand_id()],$ids,[$userId,$userId,$userId]));
     $groupProfileIds=array_flip(array_map('intval',$groupProfile->fetchAll(PDO::FETCH_COLUMN)));
     foreach ($messages as &$message) {
         if (isset($groupProfileIds[(int)$message['id']])) $message['show_profile']=1;

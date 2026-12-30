@@ -4,7 +4,17 @@ declare(strict_types=1);
 function google_config(): array
 {
     global $config;
-    $google = $config['google'] ?? [];
+    $googleRoot = $config['google'] ?? [];
+    $brandKey = current_brand_key();
+    // CloudComAI keeps its legacy top-level settings. Additional brands must
+    // explicitly configure their own OAuth client and callback URI.
+    $google = $googleRoot['brands'][$brandKey] ?? ($brandKey === 'cloudcomai' ? $googleRoot : []);
+    // TextTora's OAuth secret is supplied only through the server environment.
+    // It must never fall back to CloudComAI credentials or a committed placeholder.
+    if ($brandKey === 'texttora') {
+        $secret = getenv('TEXTTORA_GOOGLE_CLIENT_SECRET');
+        $google['client_secret'] = is_string($secret) ? trim($secret) : '';
+    }
     foreach (['client_id', 'client_secret', 'redirect_uri'] as $key) {
         if (empty($google[$key])) {
             fail('Google integration is not configured', 503);
@@ -80,8 +90,8 @@ function google_authorization_url(int $userId): string
     $google = google_config();
     $state = bin2hex(random_bytes(32));
     db()->prepare(
-        'INSERT INTO google_oauth_states(state, user_id, expires_at) VALUES (?, ?, UTC_TIMESTAMP() + INTERVAL 10 MINUTE)'
-    )->execute([$state, $userId]);
+        'INSERT INTO google_oauth_states(brand_id,state, user_id, expires_at) VALUES (?, ?, ?, UTC_TIMESTAMP() + INTERVAL 10 MINUTE)'
+    )->execute([current_brand_id(),$state, $userId]);
 
     $params = [
         'client_id' => $google['client_id'],
@@ -159,8 +169,8 @@ function google_access_token_for_account(array $account): string
 
 function google_sync_contacts(int $userId): array
 {
-    $accountStmt = db()->prepare('SELECT * FROM google_accounts WHERE user_id = ? LIMIT 1');
-    $accountStmt->execute([$userId]);
+    $accountStmt = db()->prepare('SELECT * FROM google_accounts WHERE brand_id=? AND user_id = ? LIMIT 1');
+    $accountStmt->execute([current_brand_id(),$userId]);
     $account = $accountStmt->fetch();
     if (!$account) {
         fail('Google account is not connected', 404);
@@ -207,8 +217,8 @@ function google_sync_contacts(int $userId): array
             $pageToken = null;
             $nextSyncToken = null;
             $fullResync = true;
-            db()->prepare('UPDATE google_accounts SET contacts_sync_token = NULL WHERE id = ?')->execute([$account['id']]);
-            db()->prepare('UPDATE google_contacts SET deleted_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP() WHERE google_account_id = ? AND deleted_at IS NULL')->execute([$account['id']]);
+            db()->prepare('UPDATE google_accounts SET contacts_sync_token = NULL WHERE id = ? AND brand_id=?')->execute([$account['id'],current_brand_id()]);
+            db()->prepare('UPDATE google_contacts SET deleted_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP() WHERE brand_id=? AND google_account_id = ? AND deleted_at IS NULL')->execute([current_brand_id(),$account['id']]);
             continue;
         }
         if ($status !== 200) {
@@ -225,8 +235,8 @@ function google_sync_contacts(int $userId): array
             $metadata = $person['metadata'] ?? [];
             if (!empty($metadata['deleted'])) {
                 db()->prepare(
-                    'UPDATE google_contacts SET deleted_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP() WHERE google_account_id = ? AND resource_name = ?'
-                )->execute([$account['id'], $resourceName]);
+                    'UPDATE google_contacts SET deleted_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP() WHERE brand_id=? AND google_account_id = ? AND resource_name = ?'
+                )->execute([current_brand_id(),$account['id'], $resourceName]);
                 $deleted++;
                 continue;
             }
@@ -241,14 +251,14 @@ function google_sync_contacts(int $userId): array
             $familyName = $name['familyName'] ?? null;
 
             $sql = 'INSERT INTO google_contacts
-                (user_id, google_account_id, resource_name, display_name, given_name, family_name, email, phone, photo_url, google_etag, deleted_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+                (brand_id,user_id, google_account_id, resource_name, display_name, given_name, family_name, email, phone, photo_url, google_etag, deleted_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
                 ON DUPLICATE KEY UPDATE
                     display_name=VALUES(display_name), given_name=VALUES(given_name), family_name=VALUES(family_name),
                     email=VALUES(email), phone=VALUES(phone), photo_url=VALUES(photo_url), google_etag=VALUES(google_etag),
                     deleted_at=NULL, updated_at=UTC_TIMESTAMP()';
             db()->prepare($sql)->execute([
-                $userId, $account['id'], $resourceName, $displayName, $givenName, $familyName,
+                current_brand_id(),$userId, $account['id'], $resourceName, $displayName, $givenName, $familyName,
                 $email, $phone, $photo, $etag
             ]);
             $addedOrUpdated++;
@@ -262,10 +272,10 @@ function google_sync_contacts(int $userId): array
 
     if ($nextSyncToken) {
         db()->prepare(
-            'UPDATE google_accounts SET contacts_sync_token = ?, last_contacts_sync_at = UTC_TIMESTAMP() WHERE id = ?'
-        )->execute([$nextSyncToken, $account['id']]);
+            'UPDATE google_accounts SET contacts_sync_token = ?, last_contacts_sync_at = UTC_TIMESTAMP() WHERE id = ? AND brand_id=?'
+        )->execute([$nextSyncToken, $account['id'],current_brand_id()]);
     } else {
-        db()->prepare('UPDATE google_accounts SET last_contacts_sync_at = UTC_TIMESTAMP() WHERE id = ?')->execute([$account['id']]);
+        db()->prepare('UPDATE google_accounts SET last_contacts_sync_at = UTC_TIMESTAMP() WHERE id = ? AND brand_id=?')->execute([$account['id'],current_brand_id()]);
     }
 
     return [

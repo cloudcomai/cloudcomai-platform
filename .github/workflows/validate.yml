@@ -6,6 +6,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      run_docker_deployment:
+        description: 'Run the isolated Docker deployment simulation'
+        type: choice
+        options:
+          - 'no'
+          - 'yes'
+        default: 'no'
+        required: true
 
 permissions:
   contents: read
@@ -30,6 +39,15 @@ jobs:
           sudo rm -f /etc/apt/sources.list.d/google-chrome.list
           sudo apt-get -o Acquire::Retries=3 update
           sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends apache2
+      - name: Test GoDaddy web backup validation
+        run: python3 scripts/tests/test_godaddy_ftp_web_backup.py
+
+      - name: Test GoDaddy backend FTP backup validation
+        run: python3 scripts/tests/test_godaddy_ftp_backup.py
+
+      - name: Test cross-brand deployment directory isolation
+        run: python3 scripts/tests/test_deployment_paths.py
+
       - name: Run storage access tests
         run: python3 backend/tests/storage_access_test.py
 
@@ -59,6 +77,11 @@ jobs:
         run: pnpm build:web
         env:
           VITE_API_BASE_URL: https://api.example.invalid/apiapp/api
+      - name: Build TextTora web application
+        run: pnpm build:web
+        env:
+          VITE_APP_BRAND: texttora
+          VITE_API_BASE_URL: https://api.example.invalid/apiapp/api
       - name: Build mobile application
         run: pnpm build:mobile
         env:
@@ -85,13 +108,20 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_mysql, fileinfo
+          extensions: pdo_mysql, fileinfo, sodium
       - name: Check PHP syntax
         run: find backend -name '*.php' -type f -print0 | xargs -0 -n1 php -l
       - name: Test Creator Clicks audience
         run: php backend/tests/creator_clicks_audience_test.php
       - name: Test Creator Clicks migration integration
         run: php backend/tests/creator_clicks_migration_integration_test.php
+        env:
+          CLOUDCOMAI_RUN_DB_TESTS: '1'
+          CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
+      - name: Test brand context and identity isolation
+        run: php backend/tests/brand_context_test.php
+      - name: Test brand identity migration
+        run: php backend/tests/brand_migration_integration_test.php
         env:
           CLOUDCOMAI_RUN_DB_TESTS: '1'
           CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
@@ -117,6 +147,11 @@ jobs:
         run: php backend/tests/notification_push_test.php
       - name: Test account backup
         run: php backend/tests/account_backup_test.php
+      - name: Test deployment database backup and restore
+        run: php backend/tests/deployment_database_backup_test.php
+        env:
+          CLOUDCOMAI_RUN_DB_TESTS: '1'
+          CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
       - name: Test forwarded messages
         run: php backend/tests/forward_message_test.php
       - name: Test group attachment access
@@ -165,3 +200,17 @@ jobs:
         env:
           CLOUDCOMAI_RUN_DB_TESTS: '1'
           CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
+
+  docker-deployment:
+    name: Docker deployment simulation
+    # Keep Docker enabled automatically for PR #296 while it is under review.
+    # For manual workflow runs, default to disabled and allow an explicit opt-in.
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.number == 296) ||
+      (github.event_name == 'workflow_dispatch' && inputs.run_docker_deployment == 'yes')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run isolated GoDaddy-layout deployment simulation
+        run: bash deployment/docker/test-deployment.sh

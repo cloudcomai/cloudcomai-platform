@@ -76,13 +76,29 @@ if ($providedToken === '' || !hash_equals($expectedToken, $providedToken)) {
     exit;
 }
 
-$documentRoot = rtrim((string)($_SERVER['DOCUMENT_ROOT'] ?? ''), '/');
-if ($documentRoot === '') {
-    $documentRoot = rtrim($homeDirectory, '/') . '/public_html';
+$applicationDirectory = dirname(__DIR__, 2);
+$documentRoot = dirname($applicationDirectory);
+$configFile = $applicationDirectory . '/config/config.php';
+if (!is_file($configFile) || !is_readable($configFile)) {
+    http_response_code(503);
+    echo json_encode(['success' => false, 'error' => 'Live application config was not found.']);
+    exit;
 }
 
-$applicationDirectory = $documentRoot . '/apiapp';
-$backupDirectory = rtrim($homeDirectory, '/') . '/deployment-backups';
+$config = require $configFile;
+function fail(string $message, int $status = 400): never {
+    http_response_code($status);
+    echo json_encode(['success' => false, 'error' => $message]);
+    exit;
+}
+require_once $applicationDirectory . '/lib/brand_context.php';
+$brandKey = current_brand_key();
+if (basename($applicationDirectory) !== 'apiapp') {
+    http_response_code(503);
+    echo json_encode(['success' => false, 'error' => 'Unexpected application directory.']);
+    exit;
+}
+$backupDirectory = rtrim($homeDirectory, '/') . '/deployment-backups/' . $brandKey;
 
 if (!is_dir($applicationDirectory)) {
     http_response_code(503);
@@ -97,12 +113,12 @@ if (!is_dir($backupDirectory) && !mkdir($backupDirectory, 0750, true) && !is_dir
 }
 
 $timestamp = gmdate('Ymd-His');
-$backupFile = $backupDirectory . '/cloudcomai-apiapp-' . $timestamp . '.tar.gz';
+$backupFile = $backupDirectory . '/' . $brandKey . '-apiapp-' . $timestamp . '.tar.gz';
 
 // Create the archive from the public_html directory. The backup directory is
 // outside public_html, so it cannot recursively include itself.
 $command = sprintf(
-    'tar -czf %s -C %s apiapp 2>&1',
+    'tar --exclude=apiapp/config --exclude=apiapp/storage --exclude=apiapp/deploy-migrations -czf %s -C %s apiapp 2>&1',
     escapeshellarg($backupFile),
     escapeshellarg($documentRoot)
 );
@@ -125,9 +141,33 @@ if ($returnCode !== 0 || !is_file($backupFile) || filesize($backupFile) <= 0) {
     exit;
 }
 
+// Verify the gzip/tar archive and ensure it contains the backend API and
+// library trees before retaining or advertising it as a recovery point.
+$inspectCommand = sprintf('tar -tzf %s 2>&1', escapeshellarg($backupFile));
+$archiveEntries = [];
+$inspectCode = 0;
+exec($inspectCommand, $archiveEntries, $inspectCode);
+$hasApiFiles = false;
+$hasLibraryFiles = false;
+foreach ($archiveEntries as $entry) {
+    $entry = ltrim(trim($entry), './');
+    $hasApiFiles = $hasApiFiles || str_starts_with($entry, 'apiapp/api/');
+    $hasLibraryFiles = $hasLibraryFiles || str_starts_with($entry, 'apiapp/lib/');
+}
+if ($inspectCode !== 0 || !$hasApiFiles || !$hasLibraryFiles || !chmod($backupFile, 0600)) {
+    @unlink($backupFile);
+    http_response_code(500);
+    echo json_encode([
+        'success' => false,
+        'error' => 'Compressed deployment backup failed integrity, content, or permission verification.',
+        'details' => trim(implode("\n", $archiveEntries)),
+    ], JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
 // Retain the five newest backups. Older archives are removed only after the
 // new archive has been verified successfully.
-$backups = glob($backupDirectory . '/cloudcomai-apiapp-*.tar.gz') ?: [];
+$backups = glob($backupDirectory . '/' . $brandKey . '-apiapp-*.tar.gz') ?: [];
 usort($backups, static function (string $a, string $b): int {
     return filemtime($b) <=> filemtime($a);
 });

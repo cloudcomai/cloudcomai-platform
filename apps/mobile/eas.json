@@ -16,6 +16,9 @@
       "environment": "preview",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "CLOUDCOMAI_NATIVE_BUILD": "preview"
       }
     },
     "production": {

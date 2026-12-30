@@ -29,7 +29,7 @@ test('Moments privacy selection contains only registered accounts from the saved
 
 test('Contact-based Moments do not grant access based only on a private chat', () => {
   assert.match(storyAccess, /function story_contact_relationship/);
-  assert.match(storyAccess, /friend_requests WHERE status="accepted"/);
+  assert.match(storyAccess, /friend_requests WHERE brand_id=\? AND status="accepted"/);
   assert.match(storyAccess, /google_contacts gc/);
   assert.match(storyAccess, /phone_contacts pc/);
   assert.doesNotMatch(storyAccess, /WHERE c\.type="private"/);
@@ -50,6 +50,6 @@ test('New Moments cannot be published to a public audience and public legacy sto
 });
 
 test('Moments privacy still preserves hidden-contact exclusions', () => {
-  assert.match(storyAccess, /user_story_hidden_contacts WHERE user_id=\? AND hidden_user_id=\?/);
+  assert.match(storyAccess, /user_story_hidden_contacts WHERE brand_id=\? AND user_id=\? AND hidden_user_id=\?/);
   assert.match(screen, /setHiddenIds\(\(privacyResponse\?\.data\?\.hidden_user_ids \|\| \[\]\)\.map\(Number\)\)/);
 });

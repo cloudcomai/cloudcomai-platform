@@ -75,7 +75,7 @@ assert.match(screen, /mediaUrl\('user', id, contact\.image_version \|\| contact\
 assert.match(contactMatching, /'image_version' => contact_profile_image_version\(\$id\)/);
 assert.match(contactMatching, /filemtime\(\$path\)[\s\S]*?filesize\(\$path\)/);
 assert.match(screen, /filter\(contact => Number\(contact\.registered_user_id\) > 0\)/);
-assert.match(access, /friend_requests WHERE status="accepted"/);
+assert.match(access, /friend_requests WHERE brand_id=\? AND status="accepted"/);
 assert.match(access, /google_contacts gc/);
 assert.match(access, /phone_contacts pc/);
 assert.doesNotMatch(access, /WHERE c\.type="private"/);

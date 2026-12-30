@@ -1,0 +1,53 @@
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: cloudcomai_test
+      MYSQL_USER: cloudcomai_test
+      MYSQL_PASSWORD: cloudcomai_test_only
+      MYSQL_ROOT_PASSWORD: cloudcomai_root_test_only
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - cloudcomai_test_db:/var/lib/mysql
+      - ../../backend/database/fresh-install.sql:/docker-entrypoint-initdb.d/001-fresh-install.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -pcloudcomai_root_test_only"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  build-frontends:
+    image: node:22-bookworm
+    working_dir: /workspace
+    volumes:
+      - ../..:/workspace
+      - cloudcomai_test_site:/site
+    entrypoint: ["/bin/bash", "/workspace/deployment/docker/build-frontends.sh"]
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deployment/docker/Dockerfile
+    depends_on:
+      build-frontends:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+    ports:
+      - "8088:80"
+    environment:
+      DB_HOST: db
+      DB_NAME: cloudcomai_test
+      DB_USER: cloudcomai_test
+      DB_PASSWORD: cloudcomai_test_only
+    volumes:
+      - cloudcomai_test_site:/var/www/html
+      # This is a disposable local test container. Keep the backend mount writable
+      # so Docker can create the nested config.php bind-mount target below.
+      - ../../backend:/var/www/html/apiapp
+      - ./config.local.php:/var/www/html/apiapp/config/config.php:ro
+      - ../godaddy-root.htaccess:/var/www/html/.htaccess:ro
+
+volumes:
+  cloudcomai_test_db:
+  cloudcomai_test_site:

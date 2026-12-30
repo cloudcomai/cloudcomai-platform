@@ -20,7 +20,7 @@ function cloudcomaiRunMigrations(): int
 
     $pdo = db();
     $migrationsPath = $migrationRoot . '/database/migrations';
-    $lockName = 'cloudcomai_database_migration';
+    $lockName = 'cloudcomai_deployment_database';
 
     if (!is_dir($migrationsPath)) {
         throw new RuntimeException("Migration directory not found: {$migrationsPath}");
