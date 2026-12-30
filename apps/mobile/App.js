@@ -865,6 +865,10 @@ function ChatDetail({ chat, user, onBack, onDeleted, messaging, localMessages, l
           </Pressable>
         </View>
         <View style={styles.chatHeaderActions}>
+          {!chat.isGroup && !chat.isPublic && chat.type === 'private' && Number(chat.other_user_id) > 0 ? <>
+            <Pressable accessibilityRole="button" accessibilityLabel="Voice calling is coming soon" hitSlop={8} onPress={() => Alert.alert(APP_BRAND.name, 'Voice calling is coming soon.')}><Text style={{ color: theme.colors.secondary, fontSize: 18, fontWeight: '700' }}>☎</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Video calling is coming soon" hitSlop={8} onPress={() => Alert.alert(APP_BRAND.name, 'Video calling is coming soon.')}><Text style={{ color: theme.colors.secondary, fontSize: 18, fontWeight: '700' }}>▣</Text></Pressable>
+          </> : null}
           <Pressable onPress={async () => { const next = !muted; try { await platformApi.updateChatNotificationState(chat.id, { muted: next }); setMuted(next); } catch (e) { setError(e.message || 'Unable to update mute setting.'); } }}><Text style={styles.headerActionText}>{muted ? '🔕' : '🔔'}</Text></Pressable>
           {chat.isGroup ? <Pressable onPress={() => setGroupManagementOpen(true)}><Text style={styles.deleteChat}>Manage</Text></Pressable> : chat.isPublic ? <Pressable onPress={() => setPublicManageOpen(true)}><Text style={styles.deleteChat}>Manage</Text></Pressable> : <Pressable onPress={confirmDelete} disabled={deleting}><Text style={styles.deleteChat}>{deleting ? 'Deleting' : 'Delete'}</Text></Pressable>}
         </View>

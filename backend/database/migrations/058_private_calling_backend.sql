@@ -1,0 +1,51 @@
+-- Phase 5/6: additive, brand-scoped private one-to-one calling sessions and signaling.
+-- Version 058. Apply only after a verified backup and explicit deployment approval.
+-- This migration does not enable calling; all runtime feature flags remain false.
+CREATE TABLE IF NOT EXISTS private_call_sessions (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
+  chat_id BIGINT UNSIGNED NOT NULL,
+  caller_id BIGINT UNSIGNED NOT NULL,
+  recipient_id BIGINT UNSIGNED NOT NULL,
+  call_type ENUM('audio','video') NOT NULL,
+  status ENUM('ringing','accepted','declined','missed','ended','failed') NOT NULL DEFAULT 'ringing',
+  idempotency_key_hash CHAR(64) NOT NULL,
+  request_hash CHAR(64) NOT NULL,
+  event_seq BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  accepted_at DATETIME NULL,
+  ended_at DATETIME NULL,
+  expires_at DATETIME NOT NULL,
+  duration_seconds INT UNSIGNED NULL,
+  end_reason VARCHAR(32) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_private_call_sessions_brand_id (brand_id,id),
+  UNIQUE KEY uq_private_call_idempotency (brand_id,caller_id,idempotency_key_hash),
+  INDEX idx_private_call_recipient_incoming (brand_id,recipient_id,status,expires_at,id),
+  INDEX idx_private_call_caller_active (brand_id,caller_id,status,expires_at),
+  INDEX idx_private_call_recipient_active (brand_id,recipient_id,status,expires_at),
+  INDEX idx_private_call_chat_created (brand_id,chat_id,created_at),
+  INDEX idx_private_call_expiry (brand_id,status,expires_at),
+  CONSTRAINT fk_private_call_sessions_brand FOREIGN KEY (brand_id) REFERENCES brands(id),
+  CONSTRAINT fk_private_call_sessions_chat FOREIGN KEY (brand_id,chat_id) REFERENCES chats(brand_id,id),
+  CONSTRAINT fk_private_call_sessions_caller FOREIGN KEY (brand_id,caller_id) REFERENCES users(brand_id,id),
+  CONSTRAINT fk_private_call_sessions_recipient FOREIGN KEY (brand_id,recipient_id) REFERENCES users(brand_id,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS private_call_events (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  brand_id BIGINT UNSIGNED NOT NULL DEFAULT 1,
+  call_id BIGINT UNSIGNED NOT NULL,
+  sender_id BIGINT UNSIGNED NOT NULL,
+  sequence_no BIGINT UNSIGNED NOT NULL,
+  event_type ENUM('offer','answer','ice_candidate') NOT NULL,
+  payload_json JSON NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_private_call_event_sequence (brand_id,call_id,sequence_no),
+  INDEX idx_private_call_events_recipient_poll (brand_id,call_id,sequence_no),
+  INDEX idx_private_call_events_sender_rate (brand_id,sender_id,created_at),
+  INDEX idx_private_call_events_created (brand_id,created_at),
+  CONSTRAINT fk_private_call_events_brand FOREIGN KEY (brand_id) REFERENCES brands(id),
+  CONSTRAINT fk_private_call_events_session FOREIGN KEY (brand_id,call_id) REFERENCES private_call_sessions(brand_id,id) ON DELETE CASCADE,
+  CONSTRAINT fk_private_call_events_sender FOREIGN KEY (brand_id,sender_id) REFERENCES users(brand_id,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
