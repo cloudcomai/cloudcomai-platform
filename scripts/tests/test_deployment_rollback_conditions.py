@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regression tests for the user's backup-only deployment policy."""
 from pathlib import Path
+import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -49,6 +50,29 @@ class DeploymentBackupPolicyTests(unittest.TestCase):
         self.assertIn("godaddy_ftp_backup.py backup", self.workflow)
         self.assertIn("checksum-verified FTP filesystem backup", self.workflow)
         self.assertIn("Only the known Imunify360 block or an HTTP 5xx server error", self.workflow)
+
+    def test_imunify360_403_response_triggers_verified_ftp_fallback_match(self):
+        response = (
+            "Access denied by Imunify360 bot-protection.\\n"
+            "IPs used for automation should be whitelisted\\n"
+        )
+        match = subprocess.run(
+            [
+                "grep", "-qi",
+                "-e", "Imunify360",
+                "-e", "bot-protection",
+                "-e", "automation should be whitelisted",
+            ],
+            input=response,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        self.assertEqual(match.returncode, 0)
+        self.assertIn(
+            "grep -qi -e 'Imunify360' -e 'bot-protection' -e 'automation should be whitelisted'",
+            self.workflow,
+        )
 
     def test_ftp_connectivity_is_checked_without_exposing_credentials(self):
         self.assertIn("Diagnose GoDaddy FTP connectivity", self.workflow)
