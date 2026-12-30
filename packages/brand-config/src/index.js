@@ -35,7 +35,7 @@ export function getBuildBrand(env = {}, locationRef = globalThis.location) {
       ...brand.legal,
       termsUrl: publicOrigin ? `${publicOrigin}/terms` : brand.legal.termsUrl,
       privacyUrl: publicOrigin ? `${publicOrigin}/privacy` : brand.legal.privacyUrl,
-      supportEmail: String(sharedEmail || BRANDS.cloudcomai.legal.supportEmail || brand.legal.supportEmail || '').trim()
+      supportEmail: String((brand.id === 'cloudcomai' ? sharedEmail : '') || brand.legal.supportEmail || '').trim()
     }
   };
 }
