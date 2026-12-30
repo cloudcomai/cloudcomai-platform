@@ -127,6 +127,11 @@ jobs:
           esac
           test "${web_dir}" = "${expected_web_dir}" || { echo "::error::The selected brand has an incorrect frontend directory."; exit 1; }
           test "${api_dir}" = "/public_html/apiapp/" || { echo "::error::Both brands must use the shared /public_html/apiapp/ backend."; exit 1; }
+          if [ "${BRAND}" = "both" ]; then
+            test "${TEXTTORA_WEB_DIR}" = "/public_html/texttora/" || { echo "::error::TextTora frontend directory must be /public_html/texttora/."; exit 1; }
+            test "${TEXTTORA_API_DIR}" = "/public_html/apiapp/" || { echo "::error::TextTora must use the shared /public_html/apiapp/ backend."; exit 1; }
+            test "${TEXTTORA_WEB_BASE_PATH}" = "/" || { echo "::error::TextTora must use Vite base /."; exit 1; }
+          fi
           {
             echo "web_dir=${web_dir}"
             echo "api_dir=${api_dir}"
