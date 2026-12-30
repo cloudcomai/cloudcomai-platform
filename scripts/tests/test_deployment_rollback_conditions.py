@@ -60,7 +60,7 @@ class DeploymentBackupPolicyTests(unittest.TestCase):
         self.assertIn("Deliberately omit exception text", self.workflow)
 
     def test_protected_backup_tools_upload_retries_three_times_before_blocking_release(self):
-        self.assertEqual(self.workflow.count("uses: SamKirkland/FTP-Deploy-Action@v4.3.5"), 7)
+        self.assertEqual(self.workflow.count("uses: SamKirkland/FTP-Deploy-Action@v4.3.5"), 8)
         self.assertIn("id: backup_tools_upload_1", self.workflow)
         self.assertIn("id: backup_tools_upload_2", self.workflow)
         self.assertIn("id: backup_tools_upload_3", self.workflow)
