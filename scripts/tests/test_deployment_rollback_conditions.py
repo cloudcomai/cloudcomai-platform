@@ -44,6 +44,12 @@ class DeploymentBackupPolicyTests(unittest.TestCase):
         self.assertIn("--exclude=apiapp/storage", self.backup_endpoint)
         self.assertIn("--exclude=apiapp/deploy-migrations", self.backup_endpoint)
 
+    def test_backend_source_backup_uses_verified_ftp_fallback_for_server_errors(self):
+        self.assertIn('elif [[ "${http_code}" =~ ^5[0-9]{2}$ ]]; then', self.workflow)
+        self.assertIn("godaddy_ftp_backup.py backup", self.workflow)
+        self.assertIn("checksum-verified FTP filesystem backup", self.workflow)
+        self.assertIn("Only the known Imunify360 block or an HTTP 5xx server error", self.workflow)
+
 
 if __name__ == "__main__":
     unittest.main()
