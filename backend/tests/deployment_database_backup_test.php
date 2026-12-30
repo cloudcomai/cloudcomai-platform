@@ -56,16 +56,20 @@ try {
     $admin->exec("DROP DATABASE `{$otherDb}`");
 
     // Empty configuration explicitly permits a private, unencrypted backup.
+    $plainEntryCount = (int)$pdo->query('SELECT COUNT(*) FROM entries')->fetchColumn();
     $plainSnapshot = deploymentDbBackup($pdo, $home, $db, 'cloudcomai', '');
     deployment_backup_check($plainSnapshot['encrypted'] === false && str_ends_with($plainSnapshot['backup'], '.jsonl.gz'), 'Missing encryption key did not select the unencrypted backup mode.');
-    $plainArchive = $home . '/deployment-database-backups/' . $plainSnapshot['backup'];
+    $backupDirectory = $home . '/deployment-database-backups';
+    deployment_backup_check((fileperms($backupDirectory) & 0777) === 0700, 'Unencrypted backup directory permissions are not private.');
+    $plainArchive = $backupDirectory . '/' . $plainSnapshot['backup'];
+    deployment_backup_check((fileperms($plainArchive) & 0777) === 0600, 'Unencrypted backup file permissions are not private.');
     $plainMetadata = json_decode((string)file_get_contents($plainArchive . '.json'), true, 512, JSON_THROW_ON_ERROR);
     deployment_backup_check(($plainMetadata['encrypted'] ?? null) === false && ($plainMetadata['format'] ?? null) === 3, 'Unencrypted backup metadata did not identify its format and encryption state.');
     $plainInsert = $pdo->prepare('INSERT INTO entries(body,payload,created_at) VALUES (?,?,?)');
     $plainInsert->execute(['after unencrypted snapshot', 'plain', '2026-02-01 12:00:00']);
     $plainRestored = deploymentDbRestore($pdo, $home, $db, $plainSnapshot['backup'], '');
     deployment_backup_check($plainRestored['backup'] === $plainSnapshot['backup'], 'Unencrypted restore returned the wrong snapshot.');
-    deployment_backup_check((int)$pdo->query('SELECT COUNT(*) FROM entries')->fetchColumn() === 1, 'Unencrypted restore did not restore the original rows.');
+    deployment_backup_check((int)$pdo->query('SELECT COUNT(*) FROM entries')->fetchColumn() === $plainEntryCount, 'Unencrypted restore did not restore the original rows.');
     try { deploymentDbBackup($pdo, $home, $db, 'cloudcomai', 'CHANGE_ME_invalid_short'); throw new RuntimeException('Invalid configured encryption key silently downgraded to unencrypted mode.'); }
     catch (RuntimeException $error) { deployment_backup_check(str_contains($error->getMessage(), '32-character'), 'Invalid configured encryption key failed for an unexpected reason.'); }
     echo "Deployment database encrypted/unencrypted backup, restore, integrity, UTF-8/binary rows, trigger recovery and cross-database protections passed.\n";
