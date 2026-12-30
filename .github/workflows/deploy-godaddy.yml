@@ -319,8 +319,7 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf .deploy/frontends
-          mkdir -p \
-
+          mkdir -p .deploy/frontends
           build_frontend() {
             local brand="$1"
             local api_url="$2"
