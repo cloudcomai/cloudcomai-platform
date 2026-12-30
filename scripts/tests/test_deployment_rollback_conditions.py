@@ -53,8 +53,8 @@ class DeploymentBackupPolicyTests(unittest.TestCase):
 
     def test_imunify360_403_response_triggers_verified_ftp_fallback_match(self):
         response = (
-            "Access denied by Imunify360 bot-protection.\\n"
-            "IPs used for automation should be whitelisted\\n"
+            "Access denied by Imunify360 bot-protection.\n"
+            "IPs used for automation should be whitelisted\n"
         )
         match = subprocess.run(
             [
