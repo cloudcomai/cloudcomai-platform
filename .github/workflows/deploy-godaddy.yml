@@ -421,15 +421,22 @@ jobs:
             echo "backup_name=${backup_name}" >> "${GITHUB_OUTPUT}"
             echo "backup_method=http" >> "${GITHUB_OUTPUT}"
             echo "Server-side compressed backup created successfully."
-          elif [ "${http_code}" = "403" ] && grep -qi 'Imunify360\|bot-protection\|automation should be whitelisted' "${response_file}"; then
+          elif [ "${http_code}" = "403" ] && grep -qi 'Imunify360\\|bot-protection\\|automation should be whitelisted' "${response_file}"; then
             echo "::warning::Imunify360 blocked the GitHub runner. Falling back to FTP filesystem backup."
             python3 scripts/godaddy_ftp_backup.py backup
             tar -czf .deploy/${{ inputs.brand }}-production-backup.tar.gz -C .deploy production-backup
             test -s .deploy/${{ inputs.brand }}-production-backup.tar.gz
             echo "backup_name=ftp-local" >> "${GITHUB_OUTPUT}"
             echo "backup_method=ftp" >> "${GITHUB_OUTPUT}"
+          elif [[ "${http_code}" =~ ^5[0-9]{2}$ ]]; then
+            echo "::warning::GoDaddy returned HTTP ${http_code} from the server-side backup endpoint. Falling back to a checksum-verified FTP filesystem backup."
+            python3 scripts/godaddy_ftp_backup.py backup
+            tar -czf .deploy/${{ inputs.brand }}-production-backup.tar.gz -C .deploy production-backup
+            test -s .deploy/${{ inputs.brand }}-production-backup.tar.gz
+            echo "backup_name=ftp-local" >> "${GITHUB_OUTPUT}"
+            echo "backup_method=ftp" >> "${GITHUB_OUTPUT}"
           else
-            echo "::error::Production filesystem backup failed for a reason other than the known Imunify360 automation block."
+            echo "::error::Production filesystem backup failed. Only the known Imunify360 block or an HTTP 5xx server error may use the verified FTP fallback."
             exit 1
           fi
 
