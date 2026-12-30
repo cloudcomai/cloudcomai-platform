@@ -122,56 +122,6 @@ export default function HomePage({ user, onLogin, onRegister, onOpenApp, onLogou
 
   const closeMenu = () => setMobileMenuOpen(false);
 
-  if (APP_BRAND.id === 'texttora') {
-    return (
-      <div className="landing-page" id="top">
-        <header className="landing-header">
-          <div className="landing-container landing-nav-row">
-            <a className="landing-logo" href="#top" aria-label="TextTora home">
-              <span className="landing-logo-text">TextTora</span>
-            </a>
-            <div className="landing-nav-actions">
-              <span className="landing-account-chip">Coming soon</span>
-            </div>
-          </div>
-        </header>
-        <main className="landing-container" style={{ paddingTop: 72, paddingBottom: 88 }}>
-          <section className="landing-hero">
-            <div className="landing-hero-copy">
-              <span className="landing-eyebrow">A more focused way to communicate</span>
-              <h1>Secure Chats.<br />Smart Features.<br /><span>Total Control.</span></h1>
-              <p>{APP_BRAND.description}</p>
-              <div className="landing-hero-actions">
-                <span className="landing-account-chip">Sign-in and registration will be enabled after separate account services are ready.</span>
-              </div>
-            </div>
-          </section>
-          <section className="landing-proof-strip" aria-label="TextTora principles">
-            <div className="landing-container landing-proof-grid">
-              <div><strong>Private</strong><span>Separate accounts and conversations</span></div>
-              <div><strong>Connected</strong><span>One shared app experience across devices</span></div>
-              <div><strong>In control</strong><span>Privacy and sharing controls</span></div>
-            </div>
-          </section>
-          <div className="landing-container" style={{ textAlign: 'center', marginTop: 36 }}>
-            {APP_BRAND.legal.supportEmail && <a href={'mailto:' + APP_BRAND.legal.supportEmail}>{APP_BRAND.legal.supportEmail}</a>}
-            <button type="button" onClick={() => openLegalDocument('terms')}>Terms of Service</button>
-            <button type="button" onClick={() => openLegalDocument('privacy')}>Privacy Policy</button>
-            <a className="landing-legal-full-link" href={APP_BRAND.legal.termsUrl}>Open full Terms</a>
-            <a className="landing-legal-full-link" href={APP_BRAND.legal.privacyUrl}>Open full Privacy Policy</a>
-            {legalDocument === 'terms' && <TermsModal onClose={closeLegalDocument} />}
-            {legalDocument === 'privacy' && <PrivacyPolicyModal onClose={closeLegalDocument} />}
-          </div>
-        </main>
-        <footer className="landing-footer">
-          <div className="landing-container landing-footer-bottom">
-            <span>© 2026 {APP_BRAND.name}. All rights reserved.</span>
-          </div>
-        </footer>
-      </div>
-    );
-  }
-
   return (
     <div className="landing-page" id="top">
       <header className="landing-header">
@@ -233,10 +183,7 @@ export default function HomePage({ user, onLogin, onRegister, onOpenApp, onLogou
             <div className="landing-hero-copy">
               <span className="landing-eyebrow landing-eyebrow-dark"><ShieldCheck size={15} /> Privacy-first communication</span>
               <h1>Secure Chats.<br />Smart Features.<br /><span>Total Control.</span></h1>
-              <p>
-                {APP_BRAND.name} brings private conversations, groups, registered-contact discovery,
-                attachment approvals and mobile-ready notifications into one focused experience.
-              </p>
+              <p>{APP_BRAND.description}</p>
               <div className="landing-hero-actions">
                 <button className="landing-button landing-button-primary" type="button" onClick={user ? onOpenApp : onRegister}>
                   {user ? `Open ${APP_BRAND.name}` : 'Create your account'} <ArrowRight size={18} />
@@ -379,7 +326,7 @@ export default function HomePage({ user, onLogin, onRegister, onOpenApp, onLogou
               <h2>Communication that puts people back in control</h2>
               <p>{APP_BRAND.name} is being designed for individuals, families, teams and communities that want a simpler way to communicate with clearer privacy controls.</p>
               <p>Our mission is to build useful communication features while giving people meaningful control over their conversations and shared content.</p>
-              <a className="landing-text-link" href={`mailto:${APP_BRAND.legal.supportEmail}`}>Talk to the team <ArrowRight size={16} /></a>
+              {APP_BRAND.legal.supportEmail && <a className="landing-text-link" href={`mailto:${APP_BRAND.legal.supportEmail}`}>Talk to the team <ArrowRight size={16} /></a>}
             </div>
             <div className="landing-team-panel">
               <span className="landing-team-label">The team</span>
@@ -415,7 +362,7 @@ export default function HomePage({ user, onLogin, onRegister, onOpenApp, onLogou
             <a href="#security">Security & roadmap</a>
             <a href="#about">About</a>
           </div>
-          {APP_BRAND.id === 'cloudcomai' && <div>
+          {APP_BRAND.legal && <div>
             <h3>Legal</h3>
             <button type="button" onClick={() => openLegalDocument('privacy')}>Privacy Policy</button>
             <button type="button" onClick={() => openLegalDocument('terms')}>Terms & Conditions</button>
@@ -441,8 +388,8 @@ export default function HomePage({ user, onLogin, onRegister, onOpenApp, onLogou
         </div>
       </footer>
 
-      {APP_BRAND.id === 'cloudcomai' && legalDocument === 'terms' && <TermsModal onClose={closeLegalDocument} />}
-      {APP_BRAND.id === 'cloudcomai' && legalDocument === 'privacy' && <PrivacyPolicyModal onClose={closeLegalDocument} />}
+      {APP_BRAND.legal && legalDocument === 'terms' && <TermsModal onClose={closeLegalDocument} />}
+      {APP_BRAND.legal && legalDocument === 'privacy' && <PrivacyPolicyModal onClose={closeLegalDocument} />}
     </div>
   );
 }
