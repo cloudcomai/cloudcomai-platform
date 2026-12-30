@@ -373,8 +373,71 @@ jobs:
           cp backend/scripts/migration-bootstrap.php .deploy/migrations/lib/bootstrap.php
           cp backend/database/migrations/*.sql .deploy/migrations/database/migrations/
 
-      - name: Upload protected backup tools
+      - name: Diagnose GoDaddy FTP connectivity
         if: inputs.deployment_mode == 'release'
+        shell: bash
+        env:
+          FTP_SERVER: ${{ secrets.GODADDY_FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.GODADDY_FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.GODADDY_FTP_PASSWORD }}
+          FTP_REMOTE_DIR: ${{ steps.brand.outputs.api_dir }}deploy-migrations/backup/
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import ftplib
+          import os
+          import socket
+          import sys
+          import time
+
+          host = os.environ["FTP_SERVER"].strip()
+          username = os.environ["FTP_USERNAME"]
+          password = os.environ["FTP_PASSWORD"]
+          remote_dir = os.environ["FTP_REMOTE_DIR"]
+          last_phase = "DNS lookup"
+
+          for attempt in range(1, 4):
+              ftp = None
+              try:
+                  last_phase = "DNS lookup"
+                  socket.getaddrinfo(host, 21, type=socket.SOCK_STREAM)
+
+                  last_phase = "TCP connection to port 21"
+                  with socket.create_connection((host, 21), timeout=12):
+                      pass
+
+                  last_phase = "FTP control connection and authentication"
+                  ftp = ftplib.FTP(timeout=12)
+                  ftp.connect(host, 21, timeout=12)
+                  ftp.login(username, password)
+
+                  last_phase = "passive-mode directory access"
+                  ftp.set_pasv(True)
+                  ftp.cwd(remote_dir)
+                  ftp.nlst()
+
+                  print(f"FTP connectivity check passed on attempt {attempt}: DNS, TCP/21, login, and passive directory listing.")
+                  sys.exit(0)
+              except Exception as exc:
+                  # Deliberately omit exception text: FTP errors can contain server/account details.
+                  print(f"FTP connectivity check attempt {attempt}/3 failed during {last_phase} ({type(exc).__name__}).")
+                  if attempt < 3:
+                      time.sleep(8)
+              finally:
+                  if ftp is not None:
+                      try:
+                          ftp.close()
+                      except Exception:
+                          pass
+
+          print("::error::GoDaddy FTP connectivity could not be verified after 3 attempts. No upload, backup, migration, or deployment was started.")
+          sys.exit(1)
+          PY
+
+      - name: Upload protected backup tools (attempt 1)
+        id: backup_tools_upload_1
+        if: inputs.deployment_mode == 'release'
+        continue-on-error: true
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.GODADDY_FTP_SERVER }}
@@ -385,6 +448,42 @@ jobs:
           local-dir: ./.deploy/backup/
           server-dir: ${{ steps.brand.outputs.api_dir }}deploy-migrations/backup/
           state-name: .shared-godaddy-backup-tools-state.json
+
+      - name: Upload protected backup tools (attempt 2)
+        id: backup_tools_upload_2
+        if: inputs.deployment_mode == 'release' && steps.backup_tools_upload_1.outcome == 'failure'
+        continue-on-error: true
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.GODADDY_FTP_SERVER }}
+          username: ${{ secrets.GODADDY_FTP_USERNAME }}
+          password: ${{ secrets.GODADDY_FTP_PASSWORD }}
+          protocol: ftp
+          port: 21
+          local-dir: ./.deploy/backup/
+          server-dir: ${{ steps.brand.outputs.api_dir }}deploy-migrations/backup/
+          state-name: .shared-godaddy-backup-tools-state.json
+
+      - name: Upload protected backup tools (attempt 3)
+        id: backup_tools_upload_3
+        if: inputs.deployment_mode == 'release' && steps.backup_tools_upload_1.outcome == 'failure' && steps.backup_tools_upload_2.outcome == 'failure'
+        continue-on-error: true
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.GODADDY_FTP_SERVER }}
+          username: ${{ secrets.GODADDY_FTP_USERNAME }}
+          password: ${{ secrets.GODADDY_FTP_PASSWORD }}
+          protocol: ftp
+          port: 21
+          local-dir: ./.deploy/backup/
+          server-dir: ${{ steps.brand.outputs.api_dir }}deploy-migrations/backup/
+          state-name: .shared-godaddy-backup-tools-state.json
+
+      - name: Stop if protected backup tools could not be uploaded
+        if: inputs.deployment_mode == 'release' && steps.backup_tools_upload_1.outcome == 'failure' && steps.backup_tools_upload_2.outcome == 'failure' && steps.backup_tools_upload_3.outcome == 'failure'
+        run: |
+          echo "::error::Protected backup tools upload failed after 3 attempts. Database backup, migrations, and deployment are blocked."
+          exit 1
 
       - name: Create verified backend source backup
         id: backup
