@@ -40,7 +40,8 @@ test('mobile UI branding is sourced from the selected brand registry', () => {
   assert.match(app, /const APP_BRAND = resolveBrand\(process\.env\.EXPO_PUBLIC_APP_BRAND \|\| 'cloudcomai'\)/);
   assert.match(app, /\{APP_BRAND\.name\}/);
   assert.doesNotMatch(app, /CloudComAI User ID|CloudComAI locked|Loading CloudComAI/);
-  assert.match(app, /if \(APP_BRAND\.id === 'texttora'\) return <TextToraPrelaunch \/>/);
+  assert.doesNotMatch(app, /TextToraPrelaunch|Separate TextTora accounts are being prepared/);
+  assert.match(app, /export default function App\(\) \{\s+return <CloudComAIMobileApp \/>;\s+\}/);
 });
 
 test('CloudComAI native identifiers and default Expo configuration remain unchanged', () => {
