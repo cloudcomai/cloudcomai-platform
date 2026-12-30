@@ -326,7 +326,7 @@ export default function HomePage({ user, onLogin, onRegister, onOpenApp, onLogou
               <h2>Communication that puts people back in control</h2>
               <p>{APP_BRAND.name} is being designed for individuals, families, teams and communities that want a simpler way to communicate with clearer privacy controls.</p>
               <p>Our mission is to build useful communication features while giving people meaningful control over their conversations and shared content.</p>
-              <a className="landing-text-link" href={`mailto:${APP_BRAND.legal.supportEmail}`}>Talk to the team <ArrowRight size={16} /></a>
+              {APP_BRAND.legal.supportEmail && <a className="landing-text-link" href={`mailto:${APP_BRAND.legal.supportEmail}`}>Talk to the team <ArrowRight size={16} /></a>}
             </div>
             <div className="landing-team-panel">
               <span className="landing-team-label">The team</span>
