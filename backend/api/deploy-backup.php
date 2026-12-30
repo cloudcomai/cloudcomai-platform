@@ -91,7 +91,8 @@ function fail(string $message, int $status = 400): never {
     echo json_encode(['success' => false, 'error' => $message]);
     exit;
 }
-require_once $applicationDirectory . '/lib/brand_context.php';
+// This endpoint is uploaded before the shared backend, so load its co-deployed brand resolver.
+require_once __DIR__ . '/brand_context.php';
 $brandKey = current_brand_key();
 if (basename($applicationDirectory) !== 'apiapp') {
     http_response_code(503);
