@@ -344,14 +344,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p \\
-            .deploy/backend/config \
-            .deploy/root \
-            .deploy/backup \
-            .deploy/migrations/api \
-            .deploy/migrations/lib \
-            .deploy/migrations/scripts \
-            .deploy/migrations/database/migrations
+          mkdir -p .deploy/backend/config .deploy/root .deploy/backup .deploy/migrations/api .deploy/migrations/lib .deploy/migrations/scripts .deploy/migrations/database/migrations
 
           cp -R backend/api backend/lib .deploy/backend/
           if [ -d backend/cron ]; then
