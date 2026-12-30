@@ -59,5 +59,45 @@ class DeploymentBackupPolicyTests(unittest.TestCase):
         self.assertIn("Only the known Imunify360 block or an HTTP 5xx server error", self.workflow)
 
 
+    def test_imunify360_403_response_triggers_verified_ftp_fallback_match(self):
+        response = (
+            "Access denied by Imunify360 bot-protection.\n"
+            "IPs used for automation should be whitelisted\n"
+        )
+        match = subprocess.run(
+            [
+                "grep", "-qi",
+                "-e", "Imunify360",
+                "-e", "bot-protection",
+                "-e", "automation should be whitelisted",
+            ],
+            input=response,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        self.assertEqual(match.returncode, 0)
+        self.assertIn(
+            "grep -qi -e 'Imunify360' -e 'bot-protection' -e 'automation should be whitelisted'",
+            self.workflow,
+        )
+
+    def test_ftp_connectivity_is_checked_without_exposing_credentials(self):
+        self.assertIn("Diagnose GoDaddy FTP connectivity", self.workflow)
+        self.assertIn("socket.getaddrinfo(host, 21", self.workflow)
+        self.assertIn("socket.create_connection((host, 21), timeout=12)", self.workflow)
+        self.assertIn("ftp.login(username, password)", self.workflow)
+        self.assertIn("ftp.set_pasv(True)", self.workflow)
+        self.assertIn("ftp.cwd(remote_dir)", self.workflow)
+        self.assertIn("Deliberately omit exception text", self.workflow)
+
+    def test_protected_backup_tools_upload_retries_three_times_before_blocking_release(self):
+        self.assertEqual(self.workflow.count("uses: SamKirkland/FTP-Deploy-Action@v4.3.5"), 8)
+        self.assertIn("id: backup_tools_upload_1", self.workflow)
+        self.assertIn("id: backup_tools_upload_2", self.workflow)
+        self.assertIn("id: backup_tools_upload_3", self.workflow)
+        self.assertIn("Protected backup tools upload failed after 3 attempts", self.workflow)
+
+
 if __name__ == "__main__":
     unittest.main()
