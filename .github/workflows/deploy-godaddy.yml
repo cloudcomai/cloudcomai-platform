@@ -229,7 +229,7 @@ jobs:
 
           [[ "${GODADDY_COMMON_ROOT_DIR}" == "/public_html/" ]] || { echo "::error::GODADDY_COMMON_ROOT_DIR must be /public_html/."; invalid=1; }
           case "${BRAND}:${GODADDY_WEB_DIR}" in
-            cloudcomai:/public_html/cloudcomai/|texttora:/public_html/texttora/) ;;
+            cloudcomai:/public_html/cloudcomai/|texttora:/public_html/texttora/|both:/public_html/cloudcomai/) ;;
             *) echo "::error::Selected brand frontend directory does not match its configured public_html subdirectory."; invalid=1 ;;
           esac
           [[ "${GODADDY_API_DIR}" == "/public_html/apiapp/" ]] || { echo "::error::Both brands must deploy to the shared /public_html/apiapp/ backend."; invalid=1; }
@@ -640,14 +640,30 @@ jobs:
           server-dir: ${{ env.GODADDY_COMMON_ROOT_DIR }}
           state-name: .godaddy-common-root-routing-state.json
 
-      - name: Verify production web application
+      - name: Verify deployed frontend(s)
+        shell: bash
         env:
-          PRODUCTION_WEB_URL: ${{ steps.brand.outputs.web_url }}
+          BRAND: ${{ inputs.brand }}
+          CLOUDCOMAI_WEB_URL: ${{ env.CLOUDCOMAI_WEB_URL }}
+          TEXTTORA_WEB_URL: ${{ env.TEXTTORA_WEB_URL }}
         run: |
-          curl --fail --silent --show-error \
-            --retry 5 \
-            --retry-delay 10 \
-            --retry-all-errors \
-            --output /dev/null \
-            "${PRODUCTION_WEB_URL}"
-
+          set -euo pipefail
+          verify_frontend() {
+            local brand="$1" url="$2"
+            echo "Verifying $brand at $url"
+            curl --fail --silent --show-error \
+              --retry 5 \
+              --retry-delay 10 \
+              --retry-all-errors \
+              --output /dev/null \
+              "$url"
+          }
+          case "$BRAND" in
+            cloudcomai) verify_frontend cloudcomai "$CLOUDCOMAI_WEB_URL" ;;
+            texttora) verify_frontend texttora "$TEXTTORA_WEB_URL" ;;
+            both)
+              verify_frontend cloudcomai "$CLOUDCOMAI_WEB_URL"
+              verify_frontend texttora "$TEXTTORA_WEB_URL"
+              ;;
+            *) echo "::error::Unsupported frontend verification selection."; exit 1 ;;
+          esac
