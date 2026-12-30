@@ -360,6 +360,7 @@ jobs:
           # Deployment endpoints are isolated from the public application API.
           cp backend/api/deploy-backup.php .deploy/backup/
           cp backend/api/deploy-database-backup.php .deploy/backup/
+          cp backend/lib/brand_context.php .deploy/backup/
           cp backend/deploy-migrations/backup/deployment_database_backup.php .deploy/backup/
           rm -f \
             .deploy/backend/api/deploy-backup.php \
