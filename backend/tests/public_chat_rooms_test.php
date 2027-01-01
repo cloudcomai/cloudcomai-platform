@@ -49,7 +49,7 @@ assert(str_contains($languageMigration, "SELECT 'French' AS name,'fr' AS code"))
 assert(str_contains($languageMigration,"'Manipuri (Meitei)','mni'"));
 assert(substr_count($languageMigration,"UNION ALL SELECT")+1===21);
 assert(str_contains($languageMigration,"room_type='language'"));
-assert(str_contains($fresh, "SELECT 'French','fr'"));
+assert(str_contains($fresh, "SELECT 'French' AS name,'fr' AS code"));
 assert(str_contains($fresh, "'Telugu','te'"));
 assert(str_contains($fresh, "'Urdu','ur'"));
 assert(str_contains($languageMigration, "'Telugu','te'"));
