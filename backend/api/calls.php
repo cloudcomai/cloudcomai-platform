@@ -8,8 +8,6 @@ $user = auth_user();
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('Method not allowed', 405);
 
 $data = input();
-$pdo = db();
-$brandId = current_brand_id();
 $action = (string)($data['action'] ?? 'start');
 
 if ($action === 'start') {
@@ -28,6 +26,8 @@ if ($action === 'accept') {
 }
 
 if (in_array($action, ['decline', 'end'], true)) {
+    $pdo = db();
+    $brandId = current_brand_id();
     // Keep cleanup available for any stale legacy sessions. Scope by brand and
     // participant so cleanup cannot affect another brand's call records.
     $id = (int)($data['call_id'] ?? 0);
