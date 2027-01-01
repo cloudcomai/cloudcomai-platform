@@ -66,4 +66,18 @@ expect($wrongMethod['status'] === 405, 'Wrong method was not rejected');
 $missing = $router->resolve('GET', '/api/v1/does-not-exist');
 expect($missing['status'] === 404, 'Missing route was not rejected');
 
+
+$config = ['app' => []];
+require_once __DIR__ . '/../lib/call_feature_flags.php';
+expect(call_feature_enabled('audio') === false, 'Legacy audio calling must remain disabled by default');
+expect(call_feature_enabled('video') === false, 'Legacy video calling must remain disabled by default');
+
+$legacyCallsSource = file_get_contents(__DIR__ . '/../api/calls.php');
+expect(is_string($legacyCallsSource), 'Could not read legacy calls endpoint');
+expect(str_contains($legacyCallsSource, "require_once __DIR__ . '/../lib/call_feature_flags.php'"), 'Legacy calls endpoint must use fail-closed calling flags');
+expect(!str_contains($legacyCallsSource, 'INSERT INTO calls'), 'Legacy endpoint must not create call sessions');
+expect(!str_contains($legacyCallsSource, 'random_token('), 'Legacy endpoint must not issue signaling tokens');
+expect(substr_count($legacyCallsSource, "Legacy calling endpoint is disabled.") === 2, 'Legacy start and accept actions must remain disabled');
+expect(str_contains($legacyCallsSource, 'WHERE id=? AND brand_id=? AND (caller_id=? OR recipient_id=?)'), 'Legacy cleanup must remain brand- and participant-scoped');
+
 echo "API router tests passed\n";
