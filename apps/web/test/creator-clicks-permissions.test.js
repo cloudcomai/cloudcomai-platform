@@ -55,12 +55,12 @@ test('Creator Clicks API client exposes dedicated Creator Clicks operations only
   assert.doesNotMatch(controls,/sendMessage|forwardMessage|ApiRoute\.MESSAGES|WebSocket/i);
 });
 
-test('Creator Clicks shared links reopen a post through the current audience check',()=>{
+test('Creator Clicks shared links reopen the full workspace through the current audience check',()=>{
   const app=read('../src/App.jsx');
   const panel=read('../src/components/CreatorClicksPanel.jsx');
-  assert.doesNotMatch(app,/creatorClicksPostIdFromLocation/);
-  assert.match(app,/const \[modal, setModal\] = useState\(null\)/);
-  assert.doesNotMatch(app,/CreatorClicksPanel/);
+  assert.match(app,/creatorClicksPostIdFromLocation/);
+  assert.match(app,/useState\(\(\) => creatorClicksPostIdFromLocation\(\) \? 'creator_clicks' : null\)/);
+  assert.match(app,/<CreatorClicksPanel user=\{user\}/);
   assert.match(panel,/getCreatorClicksPost/);
   assert.match(panel,/window\.location\.hash\.match/);
   assert.match(api,/if \(\$action === 'post'\)/);
@@ -155,7 +155,8 @@ test('Creator Clicks profile and follower-list privacy are enforced by backend p
   assert.match(api,/action === 'update_profile_privacy'/);
   assert.match(api,/profile_visibility.*private/);
   assert.match(api,/This follower list is private/);
-  assert.match(profileMedia,/if \(\$visibility === 'private'\)/);
+  assert.match(profileMedia,/profile_visibility/);
+  assert.match(profileMedia,/WHERE brand_id=\? AND follower_id=\? AND creator_id=\?/);
   assert.match(client,/updateCreatorClicksProfilePrivacy\(profileVisibility, followerListVisibility/);
 });
 
