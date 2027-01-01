@@ -5,6 +5,9 @@ on:
     branches: [main]
   push:
     branches: [main]
+  schedule:
+    # Full regression runs daily at 00:00 India Standard Time (18:30 UTC).
+    - cron: '30 18 * * *'
   workflow_dispatch:
     inputs:
       run_docker_deployment:
@@ -111,92 +114,108 @@ jobs:
           extensions: pdo_mysql, fileinfo, sodium
       - name: Check PHP syntax
         run: find backend -name '*.php' -type f -print0 | xargs -0 -n1 php -l
+      - name: Confirm PHP assertions are enabled
+        run: php -d zend.assertions=1 -d assert.exception=1 -r 'if (!ini_get("zend.assertions") || !ini_get("assert.exception")) { exit(1); } echo "PHP assertions enabled\\n";'
+      - name: Test consolidated ring bells fresh-install schema
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/consolidated_ring_bells_fresh_install_test.php
+      - name: Test consolidated schema parity
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/consolidated_schema_test.php
+      - name: Test private poll rendering safety
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/private-poll-render-safety.test.php
+      - name: Test private chat expiry list behavior
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/private_chat_expiry_list_test.php
+      - name: Test private chat search policy
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/private_chat_search_test.php
+      - name: Test public chat content policy
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/public_chat_content_policy_test.php
+      - name: Test retention cleanup CLI
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/retention_cleanup_cli_test.php
       - name: Test Creator Clicks audience
-        run: php backend/tests/creator_clicks_audience_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/creator_clicks_audience_test.php
       - name: Test Creator Clicks migration integration
-        run: php backend/tests/creator_clicks_migration_integration_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/creator_clicks_migration_integration_test.php
         env:
           CLOUDCOMAI_RUN_DB_TESTS: '1'
           CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
       - name: Test brand context and identity isolation
-        run: php backend/tests/brand_context_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/brand_context_test.php
       - name: Test brand identity migration
-        run: php backend/tests/brand_migration_integration_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/brand_migration_integration_test.php
         env:
           CLOUDCOMAI_RUN_DB_TESTS: '1'
           CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
       - name: Test API router
-        run: php backend/tests/api_router_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/api_router_test.php
       - name: Test MFA configuration
-        run: php backend/tests/mfa_config_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/mfa_config_test.php
       - name: Test chat font color
-        run: php backend/tests/chat_font_color_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/chat_font_color_test.php
       - name: Test screenshot alerts
-        run: php backend/tests/alerts_screenshot_only_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/alerts_screenshot_only_test.php
       - name: Test contact matching
-        run: php backend/tests/contact_matching_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/contact_matching_test.php
       - name: Test user validation
-        run: php backend/tests/user_validation_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/user_validation_test.php
       - name: Test poll expiry
-        run: php backend/tests/poll_expiry_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/poll_expiry_test.php
       - name: Test UTF-8 schema
-        run: php backend/tests/utf8mb4_schema_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/utf8mb4_schema_test.php
       - name: Test profile media presence
-        run: php backend/tests/profile_media_presence_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/profile_media_presence_test.php
       - name: Test notification push
-        run: php backend/tests/notification_push_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/notification_push_test.php
       - name: Test account backup
-        run: php backend/tests/account_backup_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/account_backup_test.php
       - name: Test deployment database backup and restore
-        run: php backend/tests/deployment_database_backup_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/deployment_database_backup_test.php
         env:
           CLOUDCOMAI_RUN_DB_TESTS: '1'
           CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
       - name: Test forwarded messages
-        run: php backend/tests/forward_message_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/forward_message_test.php
       - name: Test group attachment access
-        run: php backend/tests/group_attachment_access_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/group_attachment_access_test.php
       - name: Test group member roles
-        run: php backend/tests/group_member_roles_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/group_member_roles_test.php
       - name: Test group description persistence
-        run: php backend/tests/group_description_persistence_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/group_description_persistence_test.php
       - name: Test message read receipts
-        run: php backend/tests/message_read_receipts_feature_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/message_read_receipts_feature_test.php
       - name: Test mentions foundation
-        run: php backend/tests/mentions_foundation_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/mentions_foundation_test.php
       - name: Test public chat rooms
-        run: php backend/tests/public_chat_rooms_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/public_chat_rooms_test.php
       - name: Test public chat online profiles
-        run: php backend/tests/public_chat_online_profiles_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/public_chat_online_profiles_test.php
       - name: Test public chat moderation
-        run: php backend/tests/public_chat_moderation_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/public_chat_moderation_test.php
       - name: Test friend requests
-        run: php backend/tests/friend_requests_feature_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/friend_requests_feature_test.php
       - name: Test ring bells
-        run: php backend/tests/ring_bells_feature_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/ring_bells_feature_test.php
       - name: Test message profile visibility
-        run: php backend/tests/message_profile_visibility_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/message_profile_visibility_test.php
       - name: Test video messaging
-        run: php backend/tests/video_messaging_feature_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/video_messaging_feature_test.php
       - name: Test media upload resilience
-        run: php backend/tests/media_upload_resilience_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/media_upload_resilience_test.php
       - name: Test privacy messaging
-        run: php backend/tests/privacy_messaging_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/privacy_messaging_test.php
         env:
           CLOUDCOMAI_RUN_DB_TESTS: '1'
           CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
       - name: Test password recovery
-        run: php backend/tests/password_recovery_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/password_recovery_test.php
         env:
           CLOUDCOMAI_RUN_DB_TESTS: '1'
           CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
       - name: Test edit message policy
-        run: php backend/tests/edit_message_policy_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/edit_message_policy_test.php
         env:
           CLOUDCOMAI_RUN_DB_TESTS: '1'
           CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
       - name: Test mentions integration
-        run: php backend/tests/mentions_integration_test.php
+        run: php -d zend.assertions=1 -d assert.exception=1 backend/tests/mentions_integration_test.php
         env:
           CLOUDCOMAI_RUN_DB_TESTS: '1'
           CLOUDCOMAI_TEST_DB_PASSWORD: cloudcomai_test
