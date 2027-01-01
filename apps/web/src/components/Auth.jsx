@@ -5,6 +5,7 @@ import BrandLogo from './BrandLogo';
 import { Camera } from 'lucide-react';
 import { isPasswordResetToken } from '../utils/passwordRecovery';
 import { getRememberedDeviceToken } from '../services/platform';
+import { APP_BRAND } from '../brand.js';
 
 export default function Auth({ onAuth, authApi, initialMode = 'login', resetToken = '', initialMessage = '', onPasswordReset, onNavigateHome, onModeChange }) {
   const [mode, setMode] = useState(initialMode);
