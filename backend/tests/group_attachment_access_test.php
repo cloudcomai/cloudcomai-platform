@@ -22,7 +22,7 @@ assert(str_contains($handler, 'duration_hours'));
 assert(str_contains($handler, 'The group owner has enabled attachment downloads for %d hours. Access expires at %s UTC.'));
 assert(preg_match('/VALUES\\(\\?,\\s*\\?,\\s*\\?,\\s*"system",\\s*\\?,\\s*UTC_TIMESTAMP\\(\\)\\)/', $handler) === 1);
 assert(str_contains($handler, 'Download and forwarding access closed. The group owner has revoked temporary group-wide attachment access.'));
-assert(str_contains($handler, 'WHERE chat_id=? AND grant_scope="group" AND member_id=0 AND revoked_at IS NULL'));
+assert(str_contains($handler, 'WHERE chat_id=? AND brand_id=? AND grant_scope="group" AND member_id=0 AND revoked_at IS NULL'));
 assert(str_contains($handler, 'Individual member grants are persistent'));
 assert(str_contains($handler, 'expires_at<=UTC_TIMESTAMP() AND revoked_at IS NULL'));
 assert(str_contains($messages, 'Download and forwarding access closed. The temporary group attachment access period has expired.'));
