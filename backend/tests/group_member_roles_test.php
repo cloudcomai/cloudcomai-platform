@@ -50,8 +50,8 @@ assert(strpos($handler, '$addedNewMember = !$existing') < strpos($handler, '$wel
 assert(strpos($handler, 'UPDATE chat_members SET status="removed"') < strpos($handler, '$systemMessage = $pdo->prepare('));
 $webManagement = (string) file_get_contents(dirname(__DIR__, 2) . '/apps/web/src/components/GroupMembershipModal.jsx');
 $mobileManagement = (string) file_get_contents(dirname(__DIR__, 2) . '/apps/mobile/src/components/GroupManagement.js');
-assert(str_contains($webManagement, 'Administrators: {adminCount}/3 selected by the owner'));
-assert(str_contains($webManagement, 'disabled={loading || adminLimitReached}'));
+assert(str_contains($webManagement, 'Administrator limit: {adminCount}/3'));
+assert(str_contains($webManagement, 'disabled={loading || (member.role !== \'admin\' && adminLimitReached)}'));
 assert(str_contains($mobileManagement, 'Administrators · {adminCount}/3 selected by the owner'));
 assert(str_contains($mobileManagement, "role !== 'admin' && !adminLimitReached ? <Pressable disabled={busy}"));
 assert(!str_contains($mobileManagement, 'disabled={busy || adminLimitReached}'));
