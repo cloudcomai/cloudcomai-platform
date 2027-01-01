@@ -13,13 +13,13 @@ Baseline inventory from the mainline tree reviewed for this initiative:
 | Area | Test files | Runner |
 |---|---:|---|
 | PHP backend | 45 | PHP CLI; MySQL 8 for DB integration tests |
-| Python deployment/storage | 4 | Python 3 |
+| Python deployment/storage | 5 | Python 3 |
 | Web | 31 | Node built-in test runner |
 | Mobile | 47 | Node built-in test runner |
 | Shared packages | 12 | Node built-in test runner |
-| **Total** | **139** | Mixed |
+| **Total** | **140** | Mixed |
 
-The repository audit initially counted 140 test-like files; the 139 total above is the executable test inventory after excluding one PHP case/helper file from standalone test counts. PHP case files such as `account_backup_cases.php`, `forward_receipt_cases.php`, `lifecycle_cases.php`, and `public_status_cases.php` are included by larger integration suites and must not be invoked independently.
+The 45 PHP files include four case/helper files (`account_backup_cases.php`, `forward_receipt_cases.php`, `lifecycle_cases.php`, and `public_status_cases.php`) that are included by larger integration suites and must not be invoked independently. The 5 Python files comprise one backend storage test and four deployment/storage script tests.
 
 ### Web test coverage areas
 
