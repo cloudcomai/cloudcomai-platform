@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build --base=/app/",
     "preview": "vite preview --base=/app/",
-    "test": "node --test"
+    "test": "node --test --experimental-test-coverage"
   },
   "dependencies": {
     "@cloudcomai/api-client": "workspace:*",

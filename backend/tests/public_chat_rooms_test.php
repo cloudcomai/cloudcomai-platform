@@ -30,26 +30,30 @@ assert(str_contains($handler,"cm.status='active'"));
 
 $fresh=(string)file_get_contents(__DIR__.'/../database/fresh-install.sql');
 $migration=(string)file_get_contents(__DIR__.'/../database/migrations/013_public_city_chat_rooms.sql');
+$citySeedStart = strpos($fresh, "INSERT INTO chats(type,name,group_category,owner_id,retention_seconds,created_at)");
+$citySeedEnd = strpos($fresh, ') v', $citySeedStart);
+$citySeed = substr($fresh, $citySeedStart, $citySeedEnd - $citySeedStart);
+assert(substr_count($citySeed, "UNION ALL SELECT") + 1 === 50);
 foreach ([$fresh,$migration] as $sql) {
     assert(str_contains($sql,'WHERE NOT EXISTS'));
-    assert(substr_count($sql,"UNION ALL SELECT")+1===50);
     assert(str_contains($sql,"SELECT 'Ahmedabad'"));
     assert(str_contains($sql,"'Warangal'"));
 }
+assert(substr_count($migration, "UNION ALL SELECT") + 1 === 50);
 assert(str_contains($fresh,"'013_public_city_chat_rooms.sql'"));
 
 echo "public_chat_rooms_test.php passed\n";
 
 $languageMigration=(string)file_get_contents(__DIR__.'/../database/migrations/022_public_language_chat_rooms.sql');
-assert(str_contains($languageMigration,"'French','fr'"));
+assert(str_contains($languageMigration, "SELECT 'French' AS name,'fr' AS code"));
 assert(str_contains($languageMigration,"'Manipuri (Meitei)','mni'"));
 assert(substr_count($languageMigration,"UNION ALL SELECT")+1===21);
 assert(str_contains($languageMigration,"room_type='language'"));
-foreach ([$fresh,$languageMigration] as $sql) {
-    assert(str_contains($sql,"'French','fr'"));
-    assert(str_contains($sql,"'Telugu','te'"));
-    assert(str_contains($sql,"'Urdu','ur'"));
-}
+assert(str_contains($fresh, "SELECT 'French' AS name,'fr' AS code"));
+assert(str_contains($fresh, "'Telugu','te'"));
+assert(str_contains($fresh, "'Urdu','ur'"));
+assert(str_contains($languageMigration, "'Telugu','te'"));
+assert(str_contains($languageMigration, "'Urdu','ur'"));
 
 $languageNames=['French','Spanish','Arabic','Assamese','Bengali','Gujarati','Hindi','Kannada','Kashmiri','Konkani','Malayalam','Manipuri (Meitei)','Marathi','Nepali','Odia','Punjabi','Sanskrit','Sindhi','Tamil','Telugu','Urdu'];
 $previous=-1;
