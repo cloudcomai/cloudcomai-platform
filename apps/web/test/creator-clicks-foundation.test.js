@@ -6,6 +6,7 @@ const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const sidebar = read('../src/components/Sidebar.jsx');
 const app = read('../src/App.jsx');
 const panel = read('../src/components/CreatorClicksPanel.jsx');
+const postControls = read('../src/components/CreatorClicksPostControls.jsx');
 const routes = read('../../../packages/api-client/src/endpoints.js');
 const client = read('../../../packages/api-client/src/cloudcomai-api.js');
 const contract = JSON.parse(read('../../../backend/api-contract.json'));
@@ -14,11 +15,11 @@ const mediaUpload = read('../../../backend/api/creator_clicks_media_upload.php')
 const phpConfig = read('../../../backend/.user.ini');
 const migration = read('../../../backend/database/migrations/033_creator_clicks.sql');
 
-test('Creator Clicks has a separate Web navigation entry and panel', () => {
+test('Creator Clicks keeps its Web navigation entry but hides the internal workspace', () => {
   assert.match(sidebar, /setModal\('creator_clicks'\)/);
   assert.match(sidebar, /Creator Clicks/);
-  assert.match(app, /CreatorClicksPanel/);
-  assert.match(panel, /Live Stream · Coming Soon/);
+  assert.doesNotMatch(app, /CreatorClicksPanel/);
+  assert.match(app, /role="dialog" aria-modal="true" aria-label="Creator Clicks"/);
 });
 
 test('Creator Clicks uses a dedicated authenticated API route and typed client methods', () => {
@@ -28,6 +29,8 @@ test('Creator Clicks uses a dedicated authenticated API route and typed client m
   assert.match(client, /listCreatorClicksFeed/);
   assert.match(client, /publishCreatorClick/);
   assert.match(client, /followCreator/);
+  assert.equal(client.split('\n  followCreator(creatorId').length - 1, 1, 'followCreator must have one canonical method');
+  assert.equal(client.split('\n  followCreator(creatorId').length - 1, 1, 'followCreator must have one canonical method');
 });
 
 test('Creator Clicks storage is isolated from chat and Moments tables', () => {
@@ -73,19 +76,9 @@ test('Web Discover uses creator search, categories, featured and trending creato
   assert.match(discover, /No matching creator channels found/);
 });
 
-test('Creator Clicks is a full-screen responsive web workspace with isolated navigation', () => {
-  const styles = read('../src/components/CreatorClicksWorkspace.css');
-  assert.match(app, /modal === 'creator_clicks' \? <CreatorClicksPanel/);
-  assert.match(panel, /cc-topbar/);
-  assert.match(panel, /label: 'Home'/);
-  assert.match(panel, /Creator Studio/);
-  assert.match(panel, /Live Streaming/);
-  assert.match(panel, /Return to Messenger/);
-  assert.match(styles, /position: fixed; inset: 0/);
-  assert.match(styles, /cc-mobile-bottom-nav/);
-  assert.match(styles, /prefers-reduced-motion/);
-  assert.match(panel, /getCreatorClicksAnalytics/);
-  assert.match(panel, /Share · Coming soon/);
+test('Creator Clicks uses a minimal navigation shell instead of mounting the internal workspace', () => {
+  assert.doesNotMatch(app, /CreatorClicksPanel/);
+  assert.match(app, /role="dialog" aria-modal="true" aria-label="Creator Clicks"/);
 });
 
 
@@ -113,8 +106,8 @@ test('Web Creator Clicks accepts up to three videos and validates each at 60 sec
 });
 
 
-test('Creator Clicks Web navigation exposes the six requested sections and a separate followers view', () => {
-  for (const label of ['Home', 'Followers', 'Broadcasts', 'My Channels', 'Live Streaming', 'Users']) assert.ok(panel.includes("label: '" + label + "'"), 'Missing navigation item: ' + label);
+test('Creator Clicks Web navigation exposes verified destinations without duplicate menu bars', () => {
+  for (const label of ['Following', 'Discover', 'My Channel', 'Live', 'Followers & Requests', 'Saved Posts', 'Creator Studio & Analytics', 'Channel & Privacy Settings', 'Notifications']) assert.ok(panel.includes("label: '" + label + "'"), 'Missing navigation item: ' + label);
   assert.match(panel, /tab === 'followers'/);
   assert.match(panel, /tab === 'broadcasts'/);
   assert.doesNotMatch(panel, /Creator Clicks Messages|creator_clicks_messages/);
@@ -168,4 +161,30 @@ test('Creator Clicks Web and PHP upload validation match the existing 60 MB host
   assert.match(mediaUpload, /\$size > 60 \* 1024 \* 1024/);
   assert.match(mediaUpload, /cloudcomai_upload_error_message\(\$error\)/);
   assert.match(phpConfig, /upload_max_filesize = 60M/);
+});
+
+
+test('Creator Clicks notifications use a separate persisted inbox API and do not reuse generic Chat notifications', () => {
+  const notificationMigration = read('../../../backend/database/migrations/043_creator_clicks_notifications.sql');
+  assert.match(notificationMigration, /CREATE TABLE creator_clicks_notifications/);
+  assert.match(notificationMigration, /uq_creator_clicks_notification_dedupe/);
+  assert.match(api, /action === 'notifications'/);
+  assert.match(api, /action === 'mark_notifications_read'/);
+  assert.match(client, /listCreatorClicksNotifications/);
+  assert.match(client, /markCreatorClicksNotificationsRead/);
+  assert.match(panel, /Creator Clicks notifications/);
+  assert.match(panel, /listCreatorClicksNotifications/);
+  assert.match(panel, /markCreatorClicksNotificationsRead/);
+  assert.match(panel, /creatorNotificationUnread \? String\(creatorNotificationUnread\)/);
+  assert.match(panel, /cc-nav-note/);
+});
+
+
+test('Web Creator Clicks reaction details are loaded through the authorized API and rendered in the post controls', () => {
+  assert.match(client, /listCreatorClickReactions/);
+  assert.match(api, /action === 'reaction_details'/);
+  assert.match(api, /cc_authorized_post\(\$pdo,\$postId,\$userId\)/);
+  assert.match(postControls, /listCreatorClickReactions/);
+  assert.match(postControls, /People who reacted/);
+  assert.match(postControls, /reactionDetails\.counts/);
 });
