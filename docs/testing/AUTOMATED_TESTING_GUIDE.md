@@ -102,7 +102,7 @@ The `Validate monorepo` workflow runs on pull requests to `main`, pushes to `mai
 4. CloudComAI and TextTora web builds.
 5. Expo mobile export.
 6. PHP syntax and the explicitly enumerated PHP test suites against an isolated MySQL 8 service.
-7. The opt-in Docker deployment simulation only under its existing guarded conditions.
+7. The opt-in Docker deployment simulation only under its existing guarded conditions.\n\nA separate CodeQL workflow scans JavaScript/TypeScript and Python. It does not deploy the application.
 
 The validation workflow does not deploy the application. Do not use the combined PR action command as a test trigger because that command also includes a production deployment workflow.
 
@@ -117,7 +117,7 @@ The existing suite is a useful regression foundation, but test file counts do no
 
 Static/source-contract tests should remain where they protect important wiring or deployment contracts, but they are not substitutes for runtime UI or API behavior tests. When adding a behavior test, prefer asserting the user-visible or API-visible outcome rather than implementation-specific source formatting.
 
-The repository did not contain an established Playwright/Cypress browser E2E suite, Maestro/Detox/Appium device E2E suite, accessibility automation, visual regression, load testing, or dedicated dependency/security scanning workflow at the time of this audit. Node's built-in test runner now emits native per-workspace coverage summaries; this is an initial coverage signal, not yet a consolidated threshold or coverage artifact. These are separate testing layers and must be added deliberately with stable test accounts, isolated test services, deterministic fixtures, and non-production endpoints. Do not represent the current Node source tests or Expo export as browser/device E2E coverage.
+The repository did not contain an established Playwright/Cypress browser E2E suite, Maestro/Detox/Appium device E2E suite, accessibility automation, visual regression, or load testing at the time of this audit. A separate CodeQL workflow now scans JavaScript/TypeScript and Python on pull requests, mainline pushes, and weekly schedule. PHP-specific static security analysis and dependency review remain unconfigured. Node's built-in test runner now emits native per-workspace coverage summaries; this is an initial coverage signal, not yet a consolidated threshold or coverage artifact. These are separate testing layers and must be added deliberately with stable test accounts, isolated test services, deterministic fixtures, and non-production endpoints. Do not represent the current Node source tests or Expo export as browser/device E2E coverage.
 
 ## Recommended acceptance gates
 
