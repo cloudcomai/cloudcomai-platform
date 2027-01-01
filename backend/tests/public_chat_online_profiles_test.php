@@ -5,7 +5,7 @@ $root = dirname(__DIR__);
 $handler = (string)file_get_contents($root . '/api/public_chats.php');
 foreach ([
     "u.dob,u.gender",
-    "LEFT JOIN profile_visibility pv ON pv.user_id=u.id",
+    "LEFT JOIN profile_visibility pv ON pv.brand_id=u.brand_id AND pv.user_id=u.id",
     "COALESCE(pv.share_age,1) AS share_age",
     "COALESCE(pv.share_gender,1) AS share_gender",
     "public_room_relationship_for_users((int)\$user['id'],\$memberId)",
