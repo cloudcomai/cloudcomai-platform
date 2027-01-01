@@ -81,7 +81,7 @@ assert(str_contains($mobileProfile, 'onPress={() => openMemberProfile(member)}')
 assert(str_contains($mobileProfile, 'platformApi.getUserProfile(memberId)'));
 assert(str_contains($mobileProfile, 'platformApi.sendFriendRequest(Number(profile.id))'));
 assert(str_contains($mobileProfile, 'platformApi.respondToFriendRequest(Number(relationship.request_id),'));
-assert(str_contains($webProfile, 'onClick={() => openMemberProfile(m)}'));
+assert(str_contains($webProfile, 'onClick={() => openMemberProfile(member)}'));
 assert(str_contains($webProfile, 'ApiRoute.USER_PROFILE'));
 assert(str_contains($webProfile, 'ApiRoute.FRIEND_REQUESTS'));
 assert(str_contains($webProfile, "action: \'send\'"));
