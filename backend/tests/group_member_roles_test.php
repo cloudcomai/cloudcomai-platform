@@ -44,7 +44,7 @@ assert(str_contains($handler, 'SELECT owner_id,name FROM chats WHERE id=? AND br
 assert(str_contains($handler, '$addedNewMember = !$existing || $existing[\'status\'] !== \'active\''));
 assert(str_contains($handler, '$welcomeBody = \'Welcome \' . $targetName . \' to \' . $welcomeGroupName . \'!\''));
 assert(str_contains($handler, '$welcomeGroupName = $groupName !== \'\' ? $groupName : \'the group\''));
-assert(str_contains($handler, '$welcomeMessage->execute([$chatId, $userId, $welcomeBody])'));
+assert(str_contains($handler, '$welcomeMessage->execute([current_brand_id(),$chatId, $userId, $welcomeBody])'));
 assert(strpos($handler, 'INSERT INTO chat_members(chat_id,user_id,role,status,joined_at)') < strpos($handler, '$welcomeMessage->execute'));
 assert(strpos($handler, '$addedNewMember = !$existing') < strpos($handler, '$welcomeMessage->execute'));
 assert(strpos($handler, 'UPDATE chat_members SET status="removed"') < strpos($handler, '$systemMessage = $pdo->prepare('));
