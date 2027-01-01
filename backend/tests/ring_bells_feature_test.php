@@ -18,7 +18,7 @@ assert(str_contains($handler, 'ORDER BY watched ASC'));
 assert(str_contains($handler, 's.deleted_at IS NULL'));
 assert(str_contains($handler, 'storedMediaPath'));
 assert(str_contains($handler, 'unlink($storedMediaPath)'));
-assert(str_contains($handler, 'INSERT INTO stories(user_id,type,content,audience,created_at,expires_at)'));
+assert(str_contains($handler, 'INSERT INTO stories(brand_id,user_id,type,content,audience,created_at,expires_at)'));
 
 $mediaUpload = (string)file_get_contents($root . '/api/story_media_upload.php');
 foreach (['50 * 1024 * 1024','video/mp4','image/jpeg','is_uploaded_file','cloudcomai_detect_mime_type','is_writable'] as $needle) {
