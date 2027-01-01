@@ -40,7 +40,7 @@ assert(str_contains($handler, '$targetName . \' was removed from the group\''));
 assert(str_contains($handler, '$targetName . \' left the group\''));
 assert(str_contains($handler, 'INSERT INTO messages(brand_id,chat_id,sender_id,type,body,created_at) VALUES(?,?, ?, "system", ?, UTC_TIMESTAMP())'));
 assert(str_contains($handler, 'create_chat_notifications($chatId, $userId'));
-assert(str_contains($handler, 'SELECT owner_id,name FROM chats WHERE id=? AND type="group" FOR UPDATE'));
+assert(str_contains($handler, 'SELECT owner_id,name FROM chats WHERE id=? AND brand_id=? AND type="group" FOR UPDATE'));
 assert(str_contains($handler, '$addedNewMember = !$existing || $existing[\'status\'] !== \'active\''));
 assert(str_contains($handler, '$welcomeBody = \'Welcome \' . $targetName . \' to \' . $welcomeGroupName . \'!\''));
 assert(str_contains($handler, '$welcomeGroupName = $groupName !== \'\' ? $groupName : \'the group\''));
