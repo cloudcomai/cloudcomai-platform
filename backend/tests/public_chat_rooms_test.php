@@ -45,15 +45,15 @@ assert(str_contains($fresh,"'013_public_city_chat_rooms.sql'"));
 echo "public_chat_rooms_test.php passed\n";
 
 $languageMigration=(string)file_get_contents(__DIR__.'/../database/migrations/022_public_language_chat_rooms.sql');
-assert(str_contains($languageMigration,"'French','fr'"));
+assert(str_contains($languageMigration, "SELECT 'French' AS name,'fr' AS code"));
 assert(str_contains($languageMigration,"'Manipuri (Meitei)','mni'"));
 assert(substr_count($languageMigration,"UNION ALL SELECT")+1===21);
 assert(str_contains($languageMigration,"room_type='language'"));
-foreach ([$fresh,$languageMigration] as $sql) {
-    assert(str_contains($sql,"'French','fr'"));
-    assert(str_contains($sql,"'Telugu','te'"));
-    assert(str_contains($sql,"'Urdu','ur'"));
-}
+assert(str_contains($fresh, "SELECT 'French','fr'"));
+assert(str_contains($fresh, "'Telugu','te'"));
+assert(str_contains($fresh, "'Urdu','ur'"));
+assert(str_contains($languageMigration, "'Telugu','te'"));
+assert(str_contains($languageMigration, "'Urdu','ur'"));
 
 $languageNames=['French','Spanish','Arabic','Assamese','Bengali','Gujarati','Hindi','Kannada','Kashmiri','Konkani','Malayalam','Manipuri (Meitei)','Marathi','Nepali','Odia','Punjabi','Sanskrit','Sindhi','Tamil','Telugu','Urdu'];
 $previous=-1;
