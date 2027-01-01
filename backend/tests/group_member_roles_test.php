@@ -84,8 +84,8 @@ assert(str_contains($mobileProfile, 'platformApi.respondToFriendRequest(Number(r
 assert(str_contains($webProfile, 'onClick={() => openMemberProfile(member)}'));
 assert(str_contains($webProfile, 'ApiRoute.USER_PROFILE'));
 assert(str_contains($webProfile, 'ApiRoute.FRIEND_REQUESTS'));
-assert(str_contains($webProfile, "action: \'send\'"));
-assert(str_contains($webProfile, "action: \'accept\'"));
+assert(str_contains($webProfile, 'action: \'send\''));
+assert(str_contains($webProfile, 'action: \'accept\''));
 assert(str_contains($profileHandler, 'shared_chat.type IN ("private","public","group")'));
 
 assert(str_contains($mobileProfile, "updateMemberFriendship('decline')"));
