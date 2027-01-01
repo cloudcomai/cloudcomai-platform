@@ -29,7 +29,7 @@ assert(str_contains($handler,'realpath($sourcePath)'));
 assert(str_contains($handler,'@copy($sourceRealPath, $forwardPath)'));
 assert(str_contains($handler,'$createdFiles'));
 assert(str_contains($handler,'foreach ($createdFiles as $createdFile) @unlink($createdFile)'));
-assert(!str_contains($handler,"fopen($sourcePath, 'rb')"));
-assert(!str_contains($handler,"fopen($forwardPath, 'xb')"));
+assert(!str_contains($handler, 'fopen($sourcePath, \'rb\')'));
+assert(!str_contains($handler, 'fopen($forwardPath, \'xb\')'));
 
 echo "forward_message_test.php passed\n";
