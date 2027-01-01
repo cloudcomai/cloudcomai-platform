@@ -28,3 +28,10 @@ test('Invitation fallbacks use the active brand instead of a fixed CloudComAI la
   assert.match(invitation, /APP_BRAND\.name/);
   assert.doesNotMatch(invitation, /CloudComAI group/);
 });
+
+
+test('registration form imports the active brand before rendering its brand-specific User ID label', () => {
+  const auth = fs.readFileSync(new URL('../src/components/Auth.jsx', import.meta.url), 'utf8');
+  assert.match(auth, /import \{ APP_BRAND \} from '\.\.\/brand\.js';/);
+  assert.match(auth, /\$\{APP_BRAND\.name\} User ID/);
+});
