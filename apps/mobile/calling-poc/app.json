@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "CloudComAI Calling POC",
+    "slug": "cloudcomai-calling-poc",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "platforms": ["android"],
+    "android": {
+      "package": "com.cloudcomai.callingpoc",
+      "versionCode": 1
+    },
+    "plugins": [
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "Allow CloudComAI Calling POC to access the camera during a test call.",
+          "microphonePermission": "Allow CloudComAI Calling POC to access the microphone during a test call."
+        }
+      ]
+    ]
+  }
+}
