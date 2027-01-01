@@ -76,9 +76,10 @@ test('Web Discover uses creator search, categories, featured and trending creato
   assert.match(discover, /No matching creator channels found/);
 });
 
-test('Creator Clicks uses a minimal navigation shell instead of mounting the internal workspace', () => {
-  assert.doesNotMatch(app, /CreatorClicksPanel/);
-  assert.match(app, /role="dialog" aria-modal="true" aria-label="Creator Clicks"/);
+test('Creator Clicks mounts its existing workspace instead of a title-only shell', () => {
+  assert.match(app, /CreatorClicksPanel/);
+  assert.match(app, /<CreatorClicksPanel user=\\{user\\}/);
+  assert.match(panel, /Creator Clicks/);
 });
 
 
@@ -165,9 +166,9 @@ test('Creator Clicks Web and PHP upload validation match the existing 60 MB host
 
 
 test('Creator Clicks notifications use a separate persisted inbox API and do not reuse generic Chat notifications', () => {
-  const notificationMigration = read('../../../backend/database/migrations/043_creator_clicks_notifications.sql');
+  const notificationMigration = read('../../../backend/database/migrations/060_creator_clicks_notifications.sql');
   assert.match(notificationMigration, /CREATE TABLE creator_clicks_notifications/);
-  assert.match(notificationMigration, /uq_creator_clicks_notification_dedupe/);
+  assert.match(notificationMigration, /uq_creator_clicks_notifications_brand_dedupe/);
   assert.match(api, /action === 'notifications'/);
   assert.match(api, /action === 'mark_notifications_read'/);
   assert.match(client, /listCreatorClicksNotifications/);
