@@ -1,29 +1,44 @@
 <?php
+declare(strict_types=1);
+
 require __DIR__ . '/../lib/bootstrap.php';
+require_once __DIR__ . '/../lib/call_feature_flags.php';
+
 $user = auth_user();
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Method not allowed', 405);
-$d = input();
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('Method not allowed', 405);
+
+$data = input();
 $pdo = db();
 $brandId = current_brand_id();
-$action = (string)($d['action'] ?? 'start');
+$action = (string)($data['action'] ?? 'start');
+
 if ($action === 'start') {
-    $recipient = (int)($d['recipient_id'] ?? 0);
-    $type = (string)($d['type'] ?? 'audio');
-    if (!in_array($type, ['audio', 'video'], true) || $recipient < 1) fail('Invalid call');
-    $recipientCheck = $pdo->prepare('SELECT id FROM users WHERE id=? AND brand_id=? AND account_status="active" LIMIT 1');
-    $recipientCheck->execute([$recipient, $brandId]);
-    if (!$recipientCheck->fetchColumn()) fail('Recipient not found', 404);
-    $session = random_token(24);
-    $st = $pdo->prepare('INSERT INTO calls(brand_id,caller_id,recipient_id,type,status,session_token_hash,created_at,expires_at) VALUES(?,?,?,?, "ringing",SHA2(?,256),UTC_TIMESTAMP(),UTC_TIMESTAMP()+INTERVAL 2 MINUTE)');
-    $st->execute([$brandId, $user['id'], $recipient, $type, $session]);
-    out(['call_id'=>(int)$pdo->lastInsertId(),'signaling_token'=>$session,'status'=>'ringing'], 201);
+    $type = (string)($data['type'] ?? 'audio');
+    if (!call_feature_enabled($type)) fail('Calling is coming soon.', 403);
+
+    // Never issue legacy signaling tokens or create calls through this endpoint.
+    // All new calling work must use the secure private-chat endpoint.
+    fail('Legacy calling endpoint is disabled.', 503);
 }
-if (in_array($action, ['accept','decline','end'], true)) {
-    $id = (int)($d['call_id'] ?? 0);
-    $status = $action === 'accept' ? 'accepted' : ($action === 'decline' ? 'declined' : 'ended');
-    $st = $pdo->prepare('UPDATE calls SET status=?,updated_at=UTC_TIMESTAMP() WHERE id=? AND brand_id=? AND (caller_id=? OR recipient_id=?)');
+
+if ($action === 'accept') {
+    // Legacy calls cannot be accepted. Secure private calling has its own
+    // authenticated, private-chat-bound lifecycle endpoint.
+    fail('Legacy calling endpoint is disabled.', 503);
+}
+
+if (in_array($action, ['decline', 'end'], true)) {
+    // Keep cleanup available for any stale legacy sessions. Scope by brand and
+    // participant so cleanup cannot affect another brand's call records.
+    $id = (int)($data['call_id'] ?? 0);
+    $status = $action === 'decline' ? 'declined' : 'ended';
+    $st = $pdo->prepare(
+        'UPDATE calls SET status=?,updated_at=UTC_TIMESTAMP()
+          WHERE id=? AND brand_id=? AND (caller_id=? OR recipient_id=?)'
+    );
     $st->execute([$status, $id, $brandId, $user['id'], $user['id']]);
     if ($st->rowCount() !== 1) fail('Call not found', 404);
-    out(['status'=>$status]);
+    out(['status' => $status]);
 }
+
 fail('Invalid action');
