@@ -90,7 +90,17 @@ try {
     $brandMigration=(string)file_get_contents($root.'/database/migrations/049_brand_scoped_creator_clicks.sql');
     $admin->exec($brandMigration);
     $admin->exec($brandMigration);
+    $admin->exec(file_get_contents($root.'/database/migrations/059_creator_clicks_profile_privacy.sql'));
+    $admin->exec(file_get_contents($root.'/database/migrations/060_creator_clicks_notifications.sql'));
     cc_migration_check((int)$admin->query("SELECT brand_id FROM creator_clicks_profiles WHERE user_id=1")->fetchColumn()===1,'Legacy Creator Clicks profiles must be backfilled to CloudComAI.');
+    $privacyDefaults=$admin->query('SELECT profile_visibility,follower_list_visibility FROM creator_clicks_profiles WHERE user_id=1 AND brand_id=1')->fetch(PDO::FETCH_ASSOC);
+    cc_migration_check($privacyDefaults===['profile_visibility'=>'public','follower_list_visibility'=>'owner'],'Existing channels must retain backward-compatible privacy defaults.');
+    $admin->exec("INSERT INTO creator_clicks_notifications(brand_id,recipient_id,actor_id,event_type,dedupe_key) VALUES(1,2,3,'new_follower','same-key'),(2,$textFollowerId,$textCreatorId,'new_follower','same-key')");
+    cc_migration_check((int)$admin->query("SELECT COUNT(*) FROM creator_clicks_notifications WHERE dedupe_key='same-key'")->fetchColumn()===2,'Notification dedupe must be isolated per brand.');
+    $crossBrandNotificationRejected=false;
+    try{$admin->exec("INSERT INTO creator_clicks_notifications(brand_id,recipient_id,actor_id,event_type,dedupe_key) VALUES(1,2,$textCreatorId,'new_follower','cross-brand')");}catch(PDOException $error){$crossBrandNotificationRejected=true;}
+    cc_migration_check($crossBrandNotificationRejected,'Creator Clicks notifications must reject cross-brand actors.');
+
     cc_migration_check((int)$admin->query("SELECT brand_id FROM creator_clicks_posts WHERE id=1")->fetchColumn()===1,'Legacy Creator Clicks posts must be backfilled to CloudComAI.');
     cc_migration_check((int)$admin->query("SELECT brand_id FROM creator_clicks_follows WHERE follower_id=2 AND creator_id=1")->fetchColumn()===1,'Legacy Creator Clicks follows must be backfilled to CloudComAI.');
     $admin->exec("INSERT INTO creator_clicks_profiles(user_id,channel_id,display_name,channel_name) VALUES($textCreatorId,UUID(),'Text Creator','Text Creator Channel')");

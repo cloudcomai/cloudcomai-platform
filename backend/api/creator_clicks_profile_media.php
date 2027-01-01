@@ -41,6 +41,13 @@ if ($viewerId !== $ownerId) {
     $blocked = db()->prepare('SELECT 1 FROM creator_clicks_blocks WHERE brand_id=? AND ((blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)) LIMIT 1');
     $blocked->execute([current_brand_id(),$viewerId,$ownerId,$ownerId,$viewerId]);
     if ($blocked->fetchColumn()) fail('Creator picture is unavailable', 404);
+    $profile = db()->prepare('SELECT profile_visibility FROM creator_clicks_profiles WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL LIMIT 1');
+    $profile->execute([$ownerId,current_brand_id()]);
+    if ((string)($profile->fetchColumn() ?: 'private') === 'private') {
+        $follow = db()->prepare('SELECT 1 FROM creator_clicks_follows WHERE brand_id=? AND follower_id=? AND creator_id=? LIMIT 1');
+        $follow->execute([current_brand_id(),$viewerId,$ownerId]);
+        if (!$follow->fetchColumn()) fail('Creator picture is unavailable', 404);
+    }
     $userBlocked = db()->prepare('SELECT 1 FROM user_blocks WHERE brand_id=? AND ((user_id=? AND blocked_user_id=?) OR (user_id=? AND blocked_user_id=?)) LIMIT 1');
     $userBlocked->execute([current_brand_id(),$viewerId,$ownerId,$ownerId,$viewerId]);
     if ($userBlocked->fetchColumn()) fail('Creator picture is unavailable', 404);

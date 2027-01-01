@@ -23,13 +23,17 @@ export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUp
   const [replyingTo,setReplyingTo]=useState(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
+  const [reactionDetailsOpen,setReactionDetailsOpen]=useState(false);
+  const [reactionDetails,setReactionDetails]=useState({reactions:[],counts:{},total:0});
+  const [reactionDetailsLoading,setReactionDetailsLoading]=useState(false);
   const [editingCommentId,setEditingCommentId]=useState(null);
   const [editDraft,setEditDraft]=useState('');
   const owner=Number(post.creator_id)===Number(userId);
   const settings={audience:post.audience||'public',reaction_policy:post.reaction_policy||'everyone',comment_policy:post.comment_policy||'everyone',share_policy:post.share_policy||'everyone',save_policy:post.save_policy||'everyone'};
-  const canReact=settings.reaction_policy!=='disabled'&&(owner||post.can_react!==false);
+  const canReact=settings.reaction_policy!=='disabled'&&(owner||(post.can_reaction!==false&&post.can_react!==false));
   const canSave=settings.save_policy!=='disabled'&&(owner||post.can_save!==false);
   const canShare=settings.share_policy!=='disabled'&&(owner||post.can_share!==false);
+  const loadReactionDetails=async()=>{setReactionDetailsLoading(true);try{const r=await platformApi.listCreatorClickReactions(post.id);setReactionDetails(r?.data||{reactions:[],counts:{},total:0});setError('');}catch(e){setError(e.message||'Unable to load reaction details.');}finally{setReactionDetailsLoading(false);}};
   const loadComments=async()=>{try{const r=await platformApi.listCreatorClickComments(post.id);setComments(r?.data?.comments||[]);setCanComment(r?.data?.can_comment!==false);setError('');}catch(e){setError(e.message||'Unable to load comments.');}};
   useEffect(()=>{if(open)loadComments();},[open,post.id]);
   const update=async(key,value)=>{
@@ -53,8 +57,14 @@ export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUp
       <Pressable onPress={()=>setOpen(v=>!v)} style={pill}><Text style={{color:colors.text}}>Comments</Text></Pressable>
       <Pressable disabled={busy||!canSave} onPress={save} style={[pill,{opacity:settings.save_policy==='disabled'?0.4:1}]}><Text style={{color:colors.text}}>Save</Text></Pressable>
       <Pressable disabled={busy||!canShare} onPress={share} style={[pill,{opacity:settings.share_policy==='disabled'?0.4:1}]}><Text style={{color:colors.text}}>Share</Text></Pressable>
-      <Text style={{color:colors.muted,fontSize:11,marginTop:8}}>{post.reaction_count||0} reactions · {post.view_count||0} views</Text>
+      <Pressable onPress={()=>{const next=!reactionDetailsOpen;setReactionDetailsOpen(next);if(next)loadReactionDetails();}} style={{paddingVertical:8}}><Text style={{color:colors.text,fontSize:12,fontWeight:'700'}}>{post.reaction_count||0} reactions · {post.view_count||0} views</Text></Pressable>
     </View>
+    {reactionDetailsOpen?<View style={{marginTop:8,padding:10,borderRadius:10,backgroundColor:colors.panel}}>
+      <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{color:colors.text,fontWeight:'800'}}>People who reacted</Text><Pressable onPress={()=>setReactionDetailsOpen(false)}><Text style={{color:colors.muted,fontWeight:'700'}}>Close</Text></Pressable></View>
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:8}}>{Object.entries(reactionDetails.counts||{}).map(([reaction,count])=><Text key={reaction} style={{color:colors.text,fontSize:12}}>{reaction} {count}</Text>)}</View>
+      {reactionDetailsLoading?<Text style={{color:colors.muted,marginTop:10}}>Loading reactions…</Text>:reactionDetails.reactions?.length?reactionDetails.reactions.map(item=><View key={item.user_id} style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:8,borderBottomWidth:0.5,borderBottomColor:colors.border}}><Text>{item.reaction}</Text><View style={{flex:1}}><Text style={{color:colors.text,fontWeight:'700'}}>{item.display_name||'Creator'}</Text>{item.channel_name?<Text style={{color:colors.muted,fontSize:11}}>{item.channel_name}</Text>:null}</View></View>):<Text style={{color:colors.muted,marginTop:10}}>No visible reactions yet.</Text>}
+      {reactionDetails.total>reactionDetails.reactions?.length?<Text style={{color:colors.muted,fontSize:11,marginTop:8}}>Showing {reactionDetails.reactions.length} of {reactionDetails.total} reactions.</Text>:null}
+    </View>:null}
     {owner?<View style={{marginTop:10,padding:10,borderRadius:10,backgroundColor:colors.panel}}>
       <Text style={{color:colors.text,fontWeight:'800'}}>Post permissions · tap to change</Text>
       {['audience','reaction_policy','comment_policy','share_policy','save_policy'].map(key=><Pressable key={key} disabled={busy} onPress={()=>update(key,cycleValue(key,key==='audience'?cycle.audience:cycle.policy))} style={{paddingVertical:8,borderBottomWidth:0.5,borderBottomColor:colors.border}}><Text style={{color:colors.text}}>{key==='audience'?'Audience':key.replace('_policy','').replace(/^./,s=>s.toUpperCase())}: {label(settings[key])}  ›</Text></Pressable>)}
