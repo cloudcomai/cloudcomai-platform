@@ -15,11 +15,11 @@ const mediaUpload = read('../../../backend/api/creator_clicks_media_upload.php')
 const phpConfig = read('../../../backend/.user.ini');
 const migration = read('../../../backend/database/migrations/033_creator_clicks.sql');
 
-test('Creator Clicks keeps its Web navigation entry but hides the internal workspace', () => {
+test('Creator Clicks keeps its Web navigation entry and mounts the full workspace', () => {
   assert.match(sidebar, /setModal\('creator_clicks'\)/);
   assert.match(sidebar, /Creator Clicks/);
-  assert.doesNotMatch(app, /CreatorClicksPanel/);
-  assert.match(app, /role="dialog" aria-modal="true" aria-label="Creator Clicks"/);
+  assert.match(app, /CreatorClicksPanel/);
+  assert.match(app, /<CreatorClicksPanel user=\{user\}/);
 });
 
 test('Creator Clicks uses a dedicated authenticated API route and typed client methods', () => {
