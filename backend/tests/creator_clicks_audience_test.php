@@ -65,4 +65,14 @@ if (preg_match('/(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+)?(?:messages|chats|storie
     fwrite(STDERR, "FAIL: Creator Clicks implementation must not mutate Chat, Moments or notification storage\n");
     exit(1);
 }
+require_contains($api, 'profile_visibility', 'Private Creator Clicks profiles must be enforced by the API');
+require_contains($api, 'follower_list_visibility', 'Follower-list visibility must be configurable and enforced');
+require_contains($api, 'WHERE n.brand_id=? AND n.recipient_id=?', 'Creator Clicks notifications must be scoped to the active brand and recipient');
+require_contains($api, 'creator_clicks_notifications(brand_id,recipient_id,actor_id', 'Notification writes must include brand_id');
+require_contains($api, 'WHERE r.brand_id=? AND r.post_id=?', 'Reaction details must be scoped to the active brand and post');
+require_contains($media, 'profile_visibility', 'Post media must enforce private profile visibility');
+require_contains(file_get_contents($root . '/backend/api/creator_clicks_profile_media.php'), 'WHERE brand_id=? AND follower_id=? AND creator_id=?', 'Private profile media must require a same-brand approved follow');
+require_contains(file_get_contents($root . '/backend/database/migrations/059_creator_clicks_profile_privacy.sql'), "profile_visibility ENUM('public','private')", 'Profile privacy migration must use its unique migration number');
+require_contains(file_get_contents($root . '/backend/database/migrations/060_creator_clicks_notifications.sql'), 'UNIQUE KEY uq_creator_clicks_notifications_brand_dedupe (brand_id, dedupe_key)', 'Notification dedupe keys must be brand-scoped');
+
 echo "Creator Clicks audience and interaction authorization checks passed.\n";
