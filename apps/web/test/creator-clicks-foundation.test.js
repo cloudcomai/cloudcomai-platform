@@ -19,7 +19,7 @@ test('Creator Clicks keeps its Web navigation entry and mounts the full workspac
   assert.match(sidebar, /setModal\('creator_clicks'\)/);
   assert.match(sidebar, /Creator Clicks/);
   assert.match(app, /CreatorClicksPanel/);
-  assert.match(app, /<CreatorClicksPanel user=\{user\}/);
+  assert.ok(app.includes('<CreatorClicksPanel user={user}'));
 });
 
 test('Creator Clicks uses a dedicated authenticated API route and typed client methods', () => {
@@ -78,7 +78,7 @@ test('Web Discover uses creator search, categories, featured and trending creato
 
 test('Creator Clicks mounts its existing workspace instead of a title-only shell', () => {
   assert.match(app, /CreatorClicksPanel/);
-  assert.match(app, /<CreatorClicksPanel user=\\{user\\}/);
+  assert.ok(app.includes('<CreatorClicksPanel user={user}'));
   assert.match(panel, /Creator Clicks/);
 });
 
