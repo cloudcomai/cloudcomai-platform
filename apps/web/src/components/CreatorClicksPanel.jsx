@@ -298,8 +298,17 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
 
   const chooseMedia = async event => {
     const files = Array.from(event.target.files || []);
-    if (mediaType === 'image') {
+    const kindOf = file => file.type?.startsWith('video/') ? 'video' : file.type?.startsWith('image/') ? 'image' : 'unknown';
+    if (mediaType === 'mixed') {
+      const images = files.filter(file => kindOf(file) === 'image');
+      const videos = files.filter(file => kindOf(file) === 'video');
+      if (files.length < 2 || files.length > 5 || !images.length || !videos.length) { setError('Choose 2–5 files, including at least one image and one video.'); event.target.value = ''; return; }
+      if (images.some(file => file.size > 10 * 1024 * 1024)) { setError('Each image must be 10 MB or smaller.'); event.target.value = ''; return; }
+      if (videos.some(file => file.size > 60 * 1024 * 1024)) { setError('Each video must be 60 MB or smaller.'); event.target.value = ''; return; }
+      if (files.reduce((sum, file) => sum + file.size, 0) > 250 * 1024 * 1024) { setError('The combined media size must not exceed 250 MB.'); event.target.value = ''; return; }
+    } else if (mediaType === 'image') {
       if (files.length > 5) { setError('Choose no more than 5 images per post.'); event.target.value = ''; return; }
+      if (files.some(file => kindOf(file) !== 'image')) { setError('Choose image files only.'); event.target.value = ''; return; }
       if (files.some(file => file.size > 10 * 1024 * 1024)) { setError('Each image must be 10 MB or smaller.'); event.target.value = ''; return; }
     } else if (mediaType === 'video') {
       if (files.length > 3) { setError('Choose no more than 3 videos per post.'); event.target.value = ''; return; }
@@ -358,11 +367,17 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
       } else {
         if (!selectedMedia.length) throw new Error('Choose media before publishing.');
         if (mediaType === 'video' && (selectedMedia.length < 1 || selectedMedia.length > 3)) throw new Error('Choose between 1 and 3 videos per post.');
+        if (mediaType === 'mixed') {
+          const images = selectedMedia.filter(file => file.type?.startsWith('image/'));
+          const videos = selectedMedia.filter(file => file.type?.startsWith('video/'));
+          if (selectedMedia.length < 2 || selectedMedia.length > 5 || !images.length || !videos.length) throw new Error('Mixed posts require 2–5 files, including at least one image and one video.');
+          if (selectedMedia.reduce((sum, file) => sum + file.size, 0) > 250 * 1024 * 1024) throw new Error('The combined media size must not exceed 250 MB.');
+        }
         const uploaded = [];
         setUploadProgress(0);
         for (const [index, file] of selectedMedia.entries()) {
           const form = new FormData();
-          const uploadFile = mediaType === 'image' ? await optimizeImageForUpload(file) : file;
+          const uploadFile = file.type?.startsWith('image/') ? await optimizeImageForUpload(file) : file;
           form.append('file', uploadFile);
           const response = await uploadCreatorClicksMediaWithProgress(form, {
             onProgress: ratio => setUploadProgress((index + Math.max(0, Math.min(1, Number(ratio) || 0))) / selectedMedia.length),
