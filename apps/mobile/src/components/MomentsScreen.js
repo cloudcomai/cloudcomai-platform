@@ -17,7 +17,7 @@ import { APP_BRAND } from '../utils/brand';
 
 const PHOTO_MAX_BYTES = 12 * 1024 * 1024;
 const VIDEO_MAX_BYTES = 50 * 1024 * 1024;
-const VIDEO_MAX_SECONDS = 90;
+const VIDEO_MAX_SECONDS = 60;
 const TEXT_MAX_LENGTH = 500;
 
 const MOMENT_EMOJI_CATEGORIES = [
@@ -569,7 +569,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
       }
       if (nextType === 'video') {
         const durationSeconds = Number(picked.duration || 0) / 1000;
-        if (!durationSeconds || durationSeconds > VIDEO_MAX_SECONDS) throw new Error('Videos must be 90 seconds or shorter.');
+        if (!durationSeconds || durationSeconds > VIDEO_MAX_SECONDS) throw new Error('Videos must be 60 seconds or shorter.');
       }
       setType(nextType);
       setAsset(picked);
@@ -606,7 +606,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
       let content = text.trim();
       if (type !== 'text') {
         const durationSeconds = type === 'video' ? Math.ceil(Number(asset.duration || 0) / 1000) : undefined;
-        if (type === 'video' && (!durationSeconds || durationSeconds > VIDEO_MAX_SECONDS)) throw new Error('Videos must be 90 seconds or shorter.');
+        if (type === 'video' && (!durationSeconds || durationSeconds > VIDEO_MAX_SECONDS)) throw new Error('Videos must be 60 seconds or shorter.');
         const upload = await uploadMobileFile(ApiRoute.STORY_MEDIA_UPLOAD, { ...asset, size: asset.fileSize || asset.size }, {
           fieldName: 'file',
           fallbackName: type === 'video' ? 'moment.mp4' : 'moment.jpg',
