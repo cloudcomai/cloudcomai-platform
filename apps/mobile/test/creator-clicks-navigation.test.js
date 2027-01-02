@@ -59,6 +59,13 @@ test('Mobile Creator Clicks uses one accessible reaction picker with all seven s
   assert.match(controls, /Reaction selected/);
 });
 
+test('Creator Clicks follower avatars and names open the selected profile on mobile', () => {
+  assert.match(controls, /onOpenCreator/);
+  assert.match(controls, /Open '\+\(item\.name/);
+  assert.match(screen, /onOpenCreator=\{openProfile\}/);
+  assert.match(screen, /pageHistoryRef\.current\.push/);
+});
+
 test('Creator Clicks Mobile channel history paginates and publishing is owner-only', () => {
   assert.match(screen, /profileHasMore/);
   assert.match(screen, /before_id: profileCursor, limit: 20/);
