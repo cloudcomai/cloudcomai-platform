@@ -555,12 +555,12 @@ if ($method === 'POST' && $action === 'update_post') {
         $mime = cloudcomai_detect_mime_type($path);
         if (in_array($mime, ['image/jpeg','image/png','image/webp'], true)) {
             $fileBytes = (int)filesize($path);
-            if ($fileBytes > 60 * 1024 * 1024) fail('Images must be no larger than 60 MB', 422);
+            if ($fileBytes > 10 * 1024 * 1024) fail('Images must be no larger than 60 MB', 422);
             $totalMediaBytes += $fileBytes;
             $kind = 'image'; $imageCount++;
         } elseif (in_array($mime, ['video/mp4','video/quicktime','video/webm'], true)) {
             $fileBytes = (int)filesize($path);
-            if ($fileBytes > 210 * 1024 * 1024) fail('Videos must be no larger than 210 MB', 422);
+            if ($fileBytes > 50 * 1024 * 1024) fail('Videos must be no larger than 210 MB', 422);
             $totalMediaBytes += $fileBytes;
             $duration = cloudcomai_video_duration_seconds($path, $mime);
             if ($duration === null || $duration > 60) fail('Each video must be verifiable and 60 seconds or shorter', 422);
@@ -746,11 +746,11 @@ if ($method === 'POST' && $action === 'publish') {
         $totalMediaBytes += $fileSize;
         if ($totalMediaBytes > 250 * 1024 * 1024) fail('Creator Clicks media posts cannot exceed 250 MB combined', 422);
         if ($kind === 'image') {
-            if (!in_array($mime, ['image/jpeg','image/png','image/webp'], true) || $fileSize > 60 * 1024 * 1024) fail('Images must be valid JPG, PNG or WebP files no larger than 60 MB', 422);
+            if (!in_array($mime, ['image/jpeg','image/png','image/webp'], true) || $fileSize > 10 * 1024 * 1024) fail('Images must be valid JPG, PNG or WebP files no larger than 60 MB', 422);
             $duration = null;
         } elseif ($kind === 'video') {
             if (!in_array($mime, ['video/mp4','video/quicktime','video/webm'], true)) fail('Invalid video media type', 422);
-            if ($fileSize > 210 * 1024 * 1024) fail('Videos must be no larger than 210 MB', 422);
+            if ($fileSize > 50 * 1024 * 1024) fail('Videos must be no larger than 210 MB', 422);
             $duration = cloudcomai_video_duration_seconds($path, $mime);
             if ($duration === null) fail('The server could not verify one of the video files. Please re-upload it as a standard MP4 or MOV.', 422);
             if ($duration > 60) fail('Each Creator Clicks video must be 60 seconds or shorter', 422);
