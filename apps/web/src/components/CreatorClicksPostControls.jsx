@@ -33,8 +33,7 @@ export default function CreatorClicksPostControls({ post, userId, onReact, onPos
 
   const chooseReaction = reaction => {
     setReactionPickerOpen(false);
-    onReact?.(post, reaction);
-    setReactionToast('Reaction selected: ' + reaction);
+    Promise.resolve(onReact?.(post, reaction)).then(() => setReactionToast('Reaction saved: ' + reaction)).catch(() => setReactionToast('Reaction could not be saved. Please try again.'));
   };
 
   const loadReactionDetails = async () => {
