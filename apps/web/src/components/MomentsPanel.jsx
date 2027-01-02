@@ -7,7 +7,7 @@ import { APP_BRAND } from '../brand.js';
 const MAX_TEXT = 500;
 const MAX_PHOTO = 12 * 1024 * 1024;
 const MAX_VIDEO = 50 * 1024 * 1024;
-const MAX_VIDEO_SECONDS = 90;
+const MAX_VIDEO_SECONDS = 60;
 
 function mediaUrl(id) {
   const url = new URL(ApiRoute.STORY_MEDIA, `${API_BASE_URL}/`);
@@ -78,7 +78,19 @@ export default function MomentsPanel({ close, onOpenChat }) {
     const video = file.type.startsWith('video/');
     if (!video && !file.type.startsWith('image/')) { setError('Choose an image or video file.'); return; }
     if (file.size > (video ? MAX_VIDEO : MAX_PHOTO)) { setError(video ? 'Videos must be 50 MB or smaller.' : 'Photos must be 12 MB or smaller.'); return; }
-    if (video && file.duration > MAX_VIDEO_SECONDS) { setError('Videos must be 90 seconds or shorter.'); return; }
+    if (video) {
+      const objectUrl = URL.createObjectURL(file);
+      try {
+        const duration = await new Promise((resolve, reject) => {
+          const element = document.createElement('video'); element.preload = 'metadata';
+          element.onloadedmetadata = () => resolve(Number(element.duration));
+          element.onerror = () => reject(new Error('The selected video duration could not be verified.'));
+          element.src = objectUrl;
+        });
+        if (!Number.isFinite(duration) || duration <= 0 || duration > MAX_VIDEO_SECONDS) { setError('Videos must be verified and 60 seconds or shorter.'); return; }
+      } catch (e) { setError(e.message || 'Unable to verify video duration.'); return; }
+      finally { URL.revokeObjectURL(objectUrl); }
+    }
     setKind(video ? 'video' : 'photo');
     setAsset(file);
     setError('');
@@ -107,7 +119,7 @@ export default function MomentsPanel({ close, onOpenChat }) {
             video.onerror = () => resolve(0);
             video.src = URL.createObjectURL(asset);
           });
-          if (!duration || duration > MAX_VIDEO_SECONDS) throw new Error('Videos must be 90 seconds or shorter.');
+          if (!duration || duration > MAX_VIDEO_SECONDS) throw new Error('Videos must be 60 seconds or shorter.');
           form.append('duration_seconds', String(duration));
         }
         form.append('original_filename', uploadAsset.name || asset.name);
@@ -157,7 +169,7 @@ export default function MomentsPanel({ close, onOpenChat }) {
       <div className="moments-compose-card">
         <h3>Create a Moment</h3>
         <div className="moments-type-tabs">{['text','photo','video'].map(value => <button key={value} className={kind===value?'active':''} onClick={() => {setKind(value);setAsset(null);}}>{value==='text'?'Text':value==='photo'?'Photo':'Video'}</button>)}</div>
-        {kind==='text' ? <textarea maxLength={MAX_TEXT} value={text} onChange={e=>setText(e.target.value)} placeholder="What would you like to share?" /> : <label className="moments-file-picker"><input type="file" accept={kind==='photo'?'image/*':'video/*'} onChange={chooseFile}/><span>{asset ? asset.name : `Choose a ${kind}`}</span><small>{kind==='photo'?'Maximum 12 MB':'Maximum 50 MB · 90 seconds'}</small></label>}
+        {kind==='text' ? <textarea maxLength={MAX_TEXT} value={text} onChange={e=>setText(e.target.value)} placeholder="What would you like to share?" /> : <label className="moments-file-picker"><input type="file" accept={kind==='photo'?'image/*':'video/*'} onChange={chooseFile}/><span>{asset ? asset.name : `Choose a ${kind}`}</span><small>{kind==='photo'?'Maximum 12 MB':'Maximum 50 MB · 60 seconds'}</small></label>}
         {kind==='text' && <small className="moments-counter">{[...text].length}/500</small>}
         <div className="moments-audience"><label>Audience</label><select value={audience} onChange={e=>setAudience(e.target.value)}><option value="contacts">All Contacts</option><option value="groups">Selected Groups</option></select></div>
         {audience==='groups' && <div className="moments-group-options">{groups.map(group=><label key={group.id}><input type="checkbox" checked={groupIds.includes(Number(group.id))} onChange={e=>setGroupIds(current=>e.target.checked?[...current,Number(group.id)]:current.filter(id=>id!==Number(group.id)))}/>{group.name}</label>)}</div>}
