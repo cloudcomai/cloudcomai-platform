@@ -567,10 +567,12 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
       });
       if (result.canceled || !result.assets?.length) return;
       let totalBytes = 0;
-      for (const picked of result.assets) {
+      const verifiedAssets = result.assets.map(picked => {
+        const localFile = picked.uri ? new File(picked.uri) : null;
+        const size = Number(picked.fileSize || picked.size || localFile?.size || 0);
+        if (!Number.isFinite(size) || size <= 0) throw new Error('The size of every selected photo or video must be verified before publishing.');
         const mime = String(picked.mimeType || picked.type || '').toLowerCase();
         const video = mime.startsWith('video') || String(picked.fileName || '').match(/\.(mp4|mov|webm)$/i);
-        const size = Number(picked.fileSize || picked.size || 0);
         if (!video && size > PHOTO_MAX_BYTES) throw new Error('Each photo must be 12 MB or smaller.');
         if (video && size > VIDEO_MAX_BYTES) throw new Error('Each video must be 50 MB or smaller.');
         totalBytes += size;
@@ -578,11 +580,12 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
           const durationSeconds = Number(picked.duration || 0) / 1000;
           if (!durationSeconds || durationSeconds > VIDEO_MAX_SECONDS) throw new Error('Each video must be verified and 60 seconds or shorter.');
         }
-      }
+        return { ...picked, fileSize: size };
+      });
       if (totalBytes > 150 * 1024 * 1024) throw new Error('The combined media size must not exceed 150 MB.');
-      setType(result.assets.length > 1 ? 'mixed' : nextType);
-      setAssets(result.assets);
-      setAsset(result.assets[0]);
+      setType(verifiedAssets.length > 1 ? 'mixed' : nextType);
+      setAssets(verifiedAssets);
+      setAsset(verifiedAssets[0]);
       setText('');
     } catch (pickerError) {
       setError(pickerError?.message || 'Unable to select this media.');
