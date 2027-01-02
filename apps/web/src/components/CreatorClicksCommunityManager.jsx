@@ -1,8 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { platformApi } from '../services/platform';
+import { fetchApiBlob, platformApi } from '../services/platform';
 import { APP_BRAND } from '../brand.js';
 
-export default function CreatorClicksCommunityManager({ userId, onOpenPost }) {
+function CreatorClicksMemberAvatar({ userId, name }) {
+  const [url,setUrl]=useState('');
+  useEffect(()=>{let active=true;let objectUrl='';fetchApiBlob('v1/creator-clicks/profile-media',{user_id:Number(userId),kind:'creator'}).then(blob=>{if(active&&blob){objectUrl=URL.createObjectURL(blob);setUrl(objectUrl);}}).catch(()=>{});return()=>{active=false;if(objectUrl)URL.revokeObjectURL(objectUrl);};},[userId]);
+  const initial=Array.from(String(name||'Creator').trim())[0]?.toUpperCase()||'C';
+  return url?<img src={url} alt="Follower profile" loading="lazy" style={{width:38,height:38,borderRadius:'50%',objectFit:'cover',flexShrink:0}}/>:<span aria-hidden="true" className="cc-member-avatar-fallback">{initial}</span>;
+}
+
+export default function CreatorClicksCommunityManager({ userId, onOpenPost, onOpenCreator }) {
   const [tab,setTab]=useState('followers');
   const [followers,setFollowers]=useState([]);
   const [requests,setRequests]=useState([]);
@@ -57,7 +64,7 @@ export default function CreatorClicksCommunityManager({ userId, onOpenPost }) {
       <button type="button" className={tab==='saved'?'active':''} onClick={()=>setTab('saved')}>Saved ({saved.length})</button>
     </div>
     {error?<p role="alert" className="cc-alert">{error}</p>:null}
-    {tab==='followers'?followers.length?followers.map(item=><div className="cc-community-row" key={item.user_id}><div><strong>{item.name||`${APP_BRAND.name} user`}</strong></div><button type="button" className="cc-text-link cc-danger-link" disabled={busy} onClick={()=>remove(item.user_id)}>Remove follower</button></div>):<p className="cc-muted">Your approved followers will appear here.</p>:null}
+    {tab==='followers'?followers.length?followers.map(item=><div className="cc-community-row" key={item.user_id}><button type="button" className="cc-community-member" onClick={()=>onOpenCreator?.(item.user_id)} aria-label={'Open '+(item.name||'follower')+' profile'}><CreatorClicksMemberAvatar userId={item.user_id} name={item.name}/><strong>{item.name||`${APP_BRAND.name} user`}</strong></button><button type="button" className="cc-text-link cc-danger-link" disabled={busy} onClick={()=>remove(item.user_id)}>Remove follower</button></div>):<p className="cc-muted">Your approved followers will appear here.</p>:null}
     {tab==='requests'?requests.length?requests.map(item=><div className="cc-community-row" key={item.id}><div><strong>{item.name||`${APP_BRAND.name} user`}</strong><small>Requested {item.created_at||''}</small></div><span><button type="button" className="cc-primary-button" disabled={busy} onClick={()=>decide(item.id,'approve')}>Approve</button> <button type="button" className="cc-secondary-button" disabled={busy} onClick={()=>decide(item.id,'reject')}>Reject</button></span></div>):<p className="cc-muted">No pending follow requests.</p>:null}
     {tab==='saved'?saved.length?saved.map(item=><div className="cc-community-row" key={item.id}><div><strong>{item.display_name||item.name||'Creator'}</strong><small>{item.body||'Media post'}{item.available===false?' · No longer available':''}</small></div><span>{item.available!==false?<button type="button" className="cc-secondary-button" onClick={()=>onOpenPost?.(item.id)}>Open post</button>:null} <button type="button" className="cc-secondary-button" onClick={()=>platformApi.unsaveCreatorClick(item.id).then(load).catch(e=>setError(e.message))}>Remove saved</button></span></div>):<p className="cc-muted">Your private saved posts will appear here.</p>:null}
   </section>;
