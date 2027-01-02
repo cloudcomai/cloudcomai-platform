@@ -85,7 +85,7 @@ assert.match(stories, /\['contacts', 'groups', 'friends'\]/);
 assert.match(access, /function can_view_story/);
 assert.match(access, /audience === 'groups'/);
 assert.match(access, /user_story_hidden_contacts/);
-assert.match(upload, /12 \* 1024 \* 1024/);
+assert.match(upload, /150 \* 1024 \* 1024/);
 assert.match(upload, /durationSeconds > 60/);
 assert.match(media, /can_view_story/);
 assert.match(media, /no-store/);
