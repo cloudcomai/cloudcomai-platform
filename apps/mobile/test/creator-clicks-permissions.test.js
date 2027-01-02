@@ -98,6 +98,19 @@ test('Mobile Creator Clicks supports unlimited mixed media with 10 MB images, 50
   assert.doesNotMatch(screen,/result\.assets\.length > [35]/);
 });
 
+test('Mobile Creator Clicks exposes a Following list with profile navigation',()=>{
+  assert.match(controls,/listCreatorClicksFollowingCreators/);
+  assert.match(controls,/Following \(/);
+  assert.match(controls,/onOpenCreator/);
+});
+
+test('Mobile Creator Clicks supports reaction removal and a one-second animated media reaction',()=>{
+  const backend=read('../../../backend/api/creator_clicks.php');
+  assert.match(backend,/if \(\$previousReaction === \$reaction\)/);
+  assert.match(screen,/reactionBurst/);
+  assert.match(screen,/Animated\.sequence/);
+});
+
 test('Creator Clicks mobile video player reports playback errors and supports a fresh authenticated retry',()=>{
   assert.match(screen,/player\.addListener\('statusChange'/);
   assert.match(screen,/status === 'error'/);
