@@ -737,7 +737,7 @@ if ($method === 'POST' && $action === 'publish') {
         $fileSize = (int)filesize($path);
         if ($fileSize <= 0) fail('One or more uploaded media files are empty', 422);
         $totalMediaBytes += $fileSize;
-        if ($totalMediaBytes > 250 * 1024 * 1024) fail('Creator Clicks media posts cannot exceed 250 MB combined', 422);
+        if ($totalMediaBytes > 50 * 1024 * 1024) fail('Creator Clicks media posts cannot exceed 50 MB combined', 422);
         if ($kind === 'image') {
             if (!in_array($mime, ['image/jpeg','image/png','image/webp'], true) || $fileSize > 10 * 1024 * 1024) fail('Images must be valid JPG, PNG or WebP files no larger than 10 MB', 422);
             $duration = null;
