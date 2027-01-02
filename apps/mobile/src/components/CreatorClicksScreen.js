@@ -433,7 +433,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       }
       setMediaType(nextType);
       setAssets(result.assets);
-    } catch (e) { setError(e.message || 'Unable to select media.'); }
+    } catch (e) { const message = e.message || 'Unable to select media.'; setError(message); Alert.alert('Creator Clicks media limit', message); }
   };
 
   const createProfile = async () => {
