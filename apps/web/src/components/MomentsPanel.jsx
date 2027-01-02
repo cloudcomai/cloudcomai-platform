@@ -25,6 +25,7 @@ export default function MomentsPanel({ close, onOpenChat }) {
   const [kind, setKind] = useState('text');
   const [text, setText] = useState('');
   const [asset, setAsset] = useState(null);
+  const [assets, setAssets] = useState([]);
   const [search, setSearch] = useState('');
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -72,27 +73,34 @@ export default function MomentsPanel({ close, onOpenChat }) {
     return contacts.filter(person => !q || `${person.display_name || ''} ${person.registered_name || ''} ${person.registered_user_id_text || ''}`.toLowerCase().includes(q));
   }, [contacts, search]);
 
-  const chooseFile = event => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const video = file.type.startsWith('video/');
-    if (!video && !file.type.startsWith('image/')) { setError('Choose an image or video file.'); return; }
-    if (file.size > (video ? MAX_VIDEO : MAX_PHOTO)) { setError(video ? 'Videos must be 50 MB or smaller.' : 'Photos must be 12 MB or smaller.'); return; }
-    if (video) {
-      const objectUrl = URL.createObjectURL(file);
-      try {
-        const duration = await new Promise((resolve, reject) => {
-          const element = document.createElement('video'); element.preload = 'metadata';
-          element.onloadedmetadata = () => resolve(Number(element.duration));
-          element.onerror = () => reject(new Error('The selected video duration could not be verified.'));
-          element.src = objectUrl;
-        });
-        if (!Number.isFinite(duration) || duration <= 0 || duration > MAX_VIDEO_SECONDS) { setError('Videos must be verified and 60 seconds or shorter.'); return; }
-      } catch (e) { setError(e.message || 'Unable to verify video duration.'); return; }
-      finally { URL.revokeObjectURL(objectUrl); }
+  const chooseFile = async event => {
+    const files = Array.from(event.target.files || []);
+    if (!files.length) return;
+    if (files.length > 10) { setError('Choose no more than 10 media files per publishing batch.'); event.target.value = ''; return; }
+    let totalBytes = 0;
+    for (const file of files) {
+      const video = file.type.startsWith('video/');
+      if (!video && !file.type.startsWith('image/')) { setError('Choose image or video files only.'); event.target.value = ''; return; }
+      if (file.size > (video ? MAX_VIDEO : MAX_PHOTO)) { setError(video ? 'Each video must be 50 MB or smaller.' : 'Each photo must be 12 MB or smaller.'); event.target.value = ''; return; }
+      totalBytes += file.size;
+      if (video) {
+        const objectUrl = URL.createObjectURL(file);
+        try {
+          const duration = await new Promise((resolve, reject) => {
+            const element = document.createElement('video'); element.preload = 'metadata';
+            element.onloadedmetadata = () => resolve(Number(element.duration));
+            element.onerror = () => reject(new Error('A selected video duration could not be verified.'));
+            element.src = objectUrl;
+          });
+          if (!Number.isFinite(duration) || duration <= 0 || duration > MAX_VIDEO_SECONDS) throw new Error('Each video must be verified and 60 seconds or shorter.');
+        } catch (e) { setError(e.message || 'Unable to verify video duration.'); event.target.value = ''; return; }
+        finally { URL.revokeObjectURL(objectUrl); }
+      }
     }
-    setKind(video ? 'video' : 'photo');
-    setAsset(file);
+    if (totalBytes > 150 * 1024 * 1024) { setError('The combined media size must not exceed 150 MB.'); event.target.value = ''; return; }
+    setAssets(files);
+    setAsset(files[0]);
+    setKind(files.length > 1 ? 'mixed' : files[0].type.startsWith('video/') ? 'video' : 'photo');
     setError('');
   };
 
@@ -100,39 +108,42 @@ export default function MomentsPanel({ close, onOpenChat }) {
     if (busy) return;
     if (kind === 'text' && !text.trim()) { setError('Write something before publishing.'); return; }
     if (kind === 'text' && [...text].length > MAX_TEXT) { setError('Text Moments are limited to 500 characters.'); return; }
-    if (kind !== 'text' && !asset) { setError('Choose a photo or video first.'); return; }
+    if (kind !== 'text' && !assets.length && !asset) { setError('Choose a photo or video first.'); return; }
     if (audience === 'groups' && !groupIds.length) { setError('Select at least one group.'); return; }
     setBusy(true); setError('');
     try {
       await platformApi.updateStoryPrivacy(hiddenIds);
-      let content = text.trim();
-      if (kind !== 'text') {
-        const token = await sessionManager.getToken();
-        const form = new FormData();
-        const uploadAsset = kind === 'photo' ? await optimizeImageForUpload(asset) : asset;
-        form.append('file', uploadAsset);
-        if (kind === 'video') {
-          const duration = await new Promise(resolve => {
-            const video = document.createElement('video');
-            video.preload = 'metadata';
-            video.onloadedmetadata = () => { URL.revokeObjectURL(video.src); resolve(Math.ceil(video.duration)); };
-            video.onerror = () => resolve(0);
-            video.src = URL.createObjectURL(asset);
+      if (kind === 'text') {
+        await platformApi.createStory({ type: 'text', content: text.trim(), audience, group_ids: audience === 'groups' ? groupIds : [] });
+      } else {
+        const selected = assets.length ? assets : [asset];
+        for (const selectedAsset of selected) {
+          const isVideo = selectedAsset.type.startsWith('video/');
+          const token = await sessionManager.getToken();
+          const form = new FormData();
+          const uploadAsset = isVideo ? selectedAsset : await optimizeImageForUpload(selectedAsset);
+          form.append('file', uploadAsset);
+          if (isVideo) {
+            const duration = await new Promise(resolve => {
+              const element = document.createElement('video'); element.preload = 'metadata';
+              element.onloadedmetadata = () => { URL.revokeObjectURL(element.src); resolve(Math.ceil(element.duration)); };
+              element.onerror = () => resolve(0);
+              element.src = URL.createObjectURL(selectedAsset);
+            });
+            if (!duration || duration > MAX_VIDEO_SECONDS) throw new Error('Videos must be 60 seconds or shorter.');
+            form.append('duration_seconds', String(duration));
+          }
+          form.append('original_filename', uploadAsset.name || selectedAsset.name);
+          const response = await fetch(new URL(ApiRoute.STORY_MEDIA_UPLOAD, `${API_BASE_URL}/`), {
+            method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body: form,
           });
-          if (!duration || duration > MAX_VIDEO_SECONDS) throw new Error('Videos must be 60 seconds or shorter.');
-          form.append('duration_seconds', String(duration));
+          const uploaded = await response.json();
+          if (!response.ok) throw new Error(uploaded?.error || uploaded?.message || 'Media upload failed.');
+          if (!uploaded?.filename) throw new Error('The media upload did not return a valid file.');
+          await platformApi.createStory({ type: isVideo ? 'video' : 'photo', content: { media_filename: uploaded.filename, caption: '' }, audience, group_ids: audience === 'groups' ? groupIds : [] });
         }
-        form.append('original_filename', uploadAsset.name || asset.name);
-        const response = await fetch(new URL(ApiRoute.STORY_MEDIA_UPLOAD, `${API_BASE_URL}/`), {
-          method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body: form,
-        });
-        const uploaded = await response.json();
-        if (!response.ok) throw new Error(uploaded?.error || uploaded?.message || 'Media upload failed.');
-        if (!uploaded?.filename) throw new Error('The media upload did not return a valid file.');
-        content = { media_filename: uploaded.filename, caption: '' };
       }
-      await platformApi.createStory({ type: kind, content, audience, group_ids: audience === 'groups' ? groupIds : [] });
-      setText(''); setAsset(null); setKind('text'); setGroupIds([]);
+      setText(''); setAsset(null); setAssets([]); setKind('text'); setGroupIds([]);
       await load();
     } catch (e) { setError(e.message || 'Unable to publish this Moment.'); }
     finally { setBusy(false); }
@@ -168,7 +179,7 @@ export default function MomentsPanel({ close, onOpenChat }) {
     <div className="moments-layout">
       <div className="moments-compose-card">
         <h3>Create a Moment</h3>
-        <div className="moments-type-tabs">{['text','photo','video'].map(value => <button key={value} className={kind===value?'active':''} onClick={() => {setKind(value);setAsset(null);}}>{value==='text'?'Text':value==='photo'?'Photo':'Video'}</button>)}</div>
+        <div className="moments-type-tabs">{['text','photo','video'].map(value => <button key={value} className={kind===value?'active':''} onClick={() => {setKind(value);setAsset(null);setAssets([]);}}>{value==='text'?'Text':value==='photo'?'Photo':'Video'}</button>)}</div>
         {kind==='text' ? <textarea maxLength={MAX_TEXT} value={text} onChange={e=>setText(e.target.value)} placeholder="What would you like to share?" /> : <label className="moments-file-picker"><input type="file" accept={kind==='photo'?'image/*':'video/*'} onChange={chooseFile}/><span>{asset ? asset.name : `Choose a ${kind}`}</span><small>{kind==='photo'?'Maximum 12 MB':'Maximum 50 MB · 60 seconds'}</small></label>}
         {kind==='text' && <small className="moments-counter">{[...text].length}/500</small>}
         <div className="moments-audience"><label>Audience</label><select value={audience} onChange={e=>setAudience(e.target.value)}><option value="contacts">All Contacts</option><option value="groups">Selected Groups</option></select></div>
