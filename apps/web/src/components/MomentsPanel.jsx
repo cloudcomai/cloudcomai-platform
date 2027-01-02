@@ -38,6 +38,11 @@ function momentTime(value) {
   const date = new Date(String(value).replace(' ', 'T') + 'Z');
   return Number.isNaN(date.getTime()) ? 'Time unavailable' : date.toLocaleString();
 }
+function MomentSelectedPreview({ file }) {
+  const [source, setSource] = useState('');
+  useEffect(() => { const url = URL.createObjectURL(file); setSource(url); return () => URL.revokeObjectURL(url); }, [file]);
+  return file.type.startsWith('video/') ? <video src={source} controls muted playsInline /> : <img src={source} alt={file.name} />;
+}
 export default function MomentsPanel({ close, onOpenChat }) {
   const [stories, setStories] = useState([]);
   const [contacts, setContacts] = useState([]);
@@ -141,8 +146,10 @@ export default function MomentsPanel({ close, onOpenChat }) {
   }, [activeStory?.id, activeStory?.type, advanceMoment]);
 
   const chooseFile = async event => {
-    const files = Array.from(event.target.files || []);
-    if (!files.length) return;
+    const incoming = Array.from(event.target.files || []);
+    if (!incoming.length) return;
+    const existingKeys = new Set(assets.map(file => file.name + ':' + file.size + ':' + file.lastModified));
+    const files = [...assets, ...incoming.filter(file => !existingKeys.has(file.name + ':' + file.size + ':' + file.lastModified))];
     if (files.length > 10) { setError('Choose no more than 10 media files per Moment.'); event.target.value = ''; return; }
     let totalBytes = 0;
     for (const file of files) {
@@ -170,6 +177,11 @@ export default function MomentsPanel({ close, onOpenChat }) {
     setError('');
   };
 
+  const removeSelectedFile = index => {
+    const next = assets.filter((file, itemIndex) => itemIndex !== index);
+    setAssets(next); setAsset(next[0] || null);
+    setKind(next.length > 1 ? 'mixed' : next.length ? (next[0].type.startsWith('video/') ? 'video' : 'photo') : 'text');
+  };
   const publish = async () => {
     if (busy) return;
     if (kind === 'text' && !text.trim()) { setError('Write something before publishing.'); return; }
@@ -206,7 +218,7 @@ export default function MomentsPanel({ close, onOpenChat }) {
           const uploaded = await response.json();
           if (!response.ok) throw new Error(uploaded?.error || uploaded?.message || 'Media upload failed.');
           if (!uploaded?.filename) throw new Error('The media upload did not return a valid file.');
-          await platformApi.createStory({ type: isVideo ? 'video' : 'photo', content: { media_filename: uploaded.filename, caption: '' }, audience, group_ids: audience === 'groups' ? groupIds : [] });
+          await platformApi.createStory({ type: isVideo ? 'video' : 'photo', content: { media_filename: uploaded.filename, caption: text.trim() }, audience, group_ids: audience === 'groups' ? groupIds : [] });
         }
       }
       setText(''); setAsset(null); setAssets([]); setKind('text'); setGroupIds([]);
@@ -246,8 +258,8 @@ export default function MomentsPanel({ close, onOpenChat }) {
       <div className="moments-compose-card">
         <h3>Create a Moment</h3>
         <div className="moments-type-tabs">{['text','photo','video'].map(value => <button key={value} className={kind===value?'active':''} onClick={() => {setKind(value);setAsset(null);setAssets([]);}}>{value==='text'?'Text':value==='photo'?'Photo':'Video'}</button>)}</div>
-        {kind==='text' ? <textarea maxLength={MAX_TEXT} value={text} onChange={e=>setText(e.target.value)} placeholder="What would you like to share?" /> : <label className="moments-file-picker"><input type="file" accept="image/*,video/*" multiple onChange={chooseFile}/><span>{assets.length ? `${assets.length} media file(s) selected` : 'Choose photos and/or videos'}</span><small>Up to 10 photos and/or videos · 150 MB combined · 60 seconds maximum per video</small>{assets.map((file,index)=><small key={`${file.name}-${index}`}>{file.name} · {(file.size/1048576).toFixed(1)} MB</small>)}</label>}
-        {kind==='text' && <small className="moments-counter">{[...text].length}/500</small>}
+        {kind==='text' ? <textarea maxLength={MAX_TEXT} value={text} onChange={e=>setText(e.target.value)} placeholder="What would you like to share?" /> : <label className="moments-file-picker"><input type="file" accept="image/*,video/*" multiple onChange={chooseFile}/><span>{assets.length ? `${assets.length} media file(s) selected` : 'Choose photos and/or videos'}</span><small>Up to 10 photos and/or videos · 150 MB combined · 60 seconds maximum per video</small><div className="moments-selected-media">{assets.map((file,index)=><div className="moments-selected-item" key={`${file.name}-${file.size}-${file.lastModified}`}><MomentSelectedPreview file={file}/><span>{file.name} · {(file.size/1048576).toFixed(1)} MB</span><button type="button" onClick={()=>removeSelectedFile(index)}>Remove</button></div>)}</div><small>Choose more media to add to this selection.</small></label>}
+        {kind==='text' ? <small className="moments-counter">{[...text].length}/500</small> : <><textarea maxLength={MAX_TEXT} value={text} onChange={e=>setText(e.target.value)} placeholder="Add a caption (optional)"/><small className="moments-counter">{[...text].length}/500</small></>}
         <div className="moments-audience"><label>Audience</label><select value={audience} onChange={e=>setAudience(e.target.value)}><option value="contacts">All Contacts</option><option value="groups">Selected Groups</option></select></div>
         {audience==='groups' && <div className="moments-group-options">{groups.map(group=><label key={group.id}><input type="checkbox" checked={groupIds.includes(Number(group.id))} onChange={e=>setGroupIds(current=>e.target.checked?[...current,Number(group.id)]:current.filter(id=>id!==Number(group.id)))}/>{group.name}</label>)}</div>}
         <button className="moments-publish" disabled={busy} onClick={publish}>{busy?'Publishing…':'Publish Moment'}</button>
