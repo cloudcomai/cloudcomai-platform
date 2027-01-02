@@ -30,8 +30,8 @@ export default function CreatorClicksCommunityManager({ userId, onOpenPost, onOp
       ]);
       setFollowers(f?.data?.followers||[]);
       setFollowing(followingResult?.data?.creators||[]);
-      setRequests(s?.data?.requests||[]);
-      setSaved(p?.data?.posts||[]);
+      setRequests(r?.data?.requests||[]);
+      setSaved(s?.data?.posts||[]);
       setPolicy(p?.data?.profile?.follow_policy||'instant');
       setError('');
     }catch(e){setError(e.message||'Unable to load creator community.');}
