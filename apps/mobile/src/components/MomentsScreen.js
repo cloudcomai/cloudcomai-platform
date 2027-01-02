@@ -557,7 +557,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: nextType === 'photo' ? ['images'] : nextType === 'video' ? ['videos'] : ['images', 'videos'],
         allowsMultipleSelection: true,
-        selectionLimit: nextType === 'photo' || nextType === 'video' ? 10 : 10,
+        selectionLimit: 0,
         allowsEditing: false,
         quality: 0.82,
         videoMaxDuration: VIDEO_MAX_SECONDS,
@@ -566,7 +566,6 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
           : {}),
       });
       if (result.canceled || !result.assets?.length) return;
-      if (result.assets.length > 10) throw new Error('Choose no more than 10 media files per publishing batch.');
       let totalBytes = 0;
       for (const picked of result.assets) {
         const mime = String(picked.mimeType || picked.type || '').toLowerCase();
@@ -742,7 +741,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
         {type === 'text' ? <View style={styles.sectionCard}><TextInput multiline value={text} onChangeText={setText} maxLength={TEXT_MAX_LENGTH} placeholder="Share a moment..." placeholderTextColor="#8a94a6" style={styles.textArea} /><Text style={styles.counter}>{[...text].length}/500</Text></View> : (
           <View style={styles.sectionCard}>
             <Pressable style={styles.secondaryButton} onPress={() => pickMedia(type)}><Text style={styles.secondaryButtonText}>{asset ? 'Choose a different ' + type : 'Choose ' + type}</Text></Pressable>
-            {assets.length ? <View><Text style={styles.muted}>{assets.length} media file(s) selected · 150 MB combined · 12 MB per photo · 50 MB per video · 60 seconds per video</Text>{assets.map((item,index)=><Text key={item.uri || index} style={styles.muted} numberOfLines={1}>{item.fileName || item.uri?.split('/').pop() || 'Selected media'} · {((Number(item.fileSize || item.size || 0))/1048576).toFixed(1)} MB</Text>)}</View> : <Text style={styles.muted}>Choose up to 10 photos and/or videos · 150 MB combined · 60 seconds per video.</Text>}
+            {assets.length ? <View><Text style={styles.muted}>{assets.length} media file(s) selected · 150 MB combined · 60 seconds maximum per video</Text>{assets.map((item,index)=><Text key={item.uri || index} style={styles.muted} numberOfLines={1}>{item.fileName || item.uri?.split('/').pop() || 'Selected media'} · {((Number(item.fileSize || item.size || 0))/1048576).toFixed(1)} MB</Text>)}</View> : <Text style={styles.muted}>Choose multiple photos and/or videos · 150 MB combined · 60 seconds maximum per video.</Text>}
           </View>
         )}
         {renderAudience()}
