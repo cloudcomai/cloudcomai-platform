@@ -5,8 +5,6 @@ import { optimizeImageForUpload } from '../utils/mediaOptimization';
 import { APP_BRAND } from '../brand.js';
 
 const MAX_TEXT = 500;
-const MAX_PHOTO = 12 * 1024 * 1024;
-const MAX_VIDEO = 50 * 1024 * 1024;
 const MAX_VIDEO_SECONDS = 60;
 
 function mediaUrl(id) {
@@ -80,7 +78,6 @@ export default function MomentsPanel({ close, onOpenChat }) {
     for (const file of files) {
       const video = file.type.startsWith('video/');
       if (!video && !file.type.startsWith('image/')) { setError('Choose image or video files only.'); event.target.value = ''; return; }
-      if (file.size > (video ? MAX_VIDEO : MAX_PHOTO)) { setError(video ? 'Each video must be 50 MB or smaller.' : 'Each photo must be 12 MB or smaller.'); event.target.value = ''; return; }
       totalBytes += file.size;
       if (video) {
         const objectUrl = URL.createObjectURL(file);
