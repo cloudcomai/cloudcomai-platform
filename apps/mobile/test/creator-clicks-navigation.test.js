@@ -269,7 +269,7 @@ test('Creator Clicks private media cache is isolated by the authenticated accoun
 
 test('Creator Clicks Mobile upload ceiling matches the configured PHP limit', () => {
   assert.match(screen, /maxBytes: isVideo \? 60 \* 1024 \* 1024 : 10 \* 1024 \* 1024/);
-  assert.match(screen, /maxBatchBytes: 60 \* 1024 \* 1024/);
+  assert.match(screen, /maxBatchBytes: 250 \* 1024 \* 1024/);
 });
 
 
