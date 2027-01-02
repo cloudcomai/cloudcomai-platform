@@ -732,7 +732,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
         {type === 'text' ? <View style={styles.sectionCard}><TextInput multiline value={text} onChangeText={setText} maxLength={TEXT_MAX_LENGTH} placeholder="Share a moment..." placeholderTextColor="#8a94a6" style={styles.textArea} /><Text style={styles.counter}>{[...text].length}/500</Text></View> : (
           <View style={styles.sectionCard}>
             <Pressable style={styles.secondaryButton} onPress={() => pickMedia(type)}><Text style={styles.secondaryButtonText}>{asset ? 'Choose a different ' + type : 'Choose ' + type}</Text></Pressable>
-            {asset ? <Text style={styles.muted}>{asset.fileName || asset.uri?.split('/').pop() || 'Selected media'}{type === 'video' ? ' · ' + Math.ceil(Number(asset.duration || 0) / 1000) + ' sec' : ''}</Text> : <Text style={styles.muted}>Maximum photo size: 12 MB. Maximum video duration: 90 seconds.</Text>}
+            {asset ? <Text style={styles.muted}>{asset.fileName || asset.uri?.split('/').pop() || 'Selected media'}{type === 'video' ? ' · ' + Math.ceil(Number(asset.duration || 0) / 1000) + ' sec' : ''}</Text> : <Text style={styles.muted}>Maximum photo size: 12 MB. Maximum video duration: 60 seconds.</Text>}
           </View>
         )}
         {renderAudience()}
