@@ -41,9 +41,13 @@ if (!isset($extensions[$mime])) {
 if ($kind === 'photo' && $size > 12 * 1024 * 1024) fail('Moment photos must be 12 MB or smaller.', 422);
 $durationSeconds = null;
 if ($kind === 'video') {
-    $durationSeconds = filter_var($_POST['duration_seconds'] ?? null, FILTER_VALIDATE_FLOAT);
-    if ($durationSeconds === false || $durationSeconds <= 0 || $durationSeconds > 90) {
-        fail('Moment videos must be 90 seconds or shorter. Please select the video again.', 422);
+    $clientDurationSeconds = filter_var($_POST['duration_seconds'] ?? null, FILTER_VALIDATE_FLOAT);
+    $durationSeconds = cloudcomai_video_duration_seconds($tmpName, $mime);
+    if ($durationSeconds === null) {
+        fail('The server could not verify this video duration. Please re-export it as a standard MP4 or MOV and try again.', 422);
+    }
+    if ($durationSeconds <= 0 || $durationSeconds > 90 || ($clientDurationSeconds !== false && abs($clientDurationSeconds - $durationSeconds) > 2)) {
+        fail('Moment videos must be 90 seconds or shorter and their duration must be verified. Please select the video again.', 422);
     }
 }
 $folder = dirname(__DIR__) . '/uploads/stories/brand-' . current_brand_id() . '/' . (int)$user['id'];
