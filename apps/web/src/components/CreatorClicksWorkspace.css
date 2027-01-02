@@ -426,3 +426,7 @@
 .cc-reaction-toast{display:inline-flex;margin:5px 0;padding:5px 9px;border-radius:999px;background:color-mix(in srgb,var(--cc-teal) 13%,var(--cc-surface));color:var(--cc-text);font-size:11px;font-weight:750;animation:cc-reaction-pop 160ms ease-out}
 @keyframes cc-reaction-pop{from{opacity:0;transform:translateY(4px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(prefers-reduced-motion:reduce){.cc-reaction-toast,.cc-reaction-picker button{animation:none;transition:none}}
+
+.cc-community-member{display:flex;align-items:center;gap:10px;min-width:0;flex:1;border:0;padding:5px 8px;border-radius:10px;background:transparent;color:var(--cc-text);text-align:left;cursor:pointer}
+.cc-community-member:hover{background:var(--cc-surface-muted);color:var(--cc-indigo)}
+.cc-member-avatar-fallback{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;border-radius:50%;background:var(--cc-surface-muted);color:var(--cc-indigo);font-weight:800}
