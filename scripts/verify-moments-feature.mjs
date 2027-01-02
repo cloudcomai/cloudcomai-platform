@@ -51,7 +51,7 @@ assert.match(screen, /KeyboardAvoidingView/);
 assert.match(screen, /behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}/);
 assert.match(screen, /keyboardAvoidingViewer/);
 assert.match(screen, /!keyboardVisible \? <View style=\{styles\.fullscreenBottom\}/);
-assert.match(screen, /onTouchEnd=\{event => \{ if \(!\(event\.nativeEvent\.touches \|\| \[\]\)\.length\) setTouchHolding\(false\); \}\}/);
+assert.match(screen, /onTouchEnd=\{event => \{ if \(!\(event\.nativeEvent\.touches \|\| \[\]\)\.length\) \{ setTouchHolding\(false\); const x = Number\(event\.nativeEvent\.locationX \|\| 0\); if \(viewerWidth > 0 && x > viewerWidth \* 0\.65\) advanceMoment\(\);/);
 assert.match(screen, /Animated\.timing\(floatingEmojiY, \{ toValue: -190, duration: 2000/);
 assert.match(app, /View original Moment/);
 assert.match(app, /initialStoryId=\{momentsTargetStoryId\}/);
