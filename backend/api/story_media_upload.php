@@ -18,7 +18,7 @@ if ($tmpName === '' || !is_uploaded_file($tmpName)) fail('The uploaded media cou
 
 $size = (int)($file['size'] ?? 0);
 if ($size <= 0) fail('The selected media file is empty.', 422);
-if ($size > 50 * 1024 * 1024) fail('Moment videos must be 50 MB or smaller.', 422);
+if ($size > 150 * 1024 * 1024) fail('Each Moment media file must be 150 MB or smaller.', 422);
 
 $mime = cloudcomai_detect_mime_type($tmpName);
 if ($mime === '') {
@@ -38,7 +38,6 @@ if (!isset($extensions[$mime])) {
 }
 
 [$extension, $kind] = $extensions[$mime];
-if ($kind === 'photo' && $size > 12 * 1024 * 1024) fail('Moment photos must be 12 MB or smaller.', 422);
 $durationSeconds = null;
 if ($kind === 'video') {
     $clientDurationSeconds = filter_var($_POST['duration_seconds'] ?? null, FILTER_VALIDATE_FLOAT);
