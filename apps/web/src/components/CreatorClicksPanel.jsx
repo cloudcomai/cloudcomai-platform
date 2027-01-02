@@ -188,7 +188,10 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
     } catch (e) {
       try {
         const [feed, directory, following, discover] = await Promise.all([platformApi.listCreatorClicksFeed(), platformApi.listCreatorDirectory(), platformApi.listCreatorClicksFollowingCreators(), platformApi.listCreatorClicksDiscoverFeed()]);
-        setPosts(feed?.data?.posts || []);
+        const firstFeedPage = feed?.data?.posts || [];
+        setPosts(firstFeedPage);
+        setFeedCursor(firstFeedPage.length ? Number(firstFeedPage[firstFeedPage.length - 1].id) : 0);
+        setFeedHasMore(firstFeedPage.length >= 20);
         setFollowingCreators(directory?.data?.creators || []);
         setDiscoverCreators(directory?.data?.creators || []);
         setDiscoverHasMore((directory?.data?.creators || []).length === 100);
