@@ -88,7 +88,7 @@ test('Creator Clicks mobile images download through the authenticated file API b
 
 
 test('Mobile Creator Clicks supports up to three videos with a 60-second per-video limit',()=>{
-  assert.match(screen,/selectionLimit: nextType === 'image' \? 5 : 3/);
+  assert.match(screen,/selectionLimit: nextType === 'image' \\? 5 : nextType === 'video' \\? 3 : 5/);
   assert.match(screen,/allowsMultipleSelection: true/);
   assert.match(screen,/result\.assets\.length > 3/);
   assert.match(screen,/duration > 60/);
