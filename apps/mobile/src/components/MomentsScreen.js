@@ -285,6 +285,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
   const [clockNow, setClockNow] = useState(Date.now());
   const [viewerCount, setViewerCount] = useState(0);
   const [storyProgress, setStoryProgress] = useState(0);
+  const [viewerWidth, setViewerWidth] = useState(0);
   const [momentReply, setMomentReply] = useState('');
   const [replySending, setReplySending] = useState(false);
   const [replyFocused, setReplyFocused] = useState(false);
@@ -366,6 +367,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
         key,
         userId: story.user_id,
         name: story.name || (story.is_owner ? 'You' : 'Contact'),
+        username: story.username || '',
         isOwner: Boolean(story.is_owner),
         items: [],
       });
@@ -785,7 +787,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
           {newMomentGroups.map(group => (
             <Pressable key={group.key} style={styles.storyRow} onPress={() => openMomentGroup(group)}>
               <View style={styles.storyRing}><MomentAuthorAvatar userId={group.userId} name={group.name} size={44} token={token} /></View>
-              <View style={{ flex: 1 }}><Text style={styles.storyName}>{group.name}</Text><Text numberOfLines={1} style={styles.muted}>{group.items.length} new Moment{group.items.length === 1 ? '' : 's'} · latest {new Date(String(group.latest?.created_at).replace(' ', 'T') + 'Z').toLocaleString()}</Text></View>
+              <View style={{ flex: 1 }}><Text style={styles.storyName}>{group.name}</Text><Text numberOfLines={1} style={styles.muted}>{group.username ? '@' + group.username + ' · ' : ''}{group.items.length} new Moment{group.items.length === 1 ? '' : 's'} · latest {new Date(String(group.latest?.created_at).replace(' ', 'T') + 'Z').toLocaleString()}</Text></View>
               <Text style={styles.chevron}>›</Text>
             </Pressable>
           ))}
@@ -794,7 +796,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
           {watchedMomentGroups.map(group => (
             <Pressable key={group.key} style={styles.storyRow} onPress={() => openMomentGroup(group)}>
               <View style={[styles.storyRing, styles.storyRingWatched]}><MomentAuthorAvatar userId={group.userId} name={group.name} size={44} /></View>
-              <View style={{ flex: 1 }}><Text style={styles.storyName}>{group.name}</Text><Text numberOfLines={1} style={styles.muted}>{group.items.length} Moment{group.items.length === 1 ? '' : 's'} · viewed</Text></View>
+              <View style={{ flex: 1 }}><Text style={styles.storyName}>{group.name}</Text><Text numberOfLines={1} style={styles.muted}>{group.username ? '@' + group.username + ' · ' : ''}{group.items.length} Moment{group.items.length === 1 ? '' : 's'} · viewed · latest {new Date(String(group.latest?.created_at).replace(' ', 'T') + 'Z').toLocaleString()}</Text></View>
               <Text style={styles.chevron}>›</Text>
             </Pressable>
           ))}
@@ -819,7 +821,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
             <Pressable onPress={() => { setSelectedStory(null); setIsPaused(false); }}><Text style={styles.fullscreenClose}>×</Text></Pressable>
           </View>
         </View>
-        <View style={styles.fullscreenContent} onTouchStart={() => setTouchHolding(true)} onTouchEnd={event => { if (!(event.nativeEvent.touches || []).length) setTouchHolding(false); }} onTouchCancel={() => setTouchHolding(false)}>
+        <View style={styles.fullscreenContent} onLayout={event => setViewerWidth(event.nativeEvent.layout.width)} onTouchStart={() => setTouchHolding(true)} onTouchEnd={event => { if (!(event.nativeEvent.touches || []).length) { setTouchHolding(false); const x = Number(event.nativeEvent.locationX || 0); if (viewerWidth > 0 && x > viewerWidth * 0.65) advanceMoment(); else if (viewerWidth > 0 && x < viewerWidth * 0.25) moveWithinMomentGroup(-1); } }} onTouchCancel={() => setTouchHolding(false)}>
           {selectedStory?.type === 'text'
             ? <Text style={styles.fullscreenText}>{selectedStory?.content}</Text>
             : selectedStory ? <MomentMedia key={selectedStory.id} story={selectedStory} token={token} paused={isPaused || touchHolding || replyFocused || keyboardVisible || emojiPickerOpen} onFinish={() => { if (!isPaused && !touchHolding && !replyFocused && !keyboardVisible && !emojiPickerOpen) advanceMoment(); }} /> : null}
