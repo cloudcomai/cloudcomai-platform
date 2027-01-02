@@ -287,9 +287,12 @@ test('Creator Clicks private media cache is isolated by the authenticated accoun
 });
 
 
-test('Creator Clicks Mobile upload ceiling matches the configured PHP limit', () => {
+test('Creator Clicks Mobile upload ceiling matches its isolated PHP limit', () => {
+  const uploadConfig = fs.readFileSync(new URL('../../../backend/api/creator_clicks/.user.ini', import.meta.url), 'utf8');
   assert.match(screen, /maxBytes: isVideo \? 250 \* 1024 \* 1024 : 10 \* 1024 \* 1024/);
   assert.match(screen, /maxBatchBytes: 250 \* 1024 \* 1024/);
+  assert.match(uploadConfig, /upload_max_filesize = 250M/);
+  assert.match(uploadConfig, /post_max_size = 260M/);
 });
 
 
