@@ -36,7 +36,7 @@ export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUp
   const canSave=settings.save_policy!=='disabled'&&(owner||post.can_save!==false);
   const canShare=settings.share_policy!=='disabled'&&(owner||post.can_share!==false);
   useEffect(()=>{if(!reactionToast)return undefined;const timer=setTimeout(()=>setReactionToast(''),1800);return()=>clearTimeout(timer);},[reactionToast]);
-  const chooseReaction=item=>{setReactionPickerOpen(false);onReact?.(post,item);setReactionToast('Reaction selected: '+item);};
+  const chooseReaction=item=>{setReactionPickerOpen(false);Promise.resolve(onReact?.(post,item)).then(()=>setReactionToast('Reaction saved: '+item)).catch(()=>setReactionToast('Reaction could not be saved. Please try again.'));};
     const loadReactionDetails=async()=>{setReactionDetailsLoading(true);try{const r=await platformApi.listCreatorClickReactions(post.id);setReactionDetails(r?.data||{reactions:[],counts:{},total:0});setError('');}catch(e){setError(e.message||'Unable to load reaction details.');}finally{setReactionDetailsLoading(false);}};
   const loadComments=async()=>{try{const r=await platformApi.listCreatorClickComments(post.id);setComments(r?.data?.comments||[]);setCanComment(r?.data?.can_comment!==false);setError('');}catch(e){setError(e.message||'Unable to load comments.');}};
   useEffect(()=>{if(open)loadComments();},[open,post.id]);
