@@ -102,11 +102,6 @@ export default function MomentsPanel({ close, onOpenChat }) {
     return () => { active = false; };
   }, [activeStory?.id, activeStory?.is_owner]);
 
-  useEffect(() => {
-    if (!activeStory || activeStory.type === 'video') return undefined;
-    const timer = setTimeout(advanceMoment, 7000);
-    return () => clearTimeout(timer);
-  }, [activeStory?.id, activeStory?.type, advanceMoment]);
 
   const filteredContacts = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -140,6 +135,11 @@ export default function MomentsPanel({ close, onOpenChat }) {
     const next = orderedMoments[index + direction];
     if (next) setActiveStory(next);
   };
+  useEffect(() => {
+    if (!activeStory || activeStory.type === 'video') return undefined;
+    const timer = setTimeout(advanceMoment, 7000);
+    return () => clearTimeout(timer);
+  }, [activeStory?.id, activeStory?.type, advanceMoment]);
 
   const chooseFile = async event => {
     const files = Array.from(event.target.files || []);
