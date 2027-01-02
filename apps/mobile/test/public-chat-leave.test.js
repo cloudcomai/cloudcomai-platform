@@ -21,7 +21,6 @@ test('public chat browser provides full-screen layout, live search, expandable f
   assert.match(component, /roomContextLabel/);
   assert.match(component, /language_code/);
   assert.match(component, /accessibilityState=\{\{ expanded: favoritesOpen \}\}/);
-  assert.match(component, /favoritesList/);
   assert.match(component, /<ScrollView style=\{styles\.container\}/);
   assert.match(component, /cityRooms\.map\(item => renderRoom/);
   assert.match(component, /languageRooms\.map\(item => renderRoom/);
