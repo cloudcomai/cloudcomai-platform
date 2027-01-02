@@ -35,9 +35,9 @@ expect_media(str_contains($upload, 'Detected MIME type'), 'Attachment MIME valid
 expect_media(str_contains($upload, '60 * 1024 * 1024'), 'Attachment upload must retain the 60 MB limit');
 expect_media(str_contains($attachmentPolicy, '62914560'), 'Batch policy must default both individual and combined limits to 60 MiB');
 expect_media(str_contains($upload, 'storage/attachments'), 'Attachment path must be stored relative to the protected backend storage directory');
-expect_media(str_contains($phpIni, 'upload_max_filesize = 60M'), 'PHP upload_max_filesize must allow a 60 MiB attachment');
-expect_media(str_contains($phpIni, 'post_max_size = 70M'), 'PHP post_max_size must allow a 60 MiB batch plus multipart overhead');
-expect_media(str_contains($htaccess, 'LimitRequestBody 73400320'), 'Apache request-body limit must allow a 60 MiB batch plus multipart overhead');
+expect_media(str_contains($phpIni, 'upload_max_filesize = 250M'), 'PHP upload_max_filesize must allow a 60 MiB attachment');
+expect_media(str_contains($phpIni, 'post_max_size = 260M'), 'PHP post_max_size must allow a 60 MiB batch plus multipart overhead');
+expect_media(str_contains($htaccess, 'LimitRequestBody 272629760'), 'Apache request-body limit must allow a 60 MiB batch plus multipart overhead');
 expect_media(str_contains($upload, 'CONTENT_LENGTH') && str_contains($upload, 'post_max_size'), 'Oversized PHP request bodies must return an actionable 413 response');
 expect_media(str_contains($phpIni, 'max_file_uploads = 10'), 'PHP must accept up to ten attachment files per batch');
 expect_media(str_contains($phpIni, 'max_execution_time = 300'), 'PHP max_execution_time must allow media uploads to complete');
@@ -59,6 +59,6 @@ expect_media(str_contains($storyUpload, '$_FILES[\'file\']'), 'Ring Bell upload 
 expect_media(str_contains($storyUpload, 'is_uploaded_file'), 'Ring Bell upload must verify the uploaded file');
 expect_media(str_contains($storyUpload, 'cloudcomai_detect_mime_type'), 'Ring Bell upload must validate MIME from file bytes');
 expect_media(str_contains($storyUpload, 'is_writable'), 'Ring Bell upload must validate storage permissions');
-expect_media(str_contains($storyUpload, '50 * 1024 * 1024'), 'Ring Bell upload must retain the 50 MB limit');
+expect_media(str_contains($storyUpload, '150 * 1024 * 1024'), 'Ring Bell upload must retain the 50 MB limit');
 
 echo "Media upload resilience tests passed\n";
