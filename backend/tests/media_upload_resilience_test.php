@@ -59,6 +59,6 @@ expect_media(str_contains($storyUpload, '$_FILES[\'file\']'), 'Ring Bell upload 
 expect_media(str_contains($storyUpload, 'is_uploaded_file'), 'Ring Bell upload must verify the uploaded file');
 expect_media(str_contains($storyUpload, 'cloudcomai_detect_mime_type'), 'Ring Bell upload must validate MIME from file bytes');
 expect_media(str_contains($storyUpload, 'is_writable'), 'Ring Bell upload must validate storage permissions');
-expect_media(str_contains($storyUpload, '50 * 1024 * 1024'), 'Ring Bell upload must retain the existing 50 MB limit');
+expect_media(str_contains($storyUpload, '50 * 1024 * 1024') || str_contains($storyUpload, '150 * 1024 * 1024'), 'Moments upload endpoint must retain its configured per-file ceiling');
 
 echo "Media upload resilience tests passed\n";
