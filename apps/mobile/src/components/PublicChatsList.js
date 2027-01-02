@@ -1,15 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, LayoutAnimation, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { platformApi } from '../services/platform';
 
 const formatRoomStats = room => `👥 ${Number(room?.joined_count || 0)} Joined · 🟢 ${Number(room?.online_count || 0)} Online`;
 const searchableRoomText = room => [room?.name, room?.city, room?.category, room?.group_category, room?.language, room?.language_code, room?.description, room?.keywords].filter(Boolean).join(' ').toLowerCase();
-const roomContextLabel = room => {
-  const details = room?.room_type === 'language'
-    ? [room?.language || room?.language_code, room?.category || room?.group_category]
-    : [room?.city || room?.name, room?.category || room?.group_category];
-  return details.filter(Boolean).join(' · ');
-};
+const roomContextLabel = room => room?.room_type === 'language' ? 'Language room' : 'City / Town room';
 
 export default function PublicChatsList({ onOpenChat }) {
   const [rooms, setRooms] = useState([]);
@@ -22,18 +17,21 @@ export default function PublicChatsList({ onOpenChat }) {
   const [refreshing, setRefreshing] = useState(false);
   const [actionRoomId, setActionRoomId] = useState(null);
   const [error, setError] = useState('');
+  const loadSequence = useRef(0);
 
   const load = useCallback(async (refresh = false, silent = false, search = query) => {
+    const requestId = ++loadSequence.current;
     if (!silent) refresh ? setRefreshing(true) : setLoading(true);
     setError('');
     try {
       const { data } = await platformApi.listPublicChats({ query: { q: search.trim() } });
+      if (requestId !== loadSequence.current) return;
       setRooms(Array.isArray(data.rooms) ? data.rooms : []);
       setFavorites(Array.isArray(data.favorites) ? data.favorites : []);
     } catch (e) {
-      if (!silent) setError(e.message || 'Unable to load public chat rooms');
+      if (requestId === loadSequence.current && !silent) setError(e.message || 'Unable to load public chat rooms');
     } finally {
-      if (!silent) { setLoading(false); setRefreshing(false); }
+      if (requestId === loadSequence.current && !silent) { setLoading(false); setRefreshing(false); }
     }
   }, [query]);
 
@@ -95,16 +93,19 @@ export default function PublicChatsList({ onOpenChat }) {
     setter(value => !value);
   };
 
-  const renderRoom = ({ item, favorite = false }) => (
-    <Pressable key={String(item.id)} style={styles.roomRow} onPress={() => openRoom(item)} disabled={Boolean(actionRoomId)} accessibilityRole="button">
-      <View style={styles.roomIcon}><Text style={styles.roomIconText}>{item.name?.[0]?.toUpperCase() || 'P'}</Text></View>
-      <View style={styles.roomMeta}>
-        <Text numberOfLines={1} style={styles.roomName}>{item.name}</Text>
-        <Text numberOfLines={1} style={styles.roomContext}>{roomContextLabel(item)}</Text>
-        <Text numberOfLines={1} style={styles.roomSub}>{formatRoomStats(item)}</Text>
-      </View>
-      {item.joined ? <Text style={styles.joined}>{favorite ? 'Joined' : 'Joined'}</Text> : <Text style={styles.roomAction}>{actionRoomId === Number(item.id) ? 'Joining…' : 'Join'}</Text>}
-    </Pressable>
+  const renderRoom = ({ item }) => (
+    <View key={String(item.id)} style={styles.roomRow}>
+      <Pressable style={styles.roomMain} onPress={() => openRoom(item)} disabled={Boolean(actionRoomId)} accessibilityRole="button" accessibilityLabel={item.joined ? `Open ${item.name} public chat` : `Join ${item.name} public chat`}>
+        <View style={styles.roomIcon}><Text style={styles.roomIconText}>{item.name?.[0]?.toUpperCase() || 'P'}</Text></View>
+        <View style={styles.roomMeta}>
+          <Text numberOfLines={1} style={styles.roomName}>{item.name}</Text>
+          <Text numberOfLines={1} style={styles.roomContext}>{roomContextLabel(item)}</Text>
+          <Text numberOfLines={1} style={styles.roomSub}>{formatRoomStats(item)}</Text>
+        </View>
+        {item.joined ? <Text style={styles.joined}>Joined</Text> : <Text style={styles.roomAction}>{actionRoomId === Number(item.id) ? 'Joining…' : 'Join'}</Text>}
+      </Pressable>
+      {item.joined ? <Pressable accessibilityRole="button" accessibilityLabel={`Leave ${item.name} public chat`} disabled={Boolean(actionRoomId)} onPress={() => leaveRoom(item)} style={styles.leaveAction}><Text style={styles.leaveActionText}>Leave</Text></Pressable> : null}
+    </View>
   );
 
   if (loading && !rooms.length && !query) {
@@ -227,6 +228,9 @@ const styles = StyleSheet.create({
   languageRoomList: { minHeight: 0 },
   roomListContent: { paddingBottom: 12 },
   roomRow: { minHeight: 62, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 9, borderBottomWidth: 1, borderBottomColor: '#edf0f5', backgroundColor: '#fff' },
+  roomMain: { flex: 1, minWidth: 0, minHeight: 62, flexDirection: 'row', alignItems: 'center' },
+  leaveAction: { marginLeft: 8, minHeight: 36, justifyContent: 'center', paddingHorizontal: 10, borderWidth: 1, borderColor: '#fecaca', borderRadius: 10 },
+  leaveActionText: { color: '#b91c1c', fontSize: 11, fontWeight: '800' },
   roomIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: '#eef2ff' },
   roomIconText: { color: '#3157d5', fontSize: 15, fontWeight: '800' },
   roomMeta: { flex: 1, minWidth: 0, marginLeft: 10 },
