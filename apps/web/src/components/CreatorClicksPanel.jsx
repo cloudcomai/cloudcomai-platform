@@ -300,7 +300,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
     const files = Array.from(event.target.files || []);
     const totalBytes = files.reduce((total, file) => total + Number(file.size || 0), 0);
     if (totalBytes > 250 * 1024 * 1024) { setError('Creator Clicks media posts cannot exceed 250 MB combined.'); event.target.value = ''; return; }
-    if (files.some(file => !/^(image\\/(jpeg|png|webp)|video\\/(mp4|quicktime|webm))$/i.test(file.type || ''))) { setError('Choose JPG, PNG, WebP, MP4, MOV or WebM files only.'); event.target.value = ''; return; }
+    if (files.some(file => !/^(image\/(jpeg|png|webp)|video\/(mp4|quicktime|webm))$/i.test(file.type || ''))) { setError('Choose JPG, PNG, WebP, MP4, MOV or WebM files only.'); event.target.value = ''; return; }
     if (files.some(file => file.type.startsWith('image/') && file.size > 10 * 1024 * 1024)) { setError('Each image must be 10 MB or smaller.'); event.target.value = ''; return; }
     try {
       for (const file of files.filter(item => item.type.startsWith('video/'))) {
