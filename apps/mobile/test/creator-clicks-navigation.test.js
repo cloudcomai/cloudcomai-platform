@@ -108,10 +108,10 @@ test('Creator Dashboard never fabricates unavailable analytics', () => {
   assert.match(screen, /Audience demographics and detailed audience insights are not available yet/);
 });
 
-test('Broadcast composer only exposes implemented text, image and video publishing', () => {
+test('Broadcast composer exposes text and mixed photo/video publishing', () => {
   assert.match(screen, /tab === 'composer'/);
-  assert.match(screen, /Add images/);
-  assert.match(screen, /Add videos/);
+  assert.match(screen, /Add photos & videos/);
+  assert.match(screen, /mediaTypes: \['images', 'videos'\]/);
   assert.match(screen, /Draft saving and link attachments are not available yet/);
 });
 
@@ -269,7 +269,7 @@ test('Creator Clicks private media cache is isolated by the authenticated accoun
 
 test('Creator Clicks Mobile upload ceiling matches the configured PHP limit', () => {
   assert.match(screen, /maxBytes: isVideo \? 60 \* 1024 \* 1024 : 10 \* 1024 \* 1024/);
-  assert.match(screen, /maxBatchBytes: 60 \* 1024 \* 1024/);
+  assert.match(screen, /maxBatchBytes: 250 \* 1024 \* 1024/);
 });
 
 
