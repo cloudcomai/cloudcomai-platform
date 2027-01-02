@@ -166,7 +166,6 @@ test('Creator Clicks Web validates video responses as video blobs and image resp
 });
 
 
-test('Creator Clicks Web and PHP enforce the approved image, video and aggregate limits', () => {
 test('Creator Clicks Web and PHP enforce approved per-file and aggregate upload limits', () => {
   assert.ok(panel.includes("file.size > 60 * 1024 * 1024"));
   assert.ok(panel.includes("file.size > 210 * 1024 * 1024"));
