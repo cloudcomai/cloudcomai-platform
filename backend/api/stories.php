@@ -129,8 +129,12 @@ if ($method === 'POST') {
         if (!is_array($content)) fail('Moment media content is invalid', 422);
         $filename = basename((string)($content['media_filename'] ?? ''));
         if ($filename === '' || !preg_match('/^[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp|mp4|mov|webm)$/i', $filename)) fail('Moment media is invalid', 422);
-        $storedMediaPath = dirname(__DIR__) . '/uploads/stories/' . $userId . '/' . $filename;
-        if (!is_file($storedMediaPath)) fail('Moment media is unavailable', 422);
+        $storedMediaPath = dirname(__DIR__) . '/uploads/stories/brand-' . current_brand_id() . '/' . $userId . '/' . $filename;
+        if (!is_file($storedMediaPath) && current_brand_id() === 1) {
+            $legacyPath = dirname(__DIR__) . '/uploads/stories/' . $userId . '/' . $filename;
+            if (is_file($legacyPath)) $storedMediaPath = $legacyPath;
+        }
+        if (!is_file($storedMediaPath)) fail('Moment media is unavailable. Please upload it again.', 422);
         $caption = trim((string)($content['caption'] ?? ''));
         $captionLength = preg_match_all('/./us', $caption);
         if ($captionLength === false || $captionLength > 500) fail('Moment caption must contain at most 500 characters', 422);
