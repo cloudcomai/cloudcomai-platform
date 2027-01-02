@@ -457,7 +457,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             fieldName: 'file',
             fallbackName: isVideo ? 'creator-video.mp4' : 'creator-image.jpg',
             fallbackMime: isVideo ? 'video/mp4' : 'image/jpeg',
-            maxBytes: isVideo ? 250 * 1024 * 1024 : 10 * 1024 * 1024,
+            maxBytes: isVideo ? 60 * 1024 * 1024 : 10 * 1024 * 1024,
             maxBatchBytes: 250 * 1024 * 1024,
             multipartPartMode: 'expo-file',
             onProgress: ratio => setUploadProgress((index + Math.max(0, Math.min(1, Number(ratio) || 0))) / assets.length),
