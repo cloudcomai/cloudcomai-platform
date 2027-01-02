@@ -451,7 +451,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       if (totalBytes > 50 * 1024 * 1024) throw new Error('Creator Clicks media posts cannot exceed 50 MB combined.');
       for (const asset of result.assets) {
         const kind = asset.type || (String(asset.mimeType || '').startsWith('video/') ? 'video' : 'image');
-        if (kind === 'image' && Number(asset.fileSize || asset.size || 0) > 60 * 1024 * 1024) throw new Error('Each image must be 60 MB or smaller.');
+        if (kind === 'image' && Number(asset.fileSize || asset.size || 0) > 10 * 1024 * 1024) throw new Error('Each image must be 60 MB or smaller.');
         if (kind === 'video') {
           const duration = Number(asset.duration || 0) / 1000;
           if (!Number.isFinite(duration) || duration <= 0) throw new Error('The selected video duration could not be verified. Please choose another video.');
@@ -489,7 +489,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             fieldName: 'file',
             fallbackName: isVideo ? 'creator-video.mp4' : 'creator-image.jpg',
             fallbackMime: isVideo ? 'video/mp4' : 'image/jpeg',
-            maxBytes: isVideo ? 210 * 1024 * 1024 : 60 * 1024 * 1024,
+            maxBytes: isVideo ? 50 * 1024 * 1024 : 10 * 1024 * 1024,
             maxBatchBytes: 50 * 1024 * 1024,
             multipartPartMode: 'expo-file',
             onProgress: ratio => setUploadProgress((index + Math.max(0, Math.min(1, Number(ratio) || 0))) / assets.length),
