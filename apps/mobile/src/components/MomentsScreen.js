@@ -582,7 +582,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
       });
       if (totalBytes > 150 * 1024 * 1024) throw new Error('The combined media size must not exceed 150 MB.');
       setType(verifiedAssets.length > 1 ? 'mixed' : nextType); setAssets(verifiedAssets); setAsset(verifiedAssets[0]);
-    } catch (pickerError) { setError(pickerError?.message || 'Unable to select this media.'); }
+    } catch (pickerError) { const message = pickerError?.message || 'Unable to select this media.'; setError(message); Alert.alert('Moments media limit', message); }
   };
 
   const removeSelectedAsset = index => {
