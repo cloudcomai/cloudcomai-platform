@@ -56,7 +56,7 @@ test('Mobile Creator Clicks uses one accessible reaction picker with all seven s
   assert.match(controls, /Choose a reaction/);
   assert.match(controls, /Available reactions/);
   for (const reaction of ['👍','❤️','😂','🔥','👏','😮','😢']) assert.ok(controls.includes(reaction), 'Missing supported reaction ' + reaction);
-  assert.match(controls, /Reaction selected/);
+  assert.match(controls, /Reaction saved:/);
 });
 
 test('Mobile Following feed supports cursor pagination and refreshes the current feed only', () => {
@@ -103,7 +103,7 @@ test('Premium Creator Clicks mobile shell uses a single hamburger navigation ins
   assert.match(screen, /label: 'My Channel'/);
   assert.match(screen, /RefreshControl/);
   assert.match(screen, /styles\.storyRail/);
-  assert.match(screen, /Latest broadcasts/);
+  assert.match(screen, /Following feed/);
   assert.match(screen, /Discover Creators/);
 });
 
