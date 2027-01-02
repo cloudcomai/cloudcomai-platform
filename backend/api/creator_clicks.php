@@ -544,7 +544,7 @@ if ($method === 'POST' && $action === 'update_post') {
         if (!in_array($value, ['everyone','followers','disabled'], true)) fail('Choose valid interaction permissions', 422);
         $policies[$feature] = $value;
     }
-    $imageCount = 0; $videoCount = 0; $files = [];
+    $imageCount = 0; $videoCount = 0; $totalMediaBytes = 0; $files = [];
     foreach ($mediaInput as $item) {
         if (!is_array($item)) fail('Invalid media item', 422);
         $filename = basename((string)($item['filename'] ?? ''));
@@ -552,9 +552,10 @@ if ($method === 'POST' && $action === 'update_post') {
         $path = dirname(__DIR__) . '/uploads/creator-clicks/brand-' . current_brand_id() . '/' . $userId . '/' . $filename;
         if (!is_file($path) && current_brand_id() === 1) $path = dirname(__DIR__) . '/uploads/creator-clicks/' . $userId . '/' . $filename;
         if (!is_file($path)) fail('One or more uploaded media files are unavailable', 422);
+        $totalMediaBytes = ($totalMediaBytes ?? 0) + (int) filesize($path);
+        if ($totalMediaBytes > 250 * 1024 * 1024) fail('Creator Clicks media must not exceed 250 MB combined per post', 422);
         $mime = cloudcomai_detect_mime_type($path);
         if (in_array($mime, ['image/jpeg','image/png','image/webp'], true)) {
-            if (filesize($path) > 10 * 1024 * 1024) fail('Images must be no larger than 10 MB', 422);
             $kind = 'image'; $imageCount++;
         } elseif (in_array($mime, ['video/mp4','video/quicktime','video/webm'], true)) {
             $duration = cloudcomai_video_duration_seconds($path, $mime);
@@ -566,7 +567,7 @@ if ($method === 'POST' && $action === 'update_post') {
     if ($contentType === 'text' && ($body === '' || $files)) fail('Text posts require text and no media', 422);
     if ($contentType === 'image' && ($imageCount < 1 || $imageCount > 5 || $videoCount > 0)) fail('Image posts require 1 to 5 images', 422);
     if ($contentType === 'video' && ($videoCount < 1 || $videoCount > 3 || $imageCount > 0)) fail('Video posts require 1 to 3 videos', 422);
-    if ($contentType === 'mixed' && ($imageCount < 1 || $imageCount > 5 || $videoCount > 3 || $imageCount + $videoCount > 8)) fail('Mixed posts support up to 5 images and 3 videos', 422);
+    if ($contentType === 'mixed' && ($imageCount < 1 || $imageCount > 5 || $videoCount < 1 || $videoCount > 3 || $imageCount + $videoCount > 8)) fail('Mixed posts support up to 5 images and 3 videos', 422);
     $pdo->beginTransaction();
     try {
         $stmt = $pdo->prepare('SELECT creator_id,media_manifest FROM creator_clicks_posts WHERE id=? AND brand_id=? AND deleted_at IS NULL AND expires_at>UTC_TIMESTAMP() FOR UPDATE');
@@ -715,7 +716,7 @@ if ($method === 'POST' && $action === 'publish') {
     $body = trim((string)($data['body'] ?? ''));
     if (cc_length($body) > 300) fail('Captions must be 300 characters or fewer', 422);
     $contentType = strtolower(trim((string)($data['content_type'] ?? 'text')));
-    if (!in_array($contentType, ['text','image','video'], true)) fail('Unsupported Creator Clicks content type', 422);
+    if (!in_array($contentType, ['text','image','video','mixed'], true)) fail('Unsupported Creator Clicks content type', 422);
     $mediaInput = $data['media'] ?? [];
     if (!is_array($mediaInput)) fail('Media manifest must be a list', 422);
     $files = [];
@@ -725,7 +726,12 @@ if ($method === 'POST' && $action === 'publish') {
         if (count($mediaInput) < 1 || count($mediaInput) > 5) fail('Image posts must contain between 1 and 5 images', 422);
     } elseif ($contentType === 'video') {
         if (count($mediaInput) < 1 || count($mediaInput) > 3) fail('Video posts must contain between 1 and 3 videos', 422);
+    } elseif ($contentType === 'mixed') {
+        if (count($mediaInput) < 2 || count($mediaInput) > 8) fail('Mixed posts must contain 1 to 5 images and 1 to 3 videos', 422);
     }
+    $totalMediaBytes = 0;
+    $imageCount = 0;
+    $videoCount = 0;
     foreach ($mediaInput as $item) {
         if (!is_array($item)) fail('Invalid media item', 422);
         $filename = basename((string)($item['filename'] ?? ''));
@@ -734,10 +740,15 @@ if ($method === 'POST' && $action === 'publish') {
         $path = dirname(__DIR__) . '/uploads/creator-clicks/brand-' . current_brand_id() . '/' . $userId . '/' . $filename;
         if (!is_file($path) && current_brand_id() === 1) $path = dirname(__DIR__) . '/uploads/creator-clicks/' . $userId . '/' . $filename;
         if (!is_file($path)) fail('One or more uploaded media files are unavailable', 422);
+        $fileBytes = (int) filesize($path);
+        $totalMediaBytes += $fileBytes;
+        if ($totalMediaBytes > 250 * 1024 * 1024) fail('Creator Clicks media must not exceed 250 MB combined per post', 422);
         $mime = cloudcomai_detect_mime_type($path);
         if ($kind === 'image') {
-            if (!in_array($mime, ['image/jpeg','image/png','image/webp'], true) || filesize($path) > 10 * 1024 * 1024) fail('Images must be valid JPG, PNG or WebP files no larger than 10 MB', 422);
+            $imageCount++;
+            if (!in_array($mime, ['image/jpeg','image/png','image/webp'], true)) fail('Images must be valid JPG, PNG or WebP files');
         } elseif ($kind === 'video') {
+            $videoCount++;
             if (!in_array($mime, ['video/mp4','video/quicktime','video/webm'], true)) fail('Invalid video media type', 422);
             $duration = cloudcomai_video_duration_seconds($path, $mime);
             if ($duration === null) fail('The server could not verify one of the video files. Please re-upload it as a standard MP4 or MOV.', 422);
@@ -748,6 +759,7 @@ if ($method === 'POST' && $action === 'publish') {
         if (($contentType === 'image' && $kind !== 'image') || ($contentType === 'video' && $kind !== 'video')) fail('Media type does not match the post format', 422);
         $files[] = ['filename' => $filename, 'type' => $kind, 'mime_type' => $mime, 'duration_seconds' => $kind === 'video' ? $duration : null];
     }
+    if ($contentType === 'mixed' && ($imageCount === 0 || $videoCount === 0)) fail('Mixed posts must contain at least one image and one video', 422);
     $profile = $pdo->prepare('SELECT user_id FROM creator_clicks_profiles WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL');
     $profile->execute([$userId,current_brand_id()]);
     if (!$profile->fetchColumn()) fail('Create your Creator Clicks profile before publishing', 409);

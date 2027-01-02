@@ -99,11 +99,11 @@ test('WORKSPACE My Channel navigation always hydrates the signed-in creator prof
 });
 
 test('Web Creator Clicks accepts up to three videos and validates each at 60 seconds', () => {
-  assert.match(panel, /files\.length > 3/);
+  assert.match(panel, /videos\.length > 3/);
   assert.match(panel, /duration > 60/);
-  assert.match(panel, /multiple=\{mediaType==='image'\|\|mediaType==='video'\}/);
+  assert.match(panel, /multiple onChange=\{chooseMedia\}/);
   assert.match(panel, /Up to 3 videos · maximum 60 seconds each/);
-  assert.match(panel, /selectedMedia\.length > 3/);
+  assert.match(panel, /videos\.length > 3/);
 });
 
 
@@ -151,17 +151,34 @@ test('Creator Clicks follow action checks the follow relationship without an und
 });
 
 
+test('Creator Clicks supports mixed image and video posts on Web and Mobile with aggregate limits', () => {
+  assert.match(panel, /'text','image','video','mixed'/);
+  assert.match(panel, /mediaType === 'mixed'/);
+  assert.match(panel, /250 \* 1024 \* 1024/);
+  assert.match(panel, /images\.length > 5 \|\| videos\.length > 3/);
+  const mobile = read('../../mobile/src/components/CreatorClicksScreen.js');
+  assert.match(mobile, /'text','image','video','mixed'/);
+  assert.match(mobile, /mediaTypes: nextType === 'image' \? \['images'\] : nextType === 'video' \? \['videos'\] : \['images', 'videos'\]/);
+  assert.match(mobile, /250 \* 1024 \* 1024/);
+  assert.match(api, /\$contentType === 'mixed'/);
+  assert.match(api, /\$totalMediaBytes > 250 \* 1024 \* 1024/);
+  assert.match(api, /Mixed posts must contain at least one image and one video/);
+});
+
 test('Creator Clicks Web validates video responses as video blobs and image responses as image blobs', () => {
   assert.ok(panel.includes("const expectedMediaPrefix = item.type === 'video' ? 'video/' : 'image/'"));
   assert.match(panel, /startsWith\(expectedMediaPrefix\)/);
 });
 
 
-test('Creator Clicks Web and PHP upload validation match the existing 60 MB host limit', () => {
-  assert.match(panel, /file\.size > 60 \* 1024 \* 1024/);
-  assert.match(mediaUpload, /\$size > 60 \* 1024 \* 1024/);
+test('Creator Clicks allows 250 MB combined media while keeping video duration at 60 seconds', () => {
+  assert.match(panel, /250 \* 1024 \* 1024/);
+  assert.match(panel, /duration > 60/);
+  assert.match(mediaUpload, /\$size > 250 \* 1024 \* 1024/);
+  assert.doesNotMatch(panel, /60 \* 1024 \* 1024/);
+  assert.doesNotMatch(mediaUpload, /60 \* 1024 \* 1024/);
   assert.match(mediaUpload, /cloudcomai_upload_error_message\(\$error\)/);
-  assert.match(phpConfig, /upload_max_filesize = 60M/);
+  assert.match(phpConfig, /upload_max_filesize = 250M/);
 });
 
 

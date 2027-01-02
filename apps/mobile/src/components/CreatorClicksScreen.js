@@ -409,27 +409,30 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     setError('');
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: nextType === 'image' ? ['images'] : ['videos'],
+        mediaTypes: nextType === 'image' ? ['images'] : nextType === 'video' ? ['videos'] : ['images', 'videos'],
         allowsMultipleSelection: true,
-        selectionLimit: nextType === 'image' ? 5 : 3,
+        selectionLimit: nextType === 'image' ? 5 : nextType === 'video' ? 3 : 8,
         allowsEditing: false,
         quality: 0.82,
       });
       if (result.canceled || !result.assets?.length) return;
-      if (nextType === 'image') {
-        if (result.assets.length > 5) throw new Error('Choose no more than 5 images per post.');
-        if (result.assets.some(item => Number(item.fileSize || item.size || 0) > 10 * 1024 * 1024)) throw new Error('Each image must be 10 MB or smaller.');
-      } else {
-        if (result.assets.length > 3) throw new Error('Choose no more than 3 videos per post.');
-        for (const asset of result.assets) {
-          const duration = Number(asset.duration || 0) / 1000;
-          if (!Number.isFinite(duration) || duration <= 0) throw new Error('The selected video duration could not be verified. Please choose another video.');
-          if (duration > 60) throw new Error('Each video must be 60 seconds or shorter.');
-        }
+      const kindOf = asset => (asset.type || asset.mimeType || '').toLowerCase().startsWith('video') ? 'video'
+        : (asset.type || asset.mimeType || '').toLowerCase().startsWith('image') ? 'image' : 'unknown';
+      const images = result.assets.filter(asset => kindOf(asset) === 'image');
+      const videos = result.assets.filter(asset => kindOf(asset) === 'video');
+      if (result.assets.some(asset => kindOf(asset) === 'unknown')) throw new Error('Choose image or video files only.');
+      if (nextType === 'image' && (videos.length || images.length > 5)) throw new Error('Choose up to 5 images only.');
+      if (nextType === 'video' && (images.length || videos.length > 3)) throw new Error('Choose up to 3 videos only.');
+      if (nextType === 'mixed' && (result.assets.length < 2 || result.assets.length > 8 || images.length < 1 || images.length > 5 || videos.length < 1 || videos.length > 3)) throw new Error('Choose up to 5 images and 3 videos, including at least one of each.');
+      if (result.assets.reduce((sum, asset) => sum + Number(asset.fileSize || asset.size || 0), 0) > 250 * 1024 * 1024) throw new Error('The combined media size must not exceed 250 MB.');
+      for (const asset of videos) {
+        const duration = Number(asset.duration || 0) / 1000;
+        if (!Number.isFinite(duration) || duration <= 0) throw new Error('The selected video duration could not be verified. Please choose another video.');
+        if (duration > 60) throw new Error('Each video must be 60 seconds or shorter.');
       }
       setMediaType(nextType);
       setAssets(result.assets);
-    } catch (e) { setError(e.message || 'Unable to select media.'); }
+    } catch (e) { const message = e.message || 'Unable to select media.'; setError(message); Alert.alert('Creator Clicks media limit', message); }
   };
 
   const createProfile = async () => {
@@ -453,13 +456,13 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         const uploaded = [];
         setUploadProgress(0);
         for (const [index, asset] of assets.entries()) {
-          const isVideo = mediaType === 'video';
+          const isVideo = (asset.type || asset.mimeType || '').toLowerCase().startsWith('video');
           const response = await uploadCreatorClicksMediaWithRetry(ApiRoute.CREATOR_CLICKS_MEDIA_UPLOAD, { ...asset, size: asset.fileSize || asset.size }, {
             fieldName: 'file',
             fallbackName: isVideo ? 'creator-video.mp4' : 'creator-image.jpg',
             fallbackMime: isVideo ? 'video/mp4' : 'image/jpeg',
-            maxBytes: isVideo ? 60 * 1024 * 1024 : 10 * 1024 * 1024,
-            maxBatchBytes: 60 * 1024 * 1024,
+            maxBytes: 250 * 1024 * 1024,
+            maxBatchBytes: 250 * 1024 * 1024,
             multipartPartMode: 'expo-file',
             onProgress: ratio => setUploadProgress((index + Math.max(0, Math.min(1, Number(ratio) || 0))) / assets.length),
             onCancelAvailable: setCancelCreatorUpload,
@@ -469,6 +472,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           if (!item.filename || !item.type) throw new Error('The media upload did not return a valid file.');
           uploaded.push(item);
         }
+        if (mediaType === 'mixed' && (!uploaded.some(item => item.type === 'image') || !uploaded.some(item => item.type === 'video'))) throw new Error('Mixed posts require at least one image and one video.');
         await platformApi.publishCreatorClickMedia({ content_type: mediaType, body: body.trim(), media: uploaded, audience: publishAudience, ...publishPolicies });
       }
       setBody('');
@@ -1051,9 +1055,9 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           <View style={styles.subHeader}><Pressable onPress={goBack}><Text style={{color:CREATOR_PRIMARY,fontWeight:'700'}}>‹ Back</Text></Pressable><Text style={[styles.cardTitle,{color:textColor}]}>Create Broadcast</Text><View style={{width:34}}/></View>
           <TextInput multiline value={body} onChangeText={setBody} maxLength={300} placeholder="What would you like to share with your audience?" placeholderTextColor={mutedColor} style={[styles.input,{color:textColor,borderColor:theme.colors.border,minHeight:120}]}/>
           <Text style={{color:mutedColor,textAlign:'right',fontSize:11}}>{Array.from(body).length}/300 characters</Text>
-          <View style={styles.reactions}>{['text','image','video'].map(type=><Pressable key={type} onPress={()=>{setMediaType(type);setAssets([]);if(type!=='text')pickMedia(type);}} style={[styles.reaction,{borderColor:mediaType===type?CREATOR_PRIMARY:theme.colors.border}]}><Text style={{color:textColor}}>{type==='text'?'Text':type==='image'?'Add images':'Add videos'}</Text></Pressable>)}</View>
-          {assets.map((asset,index)=><View key={asset.uri || index} style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:10}}>{mediaType==='image'?<Image source={{uri:asset.uri}} style={{width:76,height:76,borderRadius:10}} resizeMode="cover"/>:<CreatorClickVideo uri={asset.uri} token="" preview/>}<Text numberOfLines={1} style={{color:mutedColor,flex:1}}>{asset.fileName || 'Selected media'}</Text><Pressable onPress={()=>setAssets(current=>current.filter((_,i)=>i!==index))}><Text style={{color:'#dc2626'}}>Remove</Text></Pressable></View>)}
-          <Text style={{color:mutedColor,fontSize:11,marginTop:10}}>{mediaType==='image'?'Up to 5 images · 10 MB each':mediaType==='video'?'Up to 3 videos · maximum 60 seconds each':'Text broadcast'} · 24-hour feed visibility</Text>
+          <View style={styles.reactions}>{['text','image','video','mixed'].map(type=><Pressable key={type} onPress={()=>{setMediaType(type);setAssets([]);if(type!=='text')pickMedia(type);}} style={[styles.reaction,{borderColor:mediaType===type?CREATOR_PRIMARY:theme.colors.border}]}><Text style={{color:textColor}}>{type==='text'?'Text':type==='image'?'Add images':type==='video'?'Add videos':'Mixed media'}</Text></Pressable>)}</View>
+          {assets.map((asset,index)=><View key={asset.uri || index} style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:10}}>{((asset.type || asset.mimeType || '').toLowerCase().startsWith('image'))?<Image source={{uri:asset.uri}} style={{width:76,height:76,borderRadius:10}} resizeMode="cover"/>:<CreatorClickVideo uri={asset.uri} token="" preview/>}<Text numberOfLines={1} style={{color:mutedColor,flex:1}}>{asset.fileName || 'Selected media'}</Text><Pressable onPress={()=>setAssets(current=>current.filter((_,i)=>i!==index))}><Text style={{color:'#dc2626'}}>Remove</Text></Pressable></View>)}
+          <Text style={{color:mutedColor,fontSize:11,marginTop:10}}>{mediaType==='image'?'Up to 5 images':mediaType==='video'?'Up to 3 videos · maximum 60 seconds each':mediaType==='mixed'?'Up to 5 images + 3 videos · 250 MB combined · 60 seconds per video':'Text broadcast'} · 24-hour feed visibility</Text>
           <View style={{marginTop:12,padding:12,borderRadius:12,backgroundColor:theme.colors.panel,borderWidth:1,borderColor:theme.colors.border}}>
             <Text style={{color:textColor,fontWeight:'800',marginBottom:8}}>Post audience and interaction permissions</Text>
             <Pressable disabled={busy} onPress={()=>setPublishAudience(value=>value==='public'?'followers':value==='followers'?'private':'public')} style={{paddingVertical:9,borderBottomWidth:0.5,borderBottomColor:theme.colors.border}}><Text style={{color:textColor}}>Audience: {publishAudience==='public'?'Public':publishAudience==='followers'?'Followers':'Private · only me'} · Change</Text></Pressable>

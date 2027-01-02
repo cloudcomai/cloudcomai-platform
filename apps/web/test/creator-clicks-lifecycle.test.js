@@ -68,7 +68,7 @@ test('Creator Clicks validates and serves isolated images, videos, and profile p
   const profileUpload = read('../../../backend/api/creator_clicks_profile_upload.php');
   const profileMedia = read('../../../backend/api/creator_clicks_profile_media.php');
   const contract = JSON.parse(read('../../../backend/api-contract.json'));
-  assert.match(upload, /10 \* 1024 \* 1024/);
+  assert.match(upload, /250 \* 1024 \* 1024/);
   assert.match(upload, /60/);
   assert.match(upload, /cloudcomai_video_duration_seconds/);
   const mediaHelper = read('../../../backend/lib/media_upload.php');
