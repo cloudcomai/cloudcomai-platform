@@ -73,7 +73,7 @@ assert.match(stories, /'contacts', 'groups'/);
 assert.match(stories, /story_groups/);
 assert.match(stories, /u\.user_id AS username/);
 assert.match(stories, /avatar_url/);
-assert.doesNotMatch(upload, /12 \* 1024 \* 1024|50 \* 1024 \* 1024/);
+assert.doesNotMatch(upload, /\b(?:12|50) \* 1024 \* 1024/);
 assert.doesNotMatch(webScreen, /MAX_PHOTO|MAX_VIDEO =/);
 assert.match(stories, /user_story_hidden_contacts/);
 assert.match(screen, /import ContactAvatar from '\.\/ContactAvatar'/);
