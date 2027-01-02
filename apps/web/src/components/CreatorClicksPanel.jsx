@@ -341,7 +341,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
           if (duration > 60) throw new Error('Each video must be 60 seconds or shorter.');
         } finally { URL.revokeObjectURL(objectUrl); }
       }
-    } catch (error) { setError(error.message || 'Unable to verify video duration.'); event.target.value = ''; return; }
+    } catch (error) { const message = error.message || 'Unable to verify video duration.'; setError(message); if (/60 seconds or shorter/i.test(message)) window.alert('Media limit\n\n' + message); event.target.value = ''; return; }
     setError('');
     setSelectedMedia(files);
   };
