@@ -16,8 +16,8 @@ test('public chat browser provides full-screen layout, live search, expandable f
   assert.match(component, /Search room, city, (?:language, )?category or keyword/);
   assert.match(component, /onChangeText=\{setQuery\}/);
   assert.match(component, /favoritesOpen/);
-  assert.match(component, /setPublicRoomsOpen = useState\(true\)/, 'City and town rooms should be expanded when Public Chats opens');
-  assert.match(component, /setLanguageRoomsOpen = useState\(true\)/, 'Language rooms should be expanded when Public Chats opens');
+  assert.ok(component.includes('[publicRoomsOpen, setPublicRoomsOpen] = useState(true)'), 'City and town rooms should be expanded when Public Chats opens');
+  assert.ok(component.includes('[languageRoomsOpen, setLanguageRoomsOpen] = useState(true)'), 'Language rooms should be expanded when Public Chats opens');
   assert.match(component, /roomContextLabel/);
   assert.match(component, /language_code/);
   assert.match(component, /accessibilityState=\{\{ expanded: favoritesOpen \}\}/);
