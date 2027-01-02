@@ -3,15 +3,21 @@ import { ActivityIndicator, Alert, FlatList, LayoutAnimation, Pressable, Refresh
 import { platformApi } from '../services/platform';
 
 const formatRoomStats = room => `👥 ${Number(room?.joined_count || 0)} Joined · 🟢 ${Number(room?.online_count || 0)} Online`;
-const searchableRoomText = room => [room?.name, room?.city, room?.category, room?.group_category, room?.description, room?.keywords].filter(Boolean).join(' ').toLowerCase();
+const searchableRoomText = room => [room?.name, room?.city, room?.category, room?.group_category, room?.language, room?.language_code, room?.description, room?.keywords].filter(Boolean).join(' ').toLowerCase();
+const roomContextLabel = room => {
+  const details = room?.room_type === 'language'
+    ? [room?.language || room?.language_code, room?.category || room?.group_category]
+    : [room?.city || room?.name, room?.category || room?.group_category];
+  return details.filter(Boolean).join(' · ');
+};
 
 export default function PublicChatsList({ onOpenChat }) {
   const [rooms, setRooms] = useState([]);
   const [favorites, setFavorites] = useState([]);
   const [query, setQuery] = useState('');
   const [favoritesOpen, setFavoritesOpen] = useState(true);
-  const [publicRoomsOpen, setPublicRoomsOpen] = useState(false);
-  const [languageRoomsOpen, setLanguageRoomsOpen] = useState(false);
+  const [publicRoomsOpen, setPublicRoomsOpen] = useState(true);
+  const [languageRoomsOpen, setLanguageRoomsOpen] = useState(true);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [actionRoomId, setActionRoomId] = useState(null);
@@ -94,6 +100,7 @@ export default function PublicChatsList({ onOpenChat }) {
       <View style={styles.roomIcon}><Text style={styles.roomIconText}>{item.name?.[0]?.toUpperCase() || 'P'}</Text></View>
       <View style={styles.roomMeta}>
         <Text numberOfLines={1} style={styles.roomName}>{item.name}</Text>
+        <Text numberOfLines={1} style={styles.roomContext}>{roomContextLabel(item)}</Text>
         <Text numberOfLines={1} style={styles.roomSub}>{formatRoomStats(item)}</Text>
       </View>
       {item.joined ? <Text style={styles.joined}>{favorite ? 'Joined' : 'Joined'}</Text> : <Text style={styles.roomAction}>{actionRoomId === Number(item.id) ? 'Joining…' : 'Join'}</Text>}
@@ -249,7 +256,8 @@ const styles = StyleSheet.create({
   roomIconText: { color: '#3157d5', fontSize: 15, fontWeight: '800' },
   roomMeta: { flex: 1, minWidth: 0, marginLeft: 10 },
   roomName: { color: '#172033', fontSize: 14, fontWeight: '800' },
-  roomSub: { marginTop: 3, color: '#5b6577', fontSize: 10, fontWeight: '700' },
+  roomContext: { marginTop: 2, color: '#68748a', fontSize: 10 },
+  roomSub: { marginTop: 2, color: '#5b6577', fontSize: 10, fontWeight: '700' },
   roomAction: { minWidth: 42, textAlign: 'right', color: '#3157d5', fontSize: 12, fontWeight: '800' },
   joined: { minWidth: 48, textAlign: 'right', color: '#166534', fontSize: 11, fontWeight: '800' },
   emptyCard: { marginTop: 10, padding: 20, borderRadius: 12, backgroundColor: '#f8faff', borderWidth: 1, borderColor: '#e2e7f0' },
