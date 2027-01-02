@@ -554,6 +554,7 @@ if ($method === 'POST' && $action === 'update_post') {
         if (!is_file($path)) fail('One or more uploaded media files are unavailable', 422);
         $mime = cloudcomai_detect_mime_type($path);
         if (in_array($mime, ['image/jpeg','image/png','image/webp'], true)) {
+            if (filesize($path) > 10 * 1024 * 1024) fail('Images must be no larger than 10 MB', 422);
             $kind = 'image'; $imageCount++;
         } elseif (in_array($mime, ['video/mp4','video/quicktime','video/webm'], true)) {
             $duration = cloudcomai_video_duration_seconds($path, $mime);
