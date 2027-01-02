@@ -429,7 +429,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         const images = result.assets.filter(asset => (asset.type || asset.mimeType || '').toLowerCase().startsWith('image'));
         const videos = result.assets.filter(asset => (asset.type || asset.mimeType || '').toLowerCase().startsWith('video'));
         if (result.assets.length < 2 || result.assets.length > 8 || images.length > 5 || videos.length > 3 || !images.length || !videos.length) throw new Error('Mixed posts allow up to 5 images and 3 videos, with at least one of each.');
-        if (result.assets.reduce((sum, asset) => sum + Number(asset.fileSize || asset.size || 0), 0) > 250 * 1024 * 1024) throw new Error('The combined media size must not exceed 250 MB.');
+        if (result.assets.some(asset => (asset.type || asset.mimeType || '').toLowerCase().startsWith('image') && Number(asset.fileSize || asset.size || 0) > 10 * 1024 * 1024)) throw new Error('Each image must be 10 MB or smaller.');
+      if (result.assets.reduce((sum, asset) => sum + Number(asset.fileSize || asset.size || 0), 0) > 250 * 1024 * 1024) throw new Error('The combined media size must not exceed 250 MB.');
         for (const asset of videos) {
           const duration = Number(asset.duration || 0) / 1000;
           if (!Number.isFinite(duration) || duration <= 0 || duration > 60) throw new Error('Each video must be verified and 60 seconds or shorter.');
@@ -467,7 +468,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             fieldName: 'file',
             fallbackName: isVideo ? 'creator-video.mp4' : 'creator-image.jpg',
             fallbackMime: isVideo ? 'video/mp4' : 'image/jpeg',
-            maxBytes: 250 * 1024 * 1024,
+            maxBytes: isVideo ? 250 * 1024 * 1024 : 10 * 1024 * 1024,
             maxBatchBytes: 250 * 1024 * 1024,
             multipartPartMode: 'expo-file',
             onProgress: ratio => setUploadProgress((index + Math.max(0, Math.min(1, Number(ratio) || 0))) / assets.length),
