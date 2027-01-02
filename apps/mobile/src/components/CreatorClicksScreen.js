@@ -500,7 +500,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           if (!item.filename || !item.type) throw new Error('The media upload did not return a valid file.');
           uploaded.push(item);
         }
-        await platformApi.publishCreatorClickMedia({ content_type: uploaded.some(item => item.type === 'image') ? 'image' : 'video', body: body.trim(), media: uploaded, audience: publishAudience, ...publishPolicies });
+        await platformApi.publishCreatorClickMedia({ content_type: uploaded.some(item => item.type === 'image') && uploaded.some(item => item.type === 'video') ? 'mixed' : uploaded.some(item => item.type === 'image') ? 'image' : 'video', body: body.trim(), media: uploaded, audience: publishAudience, ...publishPolicies });
       }
       setBody('');
       setAssets([]);
