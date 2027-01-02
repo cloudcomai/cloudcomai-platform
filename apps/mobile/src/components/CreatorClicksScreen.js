@@ -320,7 +320,10 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     } catch (e) {
       try {
         const [feed, directory, discover] = await Promise.all([platformApi.listCreatorClicksFeed(), platformApi.listCreatorDirectory(), platformApi.listCreatorClicksDiscoverFeed()]);
-        setPosts(feed?.data?.posts || []);
+        const firstFeedPage = feed?.data?.posts || [];
+        setPosts(firstFeedPage);
+        setFeedCursor(firstFeedPage.length ? Number(firstFeedPage[firstFeedPage.length - 1].id) : 0);
+        setFeedHasMore(firstFeedPage.length >= 20);
         setFollowingCreators(directory?.data?.creators || []);
         setDiscoverCreators(directory?.data?.creators || []);
         setDiscoverPosts(discover?.data?.posts || []);
