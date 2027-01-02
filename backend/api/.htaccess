@@ -6,4 +6,7 @@ RewriteEngine On
 RewriteCond %{HTTP:Authorization} ^(.+)$
 RewriteRule .* - [E=HTTP_AUTHORIZATION:%1]
 
+# Route Creator Clicks media uploads directly so its nested .user.ini can raise the per-request limit without changing Chat upload limits.
+RewriteRule ^v1/creator-clicks/media/upload$ creator_clicks/media_upload.php [QSA,L]
+
 RewriteRule ^v1(?:/.*)?$ index.php [QSA,L]

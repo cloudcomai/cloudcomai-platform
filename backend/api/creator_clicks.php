@@ -544,7 +544,7 @@ if ($method === 'POST' && $action === 'update_post') {
         if (!in_array($value, ['everyone','followers','disabled'], true)) fail('Choose valid interaction permissions', 422);
         $policies[$feature] = $value;
     }
-    $imageCount = 0; $videoCount = 0; $files = [];
+    $imageCount = 0; $videoCount = 0; $totalMediaBytes = 0; $files = [];
     foreach ($mediaInput as $item) {
         if (!is_array($item)) fail('Invalid media item', 422);
         $filename = basename((string)($item['filename'] ?? ''));
@@ -554,9 +554,14 @@ if ($method === 'POST' && $action === 'update_post') {
         if (!is_file($path)) fail('One or more uploaded media files are unavailable', 422);
         $mime = cloudcomai_detect_mime_type($path);
         if (in_array($mime, ['image/jpeg','image/png','image/webp'], true)) {
-            if (filesize($path) > 10 * 1024 * 1024) fail('Images must be no larger than 10 MB', 422);
+            $fileBytes = (int)filesize($path);
+            if ($fileBytes > 10 * 1024 * 1024) fail('Images must be no larger than 10 MB', 422);
+            $totalMediaBytes += $fileBytes;
             $kind = 'image'; $imageCount++;
         } elseif (in_array($mime, ['video/mp4','video/quicktime','video/webm'], true)) {
+            $fileBytes = (int)filesize($path);
+            
+            $totalMediaBytes += $fileBytes;
             $duration = cloudcomai_video_duration_seconds($path, $mime);
             if ($duration === null || $duration > 60) fail('Each video must be verifiable and 60 seconds or shorter', 422);
             $kind = 'video'; $videoCount++;
@@ -564,9 +569,11 @@ if ($method === 'POST' && $action === 'update_post') {
         $files[] = ['filename'=>$filename,'type'=>$kind,'mime_type'=>$mime,'duration_seconds'=>$kind === 'video' ? $duration : null];
     }
     if ($contentType === 'text' && ($body === '' || $files)) fail('Text posts require text and no media', 422);
-    if ($contentType === 'image' && ($imageCount < 1 || $imageCount > 5 || $videoCount > 0)) fail('Image posts require 1 to 5 images', 422);
-    if ($contentType === 'video' && ($videoCount < 1 || $videoCount > 3 || $imageCount > 0)) fail('Video posts require 1 to 3 videos', 422);
-    if ($contentType === 'mixed' && ($imageCount < 1 || $imageCount > 5 || $videoCount > 3 || $imageCount + $videoCount > 8)) fail('Mixed posts support up to 5 images and 3 videos', 422);
+    if ($totalMediaBytes > 250 * 1024 * 1024) fail('Creator Clicks media posts cannot exceed 250 MB combined', 422);
+    if ($contentType === 'image' && ($imageCount < 1 || $videoCount > 0)) fail('Image posts require one or more images and no videos', 422);
+    if ($contentType === 'video' && ($videoCount < 1 || $imageCount > 0)) fail('Video posts require one or more videos and no images', 422);
+    if ($contentType === 'mixed' && ($imageCount < 1 || $videoCount < 1)) fail('Mixed posts require at least one image and one video', 422);
+    if ($contentType !== 'text') $contentType = $imageCount > 0 ? 'image' : 'video';
     $pdo->beginTransaction();
     try {
         $stmt = $pdo->prepare('SELECT creator_id,media_manifest FROM creator_clicks_posts WHERE id=? AND brand_id=? AND deleted_at IS NULL AND expires_at>UTC_TIMESTAMP() FOR UPDATE');
@@ -715,16 +722,15 @@ if ($method === 'POST' && $action === 'publish') {
     $body = trim((string)($data['body'] ?? ''));
     if (cc_length($body) > 300) fail('Captions must be 300 characters or fewer', 422);
     $contentType = strtolower(trim((string)($data['content_type'] ?? 'text')));
-    if (!in_array($contentType, ['text','image','video'], true)) fail('Unsupported Creator Clicks content type', 422);
+    if (!in_array($contentType, ['text','image','video','mixed'], true)) fail('Unsupported Creator Clicks content type', 422);
     $mediaInput = $data['media'] ?? [];
     if (!is_array($mediaInput)) fail('Media manifest must be a list', 422);
     $files = [];
+    $totalMediaBytes = 0;
     if ($contentType === 'text') {
         if ($body === '' || $mediaInput) fail('Text posts require text and no media files', 422);
-    } elseif ($contentType === 'image') {
-        if (count($mediaInput) < 1 || count($mediaInput) > 5) fail('Image posts must contain between 1 and 5 images', 422);
-    } elseif ($contentType === 'video') {
-        if (count($mediaInput) < 1 || count($mediaInput) > 3) fail('Video posts must contain between 1 and 3 videos', 422);
+    } elseif (count($mediaInput) < 1) {
+        fail('Choose at least one image or video for a media post', 422);
     }
     foreach ($mediaInput as $item) {
         if (!is_array($item)) fail('Invalid media item', 422);
@@ -735,18 +741,30 @@ if ($method === 'POST' && $action === 'publish') {
         if (!is_file($path) && current_brand_id() === 1) $path = dirname(__DIR__) . '/uploads/creator-clicks/' . $userId . '/' . $filename;
         if (!is_file($path)) fail('One or more uploaded media files are unavailable', 422);
         $mime = cloudcomai_detect_mime_type($path);
+        $fileSize = (int)filesize($path);
+        if ($fileSize <= 0) fail('One or more uploaded media files are empty', 422);
+        $totalMediaBytes += $fileSize;
+        if ($totalMediaBytes > 250 * 1024 * 1024) fail('Creator Clicks media posts cannot exceed 250 MB combined', 422);
         if ($kind === 'image') {
-            if (!in_array($mime, ['image/jpeg','image/png','image/webp'], true) || filesize($path) > 10 * 1024 * 1024) fail('Images must be valid JPG, PNG or WebP files no larger than 10 MB', 422);
+            if (!in_array($mime, ['image/jpeg','image/png','image/webp'], true) || $fileSize > 10 * 1024 * 1024) fail('Images must be valid JPG, PNG or WebP files no larger than 10 MB', 422);
+            $duration = null;
         } elseif ($kind === 'video') {
             if (!in_array($mime, ['video/mp4','video/quicktime','video/webm'], true)) fail('Invalid video media type', 422);
+            
             $duration = cloudcomai_video_duration_seconds($path, $mime);
             if ($duration === null) fail('The server could not verify one of the video files. Please re-upload it as a standard MP4 or MOV.', 422);
             if ($duration > 60) fail('Each Creator Clicks video must be 60 seconds or shorter', 422);
         } else {
             fail('Invalid media type', 422);
         }
-        if (($contentType === 'image' && $kind !== 'image') || ($contentType === 'video' && $kind !== 'video')) fail('Media type does not match the post format', 422);
-        $files[] = ['filename' => $filename, 'type' => $kind, 'mime_type' => $mime, 'duration_seconds' => $kind === 'video' ? $duration : null];
+        $files[] = ['filename' => $filename, 'type' => $kind, 'mime_type' => $mime, 'size_bytes' => $fileSize, 'duration_seconds' => $kind === 'video' ? $duration : null];
+    }
+    if ($contentType !== 'text' && !$files) fail('Choose at least one media file', 422);
+    if ($contentType !== 'text') {
+        $hasImage = count(array_filter($files, static fn(array $file): bool => $file['type'] === 'image')) > 0;
+        $hasVideo = count(array_filter($files, static fn(array $file): bool => $file['type'] === 'video')) > 0;
+        // The existing schema stores media kind as image/video; the ordered manifest preserves each mixed item type.
+        $contentType = $hasImage ? 'image' : 'video';
     }
     $profile = $pdo->prepare('SELECT user_id FROM creator_clicks_profiles WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL');
     $profile->execute([$userId,current_brand_id()]);
@@ -776,11 +794,21 @@ if ($method === 'POST' && $action === 'react') {
     $canView=$creatorId===$userId || ((($postRow['profile_visibility'] ?? 'public')!=='private' || $isFollower) && ($postRow['audience']==='public' || ($postRow['audience']==='followers' && $isFollower)));
     if(!$canView) fail('Broadcast is unavailable',404);
     if(($postRow['reaction_policy'] ?? 'everyone')==='disabled' || (($postRow['reaction_policy'] ?? 'everyone')==='followers' && !$isFollower)) fail('Reactions are disabled for this post or unavailable to your account',403);
+    $currentReaction = $pdo->prepare('SELECT reaction FROM creator_clicks_reactions WHERE brand_id=? AND post_id=? AND user_id=? LIMIT 1');
+    $currentReaction->execute([current_brand_id(),$postId,$userId]);
+    $previousReaction = $currentReaction->fetchColumn();
+    if ($previousReaction === $reaction) {
+        $remove = $pdo->prepare('DELETE FROM creator_clicks_reactions WHERE brand_id=? AND post_id=? AND user_id=?');
+        $remove->execute([current_brand_id(),$postId,$userId]);
+        out(['post_id'=>$postId,'reaction'=>null,'removed'=>true]);
+    }
     $stmt = $pdo->prepare('INSERT INTO creator_clicks_reactions(brand_id,post_id,user_id,reaction) VALUES(?,?,?,?)
         ON DUPLICATE KEY UPDATE reaction=VALUES(reaction),updated_at=UTC_TIMESTAMP()');
     $stmt->execute([current_brand_id(),$postId, $userId, $reaction]);
-    cc_notify($pdo,$creatorId,$userId,'new_reaction',$postId,null,'reaction:'.current_brand_id().':'.$postId.':'.$userId.':'.$reaction);
-    out(['post_id' => $postId, 'reaction' => $reaction]);
+    if ($previousReaction === false) {
+        cc_notify($pdo,$creatorId,$userId,'new_reaction',$postId,null,'reaction:'.current_brand_id().':'.$postId.':'.$userId.':'.$reaction);
+    }
+    out(['post_id'=>$postId,'reaction'=>$reaction,'removed'=>false,'changed'=>$previousReaction !== false]);
 }
 
 if ($method === 'POST' && $action === 'view') {

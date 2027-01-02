@@ -28,10 +28,14 @@ require_contains($media, 'isFollower', 'Protected media must check approved foll
 require_contains($migration, 'uq_creator_clicks_one_pending_request', 'Pending follow requests must be unique');
 require_contains($worker, 'DELETE FROM creator_clicks_saved_posts', 'Retention worker must clean saved references');
 require_contains($worker, 'DELETE FROM creator_clicks_comments', 'Retention worker must clean comments');
-require_contains($api, 'count($mediaInput) > 3', 'Video posts must accept up to three videos');
+require_contains($api, '$totalMediaBytes > 250 * 1024 * 1024', 'Mixed media posts must enforce the 250 MB combined limit');
+require_contains($api, '$hasImage = count(array_filter($files', 'Mixed image and video posts must be accepted');
+if (strpos($api, 'count($mediaInput) > 3') !== false) {
+    throw new RuntimeException('Creator Clicks must not impose a fixed media count limit');
+}
 require_contains($api, 'cloudcomai_video_duration_seconds($path, $mime)', 'Publishing must re-verify duration from stored file bytes');
 require_contains($api, '$duration > 60', 'Publishing must enforce the 60-second video limit');
-require_contains(file_get_contents($root . '/backend/api/creator_clicks_media_upload.php'), 'cloudcomai_video_duration_seconds($tmp, $mime)', 'Upload must validate duration without requiring ffprobe for MP4/MOV');
+require_contains(file_get_contents($root . '/backend/api/creator_clicks/media_upload.php'), 'cloudcomai_video_duration_seconds($tmp, $mime)', 'Upload must validate duration without requiring ffprobe for MP4/MOV');
 
 $makeMp4 = static function (int $seconds): string {
     $payload = "\x00\x00\x00\x00" . pack('N', 0) . pack('N', 0) . pack('N', 1000) . pack('N', $seconds * 1000);

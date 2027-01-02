@@ -7,12 +7,14 @@ const sidebar = read('../src/components/Sidebar.jsx');
 const app = read('../src/App.jsx');
 const panel = read('../src/components/CreatorClicksPanel.jsx');
 const postControls = read('../src/components/CreatorClicksPostControls.jsx');
+const community = read('../src/components/CreatorClicksCommunityManager.jsx');
 const routes = read('../../../packages/api-client/src/endpoints.js');
 const client = read('../../../packages/api-client/src/cloudcomai-api.js');
 const contract = JSON.parse(read('../../../backend/api-contract.json'));
 const api = read('../../../backend/api/creator_clicks.php');
-const mediaUpload = read('../../../backend/api/creator_clicks_media_upload.php');
+const mediaUpload = read('../../../backend/api/creator_clicks/media_upload.php');
 const phpConfig = read('../../../backend/.user.ini');
+const creatorClicksPhpConfig = read('../../../backend/api/creator_clicks/.user.ini');
 const migration = read('../../../backend/database/migrations/033_creator_clicks.sql');
 
 test('Creator Clicks keeps its Web navigation entry and mounts the full workspace', () => {
@@ -31,6 +33,56 @@ test('Creator Clicks uses a dedicated authenticated API route and typed client m
   assert.match(client, /followCreator/);
   assert.equal(client.split('\n  followCreator(creatorId').length - 1, 1, 'followCreator must have one canonical method');
   assert.equal(client.split('\n  followCreator(creatorId').length - 1, 1, 'followCreator must have one canonical method');
+});
+
+test('Creator Clicks reactions use one accessible picker with all seven backend-supported types', () => {
+  assert.match(postControls, /Choose a reaction/);
+  assert.match(postControls, /Available reactions/);
+  for (const reaction of ['👍','❤️','😂','🔥','👏','😮','😢']) assert.ok(postControls.includes(reaction), 'Missing supported reaction ' + reaction);
+  assert.match(postControls, /cc-reaction-toast/);
+});
+
+test('Web Following feed is limited to followed creators and supports cursor pagination', () => {
+  assert.match(panel, /const feedItems = useMemo\(\(\) => posts, \[posts\]\)/);
+  assert.match(panel, /listCreatorClicksFeed\(\{ query: \{ before_id: feedCursor, limit: 20 \} \}\)/);
+  assert.match(panel, /Load more Following posts/);
+});
+
+test('Web channel cover and profile picture are loaded, editable, removable and follower count opens list', () => {
+  assert.match(panel, /profile-media/);
+  assert.match(panel, /Upload Profile Picture/);
+  assert.match(panel, /Upload Background Picture/);
+  assert.match(panel, /Remove cover image/);
+  assert.match(panel, /Remove profile picture/);
+  assert.match(panel, /setTab\('followers'\)/);
+});
+
+test('Creator Clicks exposes a dedicated Following list and navigates to each followed profile', () => {
+  assert.match(community, /listCreatorClicksFollowingCreators/);
+  assert.match(community, /Following \(/);
+  assert.match(community, /onOpenCreator/);
+});
+
+test('Web and mobile publishing preserve mixed image/video media as mixed content type', () => {
+  assert.match(panel, /uploaded\.some\(item => item\.type === 'image'\) && uploaded\.some\(item => item\.type === 'video'\) \? 'mixed'/);
+  const mobile = read('../../mobile/src/components/CreatorClicksScreen.js');
+  assert.match(mobile, /uploaded\.some\(item => item\.type === 'image'\) && uploaded\.some\(item => item\.type === 'video'\) \? 'mixed'/);
+  assert.match(api, /\$contentType === 'mixed'/);
+});
+
+test('Creator Clicks reaction selection toggles off, updates counts and shows an animated burst over media', () => {
+  assert.match(api, /if \(\$previousReaction === \$reaction\)/);
+  assert.match(api, /'removed'=>true/);
+  assert.match(panel, /result\?\.data\?\.removed === true/);
+  assert.match(panel, /cc-reaction-burst/);
+  assert.match(read('../src/components/CreatorClicksWorkspace.css'), /@keyframes cc-reaction-burst/);
+});
+
+test('Creator Clicks follower identities open the selected creator profile on Web', () => {
+  assert.match(community, /onOpenCreator/);
+  assert.match(community, /cc-community-member/);
+  assert.match(panel, /onOpenCreator=\{openCreator\}/);
+  assert.match(panel, /tabHistoryRef\.current\.push\(tab\)/);
 });
 
 test('Creator Clicks storage is isolated from chat and Moments tables', () => {
@@ -98,12 +150,17 @@ test('WORKSPACE My Channel navigation always hydrates the signed-in creator prof
   assert.match(panel, /tab === item\.id/);
 });
 
-test('Web Creator Clicks accepts up to three videos and validates each at 60 seconds', () => {
-  assert.match(panel, /files\.length > 3/);
+test('Web Creator Clicks accepts unlimited mixed media within aggregate and per-file limits', () => {
+  assert.match(panel, /multiple onChange=\{chooseMedia\}/);
+  assert.match(panel, /50 \* 1024 \* 1024/);
+  assert.match(panel, /file\.type\.startsWith\('image\/'\) && file\.size > 10 \* 1024 \* 1024/);
+  assert.doesNotMatch(panel, /file\.type\.startsWith\('video\/'\) && file\.size > (?:50|60) \* 1024 \* 1024/);
+  assert.match(panel, /totalBytes > 250 \* 1024 \* 1024/);
   assert.match(panel, /duration > 60/);
-  assert.match(panel, /multiple=\{mediaType==='image'\|\|mediaType==='video'\}/);
-  assert.match(panel, /Up to 3 videos · maximum 60 seconds each/);
-  assert.match(panel, /selectedMedia\.length > 3/);
+  assert.match(panel, /window\.alert\('Media limit/);
+  assert.match(panel, /duration > 60/);
+  assert.match(panel, /Unlimited images and videos/);
+  assert.doesNotMatch(panel, /selectedMedia\.length > 3/);
 });
 
 
@@ -157,11 +214,18 @@ test('Creator Clicks Web validates video responses as video blobs and image resp
 });
 
 
-test('Creator Clicks Web and PHP upload validation match the existing 60 MB host limit', () => {
-  assert.match(panel, /file\.size > 60 \* 1024 \* 1024/);
-  assert.match(mediaUpload, /\$size > 60 \* 1024 \* 1024/);
-  assert.match(mediaUpload, /cloudcomai_upload_error_message\(\$error\)/);
-  assert.match(phpConfig, /upload_max_filesize = 60M/);
+test('Creator Clicks enforces 10 MB images, 250 MB combined media and 60-second video duration without a per-video byte cap', () => {
+  assert.ok(panel.includes("file.size > 10 * 1024 * 1024"));
+  assert.ok(panel.includes('totalBytes > 250 * 1024 * 1024'));
+  assert.ok(panel.includes('duration > 60'));
+  assert.ok(panel.includes("window.alert('Media limit"));
+  assert.ok(mediaUpload.includes("$size > 10 * 1024 * 1024"));
+  assert.ok(!mediaUpload.includes('$size > 60 * 1024 * 1024'));
+  assert.ok(phpConfig.includes('upload_max_filesize = 60M'));
+  assert.ok(phpConfig.includes('post_max_size = 70M'));
+  assert.ok(creatorClicksPhpConfig.includes('upload_max_filesize = 250M'));
+  assert.ok(creatorClicksPhpConfig.includes('post_max_size = 260M'));
+  assert.ok(api.includes('$totalMediaBytes > 250 * 1024 * 1024'));
 });
 
 

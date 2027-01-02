@@ -13,6 +13,8 @@ export default function CreatorClicksPostControls({ post, userId, onReact, onPos
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [reactionDetailsOpen, setReactionDetailsOpen] = useState(false);
+  const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
+  const [reactionToast, setReactionToast] = useState('');
   const [reactionDetails, setReactionDetails] = useState({ reactions: [], counts: {}, total: 0 });
   const [reactionDetailsLoading, setReactionDetailsLoading] = useState(false);
   const owner = Number(post.creator_id) === Number(userId);
@@ -26,6 +28,13 @@ export default function CreatorClicksPostControls({ post, userId, onReact, onPos
   const canReact = policies.reaction_policy !== 'disabled' && (owner || post.can_reaction !== false);
   const canSave = policies.save_policy !== 'disabled' && (owner || post.can_save !== false);
   const canShare = policies.share_policy !== 'disabled' && (owner || post.can_share !== false);
+
+  useEffect(() => { if (!reactionToast) return undefined; const timer = window.setTimeout(() => setReactionToast(''), 1800); return () => window.clearTimeout(timer); }, [reactionToast]);
+
+  const chooseReaction = reaction => {
+    setReactionPickerOpen(false);
+    Promise.resolve(onReact?.(post, reaction)).then(() => setReactionToast('Reaction saved: ' + reaction)).catch(() => setReactionToast('Reaction could not be saved. Please try again.'));
+  };
 
   const loadReactionDetails = async () => {
     setReactionDetailsLoading(true);
@@ -118,13 +127,15 @@ export default function CreatorClicksPostControls({ post, userId, onReact, onPos
 
   return <div className="cc-post-social-controls">
     <div className="cc-broadcast-actions">
-      {canReact ? reactions.map(reaction => <button key={reaction} type="button" className={post.my_reaction === reaction ? 'selected' : ''} onClick={() => onReact?.(post, reaction)}>{reaction}</button>)  : <span>{policies.reaction_policy === 'disabled' ? 'Reactions disabled' : 'Followers only can react'}</span>}
+      {canReact ? <button type="button" className={'cc-reaction-picker-trigger' + (reactionPickerOpen ? ' is-open' : '')} aria-expanded={reactionPickerOpen} aria-label="Choose a reaction" onClick={() => setReactionPickerOpen(value => !value)}>{post.my_reaction || '☺'} <span>{post.my_reaction ? 'Change reaction' : 'React'}</span></button> : <span>{policies.reaction_policy === 'disabled' ? 'Reactions disabled' : 'Followers only can react'}</span>}
       <button type="button" onClick={() => setCommentsOpen(value => !value)}>Comments</button>
       <button type="button" onClick={save} disabled={busy || !canSave}>Save</button>
       <button type="button" onClick={share} disabled={busy || !canShare}>Share</button>
       <button type="button" aria-expanded={reactionDetailsOpen} onClick={() => { const next = !reactionDetailsOpen; setReactionDetailsOpen(next); if (next) loadReactionDetails(); }}>{post.reaction_count || 0} reactions</button>
       <span>{post.view_count || 0} views</span>
     </div>
+    {reactionPickerOpen && canReact ? <div className="cc-reaction-picker" role="group" aria-label="Available reactions">{reactions.map(reaction => <button key={reaction} type="button" aria-label={'React with ' + reaction} aria-pressed={post.my_reaction === reaction} className={post.my_reaction === reaction ? 'selected' : ''} onClick={() => chooseReaction(reaction)}>{reaction}</button>)}</div> : null}
+    {reactionToast ? <span className="cc-reaction-toast" role="status">{reactionToast}</span> : null}
     {reactionDetailsOpen ? <div className="cc-reaction-details" aria-live="polite">
       <div className="cc-reaction-details-heading"><strong>People who reacted</strong><button type="button" onClick={() => setReactionDetailsOpen(false)}>Close</button></div>
       <div className="cc-reaction-counts">{Object.entries(reactionDetails.counts || {}).map(([reaction,count]) => <span key={reaction}>{reaction} {count}</span>)}</div>

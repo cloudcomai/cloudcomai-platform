@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 
-require __DIR__ . '/../lib/bootstrap.php';
-require_once __DIR__ . '/../lib/media_upload.php';
+require __DIR__ . '/../../lib/bootstrap.php';
+require_once __DIR__ . '/../../lib/media_upload.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('Method not allowed', 405);
 $user = auth_user();
@@ -19,7 +19,6 @@ $tmp = (string)($file['tmp_name'] ?? '');
 if ($tmp === '' || !is_uploaded_file($tmp)) fail('The uploaded media could not be verified', 422);
 $size = (int)($file['size'] ?? 0);
 if ($size <= 0) fail('The selected media file is empty', 422);
-if ($size > 60 * 1024 * 1024) fail('Creator Clicks videos must be 60 MB or smaller on the current hosting configuration', 422);
 
 $mime = cloudcomai_detect_mime_type($tmp);
 $types = [
@@ -45,7 +44,7 @@ if ($kind === 'image') {
     if ($duration > 60) fail('Each Creator Clicks video must be 60 seconds or shorter', 422);
 }
 
-$folder = dirname(__DIR__) . '/uploads/creator-clicks/brand-' . current_brand_id() . '/' . $userId;
+$folder = dirname(__DIR__, 2) . '/uploads/creator-clicks/brand-' . current_brand_id() . '/' . $userId;
 if (!is_dir($folder) && !mkdir($folder, 0755, true) && !is_dir($folder)) fail('Unable to prepare Creator Clicks media storage', 500);
 if (!is_writable($folder)) fail('Creator Clicks media storage is not writable', 500);
 try {

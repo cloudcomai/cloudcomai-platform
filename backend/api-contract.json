@@ -400,7 +400,7 @@
       "auth": true
     },
     "v1/creator-clicks/media/upload": {
-      "handler": "creator_clicks_media_upload.php",
+      "handler": "creator_clicks/media_upload.php",
       "methods": [
         "POST"
       ],

@@ -52,6 +52,26 @@ test('Creator Clicks Mobile supports direct channel navigation, seven reactions 
 });
 
 
+test('Mobile Creator Clicks uses one accessible reaction picker with all seven supported reactions', () => {
+  assert.match(controls, /Choose a reaction/);
+  assert.match(controls, /Available reactions/);
+  for (const reaction of ['👍','❤️','😂','🔥','👏','😮','😢']) assert.ok(controls.includes(reaction), 'Missing supported reaction ' + reaction);
+  assert.match(controls, /Reaction saved:/);
+});
+
+test('Mobile Following feed supports cursor pagination and refreshes the current feed only', () => {
+  assert.match(screen, /listCreatorClicksFeed\(\{ query: \{ before_id: feedCursor, limit: 20 \} \}\)/);
+  assert.match(screen, /Load more Following posts/);
+  assert.match(screen, /RefreshControl/);
+});
+
+test('Creator Clicks follower avatars and names open the selected profile on mobile', () => {
+  assert.match(controls, /onOpenCreator/);
+  assert.match(controls, /Open '\+\(item\.name/);
+  assert.match(screen, /onOpenCreator=\{openProfile\}/);
+  assert.match(screen, /pageHistoryRef\.current\.push/);
+});
+
 test('Creator Clicks Mobile channel history paginates and publishing is owner-only', () => {
   assert.match(screen, /profileHasMore/);
   assert.match(screen, /before_id: profileCursor, limit: 20/);
@@ -83,7 +103,7 @@ test('Premium Creator Clicks mobile shell uses a single hamburger navigation ins
   assert.match(screen, /label: 'My Channel'/);
   assert.match(screen, /RefreshControl/);
   assert.match(screen, /styles\.storyRail/);
-  assert.match(screen, /Latest broadcasts/);
+  assert.match(screen, /Following feed/);
   assert.match(screen, /Discover Creators/);
 });
 
@@ -108,10 +128,10 @@ test('Creator Dashboard never fabricates unavailable analytics', () => {
   assert.match(screen, /Audience demographics and detailed audience insights are not available yet/);
 });
 
-test('Broadcast composer only exposes implemented text, image and video publishing', () => {
+test('Broadcast composer exposes text and mixed photo/video publishing', () => {
   assert.match(screen, /tab === 'composer'/);
-  assert.match(screen, /Add images/);
-  assert.match(screen, /Add videos/);
+  assert.match(screen, /Add photos & videos/);
+  assert.match(screen, /mediaTypes: \['images', 'videos'\]/);
   assert.match(screen, /Draft saving and link attachments are not available yet/);
 });
 
@@ -267,9 +287,12 @@ test('Creator Clicks private media cache is isolated by the authenticated accoun
 });
 
 
-test('Creator Clicks Mobile upload ceiling matches the configured PHP limit', () => {
-  assert.match(screen, /maxBytes: isVideo \? 60 \* 1024 \* 1024 : 10 \* 1024 \* 1024/);
-  assert.match(screen, /maxBatchBytes: 60 \* 1024 \* 1024/);
+test('Creator Clicks Mobile upload ceiling matches its isolated PHP limit', () => {
+  const uploadConfig = fs.readFileSync(new URL('../../../backend/api/creator_clicks/.user.ini', import.meta.url), 'utf8');
+  assert.match(screen, /maxBytes: isVideo \? 250 \* 1024 \* 1024 : 10 \* 1024 \* 1024/);
+  assert.match(screen, /maxBatchBytes: 250 \* 1024 \* 1024/);
+  assert.match(uploadConfig, /upload_max_filesize = 250M/);
+  assert.match(uploadConfig, /post_max_size = 260M/);
 });
 
 

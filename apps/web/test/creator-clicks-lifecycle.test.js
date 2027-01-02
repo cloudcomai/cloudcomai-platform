@@ -63,19 +63,21 @@ test('Creator Clicks cleanup is retryable, CLI-only, and scoped to its own media
 });
 
 test('Creator Clicks validates and serves isolated images, videos, and profile pictures', () => {
-  const upload = read('../../../backend/api/creator_clicks_media_upload.php');
+  const upload = read('../../../backend/api/creator_clicks/media_upload.php');
   const serve = read('../../../backend/api/creator_clicks_media.php');
   const profileUpload = read('../../../backend/api/creator_clicks_profile_upload.php');
   const profileMedia = read('../../../backend/api/creator_clicks_profile_media.php');
   const contract = JSON.parse(read('../../../backend/api-contract.json'));
-  assert.match(upload, /10 \* 1024 \* 1024/);
-  assert.match(upload, /60/);
+  assert.ok(!upload.includes('$size > 60 * 1024 * 1024'));
+  assert.ok(upload.includes('$size > 10 * 1024 * 1024'));
   assert.match(upload, /cloudcomai_video_duration_seconds/);
   const mediaHelper = read('../../../backend/lib/media_upload.php');
   assert.match(mediaHelper, /cloudcomai_iso_bmff_duration_seconds/);
   assert.match(mediaHelper, /ffprobe/);
   const publishApi = read('../../../backend/api/creator_clicks.php');
-  assert.match(publishApi, /count\(\$mediaInput\) > 3/);
+  assert.match(publishApi, /\$totalMediaBytes > 250 \* 1024 \* 1024/);
+  assert.match(publishApi, /\$hasImage = count\(array_filter\(\$files/);
+  assert.doesNotMatch(publishApi, /count\(\$mediaInput\) > [35]/);
   assert.match(publishApi, /\$duration > 60/);
   assert.match(serve, /HTTP_RANGE/);
   assert.match(serve, /p\.feed_expires_at/);
@@ -83,7 +85,7 @@ test('Creator Clicks validates and serves isolated images, videos, and profile p
   assert.match(serve, /cc_media_blocked\(\$userId, \$creatorId\)/);
   assert.match(profileUpload, /5 \* 1024 \* 1024/);
   assert.match(profileMedia, /channel_avatar_path/);
-  assert.equal(contract.routes['v1/creator-clicks/media/upload'].handler, 'creator_clicks_media_upload.php');
+  assert.equal(contract.routes['v1/creator-clicks/media/upload'].handler, 'creator_clicks/media_upload.php');
   assert.equal(contract.routes['v1/creator-clicks/profile/upload'].handler, 'creator_clicks_profile_upload.php');
 });
 

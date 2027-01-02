@@ -87,12 +87,38 @@ test('Creator Clicks mobile images download through the authenticated file API b
 });
 
 
-test('Mobile Creator Clicks supports up to three videos with a 60-second per-video limit',()=>{
-  assert.match(screen,/selectionLimit: nextType === 'image' \? 5 : 3/);
+test('Mobile Creator Clicks supports unlimited mixed media with 10 MB images, 250 MB aggregate and 60-second video duration',()=>{
+  assert.match(screen,/mediaTypes: \['images', 'videos'\]/);
   assert.match(screen,/allowsMultipleSelection: true/);
-  assert.match(screen,/result\.assets\.length > 3/);
+  assert.match(screen,/totalBytes > 250 \* 1024 \* 1024/);
+  assert.ok(screen.includes('maxBytes: isVideo ? 250 * 1024 * 1024 : 10 * 1024 * 1024'));
   assert.match(screen,/duration > 60/);
-  assert.match(screen,/Up to 3 videos · maximum 60 seconds each/);
+  assert.match(screen,/Unlimited images and videos/);
+  assert.doesNotMatch(screen,/selectionLimit:/);
+  assert.doesNotMatch(screen,/result\.assets\.length > [35]/);
+});
+
+test('Mobile channel cover and profile picture are editable, removable and authenticated',()=>{
+  assert.match(screen,/chooseProfilePicture\('background'\)/);
+  assert.match(screen,/chooseProfilePicture\('channel'\)/);
+  assert.match(screen,/Change Cover Image/);
+  assert.match(screen,/Change profile picture/);
+  assert.match(screen,/Remove cover image/);
+  assert.match(screen,/Remove profile picture/);
+  assert.match(screen,/Open followers list/);
+});
+
+test('Mobile Creator Clicks exposes a Following list with profile navigation',()=>{
+  assert.match(controls,/listCreatorClicksFollowingCreators/);
+  assert.match(controls,/Following \(/);
+  assert.match(controls,/onOpenCreator/);
+});
+
+test('Mobile Creator Clicks supports reaction removal and a one-second animated media reaction',()=>{
+  const backend=read('../../../backend/api/creator_clicks.php');
+  assert.match(backend,/if \(\$previousReaction === \$reaction\)/);
+  assert.match(screen,/reactionBurst/);
+  assert.match(screen,/Animated\.sequence/);
 });
 
 test('Creator Clicks mobile video player reports playback errors and supports a fresh authenticated retry',()=>{

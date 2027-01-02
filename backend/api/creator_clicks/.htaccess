@@ -1,0 +1,2 @@
+# Only Creator Clicks media uploads use this larger request body allowance.
+LimitRequestBody 272629760
