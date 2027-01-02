@@ -153,7 +153,10 @@ test('Web Creator Clicks accepts unlimited mixed media within aggregate and per-
   assert.match(panel, /multiple onChange=\{chooseMedia\}/);
   assert.match(panel, /50 \* 1024 \* 1024/);
   assert.match(panel, /file\.type\.startsWith\('image\/'\) && file\.size > 10 \* 1024 \* 1024/);
-  assert.match(panel, /file\.type\.startsWith\('video\/'\) && file\.size > 50 \* 1024 \* 1024/);
+  assert.doesNotMatch(panel, /file\.type\.startsWith\('video\/'\) && file\.size > (?:50|60) \* 1024 \* 1024/);
+  assert.match(panel, /totalBytes > 250 \* 1024 \* 1024/);
+  assert.match(panel, /duration > 60/);
+  assert.match(panel, /window\.alert\('Media limit/);
   assert.match(panel, /duration > 60/);
   assert.match(panel, /Unlimited images and videos/);
   assert.doesNotMatch(panel, /selectedMedia\.length > 3/);
