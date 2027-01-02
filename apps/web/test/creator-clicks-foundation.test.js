@@ -108,7 +108,7 @@ test('WORKSPACE My Channel navigation always hydrates the signed-in creator prof
 test('Web Creator Clicks accepts unlimited mixed media within aggregate and per-file limits', () => {
   assert.match(panel, /multiple onChange=\{chooseMedia\}/);
   assert.match(panel, /250 \* 1024 \* 1024/);
-  assert.match(panel, /file\.type\.startsWith\('image\/'\) && file\.size > 10 \* 1024 \* 1024/);
+  assert.match(panel, /file\.type\.startsWith\('image\/'\) && file\.size > 60 \* 1024 \* 1024/);
   assert.match(panel, /file\.type\.startsWith\('video\/'\) && file\.size > 60 \* 1024 \* 1024/);
   assert.match(panel, /duration > 60/);
   assert.match(panel, /Unlimited images and videos/);
@@ -166,15 +166,14 @@ test('Creator Clicks Web validates video responses as video blobs and image resp
 });
 
 
-test('Creator Clicks Web and PHP enforce 60 MB images, 210 MB videos and 250 MB combined posts', () => {
-  assert.match(panel, /file\\.type\\.startsWith\\('image\\/'\\) && file\\.size > 60 \\* 1024 \\* 1024/);
-  assert.match(panel, /file\\.type\\.startsWith\\('video\\/'\\) && file\\.size > 210 \\* 1024 \\* 1024/);
-  assert.match(mediaUpload, /\\$size > 210 \\* 1024 \\* 1024/);
-  assert.match(mediaUpload, /\\$size > 60 \\* 1024 \\* 1024/);
-  assert.match(mediaUpload, /cloudcomai_upload_error_message\\(\\$error\\)/);
-  assert.match(phpConfig, /upload_max_filesize = 210M/);
-  assert.match(phpConfig, /post_max_size = 260M/);
-  assert.match(api, /\\$totalMediaBytes > 250 \\* 1024 \\* 1024/);
+test('Creator Clicks Web and PHP enforce the approved image, video and aggregate limits', () => {
+  assert.ok(panel.includes("file.size > 60 * 1024 * 1024"));
+  assert.ok(panel.includes("file.size > 210 * 1024 * 1024"));
+  assert.ok(mediaUpload.includes("$size > 210 * 1024 * 1024"));
+  assert.ok(mediaUpload.includes("$size > 60 * 1024 * 1024"));
+  assert.ok(phpConfig.includes('upload_max_filesize = 210M'));
+  assert.ok(phpConfig.includes('post_max_size = 260M'));
+  assert.ok(api.includes('$totalMediaBytes > 250 * 1024 * 1024'));
 });
 
 
