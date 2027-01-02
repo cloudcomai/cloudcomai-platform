@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, LayoutAnimation, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, LayoutAnimation, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { platformApi } from '../services/platform';
 
 const formatRoomStats = room => `👥 ${Number(room?.joined_count || 0)} Joined · 🟢 ${Number(room?.online_count || 0)} Online`;
@@ -96,7 +96,7 @@ export default function PublicChatsList({ onOpenChat }) {
   };
 
   const renderRoom = ({ item, favorite = false }) => (
-    <Pressable style={styles.roomRow} onPress={() => openRoom(item)} disabled={Boolean(actionRoomId)} accessibilityRole="button">
+    <Pressable key={String(item.id)} style={styles.roomRow} onPress={() => openRoom(item)} disabled={Boolean(actionRoomId)} accessibilityRole="button">
       <View style={styles.roomIcon}><Text style={styles.roomIconText}>{item.name?.[0]?.toUpperCase() || 'P'}</Text></View>
       <View style={styles.roomMeta}>
         <Text numberOfLines={1} style={styles.roomName}>{item.name}</Text>
@@ -112,7 +112,7 @@ export default function PublicChatsList({ onOpenChat }) {
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.containerContent} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} />}>
       <View style={styles.titleRow}>
         <View style={styles.titleMeta}>
           <Text style={styles.heading}>Public Chats</Text>
@@ -146,14 +146,7 @@ export default function PublicChatsList({ onOpenChat }) {
 
       {favoritesOpen ? (
         <View style={styles.favoritesPanel}>
-          {favorites.length ? <FlatList
-            data={favorites}
-            keyExtractor={item => `fav-${item.id}`}
-            renderItem={({ item }) => renderRoom({ item, favorite: true })}
-            style={styles.favoritesList}
-            nestedScrollEnabled
-            showsVerticalScrollIndicator={false}
-          /> : <View style={styles.emptyFavorite}><Text style={styles.emptyTitle}>No favorite rooms yet</Text><Text style={styles.emptyText}>Join a public room and it will appear here for quick access.</Text></View>}
+          {favorites.length ? <View>{favorites.map(item => renderRoom({ item, favorite: true }))}</View> : <View style={styles.emptyFavorite}><Text style={styles.emptyTitle}>No favorite rooms yet</Text><Text style={styles.emptyText}>Join a public room and it will appear here for quick access.</Text></View>}
         </View>
       ) : null}
 
@@ -170,17 +163,7 @@ export default function PublicChatsList({ onOpenChat }) {
       {publicRoomsOpen ? (
         <View style={styles.sectionPanel}>
           <Text style={styles.roomsHint}>{cityRooms.length ? 'Tap a room to open' : 'No matching city rooms'}</Text>
-          <FlatList
-            data={cityRooms}
-            keyExtractor={item => String(item.id)}
-            renderItem={renderRoom}
-            style={styles.roomList}
-            contentContainerStyle={styles.roomListContent}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} />}
-            ListEmptyComponent={<View style={styles.emptyCard}><Text style={styles.emptyTitle}>No city rooms found</Text><Text style={styles.emptyText}>Try a different room name, city, category, or keyword.</Text></View>}
-          />
+          {cityRooms.length ? cityRooms.map(item => renderRoom({ item })) : <View style={styles.emptyCard}><Text style={styles.emptyTitle}>No city rooms found</Text><Text style={styles.emptyText}>Try a different room name, city, category, or keyword.</Text></View>}
         </View>
       ) : null}
 
@@ -196,26 +179,18 @@ export default function PublicChatsList({ onOpenChat }) {
 
       {languageRoomsOpen ? (
         <View style={styles.sectionPanel}>
-          <FlatList
-            data={languageRooms}
-            keyExtractor={item => String(item.id)}
-            renderItem={renderRoom}
-            style={styles.languageRoomList}
-            contentContainerStyle={styles.roomListContent}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-            ListEmptyComponent={<View style={styles.emptyCard}><Text style={styles.emptyTitle}>No language rooms found</Text><Text style={styles.emptyText}>Try a language name such as Telugu or French.</Text></View>}
-          />
+          {languageRooms.length ? languageRooms.map(item => renderRoom({ item })) : <View style={styles.emptyCard}><Text style={styles.emptyTitle}>No language rooms found</Text><Text style={styles.emptyText}>Try a language name such as Telugu or French.</Text></View>}
         </View>
       ) : null}
 
       {!filteredRooms.length ? <View style={styles.emptyCard}><Text style={styles.emptyTitle}>No rooms found</Text><Text style={styles.emptyText}>Try a different room name, city, language, category, or keyword.</Text></View> : null}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, minHeight: 0, position: 'absolute', top: -166, bottom: 0, left: 0, right: 0, zIndex: 20, elevation: 20, paddingHorizontal: 12, paddingTop: 8, backgroundColor: '#fff' },
+  container: { flex: 1, minHeight: 0, position: 'absolute', top: -166, bottom: 0, left: 0, right: 0, zIndex: 20, elevation: 20, backgroundColor: '#fff' },
+  containerContent: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 24 },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
   loadingText: { color: '#68748a', fontSize: 12 },
   titleRow: { minHeight: 46, flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
@@ -248,8 +223,8 @@ const styles = StyleSheet.create({
   roomsHeader: { minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   roomsTitle: { color: '#172033', fontSize: 14, fontWeight: '800' },
   roomsHint: { color: '#7a8497', fontSize: 10 },
-  roomList: { maxHeight: 330, minHeight: 0 },
-  languageRoomList: { maxHeight: 520, minHeight: 0 },
+  roomList: { minHeight: 0 },
+  languageRoomList: { minHeight: 0 },
   roomListContent: { paddingBottom: 12 },
   roomRow: { minHeight: 62, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 9, borderBottomWidth: 1, borderBottomColor: '#edf0f5', backgroundColor: '#fff' },
   roomIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: '#eef2ff' },
