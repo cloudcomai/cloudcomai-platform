@@ -416,7 +416,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       });
       if (result.canceled || !result.assets?.length) return;
       const totalBytes = result.assets.reduce((total, item) => total + Number(item.fileSize || item.size || 0), 0);
-      if (totalBytes > 50 * 1024 * 1024) throw new Error('Creator Clicks media posts cannot exceed 50 MB combined.');
+      if (totalBytes > 250 * 1024 * 1024) throw new Error('Creator Clicks media posts cannot exceed 250 MB combined.');
       for (const asset of result.assets) {
         const kind = asset.type || (String(asset.mimeType || '').startsWith('video/') ? 'video' : 'image');
         if (kind === 'image' && Number(asset.fileSize || asset.size || 0) > 10 * 1024 * 1024) throw new Error('Each image must be 10 MB or smaller.');
@@ -458,7 +458,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             fallbackName: isVideo ? 'creator-video.mp4' : 'creator-image.jpg',
             fallbackMime: isVideo ? 'video/mp4' : 'image/jpeg',
             maxBytes: isVideo ? 60 * 1024 * 1024 : 10 * 1024 * 1024,
-            maxBatchBytes: 50 * 1024 * 1024,
+            maxBatchBytes: 250 * 1024 * 1024,
             multipartPartMode: 'expo-file',
             onProgress: ratio => setUploadProgress((index + Math.max(0, Math.min(1, Number(ratio) || 0))) / assets.length),
             onCancelAvailable: setCancelCreatorUpload,
@@ -1052,7 +1052,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           <Text style={{color:mutedColor,textAlign:'right',fontSize:11}}>{Array.from(body).length}/300 characters</Text>
           <View style={styles.reactions}>{['text','media'].map(type=><Pressable key={type} onPress={()=>{setMediaType(type);setAssets([]);if(type==='media')pickMedia();}} style={[styles.reaction,{borderColor:mediaType===type?CREATOR_PRIMARY:theme.colors.border}]}><Text style={{color:textColor}}>{type==='text'?'Text':'Add photos & videos'}</Text></Pressable>)}</View>
           {assets.map((asset,index)=><View key={asset.uri || index} style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:10}}>{(asset.type === 'image' || String(asset.mimeType || '').startsWith('image/'))?<Image source={{uri:asset.uri}} style={{width:76,height:76,borderRadius:10}} resizeMode="cover"/>:<CreatorClickVideo uri={asset.uri} token="" preview/>}<Text numberOfLines={1} style={{color:mutedColor,flex:1}}>{asset.fileName || 'Selected media'}</Text><Pressable onPress={()=>setAssets(current=>current.filter((_,i)=>i!==index))}><Text style={{color:'#dc2626'}}>Remove</Text></Pressable></View>)}
-          <Text style={{color:mutedColor,fontSize:11,marginTop:10}}>{mediaType==='media'?'Unlimited images and videos · 10 MB maximum per image · 60 seconds maximum per video · 50 MB combined per post':'Text broadcast'} · 24-hour feed visibility</Text>
+          <Text style={{color:mutedColor,fontSize:11,marginTop:10}}>{mediaType==='media'?'Unlimited images and videos · 10 MB maximum per image · 60 seconds maximum per video · 250 MB combined per post':'Text broadcast'} · 24-hour feed visibility</Text>
           <View style={{marginTop:12,padding:12,borderRadius:12,backgroundColor:theme.colors.panel,borderWidth:1,borderColor:theme.colors.border}}>
             <Text style={{color:textColor,fontWeight:'800',marginBottom:8}}>Post audience and interaction permissions</Text>
             <Pressable disabled={busy} onPress={()=>setPublishAudience(value=>value==='public'?'followers':value==='followers'?'private':'public')} style={{paddingVertical:9,borderBottomWidth:0.5,borderBottomColor:theme.colors.border}}><Text style={{color:textColor}}>Audience: {publishAudience==='public'?'Public':publishAudience==='followers'?'Followers':'Private · only me'} · Change</Text></Pressable>
