@@ -41,6 +41,12 @@ test('Creator Clicks reactions use one accessible picker with all seven backend-
   assert.match(postControls, /cc-reaction-toast/);
 });
 
+test('Web Following feed is limited to followed creators and supports cursor pagination', () => {
+  assert.match(panel, /const feedItems = useMemo\(\(\) => posts, \[posts\]\)/);
+  assert.match(panel, /listCreatorClicksFeed\(\{ query: \{ before_id: feedCursor, limit: 20 \} \}\)/);
+  assert.match(panel, /Load more Following posts/);
+});
+
 test('Creator Clicks follower identities open the selected creator profile on Web', () => {
   assert.match(community, /onOpenCreator/);
   assert.match(community, /cc-community-member/);
