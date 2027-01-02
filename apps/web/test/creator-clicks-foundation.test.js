@@ -14,6 +14,7 @@ const contract = JSON.parse(read('../../../backend/api-contract.json'));
 const api = read('../../../backend/api/creator_clicks.php');
 const mediaUpload = read('../../../backend/api/creator_clicks/media_upload.php');
 const phpConfig = read('../../../backend/.user.ini');
+const creatorClicksPhpConfig = read('../../../backend/api/creator_clicks/.user.ini');
 const migration = read('../../../backend/database/migrations/033_creator_clicks.sql');
 
 test('Creator Clicks keeps its Web navigation entry and mounts the full workspace', () => {
@@ -220,8 +221,10 @@ test('Creator Clicks enforces 10 MB images, 250 MB combined media and 60-second 
   assert.ok(panel.includes("window.alert('Media limit"));
   assert.ok(mediaUpload.includes("$size > 10 * 1024 * 1024"));
   assert.ok(!mediaUpload.includes('$size > 60 * 1024 * 1024'));
-  assert.ok(phpConfig.includes('upload_max_filesize = 250M'));
-  assert.ok(phpConfig.includes('post_max_size = 260M'));
+  assert.ok(phpConfig.includes('upload_max_filesize = 60M'));
+  assert.ok(phpConfig.includes('post_max_size = 70M'));
+  assert.ok(creatorClicksPhpConfig.includes('upload_max_filesize = 250M'));
+  assert.ok(creatorClicksPhpConfig.includes('post_max_size = 260M'));
   assert.ok(api.includes('$totalMediaBytes > 250 * 1024 * 1024'));
 });
 
