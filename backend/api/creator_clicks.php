@@ -552,6 +552,8 @@ if ($method === 'POST' && $action === 'update_post') {
         $path = dirname(__DIR__) . '/uploads/creator-clicks/brand-' . current_brand_id() . '/' . $userId . '/' . $filename;
         if (!is_file($path) && current_brand_id() === 1) $path = dirname(__DIR__) . '/uploads/creator-clicks/' . $userId . '/' . $filename;
         if (!is_file($path)) fail('One or more uploaded media files are unavailable', 422);
+        $totalMediaBytes = ($totalMediaBytes ?? 0) + (int) filesize($path);
+        if ($totalMediaBytes > 250 * 1024 * 1024) fail('Creator Clicks media must not exceed 250 MB combined per post', 422);
         $mime = cloudcomai_detect_mime_type($path);
         if (in_array($mime, ['image/jpeg','image/png','image/webp'], true)) {
             if (filesize($path) > 10 * 1024 * 1024) fail('Images must be no larger than 10 MB', 422);
