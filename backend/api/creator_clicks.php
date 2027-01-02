@@ -794,11 +794,21 @@ if ($method === 'POST' && $action === 'react') {
     $canView=$creatorId===$userId || ((($postRow['profile_visibility'] ?? 'public')!=='private' || $isFollower) && ($postRow['audience']==='public' || ($postRow['audience']==='followers' && $isFollower)));
     if(!$canView) fail('Broadcast is unavailable',404);
     if(($postRow['reaction_policy'] ?? 'everyone')==='disabled' || (($postRow['reaction_policy'] ?? 'everyone')==='followers' && !$isFollower)) fail('Reactions are disabled for this post or unavailable to your account',403);
+    $currentReaction = $pdo->prepare('SELECT reaction FROM creator_clicks_reactions WHERE brand_id=? AND post_id=? AND user_id=? LIMIT 1');
+    $currentReaction->execute([current_brand_id(),$postId,$userId]);
+    $previousReaction = $currentReaction->fetchColumn();
+    if ($previousReaction === $reaction) {
+        $remove = $pdo->prepare('DELETE FROM creator_clicks_reactions WHERE brand_id=? AND post_id=? AND user_id=?');
+        $remove->execute([current_brand_id(),$postId,$userId]);
+        out(['post_id'=>$postId,'reaction'=>null,'removed'=>true]);
+    }
     $stmt = $pdo->prepare('INSERT INTO creator_clicks_reactions(brand_id,post_id,user_id,reaction) VALUES(?,?,?,?)
         ON DUPLICATE KEY UPDATE reaction=VALUES(reaction),updated_at=UTC_TIMESTAMP()');
     $stmt->execute([current_brand_id(),$postId, $userId, $reaction]);
-    cc_notify($pdo,$creatorId,$userId,'new_reaction',$postId,null,'reaction:'.current_brand_id().':'.$postId.':'.$userId.':'.$reaction);
-    out(['post_id' => $postId, 'reaction' => $reaction]);
+    if ($previousReaction === false) {
+        cc_notify($pdo,$creatorId,$userId,'new_reaction',$postId,null,'reaction:'.current_brand_id().':'.$postId.':'.$userId.':'.$reaction);
+    }
+    out(['post_id'=>$postId,'reaction'=>$reaction,'removed'=>false,'changed'=>$previousReaction !== false]);
 }
 
 if ($method === 'POST' && $action === 'view') {
