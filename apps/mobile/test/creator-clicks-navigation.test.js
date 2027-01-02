@@ -59,6 +59,12 @@ test('Mobile Creator Clicks uses one accessible reaction picker with all seven s
   assert.match(controls, /Reaction selected/);
 });
 
+test('Mobile Following feed supports cursor pagination and refreshes the current feed only', () => {
+  assert.match(screen, /listCreatorClicksFeed\(\{ query: \{ before_id: feedCursor, limit: 20 \} \}\)/);
+  assert.match(screen, /Load more Following posts/);
+  assert.match(screen, /RefreshControl/);
+});
+
 test('Creator Clicks follower avatars and names open the selected profile on mobile', () => {
   assert.match(controls, /onOpenCreator/);
   assert.match(controls, /Open '\+\(item\.name/);
