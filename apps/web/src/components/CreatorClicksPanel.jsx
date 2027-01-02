@@ -105,6 +105,9 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
   useEffect(() => { const timer = window.setInterval(() => setTimestampTick(value => value + 1), 60000); return () => window.clearInterval(timer); }, []);
   const [tab, setTab] = useState('feed');
   const [posts, setPosts] = useState([]);
+  const [feedCursor, setFeedCursor] = useState(0);
+  const [feedHasMore, setFeedHasMore] = useState(false);
+  const [feedLoading, setFeedLoading] = useState(false);
   const [creatorNotifications, setCreatorNotifications] = useState([]);
   const [creatorNotificationUnread, setCreatorNotificationUnread] = useState(0);
   const [creatorNotificationsLoading, setCreatorNotificationsLoading] = useState(false);
@@ -166,7 +169,10 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
       ]);
       const visiblePosts = [...(feed?.data?.posts || []), ...(discover?.data?.posts || [])];
       visiblePosts.forEach(post => { if (Number(post.creator_id) !== Number(user?.id)) platformApi.viewCreatorClick(post.id).catch(() => {}); });
-      setPosts(feed?.data?.posts || []);
+      const firstFeedPage = feed?.data?.posts || [];
+      setPosts(firstFeedPage);
+      setFeedCursor(firstFeedPage.length ? Number(firstFeedPage[firstFeedPage.length - 1].id) : 0);
+      setFeedHasMore(firstFeedPage.length >= 20);
       setFollowingCreators(following?.data?.creators || []);
       setDiscoverCreators(directory?.data?.creators || []);
       setDiscoverHasMore((directory?.data?.creators || []).length === 100);
@@ -190,6 +196,19 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
       } catch (inner) { setError(inner?.message || e?.message || 'Unable to load Creator Clicks.'); }
     } finally { setInitialLoading(false); }
   }, [user?.id]);
+
+  const loadMoreFeed = async () => {
+    if (!feedHasMore || feedLoading) return;
+    setFeedLoading(true); setError('');
+    try {
+      const result = await platformApi.listCreatorClicksFeed({ query: { before_id: feedCursor, limit: 20 } });
+      const next = result?.data?.posts || [];
+      setPosts(current => { const seen = new Set(current.map(item => Number(item.id))); return [...current, ...next.filter(item => !seen.has(Number(item.id)))]; });
+      if (next.length) setFeedCursor(Number(next[next.length - 1].id));
+      setFeedHasMore(next.length >= 20);
+    } catch (e) { setError(e.message || 'Unable to load more Following posts.'); }
+    finally { setFeedLoading(false); }
+  };
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
@@ -579,7 +598,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
   useEffect(() => { if (tab === 'studio') loadAnalytics(analyticsRange); }, [tab, analyticsRange, loadAnalytics]);
 
   const followedCreators = useMemo(() => followingCreators.filter(item => item.is_following), [followingCreators]);
-  const feedItems = useMemo(() => tab === 'feed' ? [...posts, ...discoverPosts].filter((item, index, all) => all.findIndex(other => Number(other.id) === Number(item.id)) === index).sort((a,b) => new Date(b.created_at) - new Date(a.created_at)) : posts, [tab, posts, discoverPosts]);
+  const feedItems = useMemo(() => posts, [posts]);
   const categories = useMemo(() => ['All', ...new Set(discoverCreators.map(item => item.category).filter(Boolean))], [discoverCreators]);
   const visibleCreators = useMemo(() => selectedCategory === 'All' ? discoverCreators : discoverCreators.filter(item => item.category === selectedCategory), [discoverCreators, selectedCategory]);
   const startEditProfile = () => { setChannelName(profile?.channel_name || profile?.display_name || ''); setChannelBio(profile?.bio || ''); setTab('edit'); };
@@ -662,6 +681,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
             <div className="cc-section-heading cc-feed-heading"><div><h2>{tab === 'following' ? 'Following feed' : 'Latest broadcasts'}</h2><p>Updates from your creator network</p></div><span className="cc-live-count">{posts.length} posts</span></div>
             {sharedPost ? <article className="cc-broadcast-card"><div className="cc-broadcast-head"><button type="button" className="cc-creator-identity" onClick={()=>openCreator(sharedPost.creator_id)}><CreatorClickAvatar userId={sharedPost.creator_id} size={44}/><span><strong>{sharedPost.display_name || sharedPost.name || 'Creator'}</strong><small>Shared Creator Clicks post · {formatCreatorTimestamp(sharedPost.created_at) + (sharedPost.is_edited ? ' · Edited' : '')}</small></span></button><button type="button" className="cc-text-link" onClick={()=>setSharedPost(null)}>Close shared post</button></div>{sharedPost.body?<p className="cc-broadcast-copy">{sharedPost.body}</p>:null}<CreatorClickMediaCarousel items={sharedPost.media || []} postId={sharedPost.id}/><CreatorClicksPostControls post={sharedPost} userId={user?.id} onReact={react} onPostUpdated={setSharedPost}/></article> : null}
             {initialLoading && !feedItems.length ? <div className="cc-loading-state" role="status">Loading your creator feed…</div> : feedItems.length ? feedItems.map(post => <article key={post.id} className="cc-broadcast-card"><div className="cc-broadcast-head"><button type="button" className="cc-creator-identity" onClick={() => openCreator(post.creator_id)}><CreatorClickAvatar userId={post.creator_id} size={44}/><span><strong>{post.display_name || post.name || 'Creator'}</strong><small>{formatCreatorTimestamp(post.created_at) + (post.is_edited ? ' · Edited' : '')}</small></span></button><span className="cc-post-kind">BROADCAST</span></div>{post.body ? <p className="cc-broadcast-copy">{post.body}</p> : null}<CreatorClickMediaCarousel items={post.media || []} postId={post.id}/><CreatorClicksPostControls post={post} userId={user?.id} onReact={react} onPostUpdated={updated=>{setPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item));setDiscoverPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item));}} /></article>) : <div className="cc-empty-state"><div className="cc-empty-icon"><Sparkles size={28}/></div><h3>Your feed is ready for its first story</h3><p>Follow creators to see their latest broadcasts here. Discover channels that match your interests.</p><button type="button" className="cc-primary-button" onClick={() => navigate('discover')}>Discover Creators <ChevronRight size={16}/></button></div>}
+            {feedHasMore ? <div className="cc-discover-pagination"><span>{posts.length} posts loaded</span><button type="button" className="cc-secondary-button" disabled={feedLoading} onClick={loadMoreFeed}>{feedLoading?'Loading…':'Load more Following posts'}</button></div> : null}
           </section><aside className="cc-feed-aside"><div className="cc-side-card"><span className="cc-card-kicker">DISCOVER</span><h3>Find your community</h3><p>Explore creators across topics and interests.</p><button type="button" className="cc-secondary-button" onClick={() => navigate('discover')}>Browse creators <ChevronRight size={15}/></button></div><div className="cc-side-card cc-side-card-soft"><span className="cc-card-kicker">YOUR CHANNEL</span><h3>{profile?.channel_name || 'Create your channel'}</h3><p>{profile ? (profile.follower_count || 0) + ' people follow your updates.' : 'Start sharing updates with your audience.'}</p><button type="button" className="cc-primary-button" onClick={() => navigate('profile')}>{profile ? 'Open My Channel' : 'Create channel'} <ChevronRight size={15}/></button></div></aside></div> : null}
 
           {tab === 'discover' ? <div className="cc-discover-page"><div className="cc-discover-hero"><div><span className="cc-banner-kicker">DISCOVER SOMETHING NEW</span><h2>Ideas travel further when communities connect.</h2><p>Meet creators, explore new perspectives and follow the channels that inspire you.</p></div><div className="cc-discover-hero-art"><Compass size={52}/><span/></div></div>
