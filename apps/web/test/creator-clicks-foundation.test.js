@@ -7,6 +7,7 @@ const sidebar = read('../src/components/Sidebar.jsx');
 const app = read('../src/App.jsx');
 const panel = read('../src/components/CreatorClicksPanel.jsx');
 const postControls = read('../src/components/CreatorClicksPostControls.jsx');
+const community = read('../src/components/CreatorClicksCommunityManager.jsx');
 const routes = read('../../../packages/api-client/src/endpoints.js');
 const client = read('../../../packages/api-client/src/cloudcomai-api.js');
 const contract = JSON.parse(read('../../../backend/api-contract.json'));
@@ -38,6 +39,13 @@ test('Creator Clicks reactions use one accessible picker with all seven backend-
   assert.match(postControls, /Available reactions/);
   for (const reaction of ['👍','❤️','😂','🔥','👏','😮','😢']) assert.ok(postControls.includes(reaction), 'Missing supported reaction ' + reaction);
   assert.match(postControls, /cc-reaction-toast/);
+});
+
+test('Creator Clicks follower identities open the selected creator profile on Web', () => {
+  assert.match(community, /onOpenCreator/);
+  assert.match(community, /cc-community-member/);
+  assert.match(panel, /onOpenCreator=\{openCreator\}/);
+  assert.match(panel, /tabHistoryRef\.current\.push\(tab\)/);
 });
 
 test('Creator Clicks storage is isolated from chat and Moments tables', () => {
