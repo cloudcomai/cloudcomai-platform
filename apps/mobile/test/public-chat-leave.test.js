@@ -27,6 +27,9 @@ test('public chat browser provides full-screen layout, live search, expandable f
   assert.match(component, /refreshControl=\{<RefreshControl/);
   assert.match(component, /searchableRoomText/);
   assert.match(component, /leaveRoom\s*=\s*room\s*=>/);
+  assert.ok(component.includes('onPress={() => leaveRoom(item)}'), 'Joined rooms should expose a Leave action in the directory');
+  assert.ok(component.includes('accessibilityLabel={`Leave ${item.name} public chat`}'), 'Leave action should be accessible');
+  assert.ok(component.includes('const requestId = ++loadSequence.current'), 'Older search responses must not replace newer results');
   assert.match(component, /platformApi\.leavePublicChat\(Number\(room\.id\)\)/);
   assert.match(component, /style:\s*'destructive'/);
   assert.match(component, /onOpenChat\?\.\(\{.*type: 'public'/s);
