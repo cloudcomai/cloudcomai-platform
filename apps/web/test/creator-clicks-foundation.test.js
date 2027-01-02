@@ -12,7 +12,7 @@ const routes = read('../../../packages/api-client/src/endpoints.js');
 const client = read('../../../packages/api-client/src/cloudcomai-api.js');
 const contract = JSON.parse(read('../../../backend/api-contract.json'));
 const api = read('../../../backend/api/creator_clicks.php');
-const mediaUpload = read('../../../backend/api/creator_clicks_media_upload.php');
+const mediaUpload = read('../../../backend/api/creator_clicks/media_upload.php');
 const phpConfig = read('../../../backend/.user.ini');
 const migration = read('../../../backend/database/migrations/033_creator_clicks.sql');
 
