@@ -306,7 +306,6 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
     if (mediaType === 'image' && (videos.length || images.length > 5)) { setError('Choose up to 5 images only.'); event.target.value = ''; return; }
     if (mediaType === 'video' && (images.length || videos.length > 3)) { setError('Choose up to 3 videos only.'); event.target.value = ''; return; }
     if (mediaType === 'mixed' && (files.length < 2 || files.length > 8 || images.length < 1 || images.length > 5 || videos.length < 1 || videos.length > 3)) { setError('Choose up to 5 images and 3 videos, including at least one of each.'); event.target.value = ''; return; }
-    if (images.some(file => file.size > 10 * 1024 * 1024)) { setError('Each image must be 10 MB or smaller.'); event.target.value = ''; return; }
     if (files.reduce((sum, file) => sum + file.size, 0) > 250 * 1024 * 1024) { const message = 'The combined media size must not exceed 250 MB.'; setError(message); window.alert(message); event.target.value = ''; return; }
     try {
       for (const file of videos) {
