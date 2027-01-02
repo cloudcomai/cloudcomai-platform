@@ -96,6 +96,34 @@ export default function MomentsPanel({ close, onOpenChat }) {
     const q = search.trim().toLowerCase();
     return contacts.filter(person => !q || `${person.display_name || ''} ${person.registered_name || ''} ${person.registered_user_id_text || ''}`.toLowerCase().includes(q));
   }, [contacts, search]);
+  const momentGroups = useMemo(() => {
+    const grouped = new Map();
+    (stories || []).forEach(story => {
+      const key = String(story.user_id || (story.is_owner ? 'owner' : story.id));
+      if (!grouped.has(key)) grouped.set(key, { key, userId: story.user_id, name: story.name || (story.is_owner ? 'You' : 'Contact'), username: story.username || '', isOwner: Boolean(story.is_owner), items: [] });
+      grouped.get(key).items.push(story);
+    });
+    return Array.from(grouped.values()).map(group => {
+      const items = [...group.items].sort((a, b) => new Date(String(a.created_at).replace(' ', 'T') + 'Z') - new Date(String(b.created_at).replace(' ', 'T') + 'Z'));
+      return { ...group, items, watched: !group.isOwner && items.length > 0 && items.every(item => Boolean(item.watched)), latest: items[items.length - 1] };
+    }).sort((a, b) => new Date(String(b.latest?.created_at || '').replace(' ', 'T') + 'Z') - new Date(String(a.latest?.created_at || '').replace(' ', 'T') + 'Z'));
+  }, [stories]);
+  const ownMomentGroups = useMemo(() => momentGroups.filter(group => group.isOwner), [momentGroups]);
+  const newMomentGroups = useMemo(() => momentGroups.filter(group => !group.isOwner && !group.watched), [momentGroups]);
+  const viewedMomentGroups = useMemo(() => momentGroups.filter(group => !group.isOwner && group.watched), [momentGroups]);
+  const orderedMoments = useMemo(() => momentGroups.flatMap(group => group.items), [momentGroups]);
+  const openMomentGroup = group => setActiveStory(group.items.find(item => !item.watched) || group.items[0] || null);
+  const advanceMoment = useCallback(() => {
+    if (!activeStory) return;
+    const index = orderedMoments.findIndex(item => Number(item.id) === Number(activeStory.id));
+    setActiveStory(orderedMoments[index + 1] || null);
+  }, [activeStory, orderedMoments]);
+  const moveMoment = direction => {
+    if (!activeStory) return;
+    const index = orderedMoments.findIndex(item => Number(item.id) === Number(activeStory.id));
+    const next = orderedMoments[index + direction];
+    if (next) setActiveStory(next);
+  };
 
   const chooseFile = async event => {
     const files = Array.from(event.target.files || []);
