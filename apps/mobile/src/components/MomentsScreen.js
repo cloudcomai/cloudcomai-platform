@@ -15,8 +15,7 @@ import { resolveChatTheme } from '../services/chatTheme';
 import { extractFirstEmojiGrapheme } from '../utils/momentReaction';
 import { APP_BRAND } from '../utils/brand';
 
-const PHOTO_MAX_BYTES = 12 * 1024 * 1024;
-const VIDEO_MAX_BYTES = 50 * 1024 * 1024;
+const MOMENT_MEDIA_MAX_BYTES = 150 * 1024 * 1024;
 const VIDEO_MAX_SECONDS = 60;
 const TEXT_MAX_LENGTH = 500;
 
@@ -573,8 +572,6 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
         if (!Number.isFinite(size) || size <= 0) throw new Error('The size of every selected photo or video must be verified before publishing.');
         const mime = String(picked.mimeType || picked.type || '').toLowerCase();
         const video = mime.startsWith('video') || String(picked.fileName || '').match(/\.(mp4|mov|webm)$/i);
-        if (!video && size > PHOTO_MAX_BYTES) throw new Error('Each photo must be 12 MB or smaller.');
-        if (video && size > VIDEO_MAX_BYTES) throw new Error('Each video must be 50 MB or smaller.');
         totalBytes += size;
         if (video) {
           const durationSeconds = Number(picked.duration || 0) / 1000;
@@ -627,7 +624,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
             fieldName: 'file',
             fallbackName: isVideo ? 'moment.mp4' : 'moment.jpg',
             fallbackMime: isVideo ? 'video/mp4' : 'image/jpeg',
-            maxBytes: isVideo ? VIDEO_MAX_BYTES : PHOTO_MAX_BYTES,
+            maxBytes: MOMENT_MEDIA_MAX_BYTES,
             multipartPartMode: 'expo-file',
             parameters: isVideo ? { duration_seconds: durationSeconds } : {},
           });
