@@ -411,7 +411,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: nextType === 'image' ? ['images'] : nextType === 'video' ? ['videos'] : ['images', 'videos'],
         allowsMultipleSelection: true,
-        selectionLimit: nextType === 'image' ? 5 : nextType === 'video' ? 3 : 5,
+        selectionLimit: nextType === 'image' ? 5 : nextType === 'video' ? 3 : 8,
         allowsEditing: false,
         quality: 0.82,
       });
