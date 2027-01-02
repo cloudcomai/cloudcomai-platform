@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ApiRoute } from '@cloudcomai/api-client';
 import { API_BASE_URL, platformApi, sessionManager } from '../services/platform';
 import { optimizeImageForUpload } from '../utils/mediaOptimization';
-import { APP_BRAND } from '../brand.js';
 
 const MAX_TEXT = 500;
 const MAX_VIDEO_SECONDS = 60;
