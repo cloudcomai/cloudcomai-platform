@@ -35,7 +35,7 @@ if (strpos($api, 'count($mediaInput) > 3') !== false) {
 }
 require_contains($api, 'cloudcomai_video_duration_seconds($path, $mime)', 'Publishing must re-verify duration from stored file bytes');
 require_contains($api, '$duration > 60', 'Publishing must enforce the 60-second video limit');
-require_contains(file_get_contents($root . '/backend/api/creator_clicks_media_upload.php'), 'cloudcomai_video_duration_seconds($tmp, $mime)', 'Upload must validate duration without requiring ffprobe for MP4/MOV');
+require_contains(file_get_contents($root . '/backend/api/creator_clicks/media_upload.php'), 'cloudcomai_video_duration_seconds($tmp, $mime)', 'Upload must validate duration without requiring ffprobe for MP4/MOV');
 
 $makeMp4 = static function (int $seconds): string {
     $payload = "\x00\x00\x00\x00" . pack('N', 0) . pack('N', 0) . pack('N', 1000) . pack('N', $seconds * 1000);
