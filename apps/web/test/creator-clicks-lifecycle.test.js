@@ -75,7 +75,9 @@ test('Creator Clicks validates and serves isolated images, videos, and profile p
   assert.match(mediaHelper, /cloudcomai_iso_bmff_duration_seconds/);
   assert.match(mediaHelper, /ffprobe/);
   const publishApi = read('../../../backend/api/creator_clicks.php');
-  assert.match(publishApi, /count\(\$mediaInput\) > 3/);
+  assert.match(publishApi, /\$totalMediaBytes > 250 \* 1024 \* 1024/);
+  assert.match(publishApi, /\$hasImage = count\(array_filter\(\$files/);
+  assert.doesNotMatch(publishApi, /count\(\$mediaInput\) > [35]/);
   assert.match(publishApi, /\$duration > 60/);
   assert.match(serve, /HTTP_RANGE/);
   assert.match(serve, /p\.feed_expires_at/);
