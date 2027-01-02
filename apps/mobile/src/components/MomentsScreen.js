@@ -256,6 +256,10 @@ function MomentMedia({ story, token, paused, onFinish }) {
   return <MomentPhoto story={story} token={token} />;
 }
 
+function MomentSelectedVideoPreview({ uri }) {
+  const player = useVideoPlayer(uri, instance => { instance.loop = true; instance.muted = true; });
+  return <VideoView player={player} style={{ width: 92, height: 92, borderRadius: 10 }} nativeControls={false} contentFit="cover" />;
+}
 export default function MomentsScreen({ onBack, themeSettings, initialStoryId = null, initialReactionEmoji = '' }) {
   const theme = resolveChatTheme(themeSettings);
   const [stories, setStories] = useState([]);
@@ -557,41 +561,35 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: nextType === 'photo' ? ['images'] : nextType === 'video' ? ['videos'] : ['images', 'videos'],
-        allowsMultipleSelection: true,
-        selectionLimit: 0,
-        allowsEditing: false,
-        quality: 0.82,
-        videoMaxDuration: VIDEO_MAX_SECONDS,
-        ...(Platform.OS === 'ios' && ImagePicker.UIImagePickerPreferredAssetRepresentationMode
-          ? { preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible }
-          : {}),
+        allowsMultipleSelection: true, selectionLimit: 0, allowsEditing: false, quality: 0.82, videoMaxDuration: VIDEO_MAX_SECONDS,
+        ...(Platform.OS === 'ios' && ImagePicker.UIImagePickerPreferredAssetRepresentationMode ? { preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible } : {}),
       });
       if (result.canceled || !result.assets?.length) return;
-      if (result.assets.length > 10) throw new Error('Choose no more than 10 media files per Moment.');
+      const knownUris = new Set(assets.map(item => item.uri));
+      const incoming = result.assets.filter(item => !knownUris.has(item.uri));
+      const combined = [...assets, ...incoming];
+      if (combined.length > 10) throw new Error('Choose no more than 10 media files per Moment.');
       let totalBytes = 0;
-      const verifiedAssets = result.assets.map(picked => {
+      const verifiedAssets = combined.map(picked => {
         const localFile = picked.uri ? new File(picked.uri) : null;
         const size = Number(picked.fileSize || picked.size || localFile?.size || 0);
         if (!Number.isFinite(size) || size <= 0) throw new Error('The size of every selected photo or video must be verified before publishing.');
         const mime = String(picked.mimeType || picked.type || '').toLowerCase();
         const video = mime.startsWith('video') || String(picked.fileName || '').match(/\.(mp4|mov|webm)$/i);
         totalBytes += size;
-        if (video) {
-          const durationSeconds = Number(picked.duration || 0) / 1000;
-          if (!durationSeconds || durationSeconds > VIDEO_MAX_SECONDS) throw new Error('Each video must be verified and 60 seconds or shorter.');
-        }
+        if (video) { const durationSeconds = Number(picked.duration || 0) / 1000; if (!durationSeconds || durationSeconds > VIDEO_MAX_SECONDS) throw new Error('Each video must be verified and 60 seconds or shorter.'); }
         return { ...picked, fileSize: size };
       });
       if (totalBytes > 150 * 1024 * 1024) throw new Error('The combined media size must not exceed 150 MB.');
-      setType(verifiedAssets.length > 1 ? 'mixed' : nextType);
-      setAssets(verifiedAssets);
-      setAsset(verifiedAssets[0]);
-      setText('');
-    } catch (pickerError) {
-      setError(pickerError?.message || 'Unable to select this media.');
-    }
+      setType(verifiedAssets.length > 1 ? 'mixed' : nextType); setAssets(verifiedAssets); setAsset(verifiedAssets[0]);
+    } catch (pickerError) { setError(pickerError?.message || 'Unable to select this media.'); }
   };
 
+  const removeSelectedAsset = index => {
+    const next = assets.filter((item, itemIndex) => itemIndex !== index);
+    setAssets(next); setAsset(next[0] || null);
+    setType(next.length > 1 ? 'mixed' : next.length ? (String(next[0].mimeType || next[0].type || '').toLowerCase().startsWith('video') ? 'video' : 'photo') : 'text');
+  };
   const savePrivacy = async () => {
     setBusy(true);
     setError('');
@@ -633,7 +631,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
           });
           const filename = upload?.data?.filename;
           if (!filename) throw new Error('The media upload did not return a valid file.');
-          await platformApi.createStory({ type: isVideo ? 'video' : 'photo', content: { media_filename: filename, caption: '' }, audience, group_ids: audience === 'groups' ? groupIds : [] });
+          await platformApi.createStory({ type: isVideo ? 'video' : 'photo', content: { media_filename: filename, caption: text.trim() }, audience, group_ids: audience === 'groups' ? groupIds : [] });
         }
       }
       setComposeOpen(false); setText(''); setAsset(null); setAssets([]); setType('text'); setGroupIds([]);
@@ -744,7 +742,8 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
         {type === 'text' ? <View style={styles.sectionCard}><TextInput multiline value={text} onChangeText={setText} maxLength={TEXT_MAX_LENGTH} placeholder="Share a moment..." placeholderTextColor="#8a94a6" style={styles.textArea} /><Text style={styles.counter}>{[...text].length}/500</Text></View> : (
           <View style={styles.sectionCard}>
             <Pressable style={styles.secondaryButton} onPress={() => pickMedia(type)}><Text style={styles.secondaryButtonText}>{asset ? 'Choose a different ' + type : 'Choose ' + type}</Text></Pressable>
-            {assets.length ? <View><Text style={styles.muted}>{assets.length} media file(s) selected · 150 MB combined · 60 seconds maximum per video</Text>{assets.map((item,index)=><Text key={item.uri || index} style={styles.muted} numberOfLines={1}>{item.fileName || item.uri?.split('/').pop() || 'Selected media'} · {((Number(item.fileSize || item.size || 0))/1048576).toFixed(1)} MB</Text>)}</View> : <Text style={styles.muted}>Choose up to 10 photos and/or videos · 150 MB combined · 60 seconds maximum per video.</Text>}
+            <TextInput multiline value={text} onChangeText={setText} maxLength={TEXT_MAX_LENGTH} placeholder="Add a caption (optional)" placeholderTextColor="#8a94a6" style={styles.textArea}/><Text style={styles.counter}>{[...text].length}/500</Text>
+            {assets.length ? <View><Text style={styles.muted}>{assets.length} media file(s) selected · 150 MB combined · 60 seconds maximum per video</Text>{assets.map((item,index)=>{const isVideo=String(item.mimeType||item.type||'').toLowerCase().startsWith('video');return <View key={item.uri||index} style={styles.selectedMomentMedia}>{isVideo?<MomentSelectedVideoPreview uri={item.uri}/>:<Image source={{uri:item.uri}} style={styles.selectedMomentPreview} resizeMode="cover"/>}<View style={{flex:1}}><Text style={styles.muted} numberOfLines={2}>{item.fileName||item.uri?.split('/').pop()||'Selected media'}</Text><Text style={styles.muted}>{(Number(item.fileSize||item.size||0)/1048576).toFixed(1)} MB</Text></View><Pressable onPress={()=>removeSelectedAsset(index)}><Text style={styles.removeSelectedMoment}>Remove</Text></Pressable></View>;})}</View> : <Text style={styles.muted}>Choose up to 10 photos and/or videos · 150 MB combined · 60 seconds maximum per video.</Text>}
           </View>
         )}
         {renderAudience()}
@@ -918,6 +917,9 @@ const styles = StyleSheet.create({
   expiryNote: { color: '#68748a', fontSize: 12, textAlign: 'center', paddingVertical: 6 },
   error: { color: '#b91c1c', fontSize: 13, padding: 8, backgroundColor: '#fee2e2', borderRadius: 8 },
   disabled: { opacity: 0.55 },
+  selectedMomentMedia: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 10 },
+  selectedMomentPreview: { width: 92, height: 92, borderRadius: 10 },
+  removeSelectedMoment: { color: '#dc2626', fontWeight: '700', fontSize: 12 },
   storyRow: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderWidth: 1, borderColor: '#edf0f5', borderRadius: 14, backgroundColor: '#fff' },
   storyRing: { width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderColor: '#3157d5', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f8faff' },
   authorAvatar: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: '#e0e7ff' },
