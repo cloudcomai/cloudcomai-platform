@@ -465,10 +465,11 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
 
   const react = async (post, reaction) => {
     try {
-      await platformApi.reactToCreatorClick(post.id, reaction);
-      setReactionBurst({ postId: Number(post.id), reaction, key: Date.now() });
+      const result = await platformApi.reactToCreatorClick(post.id, reaction);
+      const removed = result?.data?.removed === true;
+      setReactionBurst(removed ? null : { postId: Number(post.id), reaction, key: Date.now() });
       const updateReaction = items => items.map(item => Number(item.id) === Number(post.id)
-        ? { ...item, my_reaction: reaction, reaction_count: Number(item.reaction_count || 0) + (post.my_reaction ? 0 : 1) }
+        ? { ...item, my_reaction: removed ? null : reaction, reaction_count: Math.max(0, Number(item.reaction_count || 0) + (removed ? -1 : (post.my_reaction ? 0 : 1))) }
         : item);
       setPosts(updateReaction);
       setDiscoverPosts(updateReaction);
