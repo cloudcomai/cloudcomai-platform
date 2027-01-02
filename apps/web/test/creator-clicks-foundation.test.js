@@ -157,11 +157,11 @@ test('Creator Clicks Web validates video responses as video blobs and image resp
 });
 
 
-test('Creator Clicks Web and PHP upload validation match the existing 60 MB host limit', () => {
+test('Creator Clicks endpoint retains its existing per-file validation while PHP accepts the shared 250 MB media request ceiling', () => {
   assert.match(panel, /file\.size > 60 \* 1024 \* 1024/);
   assert.match(mediaUpload, /\$size > 60 \* 1024 \* 1024/);
   assert.match(mediaUpload, /cloudcomai_upload_error_message\(\$error\)/);
-  assert.match(phpConfig, /upload_max_filesize = 60M/);
+  assert.match(phpConfig, /upload_max_filesize = 250M/);
 });
 
 
