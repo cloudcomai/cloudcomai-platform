@@ -175,6 +175,8 @@ test('Creator Clicks allows 250 MB combined media while keeping video duration a
   assert.match(panel, /250 \* 1024 \* 1024/);
   assert.match(panel, /duration > 60/);
   assert.match(mediaUpload, /\$size > 250 \* 1024 \* 1024/);
+  assert.doesNotMatch(panel, /60 \* 1024 \* 1024/);
+  assert.doesNotMatch(mediaUpload, /60 \* 1024 \* 1024/);
   assert.match(mediaUpload, /cloudcomai_upload_error_message\(\$error\)/);
   assert.match(phpConfig, /upload_max_filesize = 250M/);
 });
