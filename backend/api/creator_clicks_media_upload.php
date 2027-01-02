@@ -19,7 +19,7 @@ $tmp = (string)($file['tmp_name'] ?? '');
 if ($tmp === '' || !is_uploaded_file($tmp)) fail('The uploaded media could not be verified', 422);
 $size = (int)($file['size'] ?? 0);
 if ($size <= 0) fail('The selected media file is empty', 422);
-if ($size > 210 * 1024 * 1024) fail('Each Creator Clicks video must be 210 MB or smaller; images are limited to 60 MB', 422);
+if ($size > 50 * 1024 * 1024) fail('Each Creator Clicks video must be 50 MB or smaller; images are limited to 10 MB', 422);
 
 $mime = cloudcomai_detect_mime_type($tmp);
 $types = [
@@ -33,7 +33,7 @@ $types = [
 if (!isset($types[$mime])) fail('Creator Clicks supports JPG, PNG, WebP, MP4, MOV and WebM files', 422);
 [$extension, $kind] = $types[$mime];
 if ($kind === 'image') {
-    if ($size > 60 * 1024 * 1024) fail('Each Creator Clicks image must be 60 MB or smaller', 422);
+    if ($size > 10 * 1024 * 1024) fail('Each Creator Clicks image must be 10 MB or smaller', 422);
     $image = @getimagesize($tmp);
     if (!$image || empty($image[0]) || empty($image[1]) || (int)$image[0] > 8000 || (int)$image[1] > 8000) {
         fail('The selected image is invalid or exceeds 8000 x 8000 pixels', 422);
