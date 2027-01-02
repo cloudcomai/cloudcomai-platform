@@ -460,7 +460,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       }
       setMediaType('media');
       setAssets(result.assets);
-    } catch (e) { setError(e.message || 'Unable to select media.'); }
+    } catch (e) { const message = e.message || 'Unable to select media.'; setError(message); Alert.alert('Media limit', message); }
   };
 
   const createProfile = async () => {
@@ -489,7 +489,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             fieldName: 'file',
             fallbackName: isVideo ? 'creator-video.mp4' : 'creator-image.jpg',
             fallbackMime: isVideo ? 'video/mp4' : 'image/jpeg',
-            maxBytes: isVideo ? 60 * 1024 * 1024 : 10 * 1024 * 1024,
+            maxBytes: isVideo ? 250 * 1024 * 1024 : 10 * 1024 * 1024,
             maxBatchBytes: 250 * 1024 * 1024,
             multipartPartMode: 'expo-file',
             onProgress: ratio => setUploadProgress((index + Math.max(0, Math.min(1, Number(ratio) || 0))) / assets.length),
@@ -513,7 +513,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       setProfileCursor((refreshedChannel?.data?.posts || []).length ? Number(refreshedChannel.data.posts[refreshedChannel.data.posts.length - 1].id) : 0);
       setProfileHasMore((refreshedChannel?.data?.posts || []).length >= 20);
       goBack();
-    } catch (e) { setError(e.message || 'Unable to publish this broadcast.'); }
+    } catch (e) { const message = e.message || 'Unable to publish this broadcast.'; setError(message); if (/250 MB combined|60 seconds or shorter/i.test(message)) Alert.alert('Media limit', message); }
     finally { setBusy(false); setUploadProgress(null); setCancelCreatorUpload(null); }
   };
 
