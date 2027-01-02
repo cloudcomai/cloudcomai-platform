@@ -33,6 +33,13 @@ test('Creator Clicks uses a dedicated authenticated API route and typed client m
   assert.equal(client.split('\n  followCreator(creatorId').length - 1, 1, 'followCreator must have one canonical method');
 });
 
+test('Creator Clicks reactions use one accessible picker with all seven backend-supported types', () => {
+  assert.match(postControls, /Choose a reaction/);
+  assert.match(postControls, /Available reactions/);
+  for (const reaction of ['👍','❤️','😂','🔥','👏','😮','😢']) assert.ok(postControls.includes(reaction), 'Missing supported reaction ' + reaction);
+  assert.match(postControls, /cc-reaction-toast/);
+});
+
 test('Creator Clicks storage is isolated from chat and Moments tables', () => {
   assert.match(migration, /creator_clicks_profiles/);
   assert.match(migration, /creator_clicks_posts/);
