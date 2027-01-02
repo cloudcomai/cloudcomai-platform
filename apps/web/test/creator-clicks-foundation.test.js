@@ -109,7 +109,7 @@ test('Web Creator Clicks accepts unlimited mixed media within aggregate and per-
   assert.match(panel, /multiple onChange=\{chooseMedia\}/);
   assert.match(panel, /250 \* 1024 \* 1024/);
   assert.match(panel, /file\.type\.startsWith\('image\/'\) && file\.size > 60 \* 1024 \* 1024/);
-  assert.match(panel, /file\.type\.startsWith\('video\/'\) && file\.size > 60 \* 1024 \* 1024/);
+  assert.match(panel, /file\.type\.startsWith\('video\/'\) && file\.size > 210 \* 1024 \* 1024/);
   assert.match(panel, /duration > 60/);
   assert.match(panel, /Unlimited images and videos/);
   assert.doesNotMatch(panel, /selectedMedia\.length > 3/);
@@ -167,6 +167,7 @@ test('Creator Clicks Web validates video responses as video blobs and image resp
 
 
 test('Creator Clicks Web and PHP enforce the approved image, video and aggregate limits', () => {
+test('Creator Clicks Web and PHP enforce approved per-file and aggregate upload limits', () => {
   assert.ok(panel.includes("file.size > 60 * 1024 * 1024"));
   assert.ok(panel.includes("file.size > 210 * 1024 * 1024"));
   assert.ok(mediaUpload.includes("$size > 210 * 1024 * 1024"));
