@@ -416,27 +416,21 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
         quality: 0.82,
       });
       if (result.canceled || !result.assets?.length) return;
-      if (nextType === 'image') {
-        if (!result.assets.length) throw new Error('Choose at least one image.');
-      } else if (nextType === 'video') {
-        if (!result.assets.length) throw new Error('Choose at least one video.');
-        for (const asset of result.assets) {
-          const duration = Number(asset.duration || 0) / 1000;
-          if (!Number.isFinite(duration) || duration <= 0) throw new Error('The selected video duration could not be verified. Please choose another video.');
-          if (duration > 60) throw new Error('Each video must be 60 seconds or shorter.');
-        }
-      } else {
-        const images = result.assets.filter(asset => (asset.type || asset.mimeType || '').toLowerCase().startsWith('image'));
-        const videos = result.assets.filter(asset => (asset.type || asset.mimeType || '').toLowerCase().startsWith('video'));
-        if (result.assets.length < 2 || result.assets.length > 8 || images.length > 5 || videos.length > 3 || !images.length || !videos.length) throw new Error('Mixed posts allow up to 5 images and 3 videos, with at least one of each.');
-        if (result.assets.some(asset => (asset.type || asset.mimeType || '').toLowerCase().startsWith('image') && Number(asset.fileSize || asset.size || 0) > 10 * 1024 * 1024)) throw new Error('Each image must be 10 MB or smaller.');
+      const kindOf = asset => (asset.type || asset.mimeType || '').toLowerCase().startsWith('video') ? 'video'
+        : (asset.type || asset.mimeType || '').toLowerCase().startsWith('image') ? 'image' : 'unknown';
+      const images = result.assets.filter(asset => kindOf(asset) === 'image');
+      const videos = result.assets.filter(asset => kindOf(asset) === 'video');
+      if (result.assets.some(asset => kindOf(asset) === 'unknown')) throw new Error('Choose image or video files only.');
+      if (nextType === 'image' && (videos.length || images.length > 5)) throw new Error('Choose up to 5 images only.');
+      if (nextType === 'video' && (images.length || videos.length > 3)) throw new Error('Choose up to 3 videos only.');
+      if (nextType === 'mixed' && (result.assets.length < 2 || result.assets.length > 8 || images.length < 1 || images.length > 5 || videos.length < 1 || videos.length > 3)) throw new Error('Choose up to 5 images and 3 videos, including at least one of each.');
+      if (images.some(asset => Number(asset.fileSize || asset.size || 0) > 10 * 1024 * 1024)) throw new Error('Each image must be 10 MB or smaller.');
       if (result.assets.reduce((sum, asset) => sum + Number(asset.fileSize || asset.size || 0), 0) > 250 * 1024 * 1024) throw new Error('The combined media size must not exceed 250 MB.');
-        for (const asset of videos) {
-          const duration = Number(asset.duration || 0) / 1000;
-          if (!Number.isFinite(duration) || duration <= 0 || duration > 60) throw new Error('Each video must be verified and 60 seconds or shorter.');
-        }
+      for (const asset of videos) {
+        const duration = Number(asset.duration || 0) / 1000;
+        if (!Number.isFinite(duration) || duration <= 0) throw new Error('The selected video duration could not be verified. Please choose another video.');
+        if (duration > 60) throw new Error('Each video must be 60 seconds or shorter.');
       }
-      if (result.assets.reduce((sum, asset) => sum + Number(asset.fileSize || asset.size || 0), 0) > 250 * 1024 * 1024) throw new Error('The combined media size must not exceed 250 MB.');
       setMediaType(nextType);
       setAssets(result.assets);
     } catch (e) { setError(e.message || 'Unable to select media.'); }
