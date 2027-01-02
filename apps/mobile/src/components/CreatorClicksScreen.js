@@ -242,6 +242,9 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     return () => subscription.remove();
   }, [goBack]);
   const [posts, setPosts] = useState([]);
+  const [feedCursor, setFeedCursor] = useState(0);
+  const [feedHasMore, setFeedHasMore] = useState(false);
+  const [feedLoading, setFeedLoading] = useState(false);
   const [creatorNotifications, setCreatorNotifications] = useState([]);
   const [creatorNotificationUnread, setCreatorNotificationUnread] = useState(0);
   const [creatorNotificationsLoading, setCreatorNotificationsLoading] = useState(false);
@@ -303,7 +306,10 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       ]);
       const visiblePosts = [...(feed?.data?.posts || []), ...(discover?.data?.posts || [])];
       visiblePosts.forEach(post => { if (Number(post.creator_id) !== Number(user?.id)) platformApi.viewCreatorClick(post.id).catch(() => {}); });
-      setPosts(feed?.data?.posts || []);
+      const firstFeedPage = feed?.data?.posts || [];
+      setPosts(firstFeedPage);
+      setFeedCursor(firstFeedPage.length ? Number(firstFeedPage[firstFeedPage.length - 1].id) : 0);
+      setFeedHasMore(firstFeedPage.length >= 20);
       setFollowingCreators(directory?.data?.creators || []);
       setDiscoverCreators(directory?.data?.creators || []);
       setDiscoverPosts(discover?.data?.posts || []);
@@ -321,6 +327,19 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       } catch (inner) { setError(inner?.message || e?.message || 'Unable to load Creator Clicks.'); }
     } finally { setInitialLoading(false); }
   }, [user?.id]);
+
+  const loadMoreFeed = async () => {
+    if (!feedHasMore || feedLoading) return;
+    setFeedLoading(true); setError('');
+    try {
+      const result = await platformApi.listCreatorClicksFeed({ query: { before_id: feedCursor, limit: 20 } });
+      const next = result?.data?.posts || [];
+      setPosts(current => { const seen = new Set(current.map(item => Number(item.id))); return [...current, ...next.filter(item => !seen.has(Number(item.id)))]; });
+      if (next.length) setFeedCursor(Number(next[next.length - 1].id));
+      setFeedHasMore(next.length >= 20);
+    } catch (e) { setError(e.message || 'Unable to load more Following posts.'); }
+    finally { setFeedLoading(false); }
+  };
 
   useEffect(() => {
     let active = true;
@@ -882,7 +901,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           {!(followingCreators || []).some(item => item.is_following) ? <Pressable onPress={() => {switchRootTab('discover');searchCreators('');}} style={[styles.storyItem,styles.addStory]}><View style={[styles.storyRing,{borderColor:theme.colors.border,backgroundColor:theme.colors.panel}]}><Text style={{fontSize:24,color:CREATOR_PRIMARY}}>＋</Text></View><Text style={{color:mutedColor,fontSize:11,marginTop:5}}>Find creators</Text></Pressable> : null}
         </ScrollView>
         <View style={{flexDirection:'row',justifyContent:'flex-end',marginTop:10}}><Pressable onPress={()=>navigateTo('saved')} style={[styles.secondaryAction,{borderColor:theme.colors.border}]}><Text style={{color:textColor,fontWeight:'700'}}>Saved broadcasts</Text></Pressable></View>
-        <View style={[styles.sectionHeading,{marginTop:18}]}><Text style={[styles.sectionTitle,{color:textColor}]}>Latest broadcasts</Text><Text style={{color:mutedColor,fontSize:12}}>{posts.length} updates</Text></View>
+        <View style={[styles.sectionHeading,{marginTop:18}]}><Text style={[styles.sectionTitle,{color:textColor}]} >Following feed</Text><Text style={{color:mutedColor,fontSize:12}}>{posts.length} updates</Text></View>
         {posts.map(post => <View key={post.id} style={[card,styles.broadcastCard]}>
           <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
             <Pressable onPress={() => openProfile(post.creator_id)}><CreatorClickProfileAvatar userId={post.creator_id} token={authToken} size={44} name={post.display_name || post.name}/></Pressable>
@@ -897,6 +916,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
 
           <CreatorClicksSocialControls post={post} userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={react} onPostUpdated={updated=>{setPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item));setDiscoverPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item));}} />
         </View>)}
+        {feedHasMore ? <Pressable disabled={feedLoading} onPress={loadMoreFeed} style={[styles.secondaryAction,{borderColor:theme.colors.border,marginVertical:12,opacity:feedLoading?0.6:1}]}><Text style={{color:textColor,fontWeight:'700'}}>{feedLoading?'Loading…':'Load more Following posts'}</Text></Pressable> : null}
         {!posts.length ? <View style={[card,styles.emptyState]}>
           <Text style={{fontSize:34,marginBottom:8}}>✦</Text>
           <Text style={[styles.sectionTitle,{color:textColor,textAlign:'center'}]}>Your feed starts here</Text>
