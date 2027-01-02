@@ -129,8 +129,12 @@ if ($method === 'POST') {
         if (!is_array($content)) fail('Moment media content is invalid', 422);
         $filename = basename((string)($content['media_filename'] ?? ''));
         if ($filename === '' || !preg_match('/^[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp|mp4|mov|webm)$/i', $filename)) fail('Moment media is invalid', 422);
-        $storedMediaPath = dirname(__DIR__) . '/uploads/stories/' . $userId . '/' . $filename;
-        if (!is_file($storedMediaPath)) fail('Moment media is unavailable', 422);
+        $storedMediaPath = dirname(__DIR__) . '/uploads/stories/brand-' . current_brand_id() . '/' . $userId . '/' . $filename;
+        if (!is_file($storedMediaPath) && current_brand_id() === 1) {
+            $legacyPath = dirname(__DIR__) . '/uploads/stories/' . $userId . '/' . $filename;
+            if (is_file($legacyPath)) $storedMediaPath = $legacyPath;
+        }
+        if (!is_file($storedMediaPath)) fail('Moment media is unavailable. Please upload it again.', 422);
         $caption = trim((string)($content['caption'] ?? ''));
         $captionLength = preg_match_all('/./us', $caption);
         if ($captionLength === false || $captionLength > 500) fail('Moment caption must contain at most 500 characters', 422);
@@ -188,7 +192,7 @@ if ($method === 'GET') {
         out(['story_id' => $storyId, 'count' => count($viewers), 'viewers' => $viewers]);
     }
 
-    $stmt = db()->prepare('SELECT s.id,s.user_id,s.type,s.content,s.audience,s.created_at,s.expires_at,u.name,
+    $stmt = db()->prepare('SELECT s.id,s.user_id,s.type,s.content,s.audience,s.created_at,s.expires_at,u.name,u.user_id AS username,
         CASE WHEN s.user_id=? THEN 1 ELSE 0 END AS is_owner,
         CASE WHEN sv.viewer_id IS NULL THEN 0 ELSE 1 END AS watched,
         (SELECT COUNT(*) FROM story_views vcount WHERE vcount.brand_id=s.brand_id AND vcount.story_id=s.id) AS view_count
@@ -214,6 +218,7 @@ if ($method === 'GET') {
             $row['media_extension'] = null;
         }
         $row['content'] = is_string($row['content']) ? $row['content'] : '';
+        $row['avatar_url'] = 'v1/media?type=user&id=' . (int)$row['user_id'];
         $row['view_count'] = (int)$row['view_count'];
         $row['watched'] = (bool)$row['watched'];
         $row['is_owner'] = (bool)$row['is_owner'];

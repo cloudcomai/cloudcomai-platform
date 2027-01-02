@@ -18,7 +18,7 @@ if ($tmpName === '' || !is_uploaded_file($tmpName)) fail('The uploaded media cou
 
 $size = (int)($file['size'] ?? 0);
 if ($size <= 0) fail('The selected media file is empty.', 422);
-if ($size > 50 * 1024 * 1024) fail('Moment videos must be 50 MB or smaller.', 422);
+if ($size > 150 * 1024 * 1024) fail('Each Moment media file must be 150 MB or smaller.', 422);
 
 $mime = cloudcomai_detect_mime_type($tmpName);
 if ($mime === '') {
@@ -38,12 +38,15 @@ if (!isset($extensions[$mime])) {
 }
 
 [$extension, $kind] = $extensions[$mime];
-if ($kind === 'photo' && $size > 12 * 1024 * 1024) fail('Moment photos must be 12 MB or smaller.', 422);
 $durationSeconds = null;
 if ($kind === 'video') {
-    $durationSeconds = filter_var($_POST['duration_seconds'] ?? null, FILTER_VALIDATE_FLOAT);
-    if ($durationSeconds === false || $durationSeconds <= 0 || $durationSeconds > 90) {
-        fail('Moment videos must be 90 seconds or shorter. Please select the video again.', 422);
+    $clientDurationSeconds = filter_var($_POST['duration_seconds'] ?? null, FILTER_VALIDATE_FLOAT);
+    $durationSeconds = cloudcomai_video_duration_seconds($tmpName, $mime);
+    if ($durationSeconds === null) {
+        fail('The server could not verify this video duration. Please re-export it as a standard MP4 or MOV and try again.', 422);
+    }
+    if ($durationSeconds <= 0 || $durationSeconds > 60 || ($clientDurationSeconds !== false && abs($clientDurationSeconds - $durationSeconds) > 2)) {
+        fail('Moment videos must be 60 seconds or shorter and their duration must be verified. Please select the video again.', 422);
     }
 }
 $folder = dirname(__DIR__) . '/uploads/stories/brand-' . current_brand_id() . '/' . (int)$user['id'];

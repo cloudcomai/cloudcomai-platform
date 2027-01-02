@@ -15,9 +15,8 @@ import { resolveChatTheme } from '../services/chatTheme';
 import { extractFirstEmojiGrapheme } from '../utils/momentReaction';
 import { APP_BRAND } from '../utils/brand';
 
-const PHOTO_MAX_BYTES = 12 * 1024 * 1024;
-const VIDEO_MAX_BYTES = 50 * 1024 * 1024;
-const VIDEO_MAX_SECONDS = 90;
+const MOMENT_MEDIA_MAX_BYTES = 150 * 1024 * 1024;
+const VIDEO_MAX_SECONDS = 60;
 const TEXT_MAX_LENGTH = 500;
 
 const MOMENT_EMOJI_CATEGORIES = [
@@ -257,6 +256,10 @@ function MomentMedia({ story, token, paused, onFinish }) {
   return <MomentPhoto story={story} token={token} />;
 }
 
+function MomentSelectedVideoPreview({ uri }) {
+  const player = useVideoPlayer(uri, instance => { instance.loop = true; instance.muted = true; });
+  return <VideoView player={player} style={{ width: 92, height: 92, borderRadius: 10 }} nativeControls={false} contentFit="cover" />;
+}
 export default function MomentsScreen({ onBack, themeSettings, initialStoryId = null, initialReactionEmoji = '' }) {
   const theme = resolveChatTheme(themeSettings);
   const [stories, setStories] = useState([]);
@@ -272,6 +275,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
   const [type, setType] = useState('text');
   const [text, setText] = useState('');
   const [asset, setAsset] = useState(null);
+  const [assets, setAssets] = useState([]);
   const [audience, setAudience] = useState('contacts');
   const [groupIds, setGroupIds] = useState([]);
   const [hideExpanded, setHideExpanded] = useState(false);
@@ -285,6 +289,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
   const [clockNow, setClockNow] = useState(Date.now());
   const [viewerCount, setViewerCount] = useState(0);
   const [storyProgress, setStoryProgress] = useState(0);
+  const [viewerWidth, setViewerWidth] = useState(0);
   const [momentReply, setMomentReply] = useState('');
   const [replySending, setReplySending] = useState(false);
   const [replyFocused, setReplyFocused] = useState(false);
@@ -366,6 +371,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
         key,
         userId: story.user_id,
         name: story.name || (story.is_owner ? 'You' : 'Contact'),
+        username: story.username || '',
         isOwner: Boolean(story.is_owner),
         items: [],
       });
@@ -554,31 +560,36 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
     setError('');
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: nextType === 'photo' ? ['images'] : ['videos'],
-        allowsEditing: false,
-        quality: 0.82,
-        videoMaxDuration: VIDEO_MAX_SECONDS,
-        ...(Platform.OS === 'ios' && ImagePicker.UIImagePickerPreferredAssetRepresentationMode
-          ? { preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible }
-          : {}),
+        mediaTypes: nextType === 'photo' ? ['images'] : nextType === 'video' ? ['videos'] : ['images', 'videos'],
+        allowsMultipleSelection: true, selectionLimit: 0, allowsEditing: false, quality: 0.82, videoMaxDuration: VIDEO_MAX_SECONDS,
+        ...(Platform.OS === 'ios' && ImagePicker.UIImagePickerPreferredAssetRepresentationMode ? { preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible } : {}),
       });
-      if (result.canceled || !result.assets?.[0]) return;
-      const picked = result.assets[0];
-      if (nextType === 'photo' && Number(picked.fileSize || picked.size || 0) > PHOTO_MAX_BYTES) {
-        throw new Error('Photos must be 12 MB or smaller.');
-      }
-      if (nextType === 'video') {
-        const durationSeconds = Number(picked.duration || 0) / 1000;
-        if (!durationSeconds || durationSeconds > VIDEO_MAX_SECONDS) throw new Error('Videos must be 90 seconds or shorter.');
-      }
-      setType(nextType);
-      setAsset(picked);
-      setText('');
-    } catch (pickerError) {
-      setError(pickerError?.message || 'Unable to select this media.');
-    }
+      if (result.canceled || !result.assets?.length) return;
+      const knownUris = new Set(assets.map(item => item.uri));
+      const incoming = result.assets.filter(item => !knownUris.has(item.uri));
+      const combined = [...assets, ...incoming];
+      if (combined.length > 10) throw new Error('Choose no more than 10 media files per Moment.');
+      let totalBytes = 0;
+      const verifiedAssets = combined.map(picked => {
+        const localFile = picked.uri ? new File(picked.uri) : null;
+        const size = Number(picked.fileSize || picked.size || localFile?.size || 0);
+        if (!Number.isFinite(size) || size <= 0) throw new Error('The size of every selected photo or video must be verified before publishing.');
+        const mime = String(picked.mimeType || picked.type || '').toLowerCase();
+        const video = mime.startsWith('video') || String(picked.fileName || '').match(/\.(mp4|mov|webm)$/i);
+        totalBytes += size;
+        if (video) { const durationSeconds = Number(picked.duration || 0) / 1000; if (!durationSeconds || durationSeconds > VIDEO_MAX_SECONDS) throw new Error('Each video must be verified and 60 seconds or shorter.'); }
+        return { ...picked, fileSize: size };
+      });
+      if (totalBytes > 150 * 1024 * 1024) throw new Error('The combined media size must not exceed 150 MB.');
+      setType(verifiedAssets.length > 1 ? 'mixed' : nextType); setAssets(verifiedAssets); setAsset(verifiedAssets[0]);
+    } catch (pickerError) { const message = pickerError?.message || 'Unable to select this media.'; setError(message); Alert.alert('Moments media limit', message); }
   };
 
+  const removeSelectedAsset = index => {
+    const next = assets.filter((item, itemIndex) => itemIndex !== index);
+    setAssets(next); setAsset(next[0] || null);
+    setType(next.length > 1 ? 'mixed' : next.length ? (String(next[0].mimeType || next[0].type || '').toLowerCase().startsWith('video') ? 'video' : 'photo') : 'text');
+  };
   const savePrivacy = async () => {
     setBusy(true);
     setError('');
@@ -596,45 +607,44 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
     if (busy) return;
     if (type === 'text' && !text.trim()) { setError('Write a message before publishing.'); return; }
     if (type === 'text' && [...text].length > TEXT_MAX_LENGTH) { setError('Text Moments are limited to 500 characters.'); return; }
-    if (type !== 'text' && !asset) { setError('Choose a photo or video first.'); return; }
+    if (type !== 'text' && !assets.length && !asset) { setError('Choose a photo or video first.'); return; }
     if (audience === 'groups' && groupIds.length === 0) { setError('Select at least one group.'); return; }
-    setBusy(true);
-    setError('');
+    setBusy(true); setError('');
     try {
-      // Save exclusions first so the server applies the persistent privacy rule immediately.
       await platformApi.updateStoryPrivacy(hiddenIds);
-      let content = text.trim();
-      if (type !== 'text') {
-        const durationSeconds = type === 'video' ? Math.ceil(Number(asset.duration || 0) / 1000) : undefined;
-        if (type === 'video' && (!durationSeconds || durationSeconds > VIDEO_MAX_SECONDS)) throw new Error('Videos must be 90 seconds or shorter.');
-        const upload = await uploadMobileFile(ApiRoute.STORY_MEDIA_UPLOAD, { ...asset, size: asset.fileSize || asset.size }, {
-          fieldName: 'file',
-          fallbackName: type === 'video' ? 'moment.mp4' : 'moment.jpg',
-          fallbackMime: type === 'video' ? 'video/mp4' : 'image/jpeg',
-          maxBytes: type === 'photo' ? PHOTO_MAX_BYTES : VIDEO_MAX_BYTES,
-          multipartPartMode: 'expo-file',
-          parameters: type === 'video' ? { duration_seconds: durationSeconds } : {},
-        });
-        content = { media_filename: upload?.data?.filename, caption: '' };
-        if (!content.media_filename) throw new Error('The media upload did not return a valid file.');
+      if (type === 'text') {
+        await platformApi.createStory({ type: 'text', content: text.trim(), audience, group_ids: audience === 'groups' ? groupIds : [] });
+      } else {
+        const selected = assets.length ? assets : [asset];
+        for (const selectedAsset of selected) {
+          const mime = String(selectedAsset.mimeType || selectedAsset.type || '').toLowerCase();
+          const isVideo = mime.startsWith('video') || /\.(mp4|mov|webm)$/i.test(String(selectedAsset.fileName || ''));
+          const durationSeconds = isVideo ? Math.ceil(Number(selectedAsset.duration || 0) / 1000) : undefined;
+          if (isVideo && (!durationSeconds || durationSeconds > VIDEO_MAX_SECONDS)) throw new Error('Videos must be 60 seconds or shorter.');
+          const upload = await uploadMobileFile(ApiRoute.STORY_MEDIA_UPLOAD, { ...selectedAsset, size: selectedAsset.fileSize || selectedAsset.size }, {
+            fieldName: 'file',
+            fallbackName: isVideo ? 'moment.mp4' : 'moment.jpg',
+            fallbackMime: isVideo ? 'video/mp4' : 'image/jpeg',
+            maxBytes: MOMENT_MEDIA_MAX_BYTES,
+            multipartPartMode: 'expo-file',
+            parameters: isVideo ? { duration_seconds: durationSeconds } : {},
+          });
+          const filename = upload?.data?.filename;
+          if (!filename) throw new Error('The media upload did not return a valid file.');
+          await platformApi.createStory({ type: isVideo ? 'video' : 'photo', content: { media_filename: filename, caption: text.trim() }, audience, group_ids: audience === 'groups' ? groupIds : [] });
+        }
       }
-      await platformApi.createStory({ type, content, audience, group_ids: audience === 'groups' ? groupIds : [] });
-      setComposeOpen(false);
-      setText('');
-      setAsset(null);
-      setType('text');
-      setGroupIds([]);
+      setComposeOpen(false); setText(''); setAsset(null); setAssets([]); setType('text'); setGroupIds([]);
       await load();
       Alert.alert('Moment published', 'Your Moment will disappear automatically after 36 hours.');
     } catch (publishError) {
       setError(publishError?.message || 'Unable to publish this Moment.');
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   };
 
   const resetCompose = () => {
     setError('');
+    setAsset(null); setAssets([]); setType('text');
     setComposeOpen(false);
   };
 
@@ -727,12 +737,13 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.typeRow}>
-          {['text','photo','video'].map(value => <Pressable key={value} onPress={() => { setType(value); if (value === 'text') setAsset(null); else void pickMedia(value); }} style={[styles.typeButton, type === value && styles.typeButtonActive]}><Text style={[styles.typeButtonText, type === value && styles.typeButtonTextActive]}>{value === 'text' ? 'Text' : value === 'photo' ? 'Photo' : 'Video'}</Text></Pressable>)}
+          {['text','photo','video','mixed'].map(value => <Pressable key={value} onPress={() => { setType(value); if (value === 'text') { setAsset(null); setAssets([]); } else void pickMedia(value); }} style={[styles.typeButton, type === value && styles.typeButtonActive]}><Text style={[styles.typeButtonText, type === value && styles.typeButtonTextActive]}>{value === 'text' ? 'Text' : value === 'photo' ? 'Photo' : value === 'video' ? 'Video' : 'Mixed'}</Text></Pressable>)}
         </View>
         {type === 'text' ? <View style={styles.sectionCard}><TextInput multiline value={text} onChangeText={setText} maxLength={TEXT_MAX_LENGTH} placeholder="Share a moment..." placeholderTextColor="#8a94a6" style={styles.textArea} /><Text style={styles.counter}>{[...text].length}/500</Text></View> : (
           <View style={styles.sectionCard}>
             <Pressable style={styles.secondaryButton} onPress={() => pickMedia(type)}><Text style={styles.secondaryButtonText}>{asset ? 'Choose a different ' + type : 'Choose ' + type}</Text></Pressable>
-            {asset ? <Text style={styles.muted}>{asset.fileName || asset.uri?.split('/').pop() || 'Selected media'}{type === 'video' ? ' · ' + Math.ceil(Number(asset.duration || 0) / 1000) + ' sec' : ''}</Text> : <Text style={styles.muted}>Maximum photo size: 12 MB. Maximum video duration: 90 seconds.</Text>}
+            <TextInput multiline value={text} onChangeText={setText} maxLength={TEXT_MAX_LENGTH} placeholder="Add a caption (optional)" placeholderTextColor="#8a94a6" style={styles.textArea}/><Text style={styles.counter}>{[...text].length}/500</Text>
+            {assets.length ? <View><Text style={styles.muted}>{assets.length} media file(s) selected · 150 MB combined · 60 seconds maximum per video</Text>{assets.map((item,index)=>{const isVideo=String(item.mimeType||item.type||'').toLowerCase().startsWith('video');return <View key={item.uri||index} style={styles.selectedMomentMedia}>{isVideo?<MomentSelectedVideoPreview uri={item.uri}/>:<Image source={{uri:item.uri}} style={styles.selectedMomentPreview} resizeMode="cover"/>}<View style={{flex:1}}><Text style={styles.muted} numberOfLines={2}>{item.fileName||item.uri?.split('/').pop()||'Selected media'}</Text><Text style={styles.muted}>{(Number(item.fileSize||item.size||0)/1048576).toFixed(1)} MB</Text></View><Pressable onPress={()=>removeSelectedAsset(index)}><Text style={styles.removeSelectedMoment}>Remove</Text></Pressable></View>;})}</View> : <Text style={styles.muted}>Choose up to 10 photos and/or videos · 150 MB combined · 60 seconds maximum per video.</Text>}
           </View>
         )}
         {renderAudience()}
@@ -775,7 +786,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
           {newMomentGroups.map(group => (
             <Pressable key={group.key} style={styles.storyRow} onPress={() => openMomentGroup(group)}>
               <View style={styles.storyRing}><MomentAuthorAvatar userId={group.userId} name={group.name} size={44} token={token} /></View>
-              <View style={{ flex: 1 }}><Text style={styles.storyName}>{group.name}</Text><Text numberOfLines={1} style={styles.muted}>{group.items.length} new Moment{group.items.length === 1 ? '' : 's'} · latest {new Date(String(group.latest?.created_at).replace(' ', 'T') + 'Z').toLocaleString()}</Text></View>
+              <View style={{ flex: 1 }}><Text style={styles.storyName}>{group.name}</Text><Text numberOfLines={1} style={styles.muted}>{group.username ? '@' + group.username + ' · ' : ''}{group.items.length} new Moment{group.items.length === 1 ? '' : 's'} · latest {new Date(String(group.latest?.created_at).replace(' ', 'T') + 'Z').toLocaleString()}</Text></View>
               <Text style={styles.chevron}>›</Text>
             </Pressable>
           ))}
@@ -784,7 +795,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
           {watchedMomentGroups.map(group => (
             <Pressable key={group.key} style={styles.storyRow} onPress={() => openMomentGroup(group)}>
               <View style={[styles.storyRing, styles.storyRingWatched]}><MomentAuthorAvatar userId={group.userId} name={group.name} size={44} /></View>
-              <View style={{ flex: 1 }}><Text style={styles.storyName}>{group.name}</Text><Text numberOfLines={1} style={styles.muted}>{group.items.length} Moment{group.items.length === 1 ? '' : 's'} · viewed</Text></View>
+              <View style={{ flex: 1 }}><Text style={styles.storyName}>{group.name}</Text><Text numberOfLines={1} style={styles.muted}>{group.username ? '@' + group.username + ' · ' : ''}{group.items.length} Moment{group.items.length === 1 ? '' : 's'} · viewed · latest {new Date(String(group.latest?.created_at).replace(' ', 'T') + 'Z').toLocaleString()}</Text></View>
               <Text style={styles.chevron}>›</Text>
             </Pressable>
           ))}
@@ -809,7 +820,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
             <Pressable onPress={() => { setSelectedStory(null); setIsPaused(false); }}><Text style={styles.fullscreenClose}>×</Text></Pressable>
           </View>
         </View>
-        <View style={styles.fullscreenContent} onTouchStart={() => setTouchHolding(true)} onTouchEnd={event => { if (!(event.nativeEvent.touches || []).length) setTouchHolding(false); }} onTouchCancel={() => setTouchHolding(false)}>
+        <View style={styles.fullscreenContent} onLayout={event => setViewerWidth(event.nativeEvent.layout.width)} onTouchStart={() => setTouchHolding(true)} onTouchEnd={event => { if (!(event.nativeEvent.touches || []).length) { setTouchHolding(false); const x = Number(event.nativeEvent.locationX || 0); if (viewerWidth > 0 && x > viewerWidth * 0.65) advanceMoment(); else if (viewerWidth > 0 && x < viewerWidth * 0.25) moveWithinMomentGroup(-1); } }} onTouchCancel={() => setTouchHolding(false)}>
           {selectedStory?.type === 'text'
             ? <Text style={styles.fullscreenText}>{selectedStory?.content}</Text>
             : selectedStory ? <MomentMedia key={selectedStory.id} story={selectedStory} token={token} paused={isPaused || touchHolding || replyFocused || keyboardVisible || emojiPickerOpen} onFinish={() => { if (!isPaused && !touchHolding && !replyFocused && !keyboardVisible && !emojiPickerOpen) advanceMoment(); }} /> : null}
@@ -906,6 +917,9 @@ const styles = StyleSheet.create({
   expiryNote: { color: '#68748a', fontSize: 12, textAlign: 'center', paddingVertical: 6 },
   error: { color: '#b91c1c', fontSize: 13, padding: 8, backgroundColor: '#fee2e2', borderRadius: 8 },
   disabled: { opacity: 0.55 },
+  selectedMomentMedia: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 10 },
+  selectedMomentPreview: { width: 92, height: 92, borderRadius: 10 },
+  removeSelectedMoment: { color: '#dc2626', fontWeight: '700', fontSize: 12 },
   storyRow: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderWidth: 1, borderColor: '#edf0f5', borderRadius: 14, backgroundColor: '#fff' },
   storyRing: { width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderColor: '#3157d5', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f8faff' },
   authorAvatar: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: '#e0e7ff' },
