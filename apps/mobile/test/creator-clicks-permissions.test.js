@@ -87,7 +87,7 @@ test('Creator Clicks mobile images download through the authenticated file API b
 });
 
 
-test('Mobile Creator Clicks supports unlimited mixed media with aggregate and duration limits',()=>{
+test('Mobile Creator Clicks supports unlimited mixed media with 60 MB images, 210 MB videos and aggregate limits',()=>{
   assert.match(screen,/mediaTypes: \['images', 'videos'\]/);
   assert.match(screen,/allowsMultipleSelection: true/);
   assert.match(screen,/totalBytes > 250 \* 1024 \* 1024/);
