@@ -91,6 +91,7 @@ test('Mobile Creator Clicks supports unlimited mixed media with 60 MB images, 21
   assert.match(screen,/mediaTypes: \['images', 'videos'\]/);
   assert.match(screen,/allowsMultipleSelection: true/);
   assert.match(screen,/totalBytes > 250 \* 1024 \* 1024/);
+  assert.match(screen,/maxBytes: isVideo \\? 210 \\* 1024 \\* 1024 : 60 \\* 1024 \\* 1024/);
   assert.match(screen,/duration > 60/);
   assert.match(screen,/Unlimited images and videos/);
   assert.doesNotMatch(screen,/selectionLimit:/);
