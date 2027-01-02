@@ -573,6 +573,7 @@ if ($method === 'POST' && $action === 'update_post') {
     if ($contentType === 'image' && ($imageCount < 1 || $videoCount > 0)) fail('Image posts require one or more images and no videos', 422);
     if ($contentType === 'video' && ($videoCount < 1 || $imageCount > 0)) fail('Video posts require one or more videos and no images', 422);
     if ($contentType === 'mixed' && ($imageCount < 1 || $videoCount < 1)) fail('Mixed posts require at least one image and one video', 422);
+    if ($contentType !== 'text') $contentType = $imageCount > 0 ? 'image' : 'video';
     $pdo->beginTransaction();
     try {
         $stmt = $pdo->prepare('SELECT creator_id,media_manifest FROM creator_clicks_posts WHERE id=? AND brand_id=? AND deleted_at IS NULL AND expires_at>UTC_TIMESTAMP() FOR UPDATE');
@@ -721,7 +722,7 @@ if ($method === 'POST' && $action === 'publish') {
     $body = trim((string)($data['body'] ?? ''));
     if (cc_length($body) > 300) fail('Captions must be 300 characters or fewer', 422);
     $contentType = strtolower(trim((string)($data['content_type'] ?? 'text')));
-    if (!in_array($contentType, ['text','image','video'], true)) fail('Unsupported Creator Clicks content type', 422);
+    if (!in_array($contentType, ['text','image','video','mixed'], true)) fail('Unsupported Creator Clicks content type', 422);
     $mediaInput = $data['media'] ?? [];
     if (!is_array($mediaInput)) fail('Media manifest must be a list', 422);
     $files = [];
@@ -745,10 +746,11 @@ if ($method === 'POST' && $action === 'publish') {
         $totalMediaBytes += $fileSize;
         if ($totalMediaBytes > 250 * 1024 * 1024) fail('Creator Clicks media posts cannot exceed 250 MB combined', 422);
         if ($kind === 'image') {
-            if (!in_array($mime, ['image/jpeg','image/png','image/webp'], true) || $fileSize > 10 * 1024 * 1024) fail('Images must be valid JPG, PNG or WebP files no larger than 10 MB', 422);
+            if (!in_array($mime, ['image/jpeg','image/png','image/webp'], true) || $fileSize > 60 * 1024 * 1024) fail('Images must be valid JPG, PNG or WebP files no larger than 60 MB', 422);
             $duration = null;
         } elseif ($kind === 'video') {
             if (!in_array($mime, ['video/mp4','video/quicktime','video/webm'], true)) fail('Invalid video media type', 422);
+            if ($fileSize > 210 * 1024 * 1024) fail('Videos must be no larger than 210 MB', 422);
             $duration = cloudcomai_video_duration_seconds($path, $mime);
             if ($duration === null) fail('The server could not verify one of the video files. Please re-upload it as a standard MP4 or MOV.', 422);
             if ($duration > 60) fail('Each Creator Clicks video must be 60 seconds or shorter', 422);
@@ -760,6 +762,8 @@ if ($method === 'POST' && $action === 'publish') {
     if ($contentType !== 'text' && !$files) fail('Choose at least one media file', 422);
     if ($contentType !== 'text') {
         $hasImage = count(array_filter($files, static fn(array $file): bool => $file['type'] === 'image')) > 0;
+        $hasVideo = count(array_filter($files, static fn(array $file): bool => $file['type'] === 'video')) > 0;
+        // The existing schema stores media kind as image/video; the ordered manifest preserves each mixed item type.
         $contentType = $hasImage ? 'image' : 'video';
     }
     $profile = $pdo->prepare('SELECT user_id FROM creator_clicks_profiles WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL');
