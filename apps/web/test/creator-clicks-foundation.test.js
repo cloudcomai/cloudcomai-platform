@@ -47,6 +47,15 @@ test('Web Following feed is limited to followed creators and supports cursor pag
   assert.match(panel, /Load more Following posts/);
 });
 
+test('Web channel cover and profile picture are loaded, editable, removable and follower count opens list', () => {
+  assert.match(panel, /profile-media/);
+  assert.match(panel, /Upload Profile Picture/);
+  assert.match(panel, /Upload Background Picture/);
+  assert.match(panel, /Remove cover image/);
+  assert.match(panel, /Remove profile picture/);
+  assert.match(panel, /setTab\('followers'\)/);
+});
+
 test('Creator Clicks exposes a dedicated Following list and navigates to each followed profile', () => {
   assert.match(community, /listCreatorClicksFollowingCreators/);
   assert.match(community, /Following \(/);
