@@ -424,7 +424,6 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       if (nextType === 'image' && (videos.length || images.length > 5)) throw new Error('Choose up to 5 images only.');
       if (nextType === 'video' && (images.length || videos.length > 3)) throw new Error('Choose up to 3 videos only.');
       if (nextType === 'mixed' && (result.assets.length < 2 || result.assets.length > 8 || images.length < 1 || images.length > 5 || videos.length < 1 || videos.length > 3)) throw new Error('Choose up to 5 images and 3 videos, including at least one of each.');
-      if (images.some(asset => Number(asset.fileSize || asset.size || 0) > 10 * 1024 * 1024)) throw new Error('Each image must be 10 MB or smaller.');
       if (result.assets.reduce((sum, asset) => sum + Number(asset.fileSize || asset.size || 0), 0) > 250 * 1024 * 1024) throw new Error('The combined media size must not exceed 250 MB.');
       for (const asset of videos) {
         const duration = Number(asset.duration || 0) / 1000;
@@ -462,7 +461,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             fieldName: 'file',
             fallbackName: isVideo ? 'creator-video.mp4' : 'creator-image.jpg',
             fallbackMime: isVideo ? 'video/mp4' : 'image/jpeg',
-            maxBytes: isVideo ? 250 * 1024 * 1024 : 10 * 1024 * 1024,
+            maxBytes: 250 * 1024 * 1024,
             maxBatchBytes: 250 * 1024 * 1024,
             multipartPartMode: 'expo-file',
             onProgress: ratio => setUploadProgress((index + Math.max(0, Math.min(1, Number(ratio) || 0))) / assets.length),
