@@ -299,39 +299,31 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
   const chooseMedia = async event => {
     const files = Array.from(event.target.files || []);
     const kindOf = file => file.type?.startsWith('video/') ? 'video' : file.type?.startsWith('image/') ? 'image' : 'unknown';
-    if (mediaType === 'mixed') {
-      const images = files.filter(file => kindOf(file) === 'image');
-      const videos = files.filter(file => kindOf(file) === 'video');
-      if (files.length < 2 || files.length > 8 || images.length > 5 || videos.length > 3 || !images.length || !videos.length) { setError('Choose up to 5 images and 3 videos, including at least one of each.'); event.target.value = ''; return; }
-      if (images.some(file => file.size > 10 * 1024 * 1024)) { setError('Each image must be 10 MB or smaller.'); event.target.value = ''; return; }
-      if (videos.some(file => file.size > 60 * 1024 * 1024)) { setError('Each video must be 60 MB or smaller.'); event.target.value = ''; return; }
-      if (files.some(file => kindOf(file) === 'image' && file.size > 10 * 1024 * 1024)) { setError('Each image must be 10 MB or smaller.'); event.target.value = ''; return; }
+    if (!files.length) return;
+    const images = files.filter(file => kindOf(file) === 'image');
+    const videos = files.filter(file => kindOf(file) === 'video');
+    if (files.some(file => kindOf(file) === 'unknown')) { setError('Choose image or video files only.'); event.target.value = ''; return; }
+    if (mediaType === 'image' && (videos.length || images.length > 5)) { setError('Choose up to 5 images only.'); event.target.value = ''; return; }
+    if (mediaType === 'video' && (images.length || videos.length > 3)) { setError('Choose up to 3 videos only.'); event.target.value = ''; return; }
+    if (mediaType === 'mixed' && (files.length < 2 || files.length > 8 || images.length < 1 || images.length > 5 || videos.length < 1 || videos.length > 3)) { setError('Choose up to 5 images and 3 videos, including at least one of each.'); event.target.value = ''; return; }
+    if (images.some(file => file.size > 10 * 1024 * 1024)) { setError('Each image must be 10 MB or smaller.'); event.target.value = ''; return; }
     if (files.reduce((sum, file) => sum + file.size, 0) > 250 * 1024 * 1024) { setError('The combined media size must not exceed 250 MB.'); event.target.value = ''; return; }
-    } else if (mediaType === 'image') {
-      if (files.length > 5) { setError('Choose no more than 5 images per post.'); event.target.value = ''; return; }
-      if (files.some(file => kindOf(file) !== 'image')) { setError('Choose image files only.'); event.target.value = ''; return; }
-      if (files.some(file => file.size > 10 * 1024 * 1024)) { setError('Each image must be 10 MB or smaller.'); event.target.value = ''; return; }
-    } else if (mediaType === 'video') {
-      if (files.length > 3) { setError('Choose no more than 3 videos per post.'); event.target.value = ''; return; }
-      if (files.some(file => file.size > 60 * 1024 * 1024)) { setError('Each Creator Clicks video must be 60 MB or smaller on the current hosting configuration.'); event.target.value = ''; return; }
-      try {
-        for (const file of files) {
-          const objectUrl = URL.createObjectURL(file);
-          try {
-            const duration = await new Promise((resolve, reject) => {
-              const video = document.createElement('video');
-              video.preload = 'metadata';
-              video.onloadedmetadata = () => resolve(Number(video.duration));
-              video.onerror = () => reject(new Error('The selected video duration could not be read. Please choose another MP4 or MOV file.'));
-              video.src = objectUrl;
-            });
-            if (!Number.isFinite(duration) || duration <= 0) throw new Error('The selected video duration could not be verified.');
-            if (duration > 60) throw new Error('Each video must be 60 seconds or shorter.');
-          } finally { URL.revokeObjectURL(objectUrl); }
-        }
-      } catch (error) { setError(error.message || 'Unable to verify video duration.'); event.target.value = ''; return; }
-    }
-    if (files.reduce((sum, file) => sum + file.size, 0) > 250 * 1024 * 1024) { setError('The combined media size must not exceed 250 MB.'); event.target.value = ''; return; }
+    try {
+      for (const file of videos) {
+        const objectUrl = URL.createObjectURL(file);
+        try {
+          const duration = await new Promise((resolve, reject) => {
+            const video = document.createElement('video');
+            video.preload = 'metadata';
+            video.onloadedmetadata = () => resolve(Number(video.duration));
+            video.onerror = () => reject(new Error('The selected video duration could not be read. Please choose another MP4 or MOV file.'));
+            video.src = objectUrl;
+          });
+          if (!Number.isFinite(duration) || duration <= 0) throw new Error('The selected video duration could not be verified.');
+          if (duration > 60) throw new Error('Each video must be 60 seconds or shorter.');
+        } finally { URL.revokeObjectURL(objectUrl); }
+      }
+    } catch (error) { setError(error.message || 'Unable to verify video duration.'); event.target.value = ''; return; }
     setError('');
     setSelectedMedia(files);
   };
