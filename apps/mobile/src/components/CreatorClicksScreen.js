@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Dimensions, Image, Modal, PanResponder, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, BackHandler, Dimensions, Image, Modal, PanResponder, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import * as ImagePicker from 'expo-image-picker';
@@ -242,6 +242,8 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
     return () => subscription.remove();
   }, [goBack]);
   const [posts, setPosts] = useState([]);
+  const [reactionBurst, setReactionBurst] = useState(null);
+  const reactionBurstOpacity = useRef(new Animated.Value(0)).current;
   const [feedCursor, setFeedCursor] = useState(0);
   const [feedHasMore, setFeedHasMore] = useState(false);
   const [feedLoading, setFeedLoading] = useState(false);
@@ -345,6 +347,14 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   };
 
   useEffect(() => {
+    if (!reactionBurst) return undefined;
+    reactionBurstOpacity.setValue(0);
+    const animation = Animated.sequence([Animated.timing(reactionBurstOpacity,{toValue:1,duration:140,useNativeDriver:true}),Animated.delay(650),Animated.timing(reactionBurstOpacity,{toValue:0,duration:260,useNativeDriver:true})]);
+    animation.start(({finished})=>{if(finished)setReactionBurst(null);});
+    return ()=>animation.stop();
+  }, [reactionBurst, reactionBurstOpacity]);
+
+  useEffect(() => {
     let active = true;
     sessionManager.getToken()
       .then(value => { if (active) setAuthToken(value || ''); })
@@ -438,7 +448,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
       });
       if (result.canceled || !result.assets?.length) return;
       const totalBytes = result.assets.reduce((total, item) => total + Number(item.fileSize || item.size || 0), 0);
-      if (totalBytes > 250 * 1024 * 1024) throw new Error('Creator Clicks media posts cannot exceed 250 MB combined.');
+      if (totalBytes > 50 * 1024 * 1024) throw new Error('Creator Clicks media posts cannot exceed 50 MB combined.');
       for (const asset of result.assets) {
         const kind = asset.type || (String(asset.mimeType || '').startsWith('video/') ? 'video' : 'image');
         if (kind === 'image' && Number(asset.fileSize || asset.size || 0) > 60 * 1024 * 1024) throw new Error('Each image must be 60 MB or smaller.');
@@ -480,7 +490,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             fallbackName: isVideo ? 'creator-video.mp4' : 'creator-image.jpg',
             fallbackMime: isVideo ? 'video/mp4' : 'image/jpeg',
             maxBytes: isVideo ? 210 * 1024 * 1024 : 60 * 1024 * 1024,
-            maxBatchBytes: 250 * 1024 * 1024,
+            maxBatchBytes: 50 * 1024 * 1024,
             multipartPartMode: 'expo-file',
             onProgress: ratio => setUploadProgress((index + Math.max(0, Math.min(1, Number(ratio) || 0))) / assets.length),
             onCancelAvailable: setCancelCreatorUpload,
@@ -572,6 +582,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
   const react = async (post, reaction) => {
     try {
       await platformApi.reactToCreatorClick(post.id, reaction);
+      setReactionBurst({ postId: Number(post.id), reaction, key: Date.now() });
       const updateReaction = items => items.map(item => Number(item.id) === Number(post.id)
         ? { ...item, my_reaction: reaction, reaction_count: Number(item.reaction_count || 0) + (post.my_reaction ? 0 : 1) }
         : item);
@@ -915,7 +926,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
             <Pressable onPress={()=>openPostMenu(post)} accessibilityRole="button" accessibilityLabel="Broadcast options" hitSlop={8}><Text style={{color:mutedColor,fontSize:20}}>•••</Text></Pressable>
           </View>
           {post.body ? <Text style={[styles.postBody,{color:textColor}]}>{post.body}</Text> : null}
-          <CreatorClickMediaCarousel items={post.media || []} postId={post.id} token={authToken}/>
+          <View style={{position:'relative'}}><CreatorClickMediaCarousel items={post.media || []} postId={post.id} token={authToken}/>{reactionBurst?.postId===Number(post.id)?<Animated.Text accessibilityRole="text" accessibilityLabel={'Reaction '+reactionBurst.reaction} style={{position:'absolute',zIndex:5,top:'34%',alignSelf:'center',fontSize:86,textShadowColor:'rgba(0,0,0,0.3)',textShadowOffset:{width:0,height:4},textShadowRadius:12,opacity:reactionBurstOpacity,transform:[{scale:reactionBurstOpacity.interpolate({inputRange:[0,1],outputRange:[0.5,1.1]})}]}}>{reactionBurst.reaction}</Animated.Text>:null}</View>
 
           <CreatorClicksSocialControls post={post} userId={user?.id} colors={{text:textColor,muted:mutedColor,border:theme.colors.border,panel:theme.colors.panel}} onReact={react} onPostUpdated={updated=>{setPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item));setDiscoverPosts(items=>items.map(item=>Number(item.id)===Number(updated.id)?updated:item));}} />
         </View>)}
@@ -1075,7 +1086,7 @@ export default function CreatorClicksScreen({ user, themeSettings, onBack }) {
           <Text style={{color:mutedColor,textAlign:'right',fontSize:11}}>{Array.from(body).length}/300 characters</Text>
           <View style={styles.reactions}>{['text','media'].map(type=><Pressable key={type} onPress={()=>{setMediaType(type);setAssets([]);if(type==='media')pickMedia();}} style={[styles.reaction,{borderColor:mediaType===type?CREATOR_PRIMARY:theme.colors.border}]}><Text style={{color:textColor}}>{type==='text'?'Text':'Add photos & videos'}</Text></Pressable>)}</View>
           {assets.map((asset,index)=><View key={asset.uri || index} style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:10}}>{(asset.type === 'image' || String(asset.mimeType || '').startsWith('image/'))?<Image source={{uri:asset.uri}} style={{width:76,height:76,borderRadius:10}} resizeMode="cover"/>:<CreatorClickVideo uri={asset.uri} token="" preview/>}<Text numberOfLines={1} style={{color:mutedColor,flex:1}}>{asset.fileName || 'Selected media'}</Text><Pressable onPress={()=>setAssets(current=>current.filter((_,i)=>i!==index))}><Text style={{color:'#dc2626'}}>Remove</Text></Pressable></View>)}
-          <Text style={{color:mutedColor,fontSize:11,marginTop:10}}>{mediaType==='media'?'Unlimited images and videos · 60 MB maximum per image · 210 MB maximum per video · 60 seconds maximum per video · 250 MB combined per post':'Text broadcast'} · 24-hour feed visibility</Text>
+          <Text style={{color:mutedColor,fontSize:11,marginTop:10}}>{mediaType==='media'?'Unlimited images and videos · 60 MB maximum per image · 210 MB maximum per video · 60 seconds maximum per video · 50 MB combined per post':'Text broadcast'} · 24-hour feed visibility</Text>
           <View style={{marginTop:12,padding:12,borderRadius:12,backgroundColor:theme.colors.panel,borderWidth:1,borderColor:theme.colors.border}}>
             <Text style={{color:textColor,fontWeight:'800',marginBottom:8}}>Post audience and interaction permissions</Text>
             <Pressable disabled={busy} onPress={()=>setPublishAudience(value=>value==='public'?'followers':value==='followers'?'private':'public')} style={{paddingVertical:9,borderBottomWidth:0.5,borderBottomColor:theme.colors.border}}><Text style={{color:textColor}}>Audience: {publishAudience==='public'?'Public':publishAudience==='followers'?'Followers':'Private · only me'} · Change</Text></Pressable>
