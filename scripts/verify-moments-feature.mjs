@@ -106,7 +106,7 @@ assert.match(webScreen, /150 \* 1024 \* 1024/);
 assert.match(webScreen, /for \(const selectedAsset of selected\)/);
 assert.match(webScreen, /Videos must be 60 seconds or shorter/);
 assert.match(screen, /allowsMultipleSelection: true/);
-assert.match(screen, /selectionLimit: nextType === 'photo' \|\| nextType === 'video' \? 10 : 10/);
+assert.match(screen, /selectionLimit: 0/);
 assert.match(screen, /150 \* 1024 \* 1024/);
 assert.match(screen, /for \(const selectedAsset of selected\)/);
 assert.match(screen, /VIDEO_MAX_SECONDS = 60/);
