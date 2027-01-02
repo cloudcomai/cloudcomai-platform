@@ -24,6 +24,8 @@ export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUp
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [reactionDetailsOpen,setReactionDetailsOpen]=useState(false);
+  const [reactionPickerOpen,setReactionPickerOpen]=useState(false);
+  const [reactionToast,setReactionToast]=useState('');
   const [reactionDetails,setReactionDetails]=useState({reactions:[],counts:{},total:0});
   const [reactionDetailsLoading,setReactionDetailsLoading]=useState(false);
   const [editingCommentId,setEditingCommentId]=useState(null);
@@ -33,7 +35,9 @@ export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUp
   const canReact=settings.reaction_policy!=='disabled'&&(owner||(post.can_reaction!==false&&post.can_react!==false));
   const canSave=settings.save_policy!=='disabled'&&(owner||post.can_save!==false);
   const canShare=settings.share_policy!=='disabled'&&(owner||post.can_share!==false);
-  const loadReactionDetails=async()=>{setReactionDetailsLoading(true);try{const r=await platformApi.listCreatorClickReactions(post.id);setReactionDetails(r?.data||{reactions:[],counts:{},total:0});setError('');}catch(e){setError(e.message||'Unable to load reaction details.');}finally{setReactionDetailsLoading(false);}};
+  useEffect(()=>{if(!reactionToast)return undefined;const timer=setTimeout(()=>setReactionToast(''),1800);return()=>clearTimeout(timer);},[reactionToast]);
+  const chooseReaction=item=>{setReactionPickerOpen(false);onReact?.(post,item);setReactionToast('Reaction selected: '+item);};
+    const loadReactionDetails=async()=>{setReactionDetailsLoading(true);try{const r=await platformApi.listCreatorClickReactions(post.id);setReactionDetails(r?.data||{reactions:[],counts:{},total:0});setError('');}catch(e){setError(e.message||'Unable to load reaction details.');}finally{setReactionDetailsLoading(false);}};
   const loadComments=async()=>{try{const r=await platformApi.listCreatorClickComments(post.id);setComments(r?.data?.comments||[]);setCanComment(r?.data?.can_comment!==false);setError('');}catch(e){setError(e.message||'Unable to load comments.');}};
   useEffect(()=>{if(open)loadComments();},[open,post.id]);
   const update=async(key,value)=>{
@@ -53,12 +57,14 @@ export function CreatorClicksSocialControls({post,userId,colors,onReact,onPostUp
   const pill={borderWidth:1,borderColor:colors.border,borderRadius:9,paddingHorizontal:10,paddingVertical:8,marginRight:6,marginTop:6};
   return <View style={{borderTopWidth:1,borderTopColor:colors.border,marginTop:10,paddingTop:8}}>
     <View style={{flexDirection:'row',flexWrap:'wrap',alignItems:'center'}}>
-      {canReact?reactions.map(item=><Pressable key={item} onPress={()=>onReact?.(post,item)} style={pill}><Text>{item}</Text></Pressable>) :<Text style={{color:colors.muted}}>{settings.reaction_policy==='disabled'?'Reactions disabled':'Followers only can react'}</Text>}
+      {canReact?<Pressable accessibilityRole="button" accessibilityLabel="Choose a reaction" accessibilityState={{expanded:reactionPickerOpen}} onPress={()=>setReactionPickerOpen(value=>!value)} style={[pill,{backgroundColor:colors.panel}]}><Text style={{color:colors.text,fontWeight:'800'}}>{post.my_reaction||'☺'}  {post.my_reaction?'Change reaction':'React'}</Text></Pressable>:<Text style={{color:colors.muted}}>{settings.reaction_policy==='disabled'?'Reactions disabled':'Followers only can react'}</Text>}
       <Pressable onPress={()=>setOpen(v=>!v)} style={pill}><Text style={{color:colors.text}}>Comments</Text></Pressable>
       <Pressable disabled={busy||!canSave} onPress={save} style={[pill,{opacity:settings.save_policy==='disabled'?0.4:1}]}><Text style={{color:colors.text}}>Save</Text></Pressable>
       <Pressable disabled={busy||!canShare} onPress={share} style={[pill,{opacity:settings.share_policy==='disabled'?0.4:1}]}><Text style={{color:colors.text}}>Share</Text></Pressable>
       <Pressable onPress={()=>{const next=!reactionDetailsOpen;setReactionDetailsOpen(next);if(next)loadReactionDetails();}} style={{paddingVertical:8}}><Text style={{color:colors.text,fontSize:12,fontWeight:'700'}}>{post.reaction_count||0} reactions · {post.view_count||0} views</Text></Pressable>
     </View>
+    {reactionPickerOpen&&canReact?<View accessibilityRole="radiogroup" accessibilityLabel="Available reactions" style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:8,padding:10,borderRadius:10,backgroundColor:colors.panel}}>{reactions.map(item=><Pressable key={item} accessibilityRole="radio" accessibilityState={{checked:post.my_reaction===item}} accessibilityLabel={'React with '+item} onPress={()=>chooseReaction(item)} style={[pill,{marginTop:0,borderColor:post.my_reaction===item?'#0878ED':colors.border}]}><Text style={{fontSize:20}}>{item}</Text></Pressable>)}</View>:null}
+    {reactionToast?<Text accessibilityRole="status" style={{color:'#0878ED',fontSize:12,fontWeight:'700',marginTop:6}}>{reactionToast}</Text>:null}
     {reactionDetailsOpen?<View style={{marginTop:8,padding:10,borderRadius:10,backgroundColor:colors.panel}}>
       <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{color:colors.text,fontWeight:'800'}}>People who reacted</Text><Pressable onPress={()=>setReactionDetailsOpen(false)}><Text style={{color:colors.muted,fontWeight:'700'}}>Close</Text></Pressable></View>
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:8}}>{Object.entries(reactionDetails.counts||{}).map(([reaction,count])=><Text key={reaction} style={{color:colors.text,fontSize:12}}>{reaction} {count}</Text>)}</View>
