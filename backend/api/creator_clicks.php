@@ -544,7 +544,7 @@ if ($method === 'POST' && $action === 'update_post') {
         if (!in_array($value, ['everyone','followers','disabled'], true)) fail('Choose valid interaction permissions', 422);
         $policies[$feature] = $value;
     }
-    $imageCount = 0; $videoCount = 0; $files = [];
+    $imageCount = 0; $videoCount = 0; $totalMediaBytes = 0; $files = [];
     foreach ($mediaInput as $item) {
         if (!is_array($item)) fail('Invalid media item', 422);
         $filename = basename((string)($item['filename'] ?? ''));
@@ -554,7 +554,6 @@ if ($method === 'POST' && $action === 'update_post') {
         if (!is_file($path)) fail('One or more uploaded media files are unavailable', 422);
         $mime = cloudcomai_detect_mime_type($path);
         if (in_array($mime, ['image/jpeg','image/png','image/webp'], true)) {
-            if (filesize($path) > 10 * 1024 * 1024) fail('Images must be no larger than 10 MB', 422);
             $kind = 'image'; $imageCount++;
         } elseif (in_array($mime, ['video/mp4','video/quicktime','video/webm'], true)) {
             $duration = cloudcomai_video_duration_seconds($path, $mime);
@@ -566,7 +565,7 @@ if ($method === 'POST' && $action === 'update_post') {
     if ($contentType === 'text' && ($body === '' || $files)) fail('Text posts require text and no media', 422);
     if ($contentType === 'image' && ($imageCount < 1 || $imageCount > 5 || $videoCount > 0)) fail('Image posts require 1 to 5 images', 422);
     if ($contentType === 'video' && ($videoCount < 1 || $videoCount > 3 || $imageCount > 0)) fail('Video posts require 1 to 3 videos', 422);
-    if ($contentType === 'mixed' && ($imageCount < 1 || $imageCount > 5 || $videoCount > 3 || $imageCount + $videoCount > 8)) fail('Mixed posts support up to 5 images and 3 videos', 422);
+    if ($contentType === 'mixed' && ($imageCount < 1 || $imageCount > 5 || $videoCount < 1 || $videoCount > 3 || $imageCount + $videoCount > 8)) fail('Mixed posts support up to 5 images and 3 videos', 422);
     $pdo->beginTransaction();
     try {
         $stmt = $pdo->prepare('SELECT creator_id,media_manifest FROM creator_clicks_posts WHERE id=? AND brand_id=? AND deleted_at IS NULL AND expires_at>UTC_TIMESTAMP() FOR UPDATE');
@@ -726,7 +725,7 @@ if ($method === 'POST' && $action === 'publish') {
     } elseif ($contentType === 'video') {
         if (count($mediaInput) < 1 || count($mediaInput) > 3) fail('Video posts must contain between 1 and 3 videos', 422);
     } elseif ($contentType === 'mixed') {
-        if (count($mediaInput) < 1 || count($mediaInput) > 5) fail('Mixed posts must contain between 1 and 5 media files', 422);
+        if (count($mediaInput) < 2 || count($mediaInput) > 8) fail('Mixed posts must contain 1 to 5 images and 1 to 3 videos', 422);
     }
     $totalMediaBytes = 0;
     $imageCount = 0;
