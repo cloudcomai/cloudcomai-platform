@@ -100,7 +100,7 @@ test('Mobile Creator Clicks supports unlimited mixed media with 10 MB images, 25
 
 test('Mobile channel cover and profile picture are editable, removable and authenticated',()=>{
   assert.match(screen,/chooseProfilePicture\('background'\)/);
-  assert.match(screen,/kind: 'channel'/);
+  assert.match(screen,/chooseProfilePicture\('channel'\)/);
   assert.match(screen,/Change Cover Image/);
   assert.match(screen,/Change profile picture/);
   assert.match(screen,/Remove cover image/);
