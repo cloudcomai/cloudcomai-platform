@@ -166,11 +166,15 @@ test('Creator Clicks Web validates video responses as video blobs and image resp
 });
 
 
-test('Creator Clicks Web and PHP upload validation match the 60 MB per-file host limit', () => {
-  assert.match(panel, /file\.type\.startsWith\('video\/'\) && file\.size > 60 \* 1024 \* 1024/);
-  assert.match(mediaUpload, /\$size > 60 \* 1024 \* 1024/);
-  assert.match(mediaUpload, /cloudcomai_upload_error_message\(\$error\)/);
-  assert.match(phpConfig, /upload_max_filesize = 60M/);
+test('Creator Clicks Web and PHP enforce 60 MB images, 210 MB videos and 250 MB combined posts', () => {
+  assert.match(panel, /file\\.type\\.startsWith\\('image\\/'\\) && file\\.size > 60 \\* 1024 \\* 1024/);
+  assert.match(panel, /file\\.type\\.startsWith\\('video\\/'\\) && file\\.size > 210 \\* 1024 \\* 1024/);
+  assert.match(mediaUpload, /\\$size > 210 \\* 1024 \\* 1024/);
+  assert.match(mediaUpload, /\\$size > 60 \\* 1024 \\* 1024/);
+  assert.match(mediaUpload, /cloudcomai_upload_error_message\\(\\$error\\)/);
+  assert.match(phpConfig, /upload_max_filesize = 210M/);
+  assert.match(phpConfig, /post_max_size = 260M/);
+  assert.match(api, /\\$totalMediaBytes > 250 \\* 1024 \\* 1024/);
 });
 
 
