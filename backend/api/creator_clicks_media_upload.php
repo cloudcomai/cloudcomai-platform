@@ -19,7 +19,7 @@ $tmp = (string)($file['tmp_name'] ?? '');
 if ($tmp === '' || !is_uploaded_file($tmp)) fail('The uploaded media could not be verified', 422);
 $size = (int)($file['size'] ?? 0);
 if ($size <= 0) fail('The selected media file is empty', 422);
-if ($size > 50 * 1024 * 1024) fail('Each Creator Clicks video must be 50 MB or smaller; images are limited to 10 MB', 422);
+if ($size > 60 * 1024 * 1024) fail('Each Creator Clicks media file must be 60 MB or smaller; images are limited to 10 MB', 422);
 
 $mime = cloudcomai_detect_mime_type($tmp);
 $types = [
