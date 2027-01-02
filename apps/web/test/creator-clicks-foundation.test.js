@@ -53,6 +53,13 @@ test('Creator Clicks exposes a dedicated Following list and navigates to each fo
   assert.match(community, /onOpenCreator/);
 });
 
+test('Web and mobile publishing preserve mixed image/video media as mixed content type', () => {
+  assert.match(panel, /uploaded\.some\(item => item\.type === 'image'\) && uploaded\.some\(item => item\.type === 'video'\) \? 'mixed'/);
+  const mobile = read('../../mobile/src/components/CreatorClicksScreen.js');
+  assert.match(mobile, /uploaded\.some\(item => item\.type === 'image'\) && uploaded\.some\(item => item\.type === 'video'\) \? 'mixed'/);
+  assert.match(api, /\$contentType === 'mixed'/);
+});
+
 test('Creator Clicks reaction selection toggles off, updates counts and shows an animated burst over media', () => {
   assert.match(api, /if \(\$previousReaction === \$reaction\)/);
   assert.match(api, /'removed'=>true/);
