@@ -47,6 +47,20 @@ test('Web Following feed is limited to followed creators and supports cursor pag
   assert.match(panel, /Load more Following posts/);
 });
 
+test('Creator Clicks exposes a dedicated Following list and navigates to each followed profile', () => {
+  assert.match(community, /listCreatorClicksFollowingCreators/);
+  assert.match(community, /Following \(/);
+  assert.match(community, /onOpenCreator/);
+});
+
+test('Creator Clicks reaction selection toggles off, updates counts and shows an animated burst over media', () => {
+  assert.match(api, /if \(\$previousReaction === \$reaction\)/);
+  assert.match(api, /'removed'=>true/);
+  assert.match(panel, /result\?\.data\?\.removed === true/);
+  assert.match(panel, /cc-reaction-burst/);
+  assert.match(read('../src/components/CreatorClicksWorkspace.css'), /@keyframes cc-reaction-burst/);
+});
+
 test('Creator Clicks follower identities open the selected creator profile on Web', () => {
   assert.match(community, /onOpenCreator/);
   assert.match(community, /cc-community-member/);
