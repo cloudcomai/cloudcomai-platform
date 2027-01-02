@@ -98,12 +98,14 @@ test('WORKSPACE My Channel navigation always hydrates the signed-in creator prof
   assert.match(panel, /tab === item\.id/);
 });
 
-test('Web Creator Clicks accepts up to three videos and validates each at 60 seconds', () => {
-  assert.match(panel, /files\.length > 3/);
+test('Web Creator Clicks accepts unlimited mixed media within aggregate and per-file limits', () => {
+  assert.match(panel, /multiple onChange=\{chooseMedia\}/);
+  assert.match(panel, /250 \* 1024 \* 1024/);
+  assert.match(panel, /file\.type\.startsWith\('image\/'\) && file\.size > 10 \* 1024 \* 1024/);
+  assert.match(panel, /file\.type\.startsWith\('video\/'\) && file\.size > 60 \* 1024 \* 1024/);
   assert.match(panel, /duration > 60/);
-  assert.match(panel, /multiple=\{mediaType==='image'\|\|mediaType==='video'\}/);
-  assert.match(panel, /Up to 3 videos · maximum 60 seconds each/);
-  assert.match(panel, /selectedMedia\.length > 3/);
+  assert.match(panel, /Unlimited images and videos/);
+  assert.doesNotMatch(panel, /selectedMedia\.length > 3/);
 });
 
 
@@ -157,8 +159,8 @@ test('Creator Clicks Web validates video responses as video blobs and image resp
 });
 
 
-test('Creator Clicks Web and PHP upload validation match the existing 60 MB host limit', () => {
-  assert.match(panel, /file\.size > 60 \* 1024 \* 1024/);
+test('Creator Clicks Web and PHP upload validation match the 60 MB per-file host limit', () => {
+  assert.match(panel, /file\.type\.startsWith\('video\/'\) && file\.size > 60 \* 1024 \* 1024/);
   assert.match(mediaUpload, /\$size > 60 \* 1024 \* 1024/);
   assert.match(mediaUpload, /cloudcomai_upload_error_message\(\$error\)/);
   assert.match(phpConfig, /upload_max_filesize = 60M/);
