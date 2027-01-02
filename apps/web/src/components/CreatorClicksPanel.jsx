@@ -394,7 +394,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
           if (!media.filename || !media.type) throw new Error('The media upload did not return a valid file.');
           uploaded.push(media);
         }
-        await platformApi.publishCreatorClickMedia({ content_type: uploaded.some(item => item.type === 'image') ? 'image' : 'video', body: body.trim(), media: uploaded, audience: publishAudience, ...publishPolicies });
+        await platformApi.publishCreatorClickMedia({ content_type: uploaded.some(item => item.type === 'image') && uploaded.some(item => item.type === 'video') ? 'mixed' : uploaded.some(item => item.type === 'image') ? 'image' : 'video', body: body.trim(), media: uploaded, audience: publishAudience, ...publishPolicies });
       }
       setBody('');
       setSelectedMedia([]);
