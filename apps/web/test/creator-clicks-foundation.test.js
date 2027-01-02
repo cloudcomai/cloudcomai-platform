@@ -213,14 +213,16 @@ test('Creator Clicks Web validates video responses as video blobs and image resp
 });
 
 
-test('Creator Clicks Web and PHP enforce approved per-file and aggregate upload limits', () => {
+test('Creator Clicks enforces 10 MB images, 250 MB combined media and 60-second video duration without a per-video byte cap', () => {
   assert.ok(panel.includes("file.size > 10 * 1024 * 1024"));
-  assert.ok(panel.includes("file.size > 50 * 1024 * 1024"));
-  assert.ok(mediaUpload.includes("$size > 50 * 1024 * 1024"));
+  assert.ok(panel.includes('totalBytes > 250 * 1024 * 1024'));
+  assert.ok(panel.includes('duration > 60'));
+  assert.ok(panel.includes("window.alert('Media limit"));
   assert.ok(mediaUpload.includes("$size > 10 * 1024 * 1024"));
-  assert.ok(phpConfig.includes('upload_max_filesize = 60M'));
-  assert.ok(phpConfig.includes('post_max_size = 70M'));
-  assert.ok(api.includes('$totalMediaBytes > 50 * 1024 * 1024'));
+  assert.ok(!mediaUpload.includes('$size > 60 * 1024 * 1024'));
+  assert.ok(phpConfig.includes('upload_max_filesize = 250M'));
+  assert.ok(phpConfig.includes('post_max_size = 260M'));
+  assert.ok(api.includes('$totalMediaBytes > 250 * 1024 * 1024'));
 });
 
 
