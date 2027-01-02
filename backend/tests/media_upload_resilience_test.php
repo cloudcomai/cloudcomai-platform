@@ -61,4 +61,10 @@ expect_media(str_contains($storyUpload, 'cloudcomai_detect_mime_type'), 'Ring Be
 expect_media(str_contains($storyUpload, 'is_writable'), 'Ring Bell upload must validate storage permissions');
 expect_media(str_contains($storyUpload, '50 * 1024 * 1024'), 'Ring Bell upload must retain the 50 MB limit');
 
+$stories = file_get_contents(__DIR__ . '/../api/stories.php');
+expect_media($stories !== false, 'Unable to read stories.php');
+expect_media(str_contains($storyUpload, "'/uploads/stories/brand-' . current_brand_id()"), 'Moments upload must use brand-scoped media storage');
+expect_media(str_contains($stories, "'/uploads/stories/brand-' . current_brand_id()"), 'Moment publishing must validate the brand-scoped upload path');
+expect_media(str_contains($stories, 'legacyMediaPath'), 'Moment publishing must retain compatibility with existing brand-1 media');
+
 echo "Media upload resilience tests passed\n";
