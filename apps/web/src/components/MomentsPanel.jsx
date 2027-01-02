@@ -13,6 +13,32 @@ function mediaUrl(id) {
   return url.toString();
 }
 
+function MomentAvatar({ userId, name }) {
+  const [source, setSource] = useState('');
+  useEffect(() => {
+    let active = true; let objectUrl = '';
+    const load = async () => {
+      try {
+        const token = await sessionManager.getToken();
+        const url = new URL(ApiRoute.MEDIA, `${API_BASE_URL}/`);
+        url.searchParams.set('type', 'user'); url.searchParams.set('id', String(userId));
+        const response = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+        if (!response.ok) return;
+        const blob = await response.blob(); if (!blob.size) return;
+        objectUrl = URL.createObjectURL(blob); if (active) setSource(objectUrl);
+      } catch {}
+    };
+    if (Number(userId) > 0) load();
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [userId]);
+  return <span className="moment-avatar">{source ? <img src={source} alt="" /> : String(name || 'U').slice(0, 1).toUpperCase()}</span>;
+}
+
+function momentTime(value) {
+  if (!value) return 'Time unavailable';
+  const date = new Date(String(value).replace(' ', 'T') + 'Z');
+  return Number.isNaN(date.getTime()) ? 'Time unavailable' : date.toLocaleString();
+}
 export default function MomentsPanel({ close, onOpenChat }) {
   const [stories, setStories] = useState([]);
   const [contacts, setContacts] = useState([]);
