@@ -150,7 +150,7 @@ export default function MomentsPanel({ close, onOpenChat }) {
     if (!incoming.length) return;
     const existingKeys = new Set(assets.map(file => file.name + ':' + file.size + ':' + file.lastModified));
     const files = [...assets, ...incoming.filter(file => !existingKeys.has(file.name + ':' + file.size + ':' + file.lastModified))];
-    if (files.length > 10) { setError('Choose no more than 10 media files per Moment.'); event.target.value = ''; return; }
+    if (files.length > 10) { const message = 'Choose no more than 10 media files per Moment.'; setError(message); window.alert(message); event.target.value = ''; return; }
     let totalBytes = 0;
     for (const file of files) {
       const video = file.type.startsWith('video/');
@@ -166,11 +166,11 @@ export default function MomentsPanel({ close, onOpenChat }) {
             element.src = objectUrl;
           });
           if (!Number.isFinite(duration) || duration <= 0 || duration > MAX_VIDEO_SECONDS) throw new Error('Each video must be verified and 60 seconds or shorter.');
-        } catch (e) { setError(e.message || 'Unable to verify video duration.'); event.target.value = ''; return; }
+        } catch (e) { setError(e.message || 'Unable to verify video duration.'); window.alert(e.message || 'Unable to verify video duration.'); event.target.value = ''; return; }
         finally { URL.revokeObjectURL(objectUrl); }
       }
     }
-    if (totalBytes > 150 * 1024 * 1024) { setError('The combined media size must not exceed 150 MB.'); event.target.value = ''; return; }
+    if (totalBytes > 150 * 1024 * 1024) { const message = 'The combined media size must not exceed 150 MB.'; setError(message); window.alert(message); event.target.value = ''; return; }
     setAssets(files);
     setAsset(files[0]);
     setKind(files.length > 1 ? 'mixed' : files[0].type.startsWith('video/') ? 'video' : 'photo');
