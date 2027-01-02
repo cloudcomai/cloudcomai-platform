@@ -305,7 +305,8 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
       if (files.length < 2 || files.length > 8 || images.length > 5 || videos.length > 3 || !images.length || !videos.length) { setError('Choose up to 5 images and 3 videos, including at least one of each.'); event.target.value = ''; return; }
       if (images.some(file => file.size > 10 * 1024 * 1024)) { setError('Each image must be 10 MB or smaller.'); event.target.value = ''; return; }
       if (videos.some(file => file.size > 60 * 1024 * 1024)) { setError('Each video must be 60 MB or smaller.'); event.target.value = ''; return; }
-      if (files.reduce((sum, file) => sum + file.size, 0) > 250 * 1024 * 1024) { setError('The combined media size must not exceed 250 MB.'); event.target.value = ''; return; }
+      if (files.some(file => kindOf(file) === 'image' && file.size > 10 * 1024 * 1024)) { setError('Each image must be 10 MB or smaller.'); event.target.value = ''; return; }
+    if (files.reduce((sum, file) => sum + file.size, 0) > 250 * 1024 * 1024) { setError('The combined media size must not exceed 250 MB.'); event.target.value = ''; return; }
     } else if (mediaType === 'image') {
       if (files.length > 5) { setError('Choose no more than 5 images per post.'); event.target.value = ''; return; }
       if (files.some(file => kindOf(file) !== 'image')) { setError('Choose image files only.'); event.target.value = ''; return; }
