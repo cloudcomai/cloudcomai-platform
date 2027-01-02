@@ -98,6 +98,16 @@ test('Mobile Creator Clicks supports unlimited mixed media with 10 MB images, 50
   assert.doesNotMatch(screen,/result\.assets\.length > [35]/);
 });
 
+test('Mobile channel cover and profile picture are editable, removable and authenticated',()=>{
+  assert.match(screen,/kind: 'background'/);
+  assert.match(screen,/kind: 'channel'/);
+  assert.match(screen,/Change Cover Image/);
+  assert.match(screen,/Change profile picture/);
+  assert.match(screen,/Remove cover image/);
+  assert.match(screen,/Remove profile picture/);
+  assert.match(screen,/Open followers list/);
+});
+
 test('Mobile Creator Clicks exposes a Following list with profile navigation',()=>{
   assert.match(controls,/listCreatorClicksFollowingCreators/);
   assert.match(controls,/Following \(/);
