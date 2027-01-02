@@ -473,7 +473,7 @@ export default function CreatorClicksPanel({ user, close, onNotifications, notif
         : item);
       setPosts(updateReaction);
       setDiscoverPosts(updateReaction);
-    } catch (e) { setError(e.message || 'Unable to save reaction.'); }
+    } catch (e) { setError(e.message || 'Unable to save reaction.'); throw e; }
   };
 
   const openCreator = async creatorId => {
