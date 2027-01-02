@@ -272,6 +272,7 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
   const [type, setType] = useState('text');
   const [text, setText] = useState('');
   const [asset, setAsset] = useState(null);
+  const [assets, setAssets] = useState([]);
   const [audience, setAudience] = useState('contacts');
   const [groupIds, setGroupIds] = useState([]);
   const [hideExpanded, setHideExpanded] = useState(false);
@@ -554,7 +555,9 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
     setError('');
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: nextType === 'photo' ? ['images'] : ['videos'],
+        mediaTypes: nextType === 'photo' ? ['images'] : nextType === 'video' ? ['videos'] : ['images', 'videos'],
+        allowsMultipleSelection: true,
+        selectionLimit: nextType === 'photo' || nextType === 'video' ? 10 : 10,
         allowsEditing: false,
         quality: 0.82,
         videoMaxDuration: VIDEO_MAX_SECONDS,
@@ -562,17 +565,25 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
           ? { preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible }
           : {}),
       });
-      if (result.canceled || !result.assets?.[0]) return;
-      const picked = result.assets[0];
-      if (nextType === 'photo' && Number(picked.fileSize || picked.size || 0) > PHOTO_MAX_BYTES) {
-        throw new Error('Photos must be 12 MB or smaller.');
+      if (result.canceled || !result.assets?.length) return;
+      if (result.assets.length > 10) throw new Error('Choose no more than 10 media files per publishing batch.');
+      let totalBytes = 0;
+      for (const picked of result.assets) {
+        const mime = String(picked.mimeType || picked.type || '').toLowerCase();
+        const video = mime.startsWith('video') || String(picked.fileName || '').match(/\.(mp4|mov|webm)$/i);
+        const size = Number(picked.fileSize || picked.size || 0);
+        if (!video && size > PHOTO_MAX_BYTES) throw new Error('Each photo must be 12 MB or smaller.');
+        if (video && size > VIDEO_MAX_BYTES) throw new Error('Each video must be 50 MB or smaller.');
+        totalBytes += size;
+        if (video) {
+          const durationSeconds = Number(picked.duration || 0) / 1000;
+          if (!durationSeconds || durationSeconds > VIDEO_MAX_SECONDS) throw new Error('Each video must be verified and 60 seconds or shorter.');
+        }
       }
-      if (nextType === 'video') {
-        const durationSeconds = Number(picked.duration || 0) / 1000;
-        if (!durationSeconds || durationSeconds > VIDEO_MAX_SECONDS) throw new Error('Videos must be 60 seconds or shorter.');
-      }
-      setType(nextType);
-      setAsset(picked);
+      if (totalBytes > 150 * 1024 * 1024) throw new Error('The combined media size must not exceed 150 MB.');
+      setType(result.assets.length > 1 ? 'mixed' : nextType);
+      setAssets(result.assets);
+      setAsset(result.assets[0]);
       setText('');
     } catch (pickerError) {
       setError(pickerError?.message || 'Unable to select this media.');
@@ -596,41 +607,39 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
     if (busy) return;
     if (type === 'text' && !text.trim()) { setError('Write a message before publishing.'); return; }
     if (type === 'text' && [...text].length > TEXT_MAX_LENGTH) { setError('Text Moments are limited to 500 characters.'); return; }
-    if (type !== 'text' && !asset) { setError('Choose a photo or video first.'); return; }
+    if (type !== 'text' && !assets.length && !asset) { setError('Choose a photo or video first.'); return; }
     if (audience === 'groups' && groupIds.length === 0) { setError('Select at least one group.'); return; }
-    setBusy(true);
-    setError('');
+    setBusy(true); setError('');
     try {
-      // Save exclusions first so the server applies the persistent privacy rule immediately.
       await platformApi.updateStoryPrivacy(hiddenIds);
-      let content = text.trim();
-      if (type !== 'text') {
-        const durationSeconds = type === 'video' ? Math.ceil(Number(asset.duration || 0) / 1000) : undefined;
-        if (type === 'video' && (!durationSeconds || durationSeconds > VIDEO_MAX_SECONDS)) throw new Error('Videos must be 60 seconds or shorter.');
-        const upload = await uploadMobileFile(ApiRoute.STORY_MEDIA_UPLOAD, { ...asset, size: asset.fileSize || asset.size }, {
-          fieldName: 'file',
-          fallbackName: type === 'video' ? 'moment.mp4' : 'moment.jpg',
-          fallbackMime: type === 'video' ? 'video/mp4' : 'image/jpeg',
-          maxBytes: type === 'photo' ? PHOTO_MAX_BYTES : VIDEO_MAX_BYTES,
-          multipartPartMode: 'expo-file',
-          parameters: type === 'video' ? { duration_seconds: durationSeconds } : {},
-        });
-        content = { media_filename: upload?.data?.filename, caption: '' };
-        if (!content.media_filename) throw new Error('The media upload did not return a valid file.');
+      if (type === 'text') {
+        await platformApi.createStory({ type: 'text', content: text.trim(), audience, group_ids: audience === 'groups' ? groupIds : [] });
+      } else {
+        const selected = assets.length ? assets : [asset];
+        for (const selectedAsset of selected) {
+          const mime = String(selectedAsset.mimeType || selectedAsset.type || '').toLowerCase();
+          const isVideo = mime.startsWith('video') || /\.(mp4|mov|webm)$/i.test(String(selectedAsset.fileName || ''));
+          const durationSeconds = isVideo ? Math.ceil(Number(selectedAsset.duration || 0) / 1000) : undefined;
+          if (isVideo && (!durationSeconds || durationSeconds > VIDEO_MAX_SECONDS)) throw new Error('Videos must be 60 seconds or shorter.');
+          const upload = await uploadMobileFile(ApiRoute.STORY_MEDIA_UPLOAD, { ...selectedAsset, size: selectedAsset.fileSize || selectedAsset.size }, {
+            fieldName: 'file',
+            fallbackName: isVideo ? 'moment.mp4' : 'moment.jpg',
+            fallbackMime: isVideo ? 'video/mp4' : 'image/jpeg',
+            maxBytes: isVideo ? VIDEO_MAX_BYTES : PHOTO_MAX_BYTES,
+            multipartPartMode: 'expo-file',
+            parameters: isVideo ? { duration_seconds: durationSeconds } : {},
+          });
+          const filename = upload?.data?.filename;
+          if (!filename) throw new Error('The media upload did not return a valid file.');
+          await platformApi.createStory({ type: isVideo ? 'video' : 'photo', content: { media_filename: filename, caption: '' }, audience, group_ids: audience === 'groups' ? groupIds : [] });
+        }
       }
-      await platformApi.createStory({ type, content, audience, group_ids: audience === 'groups' ? groupIds : [] });
-      setComposeOpen(false);
-      setText('');
-      setAsset(null);
-      setType('text');
-      setGroupIds([]);
+      setComposeOpen(false); setText(''); setAsset(null); setAssets([]); setType('text'); setGroupIds([]);
       await load();
       Alert.alert('Moment published', 'Your Moment will disappear automatically after 36 hours.');
     } catch (publishError) {
       setError(publishError?.message || 'Unable to publish this Moment.');
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   };
 
   const resetCompose = () => {
@@ -727,12 +736,12 @@ export default function MomentsScreen({ onBack, themeSettings, initialStoryId = 
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.typeRow}>
-          {['text','photo','video'].map(value => <Pressable key={value} onPress={() => { setType(value); if (value === 'text') setAsset(null); else void pickMedia(value); }} style={[styles.typeButton, type === value && styles.typeButtonActive]}><Text style={[styles.typeButtonText, type === value && styles.typeButtonTextActive]}>{value === 'text' ? 'Text' : value === 'photo' ? 'Photo' : 'Video'}</Text></Pressable>)}
+          {['text','photo','video','mixed'].map(value => <Pressable key={value} onPress={() => { setType(value); if (value === 'text') { setAsset(null); setAssets([]); } else void pickMedia(value); }} style={[styles.typeButton, type === value && styles.typeButtonActive]}><Text style={[styles.typeButtonText, type === value && styles.typeButtonTextActive]}>{value === 'text' ? 'Text' : value === 'photo' ? 'Photo' : value === 'video' ? 'Video' : 'Mixed'}</Text></Pressable>)}
         </View>
         {type === 'text' ? <View style={styles.sectionCard}><TextInput multiline value={text} onChangeText={setText} maxLength={TEXT_MAX_LENGTH} placeholder="Share a moment..." placeholderTextColor="#8a94a6" style={styles.textArea} /><Text style={styles.counter}>{[...text].length}/500</Text></View> : (
           <View style={styles.sectionCard}>
             <Pressable style={styles.secondaryButton} onPress={() => pickMedia(type)}><Text style={styles.secondaryButtonText}>{asset ? 'Choose a different ' + type : 'Choose ' + type}</Text></Pressable>
-            {asset ? <Text style={styles.muted}>{asset.fileName || asset.uri?.split('/').pop() || 'Selected media'}{type === 'video' ? ' · ' + Math.ceil(Number(asset.duration || 0) / 1000) + ' sec' : ''}</Text> : <Text style={styles.muted}>Maximum photo size: 12 MB. Maximum video duration: 60 seconds.</Text>}
+            {assets.length ? <Text style={styles.muted}>{assets.length} media file(s) selected · 150 MB combined · 12 MB per photo · 50 MB per video · 60 seconds per video</Text> : <Text style={styles.muted}>Choose up to 10 photos and/or videos · 150 MB combined · 60 seconds per video.</Text>}
           </View>
         )}
         {renderAudience()}
