@@ -91,6 +91,22 @@ export default function MomentsPanel({ close, onOpenChat }) {
     loadMedia();
     return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [activeStory?.id, activeStory?.type]);
+  useEffect(() => {
+    if (!activeStory || activeStory.is_owner) return undefined;
+    let active = true;
+    platformApi.viewStory(activeStory.id).then(response => {
+      if (!active) return;
+      const count = Number(response?.data?.count ?? activeStory.view_count ?? 0);
+      setStories(current => current.map(item => Number(item.id) === Number(activeStory.id) ? { ...item, watched: true, view_count: count } : item));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [activeStory?.id, activeStory?.is_owner]);
+
+  useEffect(() => {
+    if (!activeStory || activeStory.type === 'video') return undefined;
+    const timer = setTimeout(advanceMoment, 7000);
+    return () => clearTimeout(timer);
+  }, [activeStory?.id, activeStory?.type, advanceMoment]);
 
   const filteredContacts = useMemo(() => {
     const q = search.trim().toLowerCase();
