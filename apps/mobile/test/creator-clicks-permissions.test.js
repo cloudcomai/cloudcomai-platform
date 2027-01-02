@@ -87,12 +87,14 @@ test('Creator Clicks mobile images download through the authenticated file API b
 });
 
 
-test('Mobile Creator Clicks supports up to three videos with a 60-second per-video limit',()=>{
-  assert.match(screen,/selectionLimit: nextType === 'image' \? 5 : 3/);
+test('Mobile Creator Clicks supports unlimited mixed media with aggregate and duration limits',()=>{
+  assert.match(screen,/mediaTypes: \['images', 'videos'\]/);
   assert.match(screen,/allowsMultipleSelection: true/);
-  assert.match(screen,/result\.assets\.length > 3/);
+  assert.match(screen,/totalBytes > 250 \* 1024 \* 1024/);
   assert.match(screen,/duration > 60/);
-  assert.match(screen,/Up to 3 videos · maximum 60 seconds each/);
+  assert.match(screen,/Unlimited images and videos/);
+  assert.doesNotMatch(screen,/selectionLimit:/);
+  assert.doesNotMatch(screen,/result\.assets\.length > [35]/);
 });
 
 test('Creator Clicks mobile video player reports playback errors and supports a fresh authenticated retry',()=>{
