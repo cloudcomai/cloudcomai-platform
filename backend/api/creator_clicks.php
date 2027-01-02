@@ -719,12 +719,11 @@ if ($method === 'POST' && $action === 'publish') {
     $mediaInput = $data['media'] ?? [];
     if (!is_array($mediaInput)) fail('Media manifest must be a list', 422);
     $files = [];
+    $totalMediaBytes = 0;
     if ($contentType === 'text') {
         if ($body === '' || $mediaInput) fail('Text posts require text and no media files', 422);
-    } elseif ($contentType === 'image') {
-        if (count($mediaInput) < 1 || count($mediaInput) > 5) fail('Image posts must contain between 1 and 5 images', 422);
-    } elseif ($contentType === 'video') {
-        if (count($mediaInput) < 1 || count($mediaInput) > 3) fail('Video posts must contain between 1 and 3 videos', 422);
+    } elseif (count($mediaInput) < 1) {
+        fail('Choose at least one image or video for a media post', 422);
     }
     foreach ($mediaInput as $item) {
         if (!is_array($item)) fail('Invalid media item', 422);
@@ -735,8 +734,13 @@ if ($method === 'POST' && $action === 'publish') {
         if (!is_file($path) && current_brand_id() === 1) $path = dirname(__DIR__) . '/uploads/creator-clicks/' . $userId . '/' . $filename;
         if (!is_file($path)) fail('One or more uploaded media files are unavailable', 422);
         $mime = cloudcomai_detect_mime_type($path);
+        $fileSize = (int)filesize($path);
+        if ($fileSize <= 0) fail('One or more uploaded media files are empty', 422);
+        $totalMediaBytes += $fileSize;
+        if ($totalMediaBytes > 250 * 1024 * 1024) fail('Creator Clicks media posts cannot exceed 250 MB combined', 422);
         if ($kind === 'image') {
-            if (!in_array($mime, ['image/jpeg','image/png','image/webp'], true) || filesize($path) > 10 * 1024 * 1024) fail('Images must be valid JPG, PNG or WebP files no larger than 10 MB', 422);
+            if (!in_array($mime, ['image/jpeg','image/png','image/webp'], true) || $fileSize > 10 * 1024 * 1024) fail('Images must be valid JPG, PNG or WebP files no larger than 10 MB', 422);
+            $duration = null;
         } elseif ($kind === 'video') {
             if (!in_array($mime, ['video/mp4','video/quicktime','video/webm'], true)) fail('Invalid video media type', 422);
             $duration = cloudcomai_video_duration_seconds($path, $mime);
@@ -745,8 +749,12 @@ if ($method === 'POST' && $action === 'publish') {
         } else {
             fail('Invalid media type', 422);
         }
-        if (($contentType === 'image' && $kind !== 'image') || ($contentType === 'video' && $kind !== 'video')) fail('Media type does not match the post format', 422);
-        $files[] = ['filename' => $filename, 'type' => $kind, 'mime_type' => $mime, 'duration_seconds' => $kind === 'video' ? $duration : null];
+        $files[] = ['filename' => $filename, 'type' => $kind, 'mime_type' => $mime, 'size_bytes' => $fileSize, 'duration_seconds' => $kind === 'video' ? $duration : null];
+    }
+    if ($contentType !== 'text' && !$files) fail('Choose at least one media file', 422);
+    if ($contentType !== 'text') {
+        $hasImage = count(array_filter($files, static fn(array $file): bool => $file['type'] === 'image')) > 0;
+        $contentType = $hasImage ? 'image' : 'video';
     }
     $profile = $pdo->prepare('SELECT user_id FROM creator_clicks_profiles WHERE user_id=? AND brand_id=? AND channel_deleted_at IS NULL');
     $profile->execute([$userId,current_brand_id()]);
