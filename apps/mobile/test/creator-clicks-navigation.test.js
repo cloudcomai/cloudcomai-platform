@@ -52,6 +52,13 @@ test('Creator Clicks Mobile supports direct channel navigation, seven reactions 
 });
 
 
+test('Mobile Creator Clicks uses one accessible reaction picker with all seven supported reactions', () => {
+  assert.match(controls, /Choose a reaction/);
+  assert.match(controls, /Available reactions/);
+  for (const reaction of ['👍','❤️','😂','🔥','👏','😮','😢']) assert.ok(controls.includes(reaction), 'Missing supported reaction ' + reaction);
+  assert.match(controls, /Reaction selected/);
+});
+
 test('Creator Clicks Mobile channel history paginates and publishing is owner-only', () => {
   assert.match(screen, /profileHasMore/);
   assert.match(screen, /before_id: profileCursor, limit: 20/);
